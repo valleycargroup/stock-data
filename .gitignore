@@ -1,8 +1,36 @@
 node_modules/
 dist/
 build/
-.env
-*.log
-.DS_Store
 apps/client/dist/
 apps/server/dist/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# TypeScript build cache
+*.tsbuildinfo
+
+# Logs
+*.log
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Docker overrides (local-only compose tweaks)
+docker-compose.override.yml
+docker-compose.local.yml
+
+# Uploads (local dev only - real vehicle/recon data)
+apps/server/uploads/
+
+# One-off script output - may contain real vehicle/recon/commission data
+backups/
+
+# Claude Code personal/local settings
+.claude/settings.local.json
