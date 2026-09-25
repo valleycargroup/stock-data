@@ -1,0 +1,593 @@
+import axios from "axios";
+
+export const api = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL,
+});
+
+const TOKEN_STORAGE_KEY = "stockdata_token";
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+export type Role = "full_admin" | "wholesale_rep" | "admin_title" | "transportation" | "d2d_admin";
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  full_name: string | null;
+  role: Role;
+}
+
+export const authApi = {
+  tokenStorageKey: TOKEN_STORAGE_KEY,
+  async login(email: string, password: string): Promise<{ token: string; user: AuthUser }> {
+    const response = await api.post<{ success: boolean; data: { token: string; user: AuthUser }; message?: string }>(
+      "/api/auth/login",
+      { email, password },
+    );
+    if (!response.data.success) throw new Error(response.data.message ?? "Login failed");
+    return response.data.data;
+  },
+  async me(): Promise<AuthUser> {
+    const response = await api.get<{ success: boolean; data: AuthUser; message?: string }>("/api/auth/me");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load current user");
+    return response.data.data;
+  },
+};
+
+export interface Vehicle {
+  id: string;
+  vin: string;
+  stock_number: string | null;
+  location: string | null;
+  channel: string | null;
+  origin: string | null;
+  purchase_price: string | null;
+  purchase_date: string | null;
+  pack_amount: string | null;
+  pack_override: boolean;
+  sale_price: string | null;
+  sale_date: string | null;
+  title_status: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface VehicleCostLine {
+  id: string;
+  vehicle_id: string;
+  payment_id: string | null;
+  cost_type:
+    | "recon"
+    | "transport_in"
+    | "transport_out"
+    | "buy_center_comm"
+    | "wholesale_comm"
+    | "pdi"
+    | "retail_pdi"
+    | "auction_pdi"
+    | "other";
+  description: string | null;
+  amount: string;
+  vendor: string | null;
+  invoice_number: string | null;
+  line_date: string | null;
+  source_event_id: string | null;
+  created_at: string;
+}
+
+export interface VehicleCommission {
+  id: string;
+  vehicle_id: string;
+  payment_id: string | null;
+  commission_type: "booker" | "bc_buyer" | "wholesale_buyer" | "wholesale_seller" | "d2d_rep";
+  staff_id: string;
+  amount: string;
+  eligible_at: string | null;
+  paid_at: string | null;
+  created_at: string;
+}
+
+export interface VehicleDetail extends Vehicle {
+  costLines: VehicleCostLine[];
+  commissions: VehicleCommission[];
+}
+
+export interface VehicleListMeta {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface VehicleListQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  location?: string;
+  channel?: string;
+  title_status?: string;
+}
+
+export interface VehicleFormValues {
+  vin: string;
+  stock_number?: string | null;
+  location?: string | null;
+  channel?: string | null;
+  origin?: string | null;
+  purchase_price?: number | null;
+  purchase_date?: string | null;
+  pack_amount?: number | null;
+  pack_override?: boolean;
+  sale_price?: number | null;
+  sale_date?: string | null;
+  title_status?: string | null;
+}
+
+interface ApiResponse<T> {
+  success: boolean;
+  data: T;
+  message?: string;
+}
+
+interface VehicleListResponse {
+  success: boolean;
+  data: Vehicle[];
+  meta: VehicleListMeta;
+  message?: string;
+}
+
+export interface ChannelMixEntry {
+  channel: string;
+  units: number;
+}
+
+export interface MonthlyGpuEntry {
+  month: string; // "YYYY-MM"
+  units: number;
+  gpu: number;
+}
+
+export interface DashboardSummary {
+  years: number[];
+  year: number | null;
+  units: number;
+  revenue: number;
+  gross: number;
+  grossPack: number;
+  gpu: number;
+  gpuPack: number;
+  channelMix: ChannelMixEntry[];
+  monthlyGpu: MonthlyGpuEntry[];
+  unsoldCount: number;
+  unsoldCost: number;
+}
+
+export const dashboardApi = {
+  async summary(year?: number): Promise<DashboardSummary> {
+    const response = await api.get<ApiResponse<DashboardSummary>>("/api/dashboard/summary", {
+      params: year ? { year } : undefined,
+    });
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load dashboard");
+    return response.data.data;
+  },
+};
+
+export interface RepLeaderboardEntry {
+  staff_id: string;
+  buyerCount: number;
+  buyerTotal: number;
+  sellerCount: number;
+  sellerTotal: number;
+  totalCommission: number;
+  totalUnits: number;
+}
+
+export interface RepCommissionLine {
+  id: string;
+  commission_type: "wholesale_buyer" | "wholesale_seller";
+  amount: string;
+  paid_at: string | null;
+  vehicle_id: string;
+  vin: string;
+  stock_number: string | null;
+  sale_price: string | null;
+  sale_date: string | null;
+}
+
+export interface RepDetail {
+  staff_id: string;
+  lines: RepCommissionLine[];
+}
+
+export const repsApi = {
+  async list(): Promise<RepLeaderboardEntry[]> {
+    const response = await api.get<ApiResponse<RepLeaderboardEntry[]>>("/api/reps");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load reps");
+    return response.data.data;
+  },
+  async get(staffId: string): Promise<RepDetail> {
+    const response = await api.get<ApiResponse<RepDetail>>(`/api/reps/${encodeURIComponent(staffId)}`);
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load rep");
+    return response.data.data;
+  },
+};
+
+export interface BuyCenterLeaderboardEntry {
+  staff_id: string;
+  count: number;
+  total: number;
+}
+
+export interface BuyCenterCommissionLine {
+  id: string;
+  amount: string;
+  paid_at: string | null;
+  vehicle_id: string;
+  vin: string;
+  stock_number: string | null;
+  purchase_date: string | null;
+}
+
+export interface BuyCenterDetail {
+  staff_id: string;
+  lines: BuyCenterCommissionLine[];
+}
+
+export const buyCenterApi = {
+  async list(): Promise<BuyCenterLeaderboardEntry[]> {
+    const response = await api.get<ApiResponse<BuyCenterLeaderboardEntry[]>>("/api/buy-center");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load buy center commissions");
+    return response.data.data;
+  },
+  async get(staffId: string): Promise<BuyCenterDetail> {
+    const response = await api.get<ApiResponse<BuyCenterDetail>>(`/api/buy-center/${encodeURIComponent(staffId)}`);
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load buy center rep");
+    return response.data.data;
+  },
+};
+
+export interface PayrollSummaryEntry {
+  staff_id: string;
+  earned: number;
+  paid: number;
+  due: number;
+  waiting: number;
+}
+
+export const payrollApi = {
+  async summary(): Promise<PayrollSummaryEntry[]> {
+    const response = await api.get<ApiResponse<PayrollSummaryEntry[]>>("/api/payroll/summary");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load payroll summary");
+    return response.data.data;
+  },
+};
+
+export interface ReconTotal {
+  cost_type: string;
+  total: number;
+  count: number;
+}
+
+export interface ReconVendor {
+  vendor: string;
+  total: number;
+  count: number;
+}
+
+export interface ReconMonthly {
+  month: string;
+  total: number;
+}
+
+export interface ReconHeaviest {
+  vehicle_id: string;
+  vin: string;
+  stock_number: string | null;
+  total: number;
+  count: number;
+}
+
+export interface ReconSummary {
+  totals: ReconTotal[];
+  byVendor: ReconVendor[];
+  monthly: ReconMonthly[];
+  heaviest: ReconHeaviest[];
+}
+
+export const reconApi = {
+  async summary(): Promise<ReconSummary> {
+    const response = await api.get<ApiResponse<ReconSummary>>("/api/recon/summary");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load recon summary");
+    return response.data.data;
+  },
+};
+
+export interface TransportLocationBreakdown {
+  location: string;
+  total: number;
+  count: number;
+}
+
+export interface TransportBookSummary {
+  total: number;
+  count: number;
+  byLocation: TransportLocationBreakdown[];
+}
+
+export interface TransportSummary {
+  in: TransportBookSummary;
+  out: TransportBookSummary;
+  kicked: TransportBookSummary;
+}
+
+export const transportApi = {
+  async summary(): Promise<TransportSummary> {
+    const response = await api.get<ApiResponse<TransportSummary>>("/api/transport/summary");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load transport summary");
+    return response.data.data;
+  },
+};
+
+export interface DealerSummaryEntry {
+  dealer: string;
+  count: number;
+  total: number;
+  fullyExposedCount: number;
+}
+
+export interface DealersSummary {
+  dealers: DealerSummaryEntry[];
+  totalReceivable: number;
+  totalVehicles: number;
+  dealerCount: number;
+}
+
+export interface DealerVehicle {
+  id: string;
+  vin: string;
+  stock_number: string | null;
+  sale_price: string;
+  sale_date: string | null;
+  delivered_at: string | null;
+  title_status: string | null;
+}
+
+export interface DealerDetail {
+  dealer: string;
+  vehicles: DealerVehicle[];
+}
+
+export const dealersApi = {
+  async summary(): Promise<DealersSummary> {
+    const response = await api.get<ApiResponse<DealersSummary>>("/api/dealers/summary");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load dealers summary");
+    return response.data.data;
+  },
+  async get(dealer: string): Promise<DealerDetail> {
+    const response = await api.get<ApiResponse<DealerDetail>>(`/api/dealers/${encodeURIComponent(dealer)}`);
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load dealer");
+    return response.data.data;
+  },
+};
+
+export interface D2dDeal {
+  id: string;
+  vin: string;
+  stock_number: string | null;
+  seller: string | null;
+  sold_to: string | null;
+  sale_date: string | null;
+  vehicle_price: string | null;
+  sale_fee: string | null;
+  buy_fee: string | null;
+  goodwill: string | null;
+}
+
+export interface D2dMonthly {
+  month: string;
+  count: number;
+  saleFee: number;
+  buyFee: number;
+}
+
+export interface D2dSummary {
+  dealCount: number;
+  totalSaleFee: number;
+  totalBuyFee: number;
+  totalGoodwill: number;
+  monthly: D2dMonthly[];
+  deals: D2dDeal[];
+}
+
+export const d2dApi = {
+  async summary(): Promise<D2dSummary> {
+    const response = await api.get<ApiResponse<D2dSummary>>("/api/d2d/summary");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load D2D summary");
+    return response.data.data;
+  },
+};
+
+export interface TitlesCounts {
+  shipped: number;
+  present: number;
+  inHouse: number;
+  owed: number;
+}
+
+export interface TitleOwedEntry {
+  id: string;
+  vin: string;
+  stock_number: string | null;
+  sale_date: string | null;
+  title_status: string | null;
+}
+
+export interface TitlesSummary {
+  counts: TitlesCounts;
+  totalSold: number;
+  owed: TitleOwedEntry[];
+}
+
+export const titlesApi = {
+  async summary(): Promise<TitlesSummary> {
+    const response = await api.get<ApiResponse<TitlesSummary>>("/api/titles/summary");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load titles summary");
+    return response.data.data;
+  },
+};
+
+export interface DrivewayChaseEntry {
+  id: string;
+  vin: string;
+  sold_date: string | null;
+  year: string | null;
+  make: string | null;
+  model: string | null;
+  seller: string | null;
+  marked_delivered: boolean;
+  book_delivered_at: string | null;
+}
+
+export interface DrivewaySummary {
+  totalRegisterRows: number;
+  chaseListCount: number;
+  chaseList: DrivewayChaseEntry[];
+  falsePositiveCount: number;
+}
+
+export const drivewayApi = {
+  async summary(): Promise<DrivewaySummary> {
+    const response = await api.get<ApiResponse<DrivewaySummary>>("/api/driveway/summary");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load driveway summary");
+    return response.data.data;
+  },
+};
+
+export interface BankAccount {
+  id: string;
+  entity: string | null;
+  bank: string | null;
+  account_name: string | null;
+  purpose: string | null;
+  last_four: string | null;
+  active: boolean;
+}
+
+export interface CfasBalanceEntry {
+  account: string;
+  balance: number;
+  balance_date: string;
+  source: string | null;
+}
+
+export interface AccountsSummary {
+  accounts: BankAccount[];
+  latestBalances: CfasBalanceEntry[];
+  totalCash: number;
+  asOf: string | null;
+}
+
+export const accountsApi = {
+  async summary(): Promise<AccountsSummary> {
+    const response = await api.get<ApiResponse<AccountsSummary>>("/api/accounts/summary");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load accounts summary");
+    return response.data.data;
+  },
+};
+
+export interface FleetAuditValue {
+  value: string;
+  count: number;
+  channels: string[];
+}
+
+export interface FleetAuditSummary {
+  values: FleetAuditValue[];
+  worthReviewing: FleetAuditValue[];
+}
+
+export interface RuleCheck {
+  name: string;
+  checked: number;
+  matched: number;
+}
+
+export interface RulesVerifySummary {
+  rules: RuleCheck[];
+}
+
+export interface DataCheckSummary {
+  totalVehicles: number;
+  duplicateVinCount: number;
+  missingOrigin: number;
+  missingChannel: number;
+  placeholderTitleDates: number;
+  soldNoDeliveryOrPaymentSignal: number;
+}
+
+export const rulesApi = {
+  async fleetAudit(): Promise<FleetAuditSummary> {
+    const response = await api.get<ApiResponse<FleetAuditSummary>>("/api/rules/fleet-audit");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load fleet audit");
+    return response.data.data;
+  },
+  async verify(): Promise<RulesVerifySummary> {
+    const response = await api.get<ApiResponse<RulesVerifySummary>>("/api/rules/verify");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load rules verification");
+    return response.data.data;
+  },
+  async dataCheck(): Promise<DataCheckSummary> {
+    const response = await api.get<ApiResponse<DataCheckSummary>>("/api/rules/data-check");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load data check");
+    return response.data.data;
+  },
+};
+
+export interface VehicleImportResult {
+  rawRows: number;
+  uniqueVehicles: number;
+  processed: number;
+}
+
+export const vehicleImportApi = {
+  async upload(file: File): Promise<VehicleImportResult> {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await api.post<{ success: boolean; data: VehicleImportResult; message?: string }>(
+      "/api/vehicles/import",
+      formData,
+      { headers: { "Content-Type": "multipart/form-data" } },
+    );
+    if (!response.data.success) throw new Error(response.data.message ?? "Import failed");
+    return response.data.data;
+  },
+};
+
+export const vehiclesApi = {
+  async list(params: VehicleListQuery): Promise<{ data: Vehicle[]; meta: VehicleListMeta }> {
+    const response = await api.get<VehicleListResponse>("/api/vehicles", { params });
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to list vehicles");
+    return { data: response.data.data, meta: response.data.meta };
+  },
+  async get(id: string): Promise<VehicleDetail> {
+    const response = await api.get<ApiResponse<VehicleDetail>>(`/api/vehicles/${id}`);
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load vehicle");
+    return response.data.data;
+  },
+  async create(payload: VehicleFormValues): Promise<Vehicle> {
+    const response = await api.post<ApiResponse<Vehicle>>("/api/vehicles", payload);
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to create vehicle");
+    return response.data.data;
+  },
+  async update(id: string, payload: Partial<VehicleFormValues>): Promise<Vehicle> {
+    const response = await api.put<ApiResponse<Vehicle>>(`/api/vehicles/${id}`, payload);
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to update vehicle");
+    return response.data.data;
+  },
+};

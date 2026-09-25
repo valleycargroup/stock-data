@@ -1,0 +1,75 @@
+import { Router } from "express";
+import db from "../lib/db";
+
+const router = Router();
+
+// Recon = PDI + retail PDI cost lines. See VB-819: reconciling against the
+// main sheet's own RECON column (a per-car total Darren's export carries)
+// and surfacing the "unattributable" lines (stock # named in the feed but
+// not found in the book - 1,154/16,242 PDI lines and 21/216 retail PDI
+// lines this pass, per the import script's own console output) are both
+// deferred - this is spend reporting on what matched only.
+router.get("/summary", async (_req, res) => {
+  try {
+    const costTypes = ["pdi", "retail_pdi"];
+
+    const totals = await db("vehicle_cost_line")
+      .whereIn("cost_type", costTypes)
+      .select("cost_type")
+      .sum("amount as total")
+      .count("* as count")
+      .groupBy("cost_type");
+
+    const byVendor = await db("vehicle_cost_line")
+      .whereIn("cost_type", costTypes)
+      .whereNotNull("vendor")
+      .select("vendor")
+      .sum("amount as total")
+      .count("* as count")
+      .groupBy("vendor")
+      .orderByRaw("sum(amount) desc")
+      .limit(15);
+
+    const rows = await db("vehicle_cost_line").whereIn("cost_type", costTypes).whereNotNull("line_date");
+    const monthBuckets = new Map<string, number>();
+    rows.forEach((r) => {
+      const d = new Date(r.line_date);
+      const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+      monthBuckets.set(key, (monthBuckets.get(key) || 0) + Number(r.amount));
+    });
+    const monthly = Array.from(monthBuckets.entries())
+      .map(([month, total]) => ({ month, total }))
+      .sort((a, b) => a.month.localeCompare(b.month));
+
+    const heaviest = await db("vehicle_cost_line")
+      .whereIn("vehicle_cost_line.cost_type", costTypes)
+      .join("vehicle", "vehicle.id", "vehicle_cost_line.vehicle_id")
+      .select("vehicle.id as vehicle_id", "vehicle.vin", "vehicle.stock_number")
+      .sum("vehicle_cost_line.amount as total")
+      .count("vehicle_cost_line.id as count")
+      .groupBy("vehicle.id", "vehicle.vin", "vehicle.stock_number")
+      .orderByRaw("sum(vehicle_cost_line.amount) desc")
+      .limit(20);
+
+    return res.json({
+      success: true,
+      data: {
+        totals: totals.map((t) => ({ cost_type: t.cost_type, total: Number(t.total), count: Number(t.count) })),
+        byVendor: byVendor.map((v) => ({ vendor: v.vendor, total: Number(v.total), count: Number(v.count) })),
+        monthly,
+        heaviest: heaviest.map((h) => ({
+          vehicle_id: h.vehicle_id,
+          vin: h.vin,
+          stock_number: h.stock_number,
+          total: Number(h.total),
+          count: Number(h.count),
+        })),
+      },
+    });
+  } catch (error) {
+    console.error("Failed to build recon summary", error);
+    return res.status(500).json({ success: false, message: "Failed to build recon summary" });
+  }
+});
+
+export default router;

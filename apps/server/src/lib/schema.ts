@@ -1,0 +1,173 @@
+import db from "./db";
+
+// Self-healing schema additions, same pattern as auction/fleet-command's
+// ensureXColumns() functions: idempotent ALTER TABLE ADD COLUMN IF NOT
+// EXISTS, guarded so it only runs once per process. db/init.sql defines the
+// starting shape; new columns added later (like these, for VB-818's payroll
+// gates) go through here rather than editing that file.
+let vehiclePayrollColumnsEnsured = false;
+
+export async function ensureVehiclePayrollColumns() {
+  if (vehiclePayrollColumnsEnsured) return;
+  await db.raw(`
+    ALTER TABLE vehicle
+    ADD COLUMN IF NOT EXISTS delivered_at date,
+    ADD COLUMN IF NOT EXISTS dealer_paid_at date,
+    ADD COLUMN IF NOT EXISTS paid_for_at date
+  `);
+  vehiclePayrollColumnsEnsured = true;
+}
+
+let vehicleSoldToColumnEnsured = false;
+
+export async function ensureVehicleSoldToColumn() {
+  if (vehicleSoldToColumnEnsured) return;
+  await db.raw(`
+    ALTER TABLE vehicle
+    ADD COLUMN IF NOT EXISTS sold_to text
+  `);
+  vehicleSoldToColumnEnsured = true;
+}
+
+let vehicleTitleColumnsEnsured = false;
+
+export async function ensureVehicleTitleColumns() {
+  if (vehicleTitleColumnsEnsured) return;
+  await db.raw(`
+    ALTER TABLE vehicle
+    ADD COLUMN IF NOT EXISTS title_shipped_at date,
+    ADD COLUMN IF NOT EXISTS title_present_at date,
+    ADD COLUMN IF NOT EXISTS title_number text,
+    ADD COLUMN IF NOT EXISTS title_state text
+  `);
+  vehicleTitleColumnsEnsured = true;
+}
+
+// Driveway is a hand-kept register, not part of the main book - own table,
+// matched by VIN for reconciliation. See VB-821.
+let driverwayRegisterTableEnsured = false;
+
+export async function ensureDrivewayRegisterTable() {
+  if (driverwayRegisterTableEnsured) return;
+  await db.raw(`
+    CREATE TABLE IF NOT EXISTS driveway_register (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      vin text NOT NULL,
+      sold_date date,
+      year text,
+      make text,
+      model text,
+      state text,
+      seller text,
+      marked_delivered boolean NOT NULL DEFAULT false,
+      pickup_date date,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_driveway_register_vin ON driveway_register(vin);
+  `);
+  driverwayRegisterTableEnsured = true;
+}
+
+let bankAccountTablesEnsured = false;
+
+export async function ensureBankAccountTables() {
+  if (bankAccountTablesEnsured) return;
+  await db.raw(`
+    CREATE TABLE IF NOT EXISTS bank_account (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      entity text,
+      bank text,
+      account_name text,
+      purpose text,
+      last_four text,
+      active boolean NOT NULL DEFAULT true,
+      note text,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS cfas_balance (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      balance_date date NOT NULL,
+      account text NOT NULL,
+      balance numeric(14,2) NOT NULL,
+      source text,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_cfas_balance_date ON cfas_balance(balance_date);
+  `);
+  bankAccountTablesEnsured = true;
+}
+
+// The 5-role model from the 8 Sept handoff doc. Only full_admin is
+// unrestricted in this pass - the other four roles exist as real,
+// login-able accounts with a real role value, but per-role row-level
+// scoping (wholesale reps seeing only their own vehicles, etc.) is NOT
+// wired into the existing report routes yet - see VB-823's Jira notes for
+// what's deferred.
+let userTableEnsured = false;
+
+export async function ensureUserTable() {
+  if (userTableEnsured) return;
+  await db.raw(`
+    CREATE TABLE IF NOT EXISTS app_user (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      email text NOT NULL UNIQUE,
+      password_hash text NOT NULL,
+      full_name text,
+      role text NOT NULL CHECK (role IN (
+        'full_admin', 'wholesale_rep', 'admin_title', 'transportation', 'd2d_admin'
+      )),
+      staff_id text,
+      active boolean NOT NULL DEFAULT true,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+  `);
+  userTableEnsured = true;
+}
+
+// Fleet audit raw value + source-of-truth money columns straight off the
+// main export, kept alongside our own computed values so the Rules tab can
+// do a genuine two-independent-readings check rather than trusting its own
+// arithmetic. See VB-822.
+let vehicleAuditColumnsEnsured = false;
+
+export async function ensureVehicleAuditColumns() {
+  if (vehicleAuditColumnsEnsured) return;
+  await db.raw(`
+    ALTER TABLE vehicle
+    ADD COLUMN IF NOT EXISTS fleet_bc_raw text,
+    ADD COLUMN IF NOT EXISTS from_raw text,
+    ADD COLUMN IF NOT EXISTS source_total_cost numeric(12,2),
+    ADD COLUMN IF NOT EXISTS source_gross numeric(12,2),
+    ADD COLUMN IF NOT EXISTS source_net numeric(12,2)
+  `);
+  vehicleAuditColumnsEnsured = true;
+}
+
+// D2D is a genuinely separate deal book (own VINs, own fee/goodwill
+// columns - see the AUCTION feed) rather than an extension of `vehicle`,
+// so it gets its own table. See VB-820.
+let d2dDealTableEnsured = false;
+
+export async function ensureD2dDealTable() {
+  if (d2dDealTableEnsured) return;
+  await db.raw(`
+    CREATE TABLE IF NOT EXISTS d2d_deal (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      vin text NOT NULL,
+      stock_number text,
+      enter_date date,
+      sale_date date,
+      seller text,
+      sold_to text,
+      vehicle_price numeric(12,2),
+      sale_fee numeric(12,2),
+      buy_fee numeric(12,2),
+      gross numeric(12,2),
+      net numeric(12,2),
+      goodwill numeric(12,2),
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_d2d_deal_sale_date ON d2d_deal(sale_date);
+  `);
+  d2dDealTableEnsured = true;
+}

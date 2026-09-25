@@ -1,0 +1,23 @@
+services:
+  server:
+    build:
+      context: ./apps/server
+      target: production
+    env_file:
+      - .env
+    environment:
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+      DATABASE_URL: ${DATABASE_URL}
+      PORT: ${SERVER_PORT}
+      NODE_ENV: production
+    ports:
+      - "${SERVER_PORT}:${SERVER_PORT}"
+    # No source volume mounts here (unlike docker-compose.yml) - the production
+    # image's own compiled dist/ is what runs. Mounting source over it, like
+    # auction's docker-compose.prod.yml does not do but its README has to warn
+    # about, would hide the built output with host files.
+    command: ["node", "dist/server.js"]

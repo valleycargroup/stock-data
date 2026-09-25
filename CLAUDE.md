@@ -1,0 +1,214 @@
+# Stock Data — Handoff Notes
+
+This file exists so a Claude Code session opened in this directory has full
+context without re-deriving it. Written 2026-09-17 by a session working out of
+`D:\websites\auction` that built this project from scratch this session.
+
+## What this project is
+
+A new monorepo for "Stock Data" — the money side of a three-system
+integration: CRM creates the vehicle → **Stock Data owns purchase/sale/
+commissions** → Fleet Command owns recon/transport spend and pushes cost
+lines back to Stock Data. See `README.md` in this repo for the full data
+model rationale (VIN as join key, `vehicle_cost_line`/`vehicle_commission`
+tables, idempotency keys for inter-service events).
+
+Built explicitly modeled on the conventions of two sibling repos, also on
+this machine: `D:\websites\auction` and `D:\websites\fleet-command` (a third
+sibling, the CRM, is `vcg-crm`). Same monorepo shape (`apps/client` React+Vite,
+`apps/server` Node/Express/TS/Knex/Postgres), same no-migrations
+`ensureXTable()`/`ensureXColumns()` self-healing schema pattern, same
+Docker Compose local-dev setup.
+
+**Two deliberate improvements over the sibling repos** (see README for
+detail): `apps/server/Dockerfile` is genuinely multi-stage (production build,
+not a gap to fix later), and infra is meant to be defined as code from day
+one rather than hand-provisioned.
+
+## Who's who
+
+- **Darren** — non-technical stakeholder, building the original app prototype
+  himself using Claude. Not a developer — don't assume he knows Postgres,
+  Docker, env vars, etc. Any note aimed at "his Claude" needs to be written
+  as a directive for an AI, not as user-facing instructions.
+- **Michael** (this machine's user) — does the actual infra/deployment work,
+  reviews and integrates Darren's output into the company's real AWS setup.
+
+## Current state (as of 2026-09-17)
+
+- Full scaffold built AND verified end-to-end: `docker compose up --build`
+  actually boots db+server+client, health check confirmed, all 6 tables
+  present via `\dt`. Two real bugs were caught and fixed during this
+  verification (documented in README/commit history): missing
+  `package-lock.json` for `npm ci`, and `db/init.sql` needing to be flat
+  (not nested under `db/schema/`) because `docker-entrypoint-initdb.d`
+  doesn't scan subdirectories.
+- Ports chosen to avoid collision with auction/fleet-command so all three
+  (plus this one) can run simultaneously: server 3002, client 8083, db
+  host-side 5436 (db internal is always 5432 — see `docker-compose.yml`
+  comments for why `DB_PORT` and `DB_HOST_PORT` are split).
+- `prototype/stockdataface0904.html` is Darren's real, actual prototype file
+  (a 3,930-line single-file HTML/JS prototype he emailed) — copied in as
+  reference/source-of-truth for business logic, not yet converted to the
+  real app. **Superseded as the primary spec** by the two newer handoff
+  packages found 2026-09-25 — see that section below — though this copy
+  stays in the repo as-is.
+
+### Update 2026-09-25 — React conversion: 11 of 12 tracked phases built and verified
+
+The React/component conversion (matching auction/CRM/fleet-command's pattern —
+**not** a single-file HTML app like Darren's prototype/handoff faces) went
+from a placeholder scaffold to a working multi-tab app against real data in
+one session. Full roadmap and per-phase build/verify notes live in Jira under
+**[VB-811](https://vehiclebuyers.atlassian.net/browse/VB-811)** (parent) —
+read the comments on each sub-task (VB-812 through VB-825) before touching
+that area of the app; they document exactly what was built, what was
+deliberately deferred, and why, in more detail than is worth duplicating here.
+
+**Real data loaded**: the 17 Sept handoff package's `export-09-17/` CSVs are
+imported into the dev Postgres db via one-off scripts in `apps/server/scripts/`
+(pattern: read a CSV, match to `vehicle` by VIN or stock #, upsert) — 3,858
+vehicles, ~20k cost lines (recon/transport), ~7,500 commission lines, plus
+titles, driveway register, D2D deals, and bank/CFAS balances. One real
+production endpoint also exists: `POST /api/vehicles/import` (multipart CSV
+upload, used from the Vehicles page toolbar) for the main STOCK_DATA feed
+specifically — the other ~23 feeds still rely on the one-off scripts, not a
+real ingestion path (see VB-824).
+
+**Built and verified** (all via `docker compose up --build` + curl + real
+browser checks, not just typecheck): Vehicles CRUD, Dashboard (real GPU/gross
+numbers, CVD-validated chart colors), Buyers & Sellers + Buy Center, Payroll
+(real commission gates), Recon + Transport, Dealers + D2D, Titles + Driveway
++ Bank/CFAS accounts, Rules & Data Check (a verification tab that **caught
+and fixed a real classifyChannel() bug** the same session it was built — see
+VB-822), and real auth (login/JWT/bcrypt, gates every API route, `app_user`
+table with the 8 Sept handoff's 5-role model as a CHECK constraint).
+
+**Explicitly not done**: per-role row-level scoping (auth is authentication
+only right now — any logged-in user sees everything a full_admin would; see
+VB-823's deferred list), the pay calendar rollforward, a real `payroll_run`
+write path, chargebacks/buybacks, and — categorically different from
+everything else — production deployment (VB-825, **On Hold**, needs
+Michael's own AWS account access; a `.github/workflows/ci.yml` was added as
+safe local-file prep but nothing was actually provisioned or deployed).
+
+This repo still has no git history — nothing from this session is committed.
+
+## The prototype review and fixes
+
+A full review of `prototype/stockdataface0904.html` against Darren's original
+handoff doc's business rules found several gaps. Two narrow, conservative
+fixes have been made directly to that file so far, each logged as a Jira
+task with full diff/rationale/what-was-NOT-changed, per a standing rule from
+Michael: **any edit to Darren's prototype file must be logged as a Jira task
+for his review — never just silently changed.**
+
+1. **Pack rule check** — [VB-799](https://vehiclebuyers.atlassian.net/browse/VB-799).
+   Added a verification check that flags when a vehicle's `PACK` value
+   doesn't match the location-based rule. Deliberately did NOT overwrite
+   `v.pack` itself — it's load-bearing in the already-verified TOTAL COST
+   reconciliation.
+   **Correction (2026-09-25): the rule as stated in this ticket was wrong.**
+   The real rule, confirmed by both the 8 Sept and 17 Sept handoff packages
+   (see "Newer handoff packages found" below), is **$250 Phoenix wholesale,
+   $350 everywhere else, never (= $0) on D2D** — not "Phoenix/Dallas
+   otherwise, $0 elsewhere" as VB-799 says. The Phase 1 React port's
+   `apps/client/src/utils/packRule.ts` has been fixed to the correct rule;
+   VB-799 itself has not been corrected in Jira yet.
+2. **Buy Center commission rate-card check** — [VB-800](https://vehiclebuyers.atlassian.net/browse/VB-800).
+   BC commission is currently entirely manual (typed in by hand, no
+   computation). Added two narrow checks: flag any BC commission amount not
+   in the known 8-value rate card, and verify the one fully-specified
+   2-person/$300-pool pattern splits 200/100. Deliberately did NOT attempt
+   to compute actual commission or invent a booker/buyer role field — no
+   such field exists in the source data, and 4 of the 8 rate-card values
+   ($75/$125/$225/$500) have no documented trigger. Two open questions for
+   Darren are in the ticket.
+
+Both edits were syntax-verified via extracting the embedded `<script>` block
+and running `node --check` on it (no headless browser available in that
+session to do a full runtime check).
+
+**Still open / not yet addressed from that review:**
+- Pay-calendar doesn't roll forward past weekends/holidays (`semiOnOrAfter()`
+  in the prototype). The 17 Sept handoff (below) documents wholesale as
+  semi-monthly (1st/15th) and BC/retail as biweekly (Wed–Tue, paid Friday) —
+  use that as the reference when this gets fixed, not the prototype's guess.
+- Shared stock-number first-write-wins cost-line misattribution bug
+  (`byStock` in the prototype). **Resolved as a spec question** by the 17
+  Sept handoff: match on full VIN, never stock number, and where a VIN
+  repeats (buyback / repurchase) take the most current row — latest ENTER
+  DATE, tie-broken on row index. `STOCK #` is documented there as literally
+  "the last 8 characters of the VIN" — not an independent key. Still needs
+  implementing in our schema/ingestion once that's built.
+- The real, non-empty version of Darren's `StockDataHandoff.zip` — **found**,
+  see "Newer handoff packages found" below. Two packages, both fuller and
+  more authoritative than `prototype/stockdataface0904.html`.
+
+## Newer handoff packages found (2026-09-25) — read these before touching business logic
+
+The original `prototype/stockdataface0904.html` in this repo is a single-file
+HTML reporting mockup Darren built himself — it was always meant as a
+**specification by example**, never as something to run in production or
+adopt as-is. **The React/Express/Postgres conversion is still the only target
+architecture — these packages do not change that.** What they change is how
+much of the spec we actually had. Two much fuller packages than the copy in
+this repo were found in local Spark Desktop mail cache (not committed to this
+repo — read them from their original locations, do not copy the multi-MB
+HTML faces into the repo):
+
+1. **8 September pack** —
+   `C:\Users\Michael\AppData\Local\Spark Desktop\core-data\cache\messagesData\3\227953\StockDataHandoff\Stock-Data-Handoff\`
+   (`HANDOFF-FOR-MIKE.md`, `START-HERE.txt`, `stock-data-face-09-04.html`).
+   Defines the **roles/permissions model** in detail (5 roles: full admin,
+   wholesale buyer/seller, admin title, transportation, D2D admin — scoped
+   server-side, not client-filtered), the money rules, and a long list of
+   data traps (buyback VIN mutation, `CFAS PMT` is a date not an amount,
+   `NOTES` is overwritten not appended and shared by four departments, etc.).
+2. **17 September pack (newer, supersedes the 8th where they differ)** —
+   `C:\Users\Michael\AppData\Local\Spark Desktop\core-data\cache\messagesData\3\229499\stock-data-handoff-2026-09-17-EMAILSAFE\`
+   (`README.md`, `UNPACK-ME-FIRST.md`, `faces/`, `export-09-17/`, `source/`).
+   Files were renamed `.txt`-suffixed for Gmail delivery — see
+   `UNPACK-ME-FIRST.md` for the one-line rename command before opening
+   anything under `faces/` or `source/`. This is a **real build system**
+   (`source/build_all.py`), not just a mockup: it has a genuine data model
+   (24 feeds, not 9 CSVs — see its README section 5, "feed authority", for
+   the rule that a side feed fills blanks but never overwrites a keyed
+   value), a 15-tab face (vs. the 11 tabs in our older prototype copy), and
+   two independent-verification scripts (`reconcile.js`,
+   `verify_tabs.js`) worth reading as a model for how *our* build should
+   verify itself. Corrects VB-799's pack rule (see above). Full of exact
+   quotes from Darren that resolve ambiguities the original prototype left
+   open — e.g. the buyback-vs-kick chargeback distinction, CFAS interest
+   base rules, and the "book closes a row, a register only raises one" feed
+   precedence rule.
+
+**Not yet done, flagged for a future session:** neither package's business
+rules beyond the pack-rule fix have been reconciled against Phase 1's
+Vehicles vertical slice or against the older prototype review (VB-799/
+VB-800). The BC commission rate-card check (VB-800) in particular should be
+re-checked against the 17 Sept package before anyone trusts it further.
+
+## Conventions carried over from the sibling repos (apply here too)
+
+- No migrations — self-healing `ensureXTable()`/`ensureXColumns()` pattern.
+- Hotfix/feature work: commit to the current branch; never merge or push
+  without being explicitly asked — the user does that themselves.
+- Jira: cloudId `vehiclebuyers.atlassian.net`, project key `VB` ("Vehicle
+  Buyers"). Any task sourced from something Darren reported gets the label
+  `darren` — "so it carries more weight."
+- Prod (on the sibling repos) is read-only — SELECT only, never write/alter.
+  Applies here too once this has a real deployed environment.
+- Don't propose anonymizing/scrubbing a user's identity from historical
+  records as a "delete" workaround — users with real transaction history
+  stay archived permanently. (Carried over from a auction-repo incident;
+  relevant if Stock Data ever needs its own user-deletion handling.)
+
+## Where the rest of the context lives
+
+The session that built this had much deeper history (email searches, prior
+security fixes on `auction`'s `hotfix/1.2.32` branch, Postman collection
+work, etc.) that isn't reproduced here because it isn't relevant to Stock
+Data specifically. If something referenced above needs more detail than
+this file has, the Jira tickets (VB-799, VB-800, and the review that
+preceded them) are the durable record — ask Michael rather than guessing.

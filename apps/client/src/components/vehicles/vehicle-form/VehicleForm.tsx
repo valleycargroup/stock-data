@@ -1,0 +1,155 @@
+import { useNavigate } from "react-router-dom";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
+import { vehiclesApi, type Vehicle } from "@/lib/api";
+import { scrollToFirstError, getFirstErrorMessage } from "@/utils/formErrors";
+import { expectedPack, packMismatch } from "@/utils/packRule";
+import { vehicleFormSchema, type VehicleFormSchema } from "./formConfig";
+import { mapVehicleToFormValues } from "./formUtils";
+
+interface VehicleFormProps {
+  mode: "create" | "edit";
+  vehicle?: Vehicle;
+}
+
+const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
+  const navigate = useNavigate();
+  const { toast } = useToast();
+
+  const {
+    register,
+    handleSubmit,
+    watch,
+    formState: { errors, isSubmitting },
+  } = useForm<VehicleFormSchema>({
+    resolver: zodResolver(vehicleFormSchema),
+    defaultValues: vehicle ? mapVehicleToFormValues(vehicle) : { pack_override: false },
+  });
+
+  const watched = watch();
+  const showPackWarning =
+    !watched.pack_override &&
+    packMismatch({
+      location: watched.location ?? null,
+      channel: watched.channel ?? null,
+      pack_amount: watched.pack_amount ?? null,
+      pack_override: false,
+    });
+
+  const onSubmit = async (values: VehicleFormSchema) => {
+    try {
+      if (mode === "create") {
+        const created = await vehiclesApi.create(values);
+        toast({ title: "Vehicle created" });
+        navigate(`/vehicles/${created.id}`);
+      } else if (vehicle) {
+        await vehiclesApi.update(vehicle.id, values);
+        toast({ title: "Vehicle updated" });
+        navigate(`/vehicles/${vehicle.id}`);
+      }
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: mode === "create" ? "Failed to create vehicle" : "Failed to update vehicle",
+        description: error instanceof Error ? error.message : undefined,
+      });
+    }
+  };
+
+  const onInvalid = () => {
+    scrollToFirstError(errors);
+    const message = getFirstErrorMessage(errors);
+    if (message) {
+      toast({ variant: "destructive", title: "Check the form", description: message });
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="flex max-w-2xl flex-col gap-6">
+      <div className="grid grid-cols-2 gap-4">
+        <div className="col-span-2 flex flex-col gap-1.5">
+          <Label htmlFor="vin">VIN</Label>
+          <Input id="vin" {...register("vin")} disabled={mode === "edit"} />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="stock_number">Stock #</Label>
+          <Input id="stock_number" {...register("stock_number")} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="title_status">Title status</Label>
+          <Input id="title_status" {...register("title_status")} />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="location">Location</Label>
+          <Input id="location" {...register("location")} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="channel">Channel</Label>
+          <Input id="channel" {...register("channel")} />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="origin">Origin</Label>
+          <Input id="origin" {...register("origin")} />
+        </div>
+        <div />
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="purchase_price">Purchase price</Label>
+          <Input id="purchase_price" type="number" step="0.01" {...register("purchase_price")} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="purchase_date">Purchase date</Label>
+          <Input id="purchase_date" type="date" {...register("purchase_date")} />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="sale_price">Sale price</Label>
+          <Input id="sale_price" type="number" step="0.01" {...register("sale_price")} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="sale_date">Sale date</Label>
+          <Input id="sale_date" type="date" {...register("sale_date")} />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="pack_amount">Pack amount</Label>
+          <Input id="pack_amount" type="number" step="0.01" {...register("pack_amount")} />
+          {watched.location || watched.channel ? (
+            <span className="text-xs text-muted-foreground">
+              Expected: ${expectedPack(watched.location ?? null, watched.channel ?? null)}
+            </span>
+          ) : null}
+        </div>
+        <div className="flex items-end gap-2 pb-2.5">
+          <input id="pack_override" type="checkbox" className="h-4 w-4" {...register("pack_override")} />
+          <Label htmlFor="pack_override">Pack override</Label>
+        </div>
+      </div>
+
+      {showPackWarning && (
+        <div className="rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          Pack amount doesn't match the location/channel rule (Phoenix wholesale $250, $350 everywhere
+          else, $0 on D2D). Check the value or set "Pack override" if this is intentional.
+        </div>
+      )}
+
+      <div className="flex gap-3">
+        <Button type="submit" disabled={isSubmitting}>
+          {mode === "create" ? "Create vehicle" : "Save changes"}
+        </Button>
+        <Button type="button" variant="outline" onClick={() => navigate(-1)}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+};
+
+export default VehicleForm;

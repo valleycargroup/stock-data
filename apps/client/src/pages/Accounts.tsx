@@ -1,0 +1,114 @@
+import { useEffect, useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/hooks/use-toast";
+import { accountsApi, type AccountsSummary } from "@/lib/api";
+import StatTile from "@/components/dashboard/StatTile";
+
+function money(v: number): string {
+  return `$${Math.round(v).toLocaleString()}`;
+}
+
+const Accounts = () => {
+  const { toast } = useToast();
+  const [summary, setSummary] = useState<AccountsSummary | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    accountsApi
+      .summary()
+      .then(setSummary)
+      .catch((error) => {
+        toast({
+          variant: "destructive",
+          title: "Failed to load accounts summary",
+          description: error instanceof Error ? error.message : undefined,
+        });
+      })
+      .finally(() => setIsLoading(false));
+  }, [toast]);
+
+  if (isLoading || !summary) {
+    return (
+      <div className="flex flex-col gap-4">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-32 w-full" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-2xl font-semibold">Accounts</h1>
+      <p className="text-sm text-muted-foreground">
+        CFAS cash in the bank, latest balance per account{summary.asOf ? ` as of ${summary.asOf.slice(0, 10)}` : ""}.
+        The 13%-annualized interest calculation on CFAS cash + funded inventory isn't computed yet — see VB-821.
+      </p>
+
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+        <StatTile label="CFAS cash in bank" value={money(summary.totalCash)} sublabel={`across ${summary.latestBalances.length} accounts`} />
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm font-semibold text-muted-foreground">Latest CFAS balances</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Account</TableHead>
+                <TableHead>Balance</TableHead>
+                <TableHead>As of</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {summary.latestBalances.map((b) => (
+                <TableRow key={b.account}>
+                  <TableCell className="font-medium">{b.account}</TableCell>
+                  <TableCell>{money(b.balance)}</TableCell>
+                  <TableCell>{b.balance_date.slice(0, 10)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm font-semibold text-muted-foreground">Bank accounts</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Entity</TableHead>
+                <TableHead>Bank</TableHead>
+                <TableHead>Account</TableHead>
+                <TableHead>Purpose</TableHead>
+                <TableHead>Last 4</TableHead>
+                <TableHead>Active</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {summary.accounts.map((a) => (
+                <TableRow key={a.id}>
+                  <TableCell>{a.entity ?? "—"}</TableCell>
+                  <TableCell>{a.bank ?? "—"}</TableCell>
+                  <TableCell>{a.account_name ?? "—"}</TableCell>
+                  <TableCell>{a.purpose ?? "—"}</TableCell>
+                  <TableCell>{a.last_four ?? "—"}</TableCell>
+                  <TableCell>{a.active ? "Yes" : "No"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
+
+export default Accounts;

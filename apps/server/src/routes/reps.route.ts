@@ -1,0 +1,93 @@
+import { Router } from "express";
+import db from "../lib/db";
+
+const router = Router();
+
+// Leaderboard: every staff_id that appears as a wholesale buyer or seller,
+// with unit counts and commission totals split by role. staff_id is a raw
+// typed name for now (no staff master table yet - see VB-817 notes), so
+// this is exactly the kind of query a future person-ID model needs to
+// replace to avoid the typo-splits the handoff doc warns about.
+router.get("/", async (_req, res) => {
+  try {
+    const rows = await db("vehicle_commission")
+      .whereIn("commission_type", ["wholesale_buyer", "wholesale_seller"])
+      .select("staff_id", "commission_type")
+      .sum("amount as total")
+      .count("* as count")
+      .groupBy("staff_id", "commission_type");
+
+    const byStaff = new Map<
+      string,
+      { staff_id: string; buyerCount: number; buyerTotal: number; sellerCount: number; sellerTotal: number }
+    >();
+
+    for (const row of rows) {
+      const staffId = row.staff_id as string;
+      const entry = byStaff.get(staffId) || {
+        staff_id: staffId,
+        buyerCount: 0,
+        buyerTotal: 0,
+        sellerCount: 0,
+        sellerTotal: 0,
+      };
+      if (row.commission_type === "wholesale_buyer") {
+        entry.buyerCount = Number(row.count);
+        entry.buyerTotal = Number(row.total);
+      } else {
+        entry.sellerCount = Number(row.count);
+        entry.sellerTotal = Number(row.total);
+      }
+      byStaff.set(staffId, entry);
+    }
+
+    const leaderboard = Array.from(byStaff.values())
+      .map((entry) => ({
+        ...entry,
+        totalCommission: entry.buyerTotal + entry.sellerTotal,
+        totalUnits: entry.buyerCount + entry.sellerCount,
+      }))
+      .sort((a, b) => b.totalCommission - a.totalCommission);
+
+    return res.json({ success: true, data: leaderboard });
+  } catch (error) {
+    console.error("Failed to build rep leaderboard", error);
+    return res.status(500).json({ success: false, message: "Failed to build rep leaderboard" });
+  }
+});
+
+// A single rep's own vehicles (as buyer or seller) - the shape a future
+// rep login would filter down to just their own staff_id, per the 8 Sept
+// handoff's role spec (wholesale buyer/seller sees only their own cars).
+router.get("/:staffId", async (req, res) => {
+  try {
+    const staffId = req.params.staffId;
+    const lines = await db("vehicle_commission")
+      .whereIn("commission_type", ["wholesale_buyer", "wholesale_seller"])
+      .andWhere({ staff_id: staffId })
+      .join("vehicle", "vehicle.id", "vehicle_commission.vehicle_id")
+      .select(
+        "vehicle_commission.id",
+        "vehicle_commission.commission_type",
+        "vehicle_commission.amount",
+        "vehicle_commission.paid_at",
+        "vehicle.id as vehicle_id",
+        "vehicle.vin",
+        "vehicle.stock_number",
+        "vehicle.sale_price",
+        "vehicle.sale_date",
+      )
+      .orderBy("vehicle.sale_date", "desc");
+
+    if (lines.length === 0) {
+      return res.status(404).json({ success: false, message: "No commission lines found for this staff ID" });
+    }
+
+    return res.json({ success: true, data: { staff_id: staffId, lines } });
+  } catch (error) {
+    console.error("Failed to load rep detail", error);
+    return res.status(500).json({ success: false, message: "Failed to load rep detail" });
+  }
+});
+
+export default router;

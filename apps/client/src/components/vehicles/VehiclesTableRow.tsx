@@ -1,0 +1,47 @@
+import { Link } from "react-router-dom";
+import { TableCell, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import type { Vehicle } from "@/lib/api";
+import { packMismatch } from "@/utils/packRule";
+
+function formatMoney(value: string | null): string {
+  if (value === null) return "—";
+  const num = Number(value);
+  return Number.isFinite(num) ? `$${num.toLocaleString()}` : "—";
+}
+
+const VehiclesTableRow = ({ vehicle }: { vehicle: Vehicle }) => {
+  const mismatch = packMismatch(vehicle);
+
+  return (
+    <TableRow>
+      <TableCell className="font-medium">
+        <Link to={`/vehicles/${vehicle.id}`} className="hover:underline">
+          {vehicle.vin}
+        </Link>
+      </TableCell>
+      <TableCell>{vehicle.stock_number ?? "—"}</TableCell>
+      <TableCell>{vehicle.location ?? "—"}</TableCell>
+      <TableCell>{vehicle.channel ?? "—"}</TableCell>
+      <TableCell>{formatMoney(vehicle.purchase_price)}</TableCell>
+      <TableCell>{formatMoney(vehicle.sale_price)}</TableCell>
+      <TableCell>
+        {mismatch ? (
+          <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">
+            Pack mismatch
+          </span>
+        ) : (
+          <span className="text-xs text-muted-foreground">OK</span>
+        )}
+      </TableCell>
+      <TableCell>{vehicle.title_status ?? "—"}</TableCell>
+      <TableCell className="text-right">
+        <Button variant="outline" size="sm" asChild>
+          <Link to={`/vehicles/${vehicle.id}/edit`}>Edit</Link>
+        </Button>
+      </TableCell>
+    </TableRow>
+  );
+};
+
+export default VehiclesTableRow;

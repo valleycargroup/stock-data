@@ -1,0 +1,128 @@
+import { useEffect, useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/hooks/use-toast";
+import { payrollApi, type PayrollSummaryEntry } from "@/lib/api";
+
+function money(v: number): string {
+  return `$${Math.round(v).toLocaleString()}`;
+}
+
+const Payroll = () => {
+  const { toast } = useToast();
+  const [rows, setRows] = useState<PayrollSummaryEntry[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    payrollApi
+      .summary()
+      .then(setRows)
+      .catch((error) => {
+        toast({
+          variant: "destructive",
+          title: "Failed to load payroll summary",
+          description: error instanceof Error ? error.message : undefined,
+        });
+      })
+      .finally(() => setIsLoading(false));
+  }, [toast]);
+
+  const totals = rows.reduce(
+    (acc, r) => ({
+      earned: acc.earned + r.earned,
+      paid: acc.paid + r.paid,
+      due: acc.due + r.due,
+      waiting: acc.waiting + r.waiting,
+    }),
+    { earned: 0, paid: 0, due: 0, waiting: 0 },
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="text-2xl font-semibold">Payroll</h1>
+      <p className="text-sm text-muted-foreground">
+        Earned/paid/due/waiting per person, computed from the wholesale (delivered + dealer paid) and Buy Center (we
+        paid for the vehicle) gates. Pay calendar, a real payroll run workflow, and chargebacks/buybacks aren't built
+        yet (see VB-818).
+      </p>
+
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <Card>
+          <CardContent className="p-4">
+            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Earned</div>
+            <div className="mt-1 text-2xl font-semibold">{money(totals.earned)}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Paid</div>
+            <div className="mt-1 text-2xl font-semibold">{money(totals.paid)}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Due</div>
+            <div className="mt-1 text-2xl font-semibold">{money(totals.due)}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Waiting</div>
+            <div className="mt-1 text-2xl font-semibold">{money(totals.waiting)}</div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm font-semibold text-muted-foreground">By person</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Person</TableHead>
+                <TableHead>Earned</TableHead>
+                <TableHead>Paid</TableHead>
+                <TableHead>Due</TableHead>
+                <TableHead>Waiting</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading &&
+                Array.from({ length: 8 }).map((_, i) => (
+                  <TableRow key={i}>
+                    {Array.from({ length: 5 }).map((__, j) => (
+                      <TableCell key={j}>
+                        <Skeleton className="h-4 w-full" />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+              {!isLoading && rows.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center text-muted-foreground">
+                    No commission data yet.
+                  </TableCell>
+                </TableRow>
+              )}
+              {!isLoading &&
+                rows.map((row) => (
+                  <TableRow key={row.staff_id}>
+                    <TableCell className="font-medium">{row.staff_id}</TableCell>
+                    <TableCell>{money(row.earned)}</TableCell>
+                    <TableCell>{money(row.paid)}</TableCell>
+                    <TableCell>{money(row.due)}</TableCell>
+                    <TableCell className="text-muted-foreground">{money(row.waiting)}</TableCell>
+                  </TableRow>
+                ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
+
+export default Payroll;

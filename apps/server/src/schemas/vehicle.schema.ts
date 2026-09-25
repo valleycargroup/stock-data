@@ -1,0 +1,33 @@
+import { z } from "zod";
+
+export const vehicleListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  search: z.string().trim().min(1).optional(),
+  location: z.string().trim().min(1).optional(),
+  channel: z.string().trim().min(1).optional(),
+  title_status: z.string().trim().min(1).optional(),
+});
+
+export type VehicleListQuery = z.infer<typeof vehicleListQuerySchema>;
+
+export const vehicleCreateSchema = z.object({
+  vin: z.string().trim().min(1, "VIN is required"),
+  stock_number: z.string().trim().min(1).nullish(),
+  location: z.string().trim().min(1).nullish(),
+  channel: z.string().trim().min(1).nullish(),
+  origin: z.string().trim().min(1).nullish(),
+  purchase_price: z.coerce.number().nullish(),
+  purchase_date: z.string().trim().min(1).nullish(),
+  pack_amount: z.coerce.number().nullish(),
+  pack_override: z.boolean().default(false),
+  sale_price: z.coerce.number().nullish(),
+  sale_date: z.string().trim().min(1).nullish(),
+  title_status: z.string().trim().min(1).nullish(),
+});
+
+export type VehicleCreateInput = z.infer<typeof vehicleCreateSchema>;
+
+export const vehicleUpdateSchema = vehicleCreateSchema.partial();
+
+export type VehicleUpdateInput = z.infer<typeof vehicleUpdateSchema>;

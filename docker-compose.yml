@@ -1,0 +1,72 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+      LANG: C.UTF-8
+    ports:
+      # Postgres always listens on 5432 inside its own container regardless
+      # of DB_PORT (that var is only the connection string's port, used
+      # between the server container and this one over the internal docker
+      # network - it is NOT what postgres itself binds to). Only the host
+      # side needs to move to avoid colliding with auction's db (host 5432)
+      # and fleet-command's (host 5434).
+      - "${DB_HOST_PORT}:5432"
+    volumes:
+      - ./db:/docker-entrypoint-initdb.d
+      - postgres_data:/var/lib/postgresql/data/
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  server:
+    build:
+      context: ./apps/server
+      target: development
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+      DATABASE_URL: ${DATABASE_URL}
+      PORT: ${SERVER_PORT}
+      CLIENT_PORT: ${CLIENT_PORT}
+    ports:
+      - "${SERVER_PORT}:${SERVER_PORT}"
+    command: >
+      sh -c "if [ ! -d node_modules ] || [ -z \"$(ls -A node_modules)\" ]; then npm ci; fi;
+      npm run dev"
+    volumes:
+      - ./apps/server:/usr/src/app
+      - /usr/src/app/node_modules
+
+  client:
+    build:
+      context: ./apps/client
+    depends_on:
+      - server
+    environment:
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL}
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "${CLIENT_PORT}:8080"
+    command: >
+      sh -c "if [ ! -d node_modules ] || [ -z \"$(ls -A node_modules)\" ]; then npm ci; fi;
+      npm run dev"
+    volumes:
+      - ./apps/client:/usr/src/app
+      - /usr/src/app/node_modules
+
+volumes:
+  postgres_data:

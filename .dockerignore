@@ -1,0 +1,41 @@
+# Ignore general files
+.git
+.vscode
+.DS_Store
+npm-debug.log*
+
+# Ignore Node modules directories in all contexts
+**/node_modules
+
+# Node and package manager artifacts
+node_modules
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+
+# Build and output
+dist
+build
+out
+
+# Environment and secrets
+.env
+.env.*
+
+# IDE and editor
+.idea
+.vscode
+
+# OS files
+Thumbs.db
+
+# Misc
+coverage
+coverage/
+*.log
+.cache
+
+# Not part of the runtime app
+prototype

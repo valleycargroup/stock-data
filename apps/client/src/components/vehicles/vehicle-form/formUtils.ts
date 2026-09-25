@@ -1,0 +1,19 @@
+import type { Vehicle } from "@/lib/api";
+import type { VehicleFormSchema } from "./formConfig";
+
+export function mapVehicleToFormValues(vehicle: Vehicle): VehicleFormSchema {
+  return {
+    vin: vehicle.vin,
+    stock_number: vehicle.stock_number ?? undefined,
+    location: vehicle.location ?? undefined,
+    channel: vehicle.channel ?? undefined,
+    origin: vehicle.origin ?? undefined,
+    purchase_price: vehicle.purchase_price !== null ? Number(vehicle.purchase_price) : undefined,
+    purchase_date: vehicle.purchase_date ?? undefined,
+    pack_amount: vehicle.pack_amount !== null ? Number(vehicle.pack_amount) : undefined,
+    pack_override: vehicle.pack_override,
+    sale_price: vehicle.sale_price !== null ? Number(vehicle.sale_price) : undefined,
+    sale_date: vehicle.sale_date ?? undefined,
+    title_status: vehicle.title_status ?? undefined,
+  };
+}
