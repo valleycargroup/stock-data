@@ -1,0 +1,148 @@
+# Stock Data — System Reference & Integration Plan
+
+*Written 25 September 2026. A live doc — update this alongside the code as
+features land or the integration plan changes. Also published as an
+[Artifact](https://claude.ai/artifact/Cv3BbzRCySPi4qtdkkGjPf) with the same
+content in a more visual form; that link may drift out of date faster than
+this file, since this file is the one that gets edited in normal PR review.*
+
+Full per-feature build notes (what was verified, what was deliberately
+deferred, and why) live in Jira under
+[VB-811](https://vehiclebuyers.atlassian.net/browse/VB-811) — this doc is
+the durable summary, not a replacement for those tickets.
+
+---
+
+## Part 1 — Every feature, what it does, what it's built on
+
+All twelve report tabs plus auth and data import. Every one is verified
+against Darren's real 17 Sept data export — 3,858 vehicles, not sample rows.
+
+| Feature | Status | What it does | Built on |
+|---|---|---|---|
+| **Vehicles** | Live | List (search/filter/paginate), detail view with every cost line and commission attached to a VIN, create/edit form with a live pack-rule warning. | `vehicle`, `vehicle_cost_line`, `vehicle_commission` |
+| **Dashboard** | Live | Year-over-year KPI tiles (units, revenue, gross, GPU), channel mix, month-by-month GPU chart, unsold inventory at cost. GROSS/GPU include real recon + transport spend, not just purchase price. | Computed from `vehicle` + `vehicle_cost_line` |
+| **Buyers & Sellers** | Live | Leaderboard of every wholesale rep by units and commission, per-rep drill-down. | `vehicle_commission` (wholesale_buyer / wholesale_seller) |
+| **Buy Center** | Live | BC commission lines grouped by person, per-person drill-down. Entry is still manual — no hand-entry form yet. | `vehicle_commission` (bc_buyer) |
+| **Payroll** | Partial | Real earned/paid/due/waiting per person against the actual commission gates (wholesale: delivered + dealer paid; BC: we paid for the car). | Gap: no pay-calendar rollforward, no payroll-run write path |
+| **Recon** | Live | Total PDI/retail-PDI spend, top vendors, 20 heaviest cars — lands within a few percent of the handoff doc's own quoted figure. | `vehicle_cost_line` (pdi / retail_pdi) |
+| **Transport** | Live | Inbound/outbound/kicked spend, each broken down by Phoenix vs. Dallas vs. other. | `vehicle_cost_line` (transport_in / transport_out) |
+| **Dealers** | Live | Every dealer owed money on a sold car, with a "fully exposed" flag (car delivered AND title gone). | `vehicle.sold_to`, `dealer_paid_at`, `delivered_at` |
+| **Dealer to Dealer** | Partial | The D2D deal book — a genuinely separate set of vehicles. Fees/goodwill shown; the 10%-per-side commission split not computed yet. | `d2d_deal` (new table) |
+| **Titles** | Live | Title state across the book (shipped/in-house/owed) plus the driveway chase list, reconciled under "the book outranks the register." | `vehicle` (title_*), `driveway_register` (new) |
+| **Accounts** | Partial | Bank account reference list + latest CFAS balance per account. 13%-annual interest calc not computed yet. | `bank_account`, `cfas_balance` (new) |
+| **Rules & Data Check** | Live | Re-verifies money rules against an independent reading of the source data — caught a real fleet-classification bug live. | Compares computed values vs. `source_total_cost`/`gross`/`net` |
+| **Auth** | Partial | Real login, JWT sessions, five-role model matching Darren's spec — but every route trusts any logged-in user equally right now. | `app_user` (new). **Gap: no row-level role scoping.** |
+
+---
+
+## Part 2 — How data moves through the app today
+
+Everything upstream of the `vehicle` table is currently a person running a
+script against a downloaded CSV. That's the gap Part 3 exists to close.
+
+```mermaid
+flowchart LR
+    csv["Darren's CSV export<br/>(24 feeds, emailed)"]
+    scripts["apps/server/scripts/*.js<br/>one-off import scripts"]
+    upload["POST /api/vehicles/import<br/>(the one real endpoint)"]
+    db[("Postgres<br/>vehicle · cost_line · commission")]
+    reports["11 report tabs<br/>Dashboard → Rules & Data Check"]
+
+    csv --> scripts --> db
+    csv -.->|manual upload| upload --> db
+    db --> reports
+    reports -->|Rules tab compares| db
+```
+
+---
+
+## Part 3 — Making Stock Data the parent system
+
+The target architecture was decided before this build started — it's in
+this repo's own `README.md` and in Darren's 17 September handoff doc. Stock
+Data owns the vehicle and all the money. The CRM creates it. Fleet Command
+handles the physical side and reports spend back. The Auction platform is
+where wholesale cars actually sell. None of the three talk to Stock Data
+automatically yet — that's the whole gap this plan closes.
+
+```mermaid
+flowchart TB
+    CRM["CRM<br/>(vcg-crm)"]
+    SD["Stock Data<br/>owns the vehicle + all the money"]
+    FC["Fleet Command<br/>recon · transport · recon-complete"]
+    AUC["Auction platform<br/>wholesale sales · arbitration"]
+
+    CRM -->|"vehicle.purchased<br/>(closer marks it bought)"| SD
+    SD -->|"vehicle created<br/>(no customer PII)"| FC
+    FC -->|"recon.line, transport.line,<br/>recon.complete"| SD
+    AUC -->|"vehicle.sold<br/>arbitration.note"| SD
+    SD -.->|"notes"| AUC
+```
+
+> **Not starting from zero.** The schema already has three of the four
+> pieces this needs: an `idempotency_key` table with a unique constraint on
+> `(source_system, event_type, idempotency_key)`, a `source_event_id` column
+> on `vehicle_cost_line` for exactly this purpose, and two reserved-but-empty
+> API key slots in `.env` — `CRM_TO_STOCKDATA_API_KEY` and
+> `STOCKDATA_TO_FLEETCOMMAND_API_KEY`. Whoever scaffolded this repo on 17
+> September already planned for this.
+
+### The event contract
+
+| Direction | Event | Carries | Auth key |
+|---|---|---|---|
+| CRM → Stock Data | `vehicle.purchased` | VIN, purchase price/date, location, buyer, customer | `CRM_TO_STOCKDATA_API_KEY` (reserved) |
+| Stock Data → Fleet Command | `vehicle.created` | VIN, stock #, purchase price, location — **no customer PII** | `STOCKDATA_TO_FLEETCOMMAND_API_KEY` (reserved) |
+| Fleet Command → Stock Data | `recon.line.added` | VIN, amount, vendor, invoice #, date | `FLEETCOMMAND_TO_STOCKDATA_API_KEY` (not yet reserved) |
+| Fleet Command → Stock Data | `transport.line.added` | VIN, direction, amount, vendor, date | same key as above |
+| Fleet Command → Stock Data | `recon.complete` | VIN, completed-at date | same key as above |
+| Auction → Stock Data | `vehicle.sold` | VIN, sale price, sold_to (dealer), sale date, buy fee | `AUCTION_TO_STOCKDATA_API_KEY` (not yet reserved) |
+| Auction ↔ Stock Data | `arbitration.note.added` | VIN, note text, author, timestamp | same key, both directions |
+
+---
+
+## Part 4 — Build order
+
+Sequenced the same way the report tabs were — one real slice at a time,
+each independently verifiable before moving to the next.
+
+### A — CRM → Stock Data: real vehicle creation
+- Build `POST /api/events/crm`, gated by the already-reserved `CRM_TO_STOCKDATA_API_KEY` header.
+- On receipt, check `idempotency_key` first; if new, upsert `vehicle` by VIN and `customer` if contact info is present.
+- Replaces the manual "Add Vehicle" form and CSV import as the live path — those stay for backfill and dev seeding.
+- Verify the same way every phase this session was verified: curl the endpoint with a real payload, confirm the row lands, confirm a duplicate event is a no-op.
+
+### B — Stock Data → Fleet Command: push on creation
+- Build an outbound call fired whenever a vehicle is created (by Phase A, or the existing manual paths), using `STOCKDATA_TO_FLEETCOMMAND_API_KEY`.
+- Payload is intentionally thin — VIN, stock #, purchase price, location. **Never** the `customer` table's contents; that's an explicit non-negotiable from the handoff doc, not a style preference.
+- Needs a matching inbound endpoint on Fleet Command's side — a two-repo change, not a Stock Data–only one.
+
+### C — Fleet Command → Stock Data: cost lines, read-only
+- Build `POST /api/events/fleet-command`, a new inbound key (`FLEETCOMMAND_TO_STOCKDATA_API_KEY`) that doesn't exist in `.env` yet.
+- Writes into `vehicle_cost_line` with `source_event_id` set to Fleet Command's own event id — the column exists for exactly this.
+- `recon.complete` needs a new `vehicle.recon_complete_at` column — the 17 Sept handoff calls this "the single highest-value integration item," since Stock Data currently has to guess recon status from dollars spent instead of a real flag.
+- Also worth pulling in: the five fields the handoff doc says Fleet Command has and Stock Data doesn't (ETA date, carrier company, transport mode, driveway street address) as read-only-inbound columns, same pattern as the rest.
+
+### D — Auction → Stock Data: sale events
+- Build `POST /api/events/auction`, a new key (`AUCTION_TO_STOCKDATA_API_KEY`).
+- **Schema gap**: `idempotency_key.source_system`'s CHECK constraint currently only allows `crm` and `fleet_command` — needs `auction` added before this phase can start.
+- Writes `sale_price`, `sold_to`, `sale_date` on the matching `vehicle` row, replacing what's currently backfilled from CSV.
+
+### E — Notes, both directions — lowest priority
+- The handoff doc's "notes flow to both" is the least specified part of the contract — no shared notes model exists in either repo yet.
+- Worth scoping as its own small project once A–D are live and there's a real sense of how often arbitration actually touches Stock Data's numbers.
+
+---
+
+## Also true — what has to happen before any of this is real
+
+- **Auth has no row-level scoping.** Once Fleet Command or Auction can write into Stock Data, someone eventually logs in as a non-admin — and today, every role sees everything. Should land before or alongside Phase C, not after.
+- **This repo has no deployed environment.** Every endpoint above is easy to build locally and means nothing until Stock Data, Fleet Command, the CRM, and Auction can all reach each other over a real network — that's the still-open production deployment work (see [VB-825](https://vehiclebuyers.atlassian.net/browse/VB-825), currently On Hold).
+- **No repo owns the "auction" side of this contract yet.** Phases B and D both need a matching change in a different codebase — this plan only covers Stock Data's half.
+
+## Open questions
+
+- **Sequencing.** Does Phase A (CRM) or Phase C (Fleet Command recon-complete) matter more first? The handoff doc calls recon-complete the single highest-value item, but CRM is the one that stops Stock Data needing a manual "Add Vehicle" click at all.
+- **Who owns the cross-repo work?** Phases B and D need changes in Fleet Command and Auction respectively — worth deciding whether that's the same engineering effort or two separate ones on two different timelines.
+- **Auth scoping priority.** Build role scoping now, before any external system can write to Stock Data, or treat it as a parallel track once real users actually need restricted logins?
