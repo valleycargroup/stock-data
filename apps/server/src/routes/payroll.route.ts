@@ -1,6 +1,7 @@
 import { Router } from "express";
 import db from "../lib/db";
 import { ensureVehiclePayrollColumns } from "../lib/schema";
+import { foldName } from "../lib/nameFold";
 
 const router = Router();
 
@@ -41,7 +42,13 @@ router.get("/summary", async (_req, res) => {
     >();
 
     for (const row of rows) {
-      const staffId = row.staff_id as string;
+      // Folded, but NOT BC_EXCLUDE-filtered - that exclusion is about the
+      // Buy Center leaderboard display specifically ("leave him out" of the
+      // board), not about the money itself. Payroll tracks every real
+      // dollar earned/paid/due, same as the 17 Sept source keeps excluded
+      // BC lines in a side list (bccEx) so "the data checks can count every
+      // dollar paid, not just the dollars we chose to report on."
+      const staffId = foldName(row.staff_id as string);
       const amount = Number(row.amount);
       const isPaid = row.paid_at !== null;
       const gateMet =
