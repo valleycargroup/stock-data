@@ -20,7 +20,13 @@ const TITLE_FIELDS = [
 
 // Title state across the book - what's owed and who owes us. A vehicle is
 // "title owed" once it's sold and nothing shows the title has left (no
-// shipped/present date and title_status isn't Sent/Clear).
+// shipped/present date and title_status isn't In House/Clear).
+//
+// Bug fix 2026-09-29: this used to check title_status !== "Sent" - "Sent"
+// was never a real status (see title.schema.ts's TITLE_STATUSES, confirmed
+// with Darren) and never appeared in the data, while 9 real vehicles with
+// title_status = "In House" but no title_present_at date were being counted
+// as owed even though the status says we already have the title.
 router.get("/summary", async (_req, res) => {
   try {
     await ensureVehicleTitleColumns();
@@ -40,7 +46,11 @@ router.get("/summary", async (_req, res) => {
       );
 
     const owed = sold.filter(
-      (v) => !v.title_shipped_at && !v.title_present_at && v.title_status !== "Sent" && v.title_status !== "Clear",
+      (v) =>
+        !v.title_shipped_at &&
+        !v.title_present_at &&
+        v.title_status !== "In House" &&
+        v.title_status !== "Clear",
     );
 
     const counts = {

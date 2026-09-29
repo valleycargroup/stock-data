@@ -480,8 +480,13 @@ export interface VehicleTitleInfo {
   title_notes: string | null;
 }
 
+// Confirmed with Darren 2026-09-29 (Jira VB-831) - mirrors the server's
+// title.schema.ts TITLE_STATUSES exactly.
+export const TITLE_STATUSES = ["In Transit", "In House", "Clear"] as const;
+export type TitleStatus = (typeof TITLE_STATUSES)[number];
+
 export interface TitleUpdateValues {
-  title_status?: string | null;
+  title_status?: TitleStatus | null;
   title_shipped_at?: string | null;
   title_present_at?: string | null;
   title_number?: string | null;

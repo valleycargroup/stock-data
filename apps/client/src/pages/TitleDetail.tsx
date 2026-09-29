@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -9,8 +9,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { titlesApi, type VehicleTitleInfo } from "@/lib/api";
+import { titlesApi, TITLE_STATUSES, type VehicleTitleInfo } from "@/lib/api";
+import { US_STATES } from "@/lib/usStates";
+
+const UNSET = "__unset__";
 
 const optionalTrimmedString = z.preprocess((value) => {
   if (typeof value !== "string") return value;
@@ -20,9 +24,12 @@ const optionalTrimmedString = z.preprocess((value) => {
 
 // Exactly the fields the server's titleUpdateSchema accepts - the server
 // strips anything else, so there's no point offering fields here it would
-// silently drop.
+// silently drop. title_status is locked to TITLE_STATUSES (confirmed with
+// Darren 2026-09-29, Jira VB-831) instead of free text - the server enum
+// is the real enforcement, this just keeps the client from offering a value
+// the server would reject.
 const titleFormSchema = z.object({
-  title_status: optionalTrimmedString,
+  title_status: z.enum(TITLE_STATUSES).optional(),
   title_shipped_at: optionalTrimmedString,
   title_present_at: optionalTrimmedString,
   title_number: optionalTrimmedString,
@@ -34,7 +41,9 @@ type TitleFormSchema = z.infer<typeof titleFormSchema>;
 
 function toFormValues(v: VehicleTitleInfo): TitleFormSchema {
   return {
-    title_status: v.title_status ?? undefined,
+    title_status: TITLE_STATUSES.includes(v.title_status as (typeof TITLE_STATUSES)[number])
+      ? (v.title_status as (typeof TITLE_STATUSES)[number])
+      : undefined,
     title_shipped_at: v.title_shipped_at?.slice(0, 10) ?? undefined,
     title_present_at: v.title_present_at?.slice(0, 10) ?? undefined,
     title_number: v.title_number ?? undefined,
@@ -52,6 +61,7 @@ const TitleDetail = () => {
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { isSubmitting },
@@ -123,7 +133,28 @@ const TitleDetail = () => {
             <div className="grid grid-cols-2 gap-4">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="title_status">Title status</Label>
-                <Input id="title_status" {...register("title_status")} />
+                <Controller
+                  name="title_status"
+                  control={control}
+                  render={({ field }) => (
+                    <Select
+                      value={field.value ?? UNSET}
+                      onValueChange={(v) => field.onChange(v === UNSET ? undefined : v)}
+                    >
+                      <SelectTrigger id="title_status">
+                        <SelectValue placeholder="—" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={UNSET}>—</SelectItem>
+                        {TITLE_STATUSES.map((s) => (
+                          <SelectItem key={s} value={s}>
+                            {s}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="title_number">Title number</Label>
@@ -131,7 +162,28 @@ const TitleDetail = () => {
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="title_state">Title state</Label>
-                <Input id="title_state" {...register("title_state")} />
+                <Controller
+                  name="title_state"
+                  control={control}
+                  render={({ field }) => (
+                    <Select
+                      value={field.value ?? UNSET}
+                      onValueChange={(v) => field.onChange(v === UNSET ? undefined : v)}
+                    >
+                      <SelectTrigger id="title_state">
+                        <SelectValue placeholder="—" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={UNSET}>—</SelectItem>
+                        {US_STATES.map(([code, name]) => (
+                          <SelectItem key={code} value={code}>
+                            {code} — {name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
               </div>
               <div />
               <div className="flex flex-col gap-1.5">
