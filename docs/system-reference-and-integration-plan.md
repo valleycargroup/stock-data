@@ -135,10 +135,83 @@ each independently verifiable before moving to the next.
 
 ---
 
+## Part 5 — Migration log: original logic vs. what got built
+
+Every time the React/Postgres implementation's business logic diverged from
+Darren's original prototype or handoff docs, it's logged here — not just in
+Jira — so the full list is in one place instead of scattered across ticket
+comments.
+
+| Area | Original said | What's actually built | Status |
+|---|---|---|---|
+| Pack rule | VB-799: "$250 Phoenix wholesale, $350 Phoenix/Dallas otherwise, $0 elsewhere" | $250 Phoenix wholesale, $350 everywhere else, $0 on D2D — confirmed by both the 8 Sept and 17 Sept handoff packages | **Corrected** ([VB-813](https://vehiclebuyers.atlassian.net/browse/VB-813)). VB-799 itself still states the old rule in Jira. |
+| Fleet/channel classification | Prototype's import logic checked "FROM contains BUY CENTER" before checking the fleet-account list | Fleet-account check now runs first, matching the documented rule order | **Corrected** ([VB-822](https://vehiclebuyers.atlassian.net/browse/VB-822)) — caught by the Rules & Data Check tab the same session it was built. BC fleet count went from 2 → 305 vehicles once fixed. |
+| Shared stock-number matching | Prototype's `byStock` lookup was first-write-wins on a non-unique key | Match on full VIN; on a repeat VIN, take the most current row by ENTER DATE | **Resolved as a spec question** by the 17 Sept handoff. Not yet implemented as a real conflict-resolution rule in ingestion — current imports haven't hit a live collision to test it against. |
+| BC commission rate card | VB-800: 8-value rate card, 4 values with no documented trigger | Not re-checked against the 17 Sept handoff package | **Open** ([VB-814](https://vehiclebuyers.atlassian.net/browse/VB-814)) — flagged, not resolved. |
+| Pay calendar | Prototype's `semiOnOrAfter()` doesn't roll forward past weekends/holidays | Not built at all yet — Payroll shows gate status, not payable dates | **Open.** Real rule is documented (wholesale semi-monthly 1st/15th; BC/retail biweekly Wed–Tue paid Friday) but not implemented. |
+
+---
+
+## Part 6 — Deploying to AWS: the pattern auction and fleet-command already use
+
+Reviewed both sibling repos' actual production setup on 29 September 2026.
+They use the **same architecture**, not just similar conventions — this is
+what Stock Data should replicate, not redesign.
+
+```mermaid
+flowchart TB
+    subgraph CI["GitHub Actions — production.yml, on push to main"]
+        build["Build Vite frontend"]
+        rsync["rsync repo to EC2"]
+        compose["docker compose -f docker-compose.prod.yml up -d --build"]
+        migrate["Run schema script (idempotent, IF NOT EXISTS)"]
+        s3sync["aws s3 sync dist/ → S3"]
+        invalidate["CloudFront invalidation"]
+    end
+
+    S3["S3 bucket<br/>(private, CloudFront OAI only)"]
+    CF["CloudFront<br/>custom domain via Route53"]
+    ALB["ALB<br/>HTTPS, ACM cert"]
+    EC2["EC2 instance<br/>(t4g.medium, Docker Compose)"]
+    RDS[("Aurora PostgreSQL<br/>Serverless v2, 0.5–8 ACU")]
+
+    build --> s3sync --> S3
+    s3sync --> invalidate
+    rsync --> compose --> EC2
+    compose --> migrate
+    CF -->|"/*"| S3
+    CF -->|"/api/*, /ws"| ALB --> EC2
+    EC2 --> RDS
+```
+
+**Per repo:**
+- **Frontend**: Vite build uploaded straight to a private S3 bucket, served through CloudFront (an Origin Access Identity, not a public bucket). CloudFront routes `/api/*` and `/ws` to the backend's ALB as a second origin, everything else to S3. `404`/`403` both map back to `index.html` (SPA routing).
+- **Backend**: a single EC2 instance (`t4g.medium`, ARM/Graviton) running `docker compose -f docker-compose.prod.yml up -d --build` — **not** ECS/Fargate, just plain EC2 with Docker Compose, deployed by GitHub Actions SSHing in and rsyncing the repo over. An ALB sits in front with the real TLS cert, health-checking `/health`.
+- **Database**: Aurora PostgreSQL Serverless v2 (0.5–8 ACU scaling), `PubliclyAccessible: true`, deletion protection on, 14-day backups, master password pulled from SSM Parameter Store at deploy time — never hardcoded in the template.
+- **Infra as code**: AWS SAM (`template.yml` + `samconfig.toml`), with a dev/staging/prod split via a SAM `Environment` parameter and per-environment VPC/subnet mappings. This is applied by hand (`sam deploy`) when infrastructure changes — it is a **separate step** from the app-deploy CI pipeline, not run on every push.
+- **CI/CD**: one GitHub Actions workflow per environment, triggered on push to `main`. It validates required secrets exist, writes a `.env` file on the EC2 box from GitHub repo secrets, redeploys the Docker Compose stack, **runs a schema script** (fleet-command's `createTables.js` — every statement `IF NOT EXISTS`, safe to re-run, same self-healing philosophy as this repo's `ensureXTable()`/`ensureXColumns()` pattern, just invoked once as an explicit step instead of lazily per-route), then builds and ships the frontend to S3 with a CloudFront invalidation.
+- **Secrets**: GitHub repository secrets, not AWS Secrets Manager — DB credentials, S3 bucket names, the CloudFront distribution ID, the EC2 SSH key, and AWS access keys scoped to S3/CloudFront operations for the CI runner.
+
+### What Stock Data needs to stand this up
+
+Stock Data's own app doesn't currently handle file uploads (no vehicle photo/document storage like auction and fleet-command have), so its template can skip the image/files S3 buckets both siblings carry — start leaner and add them only if a real feature needs them.
+
+- [ ] `template.yml` + `samconfig.toml` — website S3 bucket + CloudFront, ALB + EC2 + security groups, Aurora PostgreSQL Serverless v2, Route53 records. Copy fleet-command's shape; drop `ImageBucket`/`FilesBucket` and their OAIs/policies unless a file-upload feature lands first.
+- [x] `docker-compose.prod.yml` — already exists at the repo root, and it's better than both siblings' version: it uses the genuinely multi-stage `Dockerfile`'s `production` target and runs the compiled `dist/server.js` directly, instead of `npm ci && npm run build && npm run start` inside the running container the way auction and fleet-command do it. Nothing to change here.
+- [ ] `.github/workflows/production.yml` — same shape as fleet-command's: validate secrets → SSH → rsync → write `.env` from secrets → `docker compose up -d --build` → run a schema-apply script → build frontend → `aws s3 sync` → CloudFront invalidation.
+- [ ] **A schema-apply script**, Stock Data's equivalent of `createTables.js` — right now every `ensureXTable()`/`ensureXColumns()` in `apps/server/src/lib/schema.ts` only runs lazily, the first time its route is hit. Production needs these applied explicitly at deploy time, not on whichever request happens to land first.
+- [ ] A real Postgres instance — Aurora Serverless v2, same as both siblings — replacing the local Docker Compose `db` service.
+- [ ] Domain + Route53 hosted zone for Stock Data specifically (both siblings each have their own apex domain; Stock Data needs its own, not a subdomain grafted onto the wrong app).
+- [ ] The GitHub repository secrets both workflows validate for: DB credentials, `VITE_API_BASE_URL`, S3 bucket name, CloudFront distribution ID, EC2 SSH host + private key, AWS access key/secret for the CI runner, plus Stock Data's own `JWT_SECRET` and the inter-service API keys from Part 3's event contract.
+
+This still needs your AWS account access and a decision on the domain before any of it can actually be provisioned — see [VB-825](https://vehiclebuyers.atlassian.net/browse/VB-825), On Hold for exactly that reason. What's above is the concrete shape to build toward once that's unblocked, not a proposal to design from scratch.
+
+---
+
 ## Also true — what has to happen before any of this is real
 
 - **Auth has no row-level scoping.** Once Fleet Command or Auction can write into Stock Data, someone eventually logs in as a non-admin — and today, every role sees everything. Should land before or alongside Phase C, not after.
-- **This repo has no deployed environment.** Every endpoint above is easy to build locally and means nothing until Stock Data, Fleet Command, the CRM, and Auction can all reach each other over a real network — that's the still-open production deployment work (see [VB-825](https://vehiclebuyers.atlassian.net/browse/VB-825), currently On Hold).
+- **This repo has no deployed environment.** Every endpoint above is easy to build locally and means nothing until Stock Data, Fleet Command, the CRM, and Auction can all reach each other over a real network. Part 6 has the concrete shape (same S3/CloudFront/EC2/Aurora pattern auction and fleet-command already run) — it's blocked on AWS account access, not on a missing design (see [VB-825](https://vehiclebuyers.atlassian.net/browse/VB-825), currently On Hold).
 - **No repo owns the "auction" side of this contract yet.** Phases B and D both need a matching change in a different codebase — this plan only covers Stock Data's half.
 
 ## Open questions
