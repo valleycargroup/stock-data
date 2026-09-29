@@ -10,7 +10,8 @@ import db from "./db";
 // This is the primary book upload, not a secondary side feed, so it has
 // full overwrite authority on every column it carries (the "fills a blank,
 // never overwrites a keyed value" rule from the handoff doc is about side
-// feeds disagreeing with the book - this IS the book).
+// feeds disagreeing with the book - this IS the book) - EXCEPT title_status,
+// which is deliberately excluded below (see that note).
 
 const FLEET_ACCOUNTS = new Set(["UNITED RENTALS", "EZ K LIQUIDATORS", "HERC RENTALS", "GOLF CART FARM"]);
 const FLEET_NAME_FOLDS: Record<string, string> = {
@@ -47,13 +48,6 @@ function dateOf(v: string | undefined): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
 }
 
-function titleStatus(row: Record<string, string>): string | null {
-  if ((row["TITLE CLEAR"] || "").trim().toUpperCase() === "YES") return "Clear";
-  if ((row["TITLE IN HOUSE"] || "").trim().toUpperCase() === "YES") return "In House";
-  if (row["DATE TITLE SENT"]) return "Sent";
-  return null;
-}
-
 export interface IngestResult {
   rawRows: number;
   uniqueVehicles: number;
@@ -87,7 +81,14 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
     pack_override: false,
     sale_price: money(row["SALE PRICE"]),
     sale_date: dateOf(row["SALE DATE"]),
-    title_status: titleStatus(row),
+    // Deliberately NOT set from this feed's TITLE CLEAR/TITLE IN HOUSE
+    // checkboxes or DATE TITLE SENT - the 8 Sept handoff flags those
+    // checkboxes as unreliable ("YES on nearly every row... read from
+    // dates, not flags") and a derived "Sent" value isn't even a real
+    // status (see title.schema.ts's TITLE_STATUSES, confirmed with Darren).
+    // title_status is now a real hand-maintained field via the Titles tab
+    // (VB-831) - a book re-upload must not clobber that work, so it's also
+    // excluded from mergeColumns below.
   }));
 
   const mergeColumns = [
@@ -100,7 +101,6 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
     "pack_amount",
     "sale_price",
     "sale_date",
-    "title_status",
     "updated_at",
   ];
 

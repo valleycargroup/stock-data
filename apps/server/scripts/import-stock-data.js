@@ -86,13 +86,6 @@ function dateOf(v) {
   return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
 }
 
-function titleStatus(row) {
-  if ((row["TITLE CLEAR"] || "").trim().toUpperCase() === "YES") return "Clear";
-  if ((row["TITLE IN HOUSE"] || "").trim().toUpperCase() === "YES") return "In House";
-  if (row["DATE TITLE SENT"]) return "Sent";
-  return null;
-}
-
 async function main() {
   const raw = fs.readFileSync(csvPath, "utf8");
   const rows = parse(raw, { columns: true, skip_empty_lines: true });
@@ -123,7 +116,11 @@ async function main() {
     pack_override: false,
     sale_price: money(row["SALE PRICE"]),
     sale_date: dateOf(row["SALE DATE"]),
-    title_status: titleStatus(row),
+    // Deliberately NOT set from TITLE CLEAR/TITLE IN HOUSE/DATE TITLE SENT -
+    // unreliable checkboxes per the 8 Sept handoff, and "Sent" isn't even a
+    // real status (confirmed with Darren - see title.schema.ts). title_status
+    // is now hand-maintained via the Titles tab; a book re-upload must not
+    // clobber that, so it's excluded from mergeColumns too.
   }));
 
   const mergeColumns = [
@@ -136,7 +133,6 @@ async function main() {
     "pack_amount",
     "sale_price",
     "sale_date",
-    "title_status",
     "updated_at",
   ];
 

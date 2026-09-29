@@ -1,17 +1,25 @@
 import { Router } from "express";
 import db from "../lib/db";
-import { ensureVehiclePayrollColumns, ensureVehicleSoldToColumn } from "../lib/schema";
+import { ensureVehiclePayrollColumns, ensureVehicleSoldToColumn, ensureVehicleTitleColumns } from "../lib/schema";
 
 const router = Router();
 
 // Every dealer who owes: sold, a dealer name on file, and dealer_paid_at
 // still null. "Fully exposed" (per the handoff doc's money-on-the-street
 // language) means both the car and the title have gone - delivered_at set
-// and title_status showing it left (Sent or Clear).
+// and the title shipped out.
+//
+// Bug fix 2026-09-29: this used to check title_status === "Sent" - "Sent"
+// was never a real status (confirmed with Darren, see title.schema.ts's
+// TITLE_STATUSES) and never appeared in the data, so this branch never
+// actually fired. Fixed to check title_shipped_at, the real date field that
+// records exactly this event - "read from dates, not flags" per the 8 Sept
+// handoff's own warning about trusting status/checkbox fields.
 router.get("/summary", async (_req, res) => {
   try {
     await ensureVehiclePayrollColumns();
     await ensureVehicleSoldToColumn();
+    await ensureVehicleTitleColumns();
 
     const owed = await db("vehicle")
       .whereNotNull("sold_to")
@@ -28,7 +36,7 @@ router.get("/summary", async (_req, res) => {
       const entry = byDealer.get(dealer) || { dealer, count: 0, total: 0, fullyExposedCount: 0 };
       entry.count += 1;
       entry.total += Number(v.sale_price);
-      const titleGone = v.title_status === "Sent" || v.title_status === "Clear";
+      const titleGone = Boolean(v.title_shipped_at) || v.title_status === "Clear";
       if (v.delivered_at && titleGone) entry.fullyExposedCount += 1;
       byDealer.set(dealer, entry);
     }
@@ -51,6 +59,7 @@ router.get("/:dealer", async (req, res) => {
   try {
     await ensureVehiclePayrollColumns();
     await ensureVehicleSoldToColumn();
+    await ensureVehicleTitleColumns();
 
     const dealer = req.params.dealer;
     const vehicles = await db("vehicle")
