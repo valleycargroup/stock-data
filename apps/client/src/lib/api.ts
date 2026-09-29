@@ -380,13 +380,31 @@ export interface D2dDeal {
   id: string;
   vin: string;
   stock_number: string | null;
+  enter_date: string | null;
   seller: string | null;
   sold_to: string | null;
   sale_date: string | null;
   vehicle_price: string | null;
   sale_fee: string | null;
   buy_fee: string | null;
+  gross: string | null;
+  net: string | null;
   goodwill: string | null;
+}
+
+export interface D2dDealFormValues {
+  vin: string;
+  stock_number?: string | null;
+  enter_date?: string | null;
+  sale_date?: string | null;
+  seller?: string | null;
+  sold_to?: string | null;
+  vehicle_price?: number | null;
+  sale_fee?: number | null;
+  buy_fee?: number | null;
+  gross?: number | null;
+  net?: number | null;
+  goodwill?: number | null;
 }
 
 export interface D2dMonthly {
@@ -409,6 +427,21 @@ export const d2dApi = {
   async summary(): Promise<D2dSummary> {
     const response = await api.get<ApiResponse<D2dSummary>>("/api/d2d/summary");
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load D2D summary");
+    return response.data.data;
+  },
+  async get(id: string): Promise<D2dDeal> {
+    const response = await api.get<ApiResponse<D2dDeal>>(`/api/d2d/${id}`);
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load deal");
+    return response.data.data;
+  },
+  async create(payload: D2dDealFormValues): Promise<D2dDeal> {
+    const response = await api.post<ApiResponse<D2dDeal>>("/api/d2d", payload);
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to create deal");
+    return response.data.data;
+  },
+  async update(id: string, payload: Partial<D2dDealFormValues>): Promise<D2dDeal> {
+    const response = await api.put<ApiResponse<D2dDeal>>(`/api/d2d/${id}`, payload);
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to update deal");
     return response.data.data;
   },
 };
@@ -434,10 +467,47 @@ export interface TitlesSummary {
   owed: TitleOwedEntry[];
 }
 
+export interface VehicleTitleInfo {
+  id: string;
+  vin: string;
+  stock_number: string | null;
+  sale_date: string | null;
+  title_status: string | null;
+  title_shipped_at: string | null;
+  title_present_at: string | null;
+  title_number: string | null;
+  title_state: string | null;
+  title_notes: string | null;
+}
+
+export interface TitleUpdateValues {
+  title_status?: string | null;
+  title_shipped_at?: string | null;
+  title_present_at?: string | null;
+  title_number?: string | null;
+  title_state?: string | null;
+  title_notes?: string | null;
+}
+
 export const titlesApi = {
   async summary(): Promise<TitlesSummary> {
     const response = await api.get<ApiResponse<TitlesSummary>>("/api/titles/summary");
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load titles summary");
+    return response.data.data;
+  },
+  async search(query: string): Promise<VehicleTitleInfo[]> {
+    const response = await api.get<ApiResponse<VehicleTitleInfo[]>>(`/api/titles/search/${encodeURIComponent(query)}`);
+    if (!response.data.success) throw new Error(response.data.message ?? "Search failed");
+    return response.data.data;
+  },
+  async get(id: string): Promise<VehicleTitleInfo> {
+    const response = await api.get<ApiResponse<VehicleTitleInfo>>(`/api/titles/${id}`);
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load vehicle");
+    return response.data.data;
+  },
+  async update(id: string, payload: TitleUpdateValues): Promise<VehicleTitleInfo> {
+    const response = await api.put<ApiResponse<VehicleTitleInfo>>(`/api/titles/${id}`, payload);
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to update title info");
     return response.data.data;
   },
 };

@@ -121,6 +121,33 @@ transportation/d2d_admin have no edit endpoints to actually use yet (see
 "Explicitly not done" above) — this pair of tickets only gates *read* access
 to the right feature area per role.
 
+### Update 2026-09-29 (cont'd) — Title editing + D2D deal CRUD (VB-831)
+
+Closed two of the three gaps VB-830 surfaced: admin_title can now actually
+edit title fields (status, shipped/in-house dates, title number/state, plus
+a new `title_notes` column — deliberately its own field, not the source
+spreadsheet's shared/overwritten NOTES column the handoff doc flags as a
+trap), and d2d_admin has full create/edit on `d2d_deal`. Both are schema-
+enforced to their own field set server-side (zod strips anything else), not
+just role-gated. Client nav and the post-login landing route are now
+role-filtered too (`apps/client/src/lib/nav.ts`) — a real bug VB-830 created
+by making every route role-gated while the nav still showed all 12 tabs to
+everyone and always redirected to `/dashboard`, which 403s for four of the
+five roles.
+
+**Deliberately not built: transport field editing.** The handoff doc's own
+integration section says Fleet Command owns recon and inbound/outbound
+transport, pushed back as read-only-inbound once that integration (Phase C)
+lands — building manual transport-edit UI now would be superseded work.
+
+**Verification gap, unlike every other phase in this project**: this one was
+checked via `tsc`/`tsc -b` (both clean) and curl against real seeded
+accounts (role gate + schema field-stripping both confirmed working) but
+**not** clicked through in an actual browser — no browser automation tool
+was available in that session. Treat the UI as typecheck-verified, not
+UI-verified, until someone (Claude with a browser tool, or Michael by hand)
+actually exercises `/titles/:id` and `/d2d/new`+`/d2d/:id`.
+
 ## The prototype review and fixes
 
 A full review of `prototype/stockdataface0904.html` against Darren's original

@@ -1,8 +1,9 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import AppShell from "@/components/layout/AppShell";
 import RouteGuard from "@/components/RouteGuard";
-import { AuthProvider } from "@/contexts/AuthContext";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { Toaster } from "@/components/ui/toaster";
+import { firstAccessiblePath } from "@/lib/nav";
 import Login from "@/pages/Login";
 import DashboardMain from "@/pages/DashboardMain";
 import VehiclesList from "@/pages/VehiclesList";
@@ -19,9 +20,20 @@ import Transport from "@/pages/Transport";
 import Dealers from "@/pages/Dealers";
 import DealerDetail from "@/pages/DealerDetail";
 import D2D from "@/pages/D2D";
+import D2dNew from "@/pages/D2dNew";
+import D2dDetail from "@/pages/D2dDetail";
 import Titles from "@/pages/Titles";
+import TitleDetail from "@/pages/TitleDetail";
 import Accounts from "@/pages/Accounts";
 import Rules from "@/pages/Rules";
+
+// admin_title/transportation/d2d_admin can't reach /dashboard (VB-830) - the
+// index route lands each role on the first tab its role can actually open,
+// instead of hard-coding a redirect that 403s for three of the five roles.
+function DefaultRedirect() {
+  const { user } = useAuth();
+  return <Navigate to={firstAccessiblePath(user?.role)} replace />;
+}
 
 function App() {
   return (
@@ -31,7 +43,7 @@ function App() {
           <Route path="login" element={<Login />} />
           <Route element={<RouteGuard />}>
             <Route element={<AppShell />}>
-              <Route index element={<Navigate to="/dashboard" replace />} />
+              <Route index element={<DefaultRedirect />} />
               <Route path="dashboard" element={<DashboardMain />} />
               <Route path="vehicles" element={<VehiclesList />} />
               <Route path="vehicles/new" element={<AddVehicle />} />
@@ -47,7 +59,10 @@ function App() {
               <Route path="dealers" element={<Dealers />} />
               <Route path="dealers/:dealer" element={<DealerDetail />} />
               <Route path="d2d" element={<D2D />} />
+              <Route path="d2d/new" element={<D2dNew />} />
+              <Route path="d2d/:id" element={<D2dDetail />} />
               <Route path="titles" element={<Titles />} />
+              <Route path="titles/:id" element={<TitleDetail />} />
               <Route path="accounts" element={<Accounts />} />
               <Route path="rules" element={<Rules />} />
             </Route>

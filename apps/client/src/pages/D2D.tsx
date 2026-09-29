@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { d2dApi, type D2dSummary } from "@/lib/api";
 import StatTile from "@/components/dashboard/StatTile";
@@ -45,7 +47,12 @@ const D2D = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Dealer to Dealer</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Dealer to Dealer</h1>
+        <Button asChild>
+          <Link to="/d2d/new">Add Deal</Link>
+        </Button>
+      </div>
       <p className="text-sm text-muted-foreground">
         Its own book — different VINs than the main Stock Data sheet. 10% of each fee goes to its side; an unwind is
         a reversal, not a loss (not modeled separately here yet).
@@ -85,7 +92,11 @@ const D2D = () => {
               )}
               {summary.deals.map((d) => (
                 <TableRow key={d.id}>
-                  <TableCell>{d.vin}</TableCell>
+                  <TableCell>
+                    <Link to={`/d2d/${d.id}`} className="hover:underline">
+                      {d.vin}
+                    </Link>
+                  </TableCell>
                   <TableCell>{d.seller ?? "—"}</TableCell>
                   <TableCell>{d.sold_to ?? "—"}</TableCell>
                   <TableCell>{shortDate(d.sale_date)}</TableCell>

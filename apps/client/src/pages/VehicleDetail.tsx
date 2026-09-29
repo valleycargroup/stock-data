@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
 import { vehiclesApi, type VehicleDetail as VehicleDetailType } from "@/lib/api";
 import { packMismatch } from "@/utils/packRule";
 
@@ -30,6 +31,7 @@ function Field({ label, value }: { label: string; value: string }) {
 const VehicleDetail = () => {
   const { id } = useParams<{ id: string }>();
   const { toast } = useToast();
+  const { user } = useAuth();
   const [vehicle, setVehicle] = useState<VehicleDetailType | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -71,9 +73,11 @@ const VehicleDetail = () => {
           <h1 className="text-2xl font-semibold">{vehicle.vin}</h1>
           <p className="text-sm text-muted-foreground">Stock #{vehicle.stock_number ?? "—"}</p>
         </div>
-        <Button asChild>
-          <Link to={`/vehicles/${vehicle.id}/edit`}>Edit</Link>
-        </Button>
+        {user?.role === "full_admin" && (
+          <Button asChild>
+            <Link to={`/vehicles/${vehicle.id}/edit`}>Edit</Link>
+          </Button>
+        )}
       </div>
 
       {mismatch && (

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/contexts/AuthContext";
 import type { Vehicle } from "@/lib/api";
 import { packMismatch } from "@/utils/packRule";
 
@@ -11,6 +12,7 @@ function formatMoney(value: string | null): string {
 }
 
 const VehiclesTableRow = ({ vehicle }: { vehicle: Vehicle }) => {
+  const { user } = useAuth();
   const mismatch = packMismatch(vehicle);
 
   return (
@@ -36,9 +38,11 @@ const VehiclesTableRow = ({ vehicle }: { vehicle: Vehicle }) => {
       </TableCell>
       <TableCell>{vehicle.title_status ?? "—"}</TableCell>
       <TableCell className="text-right">
-        <Button variant="outline" size="sm" asChild>
-          <Link to={`/vehicles/${vehicle.id}/edit`}>Edit</Link>
-        </Button>
+        {user?.role === "full_admin" && (
+          <Button variant="outline" size="sm" asChild>
+            <Link to={`/vehicles/${vehicle.id}/edit`}>Edit</Link>
+          </Button>
+        )}
       </TableCell>
     </TableRow>
   );

@@ -1,8 +1,22 @@
 import { Router } from "express";
 import db from "../lib/db";
 import { ensureVehicleTitleColumns } from "../lib/schema";
+import { titleUpdateSchema } from "../schemas/title.schema";
 
 const router = Router();
+
+const TITLE_FIELDS = [
+  "id",
+  "vin",
+  "stock_number",
+  "sale_date",
+  "title_status",
+  "title_shipped_at",
+  "title_present_at",
+  "title_number",
+  "title_state",
+  "title_notes",
+];
 
 // Title state across the book - what's owed and who owes us. A vehicle is
 // "title owed" once it's sold and nothing shows the title has left (no
@@ -53,6 +67,73 @@ router.get("/summary", async (_req, res) => {
   } catch (error) {
     console.error("Failed to build titles summary", error);
     return res.status(500).json({ success: false, message: "Failed to build titles summary" });
+  }
+});
+
+// admin_title has no access to /api/vehicles/lookup either (that's under
+// the /api/vehicles mount, full_admin+wholesale_rep only) - this is their
+// own equivalent, same restricted title-only field set.
+router.get("/search/:query", async (req, res) => {
+  try {
+    await ensureVehicleTitleColumns();
+    const q = req.params.query;
+    const results = await db("vehicle")
+      .select(TITLE_FIELDS)
+      .where((builder) => {
+        builder.whereILike("vin", `%${q}%`).orWhereILike("stock_number", `%${q}%`);
+      })
+      .limit(20);
+    return res.json({ success: true, data: results });
+  } catch (error) {
+    console.error("Failed to search vehicles by title info", error);
+    return res.status(500).json({ success: false, message: "Failed to search vehicles" });
+  }
+});
+
+// A single vehicle's title-relevant fields only - admin_title has no access
+// to /api/vehicles at all (VB-830), so this is also how they look one up,
+// not just how they edit it. Deliberately the same restricted shape as the
+// wholesale_rep lookup carve-out: no prices, no pack, no commissions.
+router.get("/:id", async (req, res) => {
+  try {
+    await ensureVehicleTitleColumns();
+    const vehicle = await db("vehicle").select(TITLE_FIELDS).where({ id: req.params.id }).first();
+    if (!vehicle) {
+      return res.status(404).json({ success: false, message: "Vehicle not found" });
+    }
+    return res.json({ success: true, data: vehicle });
+  } catch (error) {
+    console.error("Failed to load vehicle title info", error);
+    return res.status(500).json({ success: false, message: "Failed to load vehicle title info" });
+  }
+});
+
+// "Edits only title information on a vehicle" - titleUpdateSchema's field
+// list IS the enforcement here: it strips anything outside title_status/
+// title_shipped_at/title_present_at/title_number/title_state/title_notes
+// before it ever reaches the query, so this can't become a side door into
+// editing price/channel/pack the way a raw PUT /api/vehicles/:id would.
+router.put("/:id", async (req, res) => {
+  const parsed = titleUpdateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ success: false, message: parsed.error.message });
+  }
+
+  try {
+    await ensureVehicleTitleColumns();
+    const [vehicle] = await db("vehicle")
+      .where({ id: req.params.id })
+      .update({ ...parsed.data, updated_at: db.fn.now() })
+      .returning(TITLE_FIELDS);
+
+    if (!vehicle) {
+      return res.status(404).json({ success: false, message: "Vehicle not found" });
+    }
+
+    return res.json({ success: true, data: vehicle });
+  } catch (error) {
+    console.error("Failed to update vehicle title info", error);
+    return res.status(500).json({ success: false, message: "Failed to update vehicle title info" });
   }
 });
 

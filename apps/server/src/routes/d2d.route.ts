@@ -1,6 +1,7 @@
 import { Router } from "express";
 import db from "../lib/db";
 import { ensureD2dDealTable } from "../lib/schema";
+import { d2dDealCreateSchema, d2dDealUpdateSchema } from "../schemas/d2d.schema";
 
 const router = Router();
 
@@ -57,6 +58,59 @@ router.get("/summary", async (_req, res) => {
   } catch (error) {
     console.error("Failed to build D2D summary", error);
     return res.status(500).json({ success: false, message: "Failed to build D2D summary" });
+  }
+});
+
+router.get("/:id", async (req, res) => {
+  try {
+    await ensureD2dDealTable();
+    const deal = await db("d2d_deal").where({ id: req.params.id }).first();
+    if (!deal) {
+      return res.status(404).json({ success: false, message: "Deal not found" });
+    }
+    return res.json({ success: true, data: deal });
+  } catch (error) {
+    console.error("Failed to load D2D deal", error);
+    return res.status(500).json({ success: false, message: "Failed to load D2D deal" });
+  }
+});
+
+// "D2D needs its own registration with editing capability - full access to
+// view and edit dealer-to-dealer sales: the deal, the fees on both sides,
+// and the goodwill fields, which are entered by hand per deal." The mount
+// gate in app.ts already limits this router to full_admin + d2d_admin.
+router.post("/", async (req, res) => {
+  const parsed = d2dDealCreateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ success: false, message: parsed.error.message });
+  }
+
+  try {
+    await ensureD2dDealTable();
+    const [deal] = await db("d2d_deal").insert(parsed.data).returning("*");
+    return res.status(201).json({ success: true, data: deal });
+  } catch (error) {
+    console.error("Failed to create D2D deal", error);
+    return res.status(500).json({ success: false, message: "Failed to create D2D deal" });
+  }
+});
+
+router.put("/:id", async (req, res) => {
+  const parsed = d2dDealUpdateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ success: false, message: parsed.error.message });
+  }
+
+  try {
+    await ensureD2dDealTable();
+    const [deal] = await db("d2d_deal").where({ id: req.params.id }).update(parsed.data).returning("*");
+    if (!deal) {
+      return res.status(404).json({ success: false, message: "Deal not found" });
+    }
+    return res.json({ success: true, data: deal });
+  } catch (error) {
+    console.error("Failed to update D2D deal", error);
+    return res.status(500).json({ success: false, message: "Failed to update D2D deal" });
   }
 });
 

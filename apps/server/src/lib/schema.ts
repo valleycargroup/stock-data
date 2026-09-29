@@ -38,8 +38,14 @@ export async function ensureVehicleTitleColumns() {
     ADD COLUMN IF NOT EXISTS title_shipped_at date,
     ADD COLUMN IF NOT EXISTS title_present_at date,
     ADD COLUMN IF NOT EXISTS title_number text,
-    ADD COLUMN IF NOT EXISTS title_state text
+    ADD COLUMN IF NOT EXISTS title_state text,
+    ADD COLUMN IF NOT EXISTS title_notes text
   `);
+  // title_notes is deliberately its own column, not a shared "NOTES" field -
+  // the 8 Sept handoff flags the source spreadsheet's one shared NOTES
+  // column (overwritten, not appended, shared by four departments) as a
+  // real data trap. Give admin_title their own field instead of recreating
+  // that bug in a database that doesn't need to have it. See VB-831.
   vehicleTitleColumnsEnsured = true;
 }
 

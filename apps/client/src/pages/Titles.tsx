@@ -3,8 +3,10 @@ import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { titlesApi, drivewayApi, type TitlesSummary, type DrivewaySummary } from "@/lib/api";
+import { titlesApi, drivewayApi, type TitlesSummary, type DrivewaySummary, type VehicleTitleInfo } from "@/lib/api";
 import StatTile from "@/components/dashboard/StatTile";
 
 function shortDate(v: string | null): string {
@@ -16,6 +18,25 @@ const Titles = () => {
   const [titles, setTitles] = useState<TitlesSummary | null>(null);
   const [driveway, setDriveway] = useState<DrivewaySummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<VehicleTitleInfo[] | null>(null);
+  const [isSearching, setIsSearching] = useState(false);
+
+  async function handleSearch() {
+    if (!query.trim()) return;
+    setIsSearching(true);
+    try {
+      setResults(await titlesApi.search(query.trim()));
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Search failed",
+        description: error instanceof Error ? error.message : undefined,
+      });
+    } finally {
+      setIsSearching(false);
+    }
+  }
 
   useEffect(() => {
     Promise.all([titlesApi.summary(), drivewayApi.summary()])
@@ -55,6 +76,59 @@ const Titles = () => {
 
       <Card>
         <CardHeader>
+          <CardTitle className="text-sm font-semibold text-muted-foreground">Find a vehicle</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="flex gap-2">
+            <Input
+              placeholder="VIN or stock #"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+              className="max-w-xs"
+            />
+            <Button onClick={handleSearch} disabled={isSearching}>
+              {isSearching ? "Searching…" : "Search"}
+            </Button>
+          </div>
+          {results && (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>VIN</TableHead>
+                  <TableHead>Stock #</TableHead>
+                  <TableHead>Sale date</TableHead>
+                  <TableHead>Title status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {results.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={4} className="text-center text-muted-foreground">
+                      No matches.
+                    </TableCell>
+                  </TableRow>
+                )}
+                {results.map((v) => (
+                  <TableRow key={v.id}>
+                    <TableCell>
+                      <Link to={`/titles/${v.id}`} className="hover:underline">
+                        {v.vin}
+                      </Link>
+                    </TableCell>
+                    <TableCell>{v.stock_number ?? "—"}</TableCell>
+                    <TableCell>{shortDate(v.sale_date)}</TableCell>
+                    <TableCell>{v.title_status ?? "—"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle className="text-sm font-semibold text-muted-foreground">
             Titles owed ({titles.owed.length}{titles.counts.owed > titles.owed.length ? ` of ${titles.counts.owed}` : ""})
           </CardTitle>
@@ -80,7 +154,7 @@ const Titles = () => {
               {titles.owed.map((v) => (
                 <TableRow key={v.id}>
                   <TableCell>
-                    <Link to={`/vehicles/${v.id}`} className="hover:underline">
+                    <Link to={`/titles/${v.id}`} className="hover:underline">
                       {v.vin}
                     </Link>
                   </TableCell>

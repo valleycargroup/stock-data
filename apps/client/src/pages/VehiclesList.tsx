@@ -6,12 +6,15 @@ import VehicleControls from "@/components/vehicles/VehicleControls";
 import VehiclesTable from "@/components/vehicles/VehiclesTable";
 import TablePagination from "@/components/layout/TablePagination";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
 import { vehicleImportApi, vehiclesApi, type Vehicle, type VehicleListMeta } from "@/lib/api";
 
 const DEBOUNCE_MS = 400;
 
 const VehiclesList = () => {
   const { toast } = useToast();
+  const { user } = useAuth();
+  const canWrite = user?.role === "full_admin";
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [meta, setMeta] = useState<VehicleListMeta>({ page: 1, pageSize: 25, total: 0, totalPages: 1 });
   const [isLoading, setIsLoading] = useState(true);
@@ -89,16 +92,18 @@ const VehiclesList = () => {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Vehicles</h1>
-        <div className="flex gap-2">
-          <input ref={fileInputRef} type="file" accept=".csv" className="hidden" onChange={handleFileSelected} />
-          <Button variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isImporting}>
-            <Upload className="h-4 w-4" />
-            {isImporting ? "Importing…" : "Import STOCK_DATA CSV"}
-          </Button>
-          <Button asChild>
-            <Link to="/vehicles/new">Add Vehicle</Link>
-          </Button>
-        </div>
+        {canWrite && (
+          <div className="flex gap-2">
+            <input ref={fileInputRef} type="file" accept=".csv" className="hidden" onChange={handleFileSelected} />
+            <Button variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isImporting}>
+              <Upload className="h-4 w-4" />
+              {isImporting ? "Importing…" : "Import STOCK_DATA CSV"}
+            </Button>
+            <Button asChild>
+              <Link to="/vehicles/new">Add Vehicle</Link>
+            </Button>
+          </div>
+        )}
       </div>
 
       <VehicleControls
