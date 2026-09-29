@@ -5,12 +5,17 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { d2dApi, type D2dSummary } from "@/lib/api";
+import { d2dApi, type D2dSummary, type D2dImportResult } from "@/lib/api";
 import StatTile from "@/components/dashboard/StatTile";
+import CsvUploadButton from "@/components/CsvUploadButton";
 
 function money(v: number | string | null): string {
   const n = Number(v);
   return Number.isFinite(n) ? `$${Math.round(n).toLocaleString()}` : "—";
+}
+
+function describeD2dImport(result: D2dImportResult): string {
+  return `${result.inserted} new, ${result.updated} updated (${result.withVin} of ${result.rawRows} rows had a VIN).`;
 }
 
 function shortDate(v: string | null): string {
@@ -22,18 +27,18 @@ const D2D = () => {
   const [summary, setSummary] = useState<D2dSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  function refresh() {
+    return d2dApi.summary().then(setSummary).catch((error) => {
+      toast({
+        variant: "destructive",
+        title: "Failed to load D2D summary",
+        description: error instanceof Error ? error.message : undefined,
+      });
+    });
+  }
+
   useEffect(() => {
-    d2dApi
-      .summary()
-      .then(setSummary)
-      .catch((error) => {
-        toast({
-          variant: "destructive",
-          title: "Failed to load D2D summary",
-          description: error instanceof Error ? error.message : undefined,
-        });
-      })
-      .finally(() => setIsLoading(false));
+    refresh().finally(() => setIsLoading(false));
   }, [toast]);
 
   if (isLoading || !summary) {
@@ -49,9 +54,17 @@ const D2D = () => {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Dealer to Dealer</h1>
-        <Button asChild>
-          <Link to="/d2d/new">Add Deal</Link>
-        </Button>
+        <div className="flex gap-2">
+          <CsvUploadButton
+            label="Import AUCTION CSV"
+            onUpload={d2dApi.import}
+            describeResult={describeD2dImport}
+            onSuccess={refresh}
+          />
+          <Button asChild>
+            <Link to="/d2d/new">Add Deal</Link>
+          </Button>
+        </div>
       </div>
       <p className="text-sm text-muted-foreground">
         Its own book — different VINs than the main Stock Data sheet. 10% of each fee goes to its side; an unwind is

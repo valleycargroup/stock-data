@@ -6,8 +6,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { titlesApi, drivewayApi, type TitlesSummary, type DrivewaySummary, type VehicleTitleInfo } from "@/lib/api";
+import { titlesApi, drivewayApi, type TitlesSummary, type DrivewaySummary, type VehicleTitleInfo, type TitleFeedResult } from "@/lib/api";
 import StatTile from "@/components/dashboard/StatTile";
+import CsvUploadButton from "@/components/CsvUploadButton";
+
+function describeTitleFeed(result: TitleFeedResult): string {
+  return `${result.matched} of ${result.withVin} rows matched a vehicle (${result.rawRows} raw rows).`;
+}
 
 function shortDate(v: string | null): string {
   return v ? v.slice(0, 10) : "—";
@@ -38,8 +43,8 @@ const Titles = () => {
     }
   }
 
-  useEffect(() => {
-    Promise.all([titlesApi.summary(), drivewayApi.summary()])
+  function refresh() {
+    return Promise.all([titlesApi.summary(), drivewayApi.summary()])
       .then(([t, d]) => {
         setTitles(t);
         setDriveway(d);
@@ -50,8 +55,11 @@ const Titles = () => {
           title: "Failed to load titles/driveway",
           description: error instanceof Error ? error.message : undefined,
         });
-      })
-      .finally(() => setIsLoading(false));
+      });
+  }
+
+  useEffect(() => {
+    refresh().finally(() => setIsLoading(false));
   }, [toast]);
 
   if (isLoading || !titles || !driveway) {
@@ -65,7 +73,29 @@ const Titles = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Titles</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Titles</h1>
+        <div className="flex gap-2">
+          <CsvUploadButton
+            label="Import TITLES_SHIPPED"
+            onUpload={titlesApi.importShipped}
+            describeResult={describeTitleFeed}
+            onSuccess={refresh}
+          />
+          <CsvUploadButton
+            label="Import TITLE_PRESENT"
+            onUpload={titlesApi.importPresent}
+            describeResult={describeTitleFeed}
+            onSuccess={refresh}
+          />
+          <CsvUploadButton
+            label="Import TITLES_IN_HOUSE"
+            onUpload={titlesApi.importInHouse}
+            describeResult={describeTitleFeed}
+            onSuccess={refresh}
+          />
+        </div>
+      </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <StatTile label="Sold" value={titles.totalSold.toLocaleString()} />

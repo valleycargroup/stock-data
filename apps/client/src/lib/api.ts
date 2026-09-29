@@ -135,6 +135,16 @@ interface ApiResponse<T> {
   message?: string;
 }
 
+async function uploadCsv<T>(path: string, file: File): Promise<T> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const response = await api.post<ApiResponse<T>>(path, formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  if (!response.data.success) throw new Error(response.data.message ?? "Import failed");
+  return response.data.data;
+}
+
 interface VehicleListResponse {
   success: boolean;
   data: Vehicle[];
@@ -414,6 +424,13 @@ export interface D2dMonthly {
   buyFee: number;
 }
 
+export interface D2dImportResult {
+  rawRows: number;
+  withVin: number;
+  inserted: number;
+  updated: number;
+}
+
 export interface D2dSummary {
   dealCount: number;
   totalSaleFee: number;
@@ -444,7 +461,16 @@ export const d2dApi = {
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to update deal");
     return response.data.data;
   },
+  async import(file: File): Promise<D2dImportResult> {
+    return uploadCsv("/api/d2d/import", file);
+  },
 };
+
+export interface TitleFeedResult {
+  rawRows: number;
+  withVin: number;
+  matched: number;
+}
 
 export interface TitlesCounts {
   shipped: number;
@@ -514,6 +540,15 @@ export const titlesApi = {
     const response = await api.put<ApiResponse<VehicleTitleInfo>>(`/api/titles/${id}`, payload);
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to update title info");
     return response.data.data;
+  },
+  async importShipped(file: File): Promise<TitleFeedResult> {
+    return uploadCsv("/api/titles/import/shipped", file);
+  },
+  async importPresent(file: File): Promise<TitleFeedResult> {
+    return uploadCsv("/api/titles/import/present", file);
+  },
+  async importInHouse(file: File): Promise<TitleFeedResult> {
+    return uploadCsv("/api/titles/import/in-house", file);
   },
 };
 

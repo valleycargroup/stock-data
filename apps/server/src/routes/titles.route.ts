@@ -1,9 +1,12 @@
 import { Router } from "express";
+import multer from "multer";
 import db from "../lib/db";
 import { ensureVehicleTitleColumns } from "../lib/schema";
 import { titleUpdateSchema } from "../schemas/title.schema";
+import { ingestTitlePresentCsv, ingestTitlesInHouseCsv, ingestTitlesShippedCsv } from "../lib/ingestTitles";
 
 const router = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 const TITLE_FIELDS = [
   "id",
@@ -77,6 +80,52 @@ router.get("/summary", async (_req, res) => {
   } catch (error) {
     console.error("Failed to build titles summary", error);
     return res.status(500).json({ success: false, message: "Failed to build titles summary" });
+  }
+});
+
+// Real ingestion paths for the three title side-feeds (see
+// lib/ingestTitles.ts), replacing scripts/import-titles.js's manual runs.
+// Each is an UPDATE-only match against existing vehicle rows by VIN - safe
+// to re-run any time a fresh export comes in.
+router.post("/import/shipped", upload.single("file"), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
+  }
+  try {
+    await ensureVehicleTitleColumns();
+    const result = await ingestTitlesShippedCsv(req.file.buffer.toString("utf8"));
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    console.error("Failed to ingest TITLES_SHIPPED CSV", error);
+    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+  }
+});
+
+router.post("/import/present", upload.single("file"), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
+  }
+  try {
+    await ensureVehicleTitleColumns();
+    const result = await ingestTitlePresentCsv(req.file.buffer.toString("utf8"));
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    console.error("Failed to ingest TITLE_PRESENT CSV", error);
+    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+  }
+});
+
+router.post("/import/in-house", upload.single("file"), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
+  }
+  try {
+    await ensureVehicleTitleColumns();
+    const result = await ingestTitlesInHouseCsv(req.file.buffer.toString("utf8"));
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    console.error("Failed to ingest TITLES_IN_HOUSE CSV", error);
+    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
   }
 });
 

@@ -1,9 +1,12 @@
 import { Router } from "express";
+import multer from "multer";
 import db from "../lib/db";
 import { ensureD2dDealTable } from "../lib/schema";
 import { d2dDealCreateSchema, d2dDealUpdateSchema } from "../schemas/d2d.schema";
+import { ingestD2dCsv } from "../lib/ingestD2d";
 
 const router = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 // D2D: 10% of each fee to its side (per the handoff doc); this reports the
 // fees themselves rather than computing the commission split, since no
@@ -58,6 +61,23 @@ router.get("/summary", async (_req, res) => {
   } catch (error) {
     console.error("Failed to build D2D summary", error);
     return res.status(500).json({ success: false, message: "Failed to build D2D summary" });
+  }
+});
+
+// Real ingestion path for the AUCTION feed (see lib/ingestD2d.ts), replacing
+// scripts/import-d2d.js's insert-only manual run. Upserts by VIN so a
+// re-upload (a refreshed export) can't create duplicate deals.
+router.post("/import", upload.single("file"), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
+  }
+  try {
+    await ensureD2dDealTable();
+    const result = await ingestD2dCsv(req.file.buffer.toString("utf8"));
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    console.error("Failed to ingest AUCTION (D2D) CSV", error);
+    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
   }
 });
 
