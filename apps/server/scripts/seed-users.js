@@ -34,10 +34,10 @@ async function main() {
     );
   `);
 
-  // The dev admin, plus one dev wholesale_rep account (staff_id tied to a
-  // real rep, CASEY ARAGON, so it has real commission/vehicle rows to see)
-  // for exercising VB-829's row-level scoping locally without hand-crafting
-  // SQL each time.
+  // The dev admin, one dev wholesale_rep account (staff_id tied to a real
+  // rep, CASEY ARAGON, so it has real commission/vehicle rows to see), and
+  // one dev account per remaining role - for exercising VB-829/VB-830's
+  // role-based route gating locally without hand-crafting SQL each time.
   const users = [
     { email: "admin@stockdata.local", password: "dev-admin-change-me", full_name: "Dev Admin", role: "full_admin", staff_id: null },
     {
@@ -47,6 +47,9 @@ async function main() {
       role: "wholesale_rep",
       staff_id: "CASEY ARAGON",
     },
+    { email: "titles@stockdata.local", password: "dev-title-change-me", full_name: "Dev Title Admin", role: "admin_title", staff_id: null },
+    { email: "transport@stockdata.local", password: "dev-transport-change-me", full_name: "Dev Transportation", role: "transportation", staff_id: null },
+    { email: "d2d@stockdata.local", password: "dev-d2d-change-me", full_name: "Dev D2D Admin", role: "d2d_admin", staff_id: null },
   ];
 
   for (const u of users) {

@@ -84,15 +84,42 @@ and fixed a real classifyChannel() bug** the same session it was built — see
 VB-822), and real auth (login/JWT/bcrypt, gates every API route, `app_user`
 table with the 8 Sept handoff's 5-role model as a CHECK constraint).
 
-**Explicitly not done**: per-role row-level scoping (auth is authentication
-only right now — any logged-in user sees everything a full_admin would; see
-VB-823's deferred list), the pay calendar rollforward, a real `payroll_run`
-write path, chargebacks/buybacks, and — categorically different from
-everything else — production deployment (VB-825, **On Hold**, needs
-Michael's own AWS account access; a `.github/workflows/ci.yml` was added as
-safe local-file prep but nothing was actually provisioned or deployed).
+**Explicitly not done**: title/transport/D2D-deal edit endpoints (read-side
+role gating is done as of VB-830 below, but nobody — not even full_admin —
+has a write path for those fields yet), the pay calendar rollforward (open
+business-rule question, not a code gap — see the correction under "Still
+open" below), a real `payroll_run` write path, chargebacks/buybacks, and —
+categorically different from everything else — production deployment
+(VB-825, **On Hold**, needs Michael's own AWS account access; a
+`.github/workflows/ci.yml` was added as safe local-file prep but nothing was
+actually provisioned or deployed).
 
-This repo still has no git history — nothing from this session is committed.
+### Update 2026-09-29 — Row-level and role-based auth scoping (VB-829, VB-830)
+
+Auth was authentication-only through VB-823 (any logged-in user saw
+everything a full_admin would). Two sessions closed that gap for all five
+roles:
+
+- **VB-829** — wholesale_rep, the best-specified role: sees only vehicles
+  they're attached to as buyer/seller (matched via `foldName()`, not a raw
+  string compare — real name variants exist), own leaderboard/payroll row
+  only, dashboard/buy-center blocked entirely, plus the doc's explicit
+  universal single-vehicle VIN/stock# lookup carve-out
+  (`GET /api/vehicles/lookup/:query`) returning restricted fields only.
+- **VB-830** — re-read the 8 Sept handoff's Enforcement table and found the
+  other three roles (admin_title, transportation, d2d_admin) are also fully
+  specified, not blocked on "a real user to test against" as VB-829 assumed.
+  Every route in `app.ts` is now gated to an explicit per-role allow-list.
+  This also closed two real holes that predate both tickets: wholesale_rep
+  could previously `POST`/`PUT` vehicles and hit bulk CSV import despite the
+  doc's "**they cannot edit anything, at all**" — both are now full_admin-only.
+
+Both verified via curl against real seeded accounts (`scripts/seed-users.js`
+now seeds one dev user per role) — full matrix of every role × every route
+group, not spot checks. **Gap surfaced, not fixed**: admin_title/
+transportation/d2d_admin have no edit endpoints to actually use yet (see
+"Explicitly not done" above) — this pair of tickets only gates *read* access
+to the right feature area per role.
 
 ## The prototype review and fixes
 
@@ -131,9 +158,13 @@ session to do a full runtime check).
 
 **Still open / not yet addressed from that review:**
 - Pay-calendar doesn't roll forward past weekends/holidays (`semiOnOrAfter()`
-  in the prototype). The 17 Sept handoff (below) documents wholesale as
-  semi-monthly (1st/15th) and BC/retail as biweekly (Wed–Tue, paid Friday) —
-  use that as the reference when this gets fixed, not the prototype's guess.
+  in the prototype). **Correction (2026-09-29): checked the 17 Sept handoff's
+  actual source (`part4c_payroll.js`), not just its README — its
+  `semiOnOrAfter()`/`bwOnOrAfter()` functions are byte-identical to the
+  prototype's.** Neither handoff package documents what "rolls forward"
+  should mean (nearest weekday before or after, which bank-holiday calendar)
+  — this is a genuine open business-rule question for Darren, not something
+  to implement from either package as-is.
 - Shared stock-number first-write-wins cost-line misattribution bug
   (`byStock` in the prototype). **Resolved as a spec question** by the 17
   Sept handoff: match on full VIN, never stock number, and where a VIN

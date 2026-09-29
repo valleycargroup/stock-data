@@ -1,6 +1,7 @@
 import { Router } from "express";
 import db from "../lib/db";
 import { foldName } from "../lib/nameFold";
+import { requireRole } from "../middleware/requireAuth";
 import {
   vehicleCreateSchema,
   vehicleListQuerySchema,
@@ -129,7 +130,10 @@ router.get("/:id", async (req, res) => {
   }
 });
 
-router.post("/", async (req, res) => {
+// "They cannot edit anything. At all." - the 8 Sept handoff on wholesale
+// buyer/seller. The mount-level gate in app.ts lets wholesale_rep reach this
+// router for its scoped GETs; create/edit stay full_admin-only. See VB-830.
+router.post("/", requireRole("full_admin"), async (req, res) => {
   const parsed = vehicleCreateSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ success: false, message: parsed.error.message });
@@ -147,7 +151,7 @@ router.post("/", async (req, res) => {
   }
 });
 
-router.put("/:id", async (req, res) => {
+router.put("/:id", requireRole("full_admin"), async (req, res) => {
   const parsed = vehicleUpdateSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ success: false, message: parsed.error.message });

@@ -32,7 +32,7 @@ against Darren's real 17 Sept data export — 3,858 vehicles, not sample rows.
 | **Titles** | Live | Title state across the book (shipped/in-house/owed) plus the driveway chase list, reconciled under "the book outranks the register." | `vehicle` (title_*), `driveway_register` (new) |
 | **Accounts** | Partial | Bank account reference list + latest CFAS balance per account. 13%-annual interest calc not computed yet. | `bank_account`, `cfas_balance` (new) |
 | **Rules & Data Check** | Live | Re-verifies money rules against an independent reading of the source data — caught a real fleet-classification bug live. | Compares computed values vs. `source_total_cost`/`gross`/`net` |
-| **Auth** | Partial | Real login, JWT sessions, five-role model matching Darren's spec. **wholesale_rep is now row-scoped** (VB-829): own vehicles only, own leaderboard/payroll row only, company-wide reports (dashboard, buy center) blocked, plus a universal single-vehicle VIN/stock# lookup carve-out with restricted fields. admin_title/transportation/d2d_admin still trust any logged-in user equally — not yet scoped, no real user in those roles to test against. | `app_user` (`staff_id` now read, not just stored). |
+| **Auth** | Partial | Real login, JWT sessions, five-role model matching Darren's spec. **Every route is now role-gated** (VB-829, VB-830) per the handoff doc's Enforcement table: wholesale_rep is row-scoped (own vehicles/leaderboard/payroll row, universal VIN/stock# lookup carve-out, no writes at all); admin_title → titles+driveway only; transportation → transport only; d2d_admin → d2d only; dashboard/buy-center/recon/dealers/accounts/rules are full_admin-only (no other role is named against them in the doc). **Gap:** no actual edit UI/endpoints exist yet for title/transport/D2D-deal fields, for any role including full_admin — the doc's language for those three roles is fundamentally about editing, and only read-side gating is built so far. Also unmodeled: the doc's separate "payroll requires its own permission on top of full admin" switch. | `app_user` (`staff_id` now read, not just stored). |
 
 ---
 
@@ -212,7 +212,7 @@ This still needs your AWS account access and a decision on the domain before any
 
 ## Also true — what has to happen before any of this is real
 
-- **Auth row-level scoping is started, not finished.** wholesale_rep is scoped (VB-829). admin_title/transportation/d2d_admin still see everything any logged-in user can see — should land before or alongside Phase C, not after, once each has a real user to test against.
+- **Auth read-side scoping is done for all five roles (VB-829, VB-830); write-side is not.** No edit endpoints exist yet for title fields, transport fields, or D2D deal fields — building those (plus their client-side forms) is real remaining work, not just a gating pass, and belongs before or alongside Phase C.
 - **This repo has no deployed environment.** Every endpoint above is easy to build locally and means nothing until Stock Data, Fleet Command, the CRM, and Auction can all reach each other over a real network. Part 6 has the concrete shape (same S3/CloudFront/EC2/Aurora pattern auction and fleet-command already run) — it's blocked on AWS account access, not on a missing design (see [VB-825](https://vehiclebuyers.atlassian.net/browse/VB-825), currently On Hold).
 - **No repo owns the "auction" side of this contract yet.** Phases B and D both need a matching change in a different codebase — this plan only covers Stock Data's half.
 
@@ -220,4 +220,4 @@ This still needs your AWS account access and a decision on the domain before any
 
 - **Sequencing.** Does Phase A (CRM) or Phase C (Fleet Command recon-complete) matter more first? The handoff doc calls recon-complete the single highest-value item, but CRM is the one that stops Stock Data needing a manual "Add Vehicle" click at all.
 - **Who owns the cross-repo work?** Phases B and D need changes in Fleet Command and Auction respectively — worth deciding whether that's the same engineering effort or two separate ones on two different timelines.
-- **Auth scoping priority for the remaining three roles.** Build admin_title/transportation/d2d_admin scoping now, before any external system can write to Stock Data, or treat it as a parallel track once real users in those roles actually need restricted logins?
+- **Title/transport/D2D edit capability priority.** Build the actual edit endpoints + forms for admin_title/transportation/d2d_admin now, before any external system can write to Stock Data, or treat it as a parallel track once real users in those roles actually need to edit something?
