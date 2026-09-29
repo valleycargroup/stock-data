@@ -12,6 +12,10 @@ export interface AuthTokenPayload {
   sub: string;
   email: string;
   role: Role;
+  // The person's own staff_id, folded (see lib/nameFold.ts), for
+  // wholesale_rep row-level scoping (VB-829) - matched against
+  // vehicle_commission.staff_id. null for roles that don't need it.
+  staffId: string | null;
 }
 
 export async function hashPassword(password: string): Promise<string> {

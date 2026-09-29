@@ -11,7 +11,12 @@ const router = Router();
 // row instead of splitting a person's numbers across two. staff_id is still
 // a raw typed name underneath, folded at read time - no staff master table
 // yet (see VB-817 notes).
-router.get("/", async (_req, res) => {
+// A wholesale_rep gets no leaderboard access at all - "no other reps" per
+// the 8 Sept handoff. See VB-829.
+router.get("/", async (req, res) => {
+  if (req.user!.role === "wholesale_rep") {
+    return res.status(403).json({ success: false, message: "Not permitted" });
+  }
   try {
     const rows = await db("vehicle_commission")
       .whereIn("commission_type", ["wholesale_buyer", "wholesale_seller"])
@@ -65,6 +70,13 @@ router.get("/", async (_req, res) => {
 router.get("/:staffId", async (req, res) => {
   try {
     const requestedFolded = foldName(req.params.staffId);
+
+    // A wholesale_rep may only pull their own detail row - not anyone
+    // else's, even by guessing/typing another staff_id. See VB-829.
+    if (req.user!.role === "wholesale_rep" && requestedFolded !== req.user!.staffId) {
+      return res.status(403).json({ success: false, message: "Not permitted" });
+    }
+
     const rows = await db("vehicle_commission")
       .whereIn("commission_type", ["wholesale_buyer", "wholesale_seller"])
       .join("vehicle", "vehicle.id", "vehicle_commission.vehicle_id")

@@ -34,20 +34,39 @@ async function main() {
     );
   `);
 
-  const email = "admin@stockdata.local";
-  const password = "dev-admin-change-me";
-  const existing = await db("app_user").where({ email }).first();
-  if (existing) {
-    console.log(`User ${email} already exists, skipping.`);
-    await db.destroy();
-    return;
+  // The dev admin, plus one dev wholesale_rep account (staff_id tied to a
+  // real rep, CASEY ARAGON, so it has real commission/vehicle rows to see)
+  // for exercising VB-829's row-level scoping locally without hand-crafting
+  // SQL each time.
+  const users = [
+    { email: "admin@stockdata.local", password: "dev-admin-change-me", full_name: "Dev Admin", role: "full_admin", staff_id: null },
+    {
+      email: "casey.wholesale@stockdata.local",
+      password: "dev-rep-change-me",
+      full_name: "Casey Aragon (dev)",
+      role: "wholesale_rep",
+      staff_id: "CASEY ARAGON",
+    },
+  ];
+
+  for (const u of users) {
+    const existing = await db("app_user").where({ email: u.email }).first();
+    if (existing) {
+      console.log(`User ${u.email} already exists, skipping.`);
+      continue;
+    }
+    const password_hash = await bcrypt.hash(u.password, 10);
+    await db("app_user").insert({
+      email: u.email,
+      password_hash,
+      full_name: u.full_name,
+      role: u.role,
+      staff_id: u.staff_id,
+    });
+    console.log(`Created ${u.role} user:\n  email: ${u.email}\n  password: ${u.password}`);
   }
 
-  const password_hash = await bcrypt.hash(password, 10);
-  await db("app_user").insert({ email, password_hash, full_name: "Dev Admin", role: "full_admin" });
-
-  console.log(`Created dev admin user:\n  email: ${email}\n  password: ${password}`);
-  console.log("Change this before any real deployment - see VB-825.");
+  console.log("Change these before any real deployment - see VB-825.");
   await db.destroy();
 }
 

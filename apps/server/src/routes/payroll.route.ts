@@ -20,7 +20,7 @@ const router = Router();
 // Deliberately NOT built here: the pay calendar (semi-monthly/biweekly
 // rollforward), a real payroll_run table/workflow, and chargebacks/buybacks
 // - see VB-818's ticket for what's deferred.
-router.get("/summary", async (_req, res) => {
+router.get("/summary", async (req, res) => {
   try {
     await ensureVehiclePayrollColumns();
 
@@ -68,7 +68,13 @@ router.get("/summary", async (_req, res) => {
       byStaff.set(staffId, entry);
     }
 
-    const summary = Array.from(byStaff.values()).sort((a, b) => b.earned - a.earned);
+    let summary = Array.from(byStaff.values()).sort((a, b) => b.earned - a.earned);
+
+    // A wholesale_rep sees only their own row - "no other reps" per the
+    // 8 Sept handoff, same rule as the leaderboard. See VB-829.
+    if (req.user!.role === "wholesale_rep") {
+      summary = summary.filter((row) => row.staff_id === req.user!.staffId);
+    }
 
     return res.json({ success: true, data: summary });
   } catch (error) {

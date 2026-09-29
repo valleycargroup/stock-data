@@ -2,7 +2,7 @@ import express from "express";
 import cors from "cors";
 import healthRouter from "./routes/health.route";
 import authRouter from "./routes/auth.route";
-import { requireAuth } from "./middleware/requireAuth";
+import { requireAuth, requireRole } from "./middleware/requireAuth";
 import vehicleRouter from "./routes/vehicle.route";
 import dashboardRouter from "./routes/dashboard.route";
 import repsRouter from "./routes/reps.route";
@@ -26,15 +26,26 @@ app.use(express.json());
 app.use("/api/health", healthRouter);
 app.use("/api/auth", authRouter);
 
-// Everything below requires a valid session. Per-role row-level scoping
-// (wholesale reps seeing only their own vehicles, admin-title-only title
-// edits, etc.) is NOT applied yet - this is authentication, not the full
-// authorization model from the 8 Sept handoff doc. See VB-823.
+// Everything below requires a valid session. Per-role row-level scoping is
+// now started (VB-829, wholesale_rep first) - vehicles/reps/payroll do
+// their own in-route filtering (a wholesale_rep still needs partial access:
+// their own vehicles, their own leaderboard row, their own commissions).
+// Dashboard and Buy Center have no such partial case - they're company
+// totals / channel roll-ups end to end - so wholesale_rep is blocked at the
+// route level instead ("no company totals, no other reps, no channel or
+// market roll-ups" per the 8 Sept handoff). admin_title/transportation/
+// d2d_admin are deliberately left unrestricted everywhere below - each
+// needs its own scoping pass once there's a real user in that role to test
+// against (see VB-829's Jira notes) - so this gate allow-lists every role
+// except wholesale_rep rather than allow-listing full_admin alone, to avoid
+// changing behavior for those three roles as a side effect.
+const blockWholesaleRep = requireRole("full_admin", "admin_title", "transportation", "d2d_admin");
+
 app.use("/api/vehicles/import", requireAuth, vehicleImportRouter);
 app.use("/api/vehicles", requireAuth, vehicleRouter);
-app.use("/api/dashboard", requireAuth, dashboardRouter);
+app.use("/api/dashboard", requireAuth, blockWholesaleRep, dashboardRouter);
 app.use("/api/reps", requireAuth, repsRouter);
-app.use("/api/buy-center", requireAuth, buyCenterRouter);
+app.use("/api/buy-center", requireAuth, blockWholesaleRep, buyCenterRouter);
 app.use("/api/payroll", requireAuth, payrollRouter);
 app.use("/api/recon", requireAuth, reconRouter);
 app.use("/api/transport", requireAuth, transportRouter);

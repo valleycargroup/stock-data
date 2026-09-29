@@ -24,9 +24,12 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
   }
 }
 
-// Not wired into any report route yet - see VB-823's Jira notes. Available
-// for the routes that eventually need per-role gating (e.g. admin-title-only
-// title edits, transportation-only transport edits).
+// Wired into the company-wide reporting routes (dashboard, buy-center,
+// recon, transport, dealers, d2d, titles, driveway, accounts, rules) as
+// requireRole("full_admin") - per the 8 Sept handoff, wholesale_rep "cannot
+// see the company as a whole. No company totals, no other reps, no channel
+// or market roll-ups." See VB-829. admin_title/transportation/d2d_admin
+// scoping on their own relevant routes is still open.
 export function requireRole(...roles: Role[]) {
   return (req: Request, res: Response, next: NextFunction) => {
     if (!req.user || !roles.includes(req.user.role)) {

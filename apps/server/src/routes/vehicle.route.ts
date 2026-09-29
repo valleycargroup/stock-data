@@ -1,5 +1,6 @@
 import { Router } from "express";
 import db from "../lib/db";
+import { foldName } from "../lib/nameFold";
 import {
   vehicleCreateSchema,
   vehicleListQuerySchema,
@@ -9,6 +10,50 @@ import {
 const router = Router();
 
 const UNIQUE_VIOLATION = "23505";
+
+const WHOLESALE_COMMISSION_TYPES = ["wholesale_buyer", "wholesale_seller"];
+
+// Universal single-vehicle lookup, ahead of the paginated list/detail so a
+// wholesale_rep session can "look up any single vehicle by VIN/stock #"
+// (per the 8 Sept handoff and VB-829) without going through the row-filtered
+// GET /. Deliberately returns a narrow, non-financial field set - this is a
+// lookup carve-out, not a second way to see someone else's numbers.
+router.get("/lookup/:query", async (req, res) => {
+  try {
+    const q = req.params.query;
+    const vehicle = await db("vehicle")
+      .select("id", "vin", "stock_number", "location", "channel", "title_status")
+      .where((builder) => {
+        builder.whereILike("vin", `%${q}%`).orWhereILike("stock_number", `%${q}%`);
+      })
+      .first();
+
+    if (!vehicle) {
+      return res.status(404).json({ success: false, message: "Vehicle not found" });
+    }
+
+    return res.json({ success: true, data: vehicle });
+  } catch (error) {
+    console.error("Failed to look up vehicle", error);
+    return res.status(500).json({ success: false, message: "Failed to look up vehicle" });
+  }
+});
+
+// Wholesale reps see only vehicles they're attached to as buyer or seller -
+// "scope server-side, never client-filtered" per the 8 Sept handoff. See
+// VB-829. Every other role is unrestricted here for now.
+//
+// Folds in JS (via the same foldName() reps.route.ts and payroll.route.ts
+// use), not in SQL, so a raw DB value like "TREVOR" correctly matches the
+// canonical "TREVER OSTRANDER" staffId on the JWT - a plain SQL
+// upper()/trim() comparison would miss every name-variant case, not just
+// whitespace.
+async function ownedVehicleIds(staffId: string): Promise<string[]> {
+  const rows = await db("vehicle_commission")
+    .select("vehicle_id", "staff_id")
+    .whereIn("commission_type", WHOLESALE_COMMISSION_TYPES);
+  return rows.filter((r) => foldName(r.staff_id) === staffId).map((r) => r.vehicle_id);
+}
 
 router.get("/", async (req, res) => {
   const parsed = vehicleListQuerySchema.safeParse(req.query);
@@ -27,6 +72,10 @@ router.get("/", async (req, res) => {
     if (location) query.where({ location });
     if (channel) query.where({ channel });
     if (title_status) query.where({ title_status });
+    if (req.user!.role === "wholesale_rep") {
+      const ids = await ownedVehicleIds(req.user!.staffId ?? "");
+      query.whereIn("id", ids);
+    }
 
     const countQuery = query.clone().clearSelect().count<{ count: string }[]>({ count: "*" });
 
@@ -57,6 +106,15 @@ router.get("/:id", async (req, res) => {
     const vehicle = await db("vehicle").where({ id: req.params.id }).first();
     if (!vehicle) {
       return res.status(404).json({ success: false, message: "Vehicle not found" });
+    }
+
+    if (req.user!.role === "wholesale_rep") {
+      const ids = await ownedVehicleIds(req.user!.staffId ?? "");
+      // 404, not 403 - a wholesale_rep shouldn't be able to distinguish
+      // "not yours" from "doesn't exist" by probing IDs.
+      if (!ids.includes(vehicle.id)) {
+        return res.status(404).json({ success: false, message: "Vehicle not found" });
+      }
     }
 
     const [costLines, commissions] = await Promise.all([

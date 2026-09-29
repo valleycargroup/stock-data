@@ -31,10 +31,13 @@ router.post("/login", async (req, res) => {
       return res.status(401).json({ success: false, message: "Invalid email or password" });
     }
 
-    const token = signToken({ sub: user.id, email: user.email, role: user.role });
+    const token = signToken({ sub: user.id, email: user.email, role: user.role, staffId: user.staff_id ?? null });
     return res.json({
       success: true,
-      data: { token, user: { id: user.id, email: user.email, full_name: user.full_name, role: user.role } },
+      data: {
+        token,
+        user: { id: user.id, email: user.email, full_name: user.full_name, role: user.role, staff_id: user.staff_id },
+      },
     });
   } catch (error) {
     console.error("Login failed", error);
@@ -51,7 +54,7 @@ router.get("/me", requireAuth, async (req, res) => {
     }
     return res.json({
       success: true,
-      data: { id: user.id, email: user.email, full_name: user.full_name, role: user.role },
+      data: { id: user.id, email: user.email, full_name: user.full_name, role: user.role, staff_id: user.staff_id },
     });
   } catch (error) {
     console.error("Failed to load current user", error);
