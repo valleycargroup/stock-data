@@ -215,6 +215,13 @@ export interface RepDetail {
   lines: RepCommissionLine[];
 }
 
+export interface WholesaleCommResult {
+  rowsWithVin: number;
+  unmatchedVehicle: number;
+  inserted: number;
+  updated: number;
+}
+
 export const repsApi = {
   async list(): Promise<RepLeaderboardEntry[]> {
     const response = await api.get<ApiResponse<RepLeaderboardEntry[]>>("/api/reps");
@@ -225,6 +232,9 @@ export const repsApi = {
     const response = await api.get<ApiResponse<RepDetail>>(`/api/reps/${encodeURIComponent(staffId)}`);
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load rep");
     return response.data.data;
+  },
+  async import(file: File): Promise<WholesaleCommResult> {
+    return uploadCsv("/api/reps/import", file);
   },
 };
 

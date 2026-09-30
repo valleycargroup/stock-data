@@ -1,8 +1,31 @@
 import { Router } from "express";
+import multer from "multer";
 import db from "../lib/db";
 import { foldName } from "../lib/nameFold";
+import { requireRole } from "../middleware/requireAuth";
+import { ingestWholesaleCommCsv } from "../lib/ingestWholesaleComm";
 
 const router = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+
+// Real ingestion path for wholesale buyer/seller commissions (see
+// lib/ingestWholesaleComm.ts), replacing scripts/import-wholesale-comm.js's
+// manual run. full_admin only - the mount gate in app.ts lets wholesale_rep
+// reach this router for its own scoped GETs, but bulk commission import is
+// a company-wide write, same reasoning as vehicle.route.ts blocking
+// wholesale_rep from POST/PUT despite sharing the GET routes.
+router.post("/import", requireRole("full_admin"), upload.single("file"), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
+  }
+  try {
+    const result = await ingestWholesaleCommCsv(req.file.buffer.toString("utf8"));
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    console.error("Failed to ingest wholesale commission CSV", error);
+    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+  }
+});
 
 // Leaderboard: every staff_id that appears as a wholesale buyer or seller,
 // with unit counts and commission totals split by role. Names are folded

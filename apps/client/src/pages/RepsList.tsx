@@ -4,34 +4,51 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { repsApi, type RepLeaderboardEntry } from "@/lib/api";
+import { repsApi, type RepLeaderboardEntry, type WholesaleCommResult } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
+import CsvUploadButton from "@/components/CsvUploadButton";
 
 function money(v: number): string {
   return `$${Math.round(v).toLocaleString()}`;
 }
 
+function describeCommImport(result: WholesaleCommResult): string {
+  return `${result.inserted} new, ${result.updated} updated (${result.unmatchedVehicle} rows had no matching vehicle).`;
+}
+
 const RepsList = () => {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [reps, setReps] = useState<RepLeaderboardEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  function refresh() {
+    return repsApi.list().then(setReps).catch((error) => {
+      toast({
+        variant: "destructive",
+        title: "Failed to load reps",
+        description: error instanceof Error ? error.message : undefined,
+      });
+    });
+  }
+
   useEffect(() => {
-    repsApi
-      .list()
-      .then(setReps)
-      .catch((error) => {
-        toast({
-          variant: "destructive",
-          title: "Failed to load reps",
-          description: error instanceof Error ? error.message : undefined,
-        });
-      })
-      .finally(() => setIsLoading(false));
+    refresh().finally(() => setIsLoading(false));
   }, [toast]);
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Buyers &amp; Sellers</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Buyers &amp; Sellers</h1>
+        {user?.role === "full_admin" && (
+          <CsvUploadButton
+            label="Import STOCK_DATA CSV (commissions)"
+            onUpload={repsApi.import}
+            describeResult={describeCommImport}
+            onSuccess={refresh}
+          />
+        )}
+      </div>
 
       <Card>
         <CardHeader>
