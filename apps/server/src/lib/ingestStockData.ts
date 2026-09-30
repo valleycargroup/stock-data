@@ -1,5 +1,6 @@
 import { parse } from "csv-parse/sync";
 import db from "./db";
+import { ensureVehicleAuditColumns, ensureVehiclePayrollColumns, ensureVehicleSoldToColumn } from "./schema";
 
 // The real ingestion path for the main STOCK_DATA feed, callable from an
 // API route (see routes/vehicle-import.route.ts) instead of only the
@@ -12,6 +13,16 @@ import db from "./db";
 // never overwrites a keyed value" rule from the handoff doc is about side
 // feeds disagreeing with the book - this IS the book) - EXCEPT title_status,
 // which is deliberately excluded below (see that note).
+//
+// Also folds in sold_to, the three payroll-gate dates (delivered_at/
+// dealer_paid_at/paid_for_at), and the fleet-audit/source-of-truth columns
+// (fleet_bc_raw/from_raw/source_total_cost/source_gross/source_net) -
+// scripts/import-sold-to.js, import-payroll-dates.js, and
+// import-audit-columns.js all read these same columns out of this exact
+// same file, so one real upload now covers all of it instead of needing
+// three more separate upload buttons for a file already being uploaded.
+// None of these have any hand-edit UI elsewhere (unlike title_status), so
+// full overwrite authority is safe for all of them.
 
 const FLEET_ACCOUNTS = new Set(["UNITED RENTALS", "EZ K LIQUIDATORS", "HERC RENTALS", "GOLF CART FARM"]);
 const FLEET_NAME_FOLDS: Record<string, string> = {
@@ -55,6 +66,10 @@ export interface IngestResult {
 }
 
 export async function ingestStockDataCsv(csvText: string): Promise<IngestResult> {
+  await ensureVehicleSoldToColumn();
+  await ensureVehiclePayrollColumns();
+  await ensureVehicleAuditColumns();
+
   const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
 
   const byVin = new Map<string, { row: Record<string, string>; enterDate: string }>();
@@ -81,6 +96,15 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
     pack_override: false,
     sale_price: money(row["SALE PRICE"]),
     sale_date: dateOf(row["SALE DATE"]),
+    sold_to: row["SOLD TO"]?.trim() || null,
+    delivered_at: dateOf(row["D-DELV"]),
+    dealer_paid_at: dateOf(row["SALE PAID DATE"]),
+    paid_for_at: dateOf(row["PAID FOR DATE"]),
+    fleet_bc_raw: row["FLEET BC"]?.trim() || null,
+    from_raw: row["FROM"]?.trim() || null,
+    source_total_cost: money(row["TOTAL COST"]),
+    source_gross: money(row["GROSS"]),
+    source_net: money(row["NET"]),
     // Deliberately NOT set from this feed's TITLE CLEAR/TITLE IN HOUSE
     // checkboxes or DATE TITLE SENT - the 8 Sept handoff flags those
     // checkboxes as unreliable ("YES on nearly every row... read from
@@ -101,6 +125,15 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
     "pack_amount",
     "sale_price",
     "sale_date",
+    "sold_to",
+    "delivered_at",
+    "dealer_paid_at",
+    "paid_for_at",
+    "fleet_bc_raw",
+    "from_raw",
+    "source_total_cost",
+    "source_gross",
+    "source_net",
     "updated_at",
   ];
 

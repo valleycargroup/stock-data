@@ -616,11 +616,21 @@ export interface DrivewaySummary {
   falsePositiveCount: number;
 }
 
+export interface DrivewayImportResult {
+  rawRows: number;
+  withVin: number;
+  inserted: number;
+  updated: number;
+}
+
 export const drivewayApi = {
   async summary(): Promise<DrivewaySummary> {
     const response = await api.get<ApiResponse<DrivewaySummary>>("/api/driveway/summary");
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load driveway summary");
     return response.data.data;
+  },
+  async import(file: File): Promise<DrivewayImportResult> {
+    return uploadCsv("/api/driveway/import", file);
   },
 };
 
@@ -648,11 +658,28 @@ export interface AccountsSummary {
   asOf: string | null;
 }
 
+export interface BankAccountsImportResult {
+  accountsReplaced: number;
+}
+
+export interface CfasBalancesImportResult {
+  rawRows: number;
+  validRows: number;
+  inserted: number;
+  updated: number;
+}
+
 export const accountsApi = {
   async summary(): Promise<AccountsSummary> {
     const response = await api.get<ApiResponse<AccountsSummary>>("/api/accounts/summary");
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load accounts summary");
     return response.data.data;
+  },
+  async importBankAccounts(file: File): Promise<BankAccountsImportResult> {
+    return uploadCsv("/api/accounts/import/bank-accounts", file);
+  },
+  async importCfasBalances(file: File): Promise<CfasBalancesImportResult> {
+    return uploadCsv("/api/accounts/import/cfas-balances", file);
   },
 };
 

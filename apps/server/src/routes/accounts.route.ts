@@ -1,8 +1,41 @@
 import { Router } from "express";
+import multer from "multer";
 import db from "../lib/db";
 import { ensureBankAccountTables } from "../lib/schema";
+import { ingestBankAccountsCsv, ingestCfasBalancesCsv } from "../lib/ingestBankAccounts";
 
 const router = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+
+// Real ingestion paths for BANK_ACCOUNTS and CFAS_BALANCES (see
+// lib/ingestBankAccounts.ts), replacing scripts/import-bank-accounts.js's
+// manual run. The mount gate in app.ts already limits this router to
+// full_admin.
+router.post("/import/bank-accounts", upload.single("file"), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
+  }
+  try {
+    const result = await ingestBankAccountsCsv(req.file.buffer.toString("utf8"));
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    console.error("Failed to ingest BANK_ACCOUNTS CSV", error);
+    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+  }
+});
+
+router.post("/import/cfas-balances", upload.single("file"), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
+  }
+  try {
+    const result = await ingestCfasBalancesCsv(req.file.buffer.toString("utf8"));
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    console.error("Failed to ingest CFAS_BALANCES CSV", error);
+    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+  }
+});
 
 // CFAS cash in the bank, latest balance per account. The 13%-annualized
 // interest calculation (base = CFAS cash + CFAS-funded inventory

@@ -27,10 +27,10 @@ against Darren's real 17 Sept data export — 3,858 vehicles, not sample rows.
 | **Payroll** | Partial | Real earned/paid/due/waiting per person against the actual commission gates (wholesale: delivered + dealer paid; BC: we paid for the car). | Gap: no pay-calendar rollforward, no payroll-run write path |
 | **Recon** | Live | Total PDI/retail-PDI spend, top vendors, 20 heaviest cars — lands within a few percent of the handoff doc's own quoted figure. **Real CSV uploads now built** (VB-833, same hash-based idempotency as BC commissions — INVOICE # isn't unique per line either). | `vehicle_cost_line` (pdi / retail_pdi) |
 | **Transport** | Live | Inbound/outbound/kicked spend, each broken down by Phoenix vs. Dallas vs. other. **Real CSV uploads now built** (VB-833) for all three books (in/out/kicked). | `vehicle_cost_line` (transport_in / transport_out) |
-| **Dealers** | Live | Every dealer owed money on a sold car, with a "fully exposed" flag (car delivered AND title gone). | `vehicle.sold_to`, `dealer_paid_at`, `delivered_at` |
+| **Dealers** | Live | Every dealer owed money on a sold car, with a "fully exposed" flag (car delivered AND title gone) — the flag's title-gone check was fixed (VB-832) to read `title_shipped_at` instead of a status value that never existed. `sold_to`/`delivered_at`/`dealer_paid_at` are now populated by the main STOCK_DATA upload itself (VB-834), not a separate script. | `vehicle.sold_to`, `dealer_paid_at`, `delivered_at` |
 | **Dealer to Dealer** | Partial | The D2D deal book — a genuinely separate set of vehicles. Fees/goodwill shown; full create/edit CRUD (VB-831) and a **real AUCTION-feed CSV upload** (VB-832, upserts by VIN, idempotent) now built, gated to full_admin/d2d_admin; the 10%-per-side commission split still not computed. | `d2d_deal` |
-| **Titles** | Live | Title state across the book (shipped/in-house/owed) plus the driveway chase list, reconciled under "the book outranks the register." Editing (VB-831) and **real CSV uploads for all three title feeds** (VB-832, replacing manual script runs) now built — status is a locked 3-value dropdown confirmed with Darren (In Transit/In House/Clear), plus dates, number/state, and a dedicated `title_notes` field, gated to full_admin/admin_title, schema-enforced to those fields only. `TITLE_NOTES` (auction-source notes) deliberately not ingested yet — needs a decision on append vs. overwrite before it's safe (see VB-832). | `vehicle` (title_*), `driveway_register` |
-| **Accounts** | Partial | Bank account reference list + latest CFAS balance per account. 13%-annual interest calc not computed yet. | `bank_account`, `cfas_balance` (new) |
+| **Titles** | Live | Title state across the book (shipped/in-house/owed) plus the driveway chase list, reconciled under "the book outranks the register." Editing (VB-831) and **real CSV uploads for all three title feeds plus DRIVEWAY** (VB-832/VB-834, replacing manual script runs) now built — status is a locked 3-value dropdown confirmed with Darren (In Transit/In House/Clear), plus dates, number/state, and a dedicated `title_notes` field, gated to full_admin/admin_title, schema-enforced to those fields only. `TITLE_NOTES` (auction-source notes) deliberately not ingested yet — needs a decision on append vs. overwrite before it's safe (see VB-832). | `vehicle` (title_*), `driveway_register` |
+| **Accounts** | Partial | Bank account reference list + latest CFAS balance per account. **Real CSV uploads now built** (VB-834) — bank accounts is a full-replace on each upload (small reference list), CFAS balances upsert by (balance_date, account). 13%-annual interest calc still not computed. | `bank_account`, `cfas_balance` |
 | **Rules & Data Check** | Live | Re-verifies money rules against an independent reading of the source data — caught a real fleet-classification bug live. | Compares computed values vs. `source_total_cost`/`gross`/`net` |
 | **Auth** | Partial | Real login, JWT sessions, five-role model matching Darren's spec. **Every route is role-gated** (VB-829, VB-830) per the handoff doc's Enforcement table: wholesale_rep is row-scoped (own vehicles/leaderboard/payroll row, universal VIN/stock# lookup carve-out, no writes at all); admin_title → titles+driveway; transportation → transport (read-only); d2d_admin → d2d; dashboard/buy-center/recon/dealers/accounts/rules are full_admin-only. **Title and D2D editing are now built** (VB-831) — admin_title and d2d_admin can actually use their tabs, not just view them. Client nav/landing route are also role-filtered (`lib/nav.ts`) so a restricted role no longer sees links or lands on pages that 403. **Remaining gap:** transport field editing was deliberately not built — the doc's own integration section says Fleet Command owns that data as read-only-inbound once built (Phase C), so a manual edit UI now would be short-lived. Also unmodeled: the doc's separate "payroll requires its own permission on top of full admin" switch. **VB-831's title editing was browser-verified live by Michael** (dropdown save/reload confirmed against a real vehicle); D2D editing and VB-832's upload buttons remain curl-verified only. | `app_user`, `vehicle.title_notes` (new). |
 
@@ -38,18 +38,20 @@ against Darren's real 17 Sept data export — 3,858 vehicles, not sample rows.
 
 ## Part 2 — How data moves through the app today
 
-Eleven of the 24 feeds now have a real upload endpoint (STOCK_DATA, the
-three title feeds, D2D/AUCTION, wholesale + BC commissions, and all five
-recon/transport cost-line feeds — VB-824, VB-832, VB-833). The rest are
-either not yet converted or genuinely blocked on an external integration
-(email parsing, CRM push, DealerCenter API, Fleet Command webhooks) that
-isn't Stock Data's to build alone.
+Every CSV-shaped feed now has a real upload endpoint — STOCK_DATA (which
+also now carries sold_to, the payroll-gate dates, and the fleet-audit/
+source columns in the same upload), the three title feeds + DRIVEWAY,
+D2D/AUCTION, wholesale + BC commissions, all five recon/transport cost-line
+feeds, and BANK_ACCOUNTS/CFAS_BALANCES (VB-824, VB-832, VB-833, VB-834).
+What's left is genuinely blocked on an external integration (email parsing,
+CRM push, DealerCenter API, Fleet Command webhooks) that isn't Stock
+Data's to build alone - not something more file access unblocks.
 
 ```mermaid
 flowchart LR
     csv["Darren's CSV export<br/>(24 feeds, emailed)"]
-    scripts["apps/server/scripts/*.js<br/>one-off import scripts"]
-    upload["Real upload endpoints<br/>11 of 24 feeds"]
+    scripts["apps/server/scripts/*.js<br/>legacy one-off scripts"]
+    upload["Real upload endpoints<br/>every CSV-shaped feed"]
     db[("Postgres<br/>vehicle · cost_line · commission")]
     reports["11 report tabs<br/>Dashboard → Rules & Data Check"]
 

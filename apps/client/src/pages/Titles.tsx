@@ -6,12 +6,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { titlesApi, drivewayApi, type TitlesSummary, type DrivewaySummary, type VehicleTitleInfo, type TitleFeedResult } from "@/lib/api";
+import { titlesApi, drivewayApi, type TitlesSummary, type DrivewaySummary, type VehicleTitleInfo, type TitleFeedResult, type DrivewayImportResult } from "@/lib/api";
 import StatTile from "@/components/dashboard/StatTile";
 import CsvUploadButton from "@/components/CsvUploadButton";
 
 function describeTitleFeed(result: TitleFeedResult): string {
   return `${result.matched} of ${result.withVin} rows matched a vehicle (${result.rawRows} raw rows).`;
+}
+
+function describeDrivewayImport(result: DrivewayImportResult): string {
+  return `${result.inserted} new, ${result.updated} updated (${result.withVin} of ${result.rawRows} rows had a VIN).`;
 }
 
 function shortDate(v: string | null): string {
@@ -92,6 +96,12 @@ const Titles = () => {
             label="Import TITLES_IN_HOUSE"
             onUpload={titlesApi.importInHouse}
             describeResult={describeTitleFeed}
+            onSuccess={refresh}
+          />
+          <CsvUploadButton
+            label="Import DRIVEWAY"
+            onUpload={drivewayApi.import}
+            describeResult={describeDrivewayImport}
             onSuccess={refresh}
           />
         </div>

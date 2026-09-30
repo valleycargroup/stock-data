@@ -3,11 +3,25 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { accountsApi, type AccountsSummary } from "@/lib/api";
+import {
+  accountsApi,
+  type AccountsSummary,
+  type BankAccountsImportResult,
+  type CfasBalancesImportResult,
+} from "@/lib/api";
 import StatTile from "@/components/dashboard/StatTile";
+import CsvUploadButton from "@/components/CsvUploadButton";
 
 function money(v: number): string {
   return `$${Math.round(v).toLocaleString()}`;
+}
+
+function describeBankAccountsImport(result: BankAccountsImportResult): string {
+  return `Replaced the account list with ${result.accountsReplaced} accounts.`;
+}
+
+function describeCfasImport(result: CfasBalancesImportResult): string {
+  return `${result.inserted} new, ${result.updated} updated (${result.validRows} of ${result.rawRows} rows valid).`;
 }
 
 const Accounts = () => {
@@ -15,18 +29,18 @@ const Accounts = () => {
   const [summary, setSummary] = useState<AccountsSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  function refresh() {
+    return accountsApi.summary().then(setSummary).catch((error) => {
+      toast({
+        variant: "destructive",
+        title: "Failed to load accounts summary",
+        description: error instanceof Error ? error.message : undefined,
+      });
+    });
+  }
+
   useEffect(() => {
-    accountsApi
-      .summary()
-      .then(setSummary)
-      .catch((error) => {
-        toast({
-          variant: "destructive",
-          title: "Failed to load accounts summary",
-          description: error instanceof Error ? error.message : undefined,
-        });
-      })
-      .finally(() => setIsLoading(false));
+    refresh().finally(() => setIsLoading(false));
   }, [toast]);
 
   if (isLoading || !summary) {
@@ -40,7 +54,23 @@ const Accounts = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Accounts</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Accounts</h1>
+        <div className="flex gap-2">
+          <CsvUploadButton
+            label="Import BANK_ACCOUNTS"
+            onUpload={accountsApi.importBankAccounts}
+            describeResult={describeBankAccountsImport}
+            onSuccess={refresh}
+          />
+          <CsvUploadButton
+            label="Import CFAS_BALANCES"
+            onUpload={accountsApi.importCfasBalances}
+            describeResult={describeCfasImport}
+            onSuccess={refresh}
+          />
+        </div>
+      </div>
       <p className="text-sm text-muted-foreground">
         CFAS cash in the bank, latest balance per account{summary.asOf ? ` as of ${summary.asOf.slice(0, 10)}` : ""}.
         The 13%-annualized interest calculation on CFAS cash + funded inventory isn't computed yet — see VB-821.

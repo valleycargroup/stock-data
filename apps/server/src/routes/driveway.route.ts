@@ -1,8 +1,27 @@
 import { Router } from "express";
+import multer from "multer";
 import db from "../lib/db";
 import { ensureDrivewayRegisterTable, ensureVehiclePayrollColumns } from "../lib/schema";
+import { ingestDrivewayCsv } from "../lib/ingestDriveway";
 
 const router = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+
+// Real ingestion path for the DRIVEWAY feed (see lib/ingestDriveway.ts),
+// replacing scripts/import-driveway.js's manual run. The mount gate in
+// app.ts already limits this whole router to full_admin + admin_title.
+router.post("/import", upload.single("file"), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
+  }
+  try {
+    const result = await ingestDrivewayCsv(req.file.buffer.toString("utf8"));
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    console.error("Failed to ingest DRIVEWAY CSV", error);
+    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+  }
+});
 
 // Reconciliation rule from the handoff doc: "the book CLOSES a row; a
 // hand-kept register only RAISES one." A delivery date in vehicle.delivered_at
