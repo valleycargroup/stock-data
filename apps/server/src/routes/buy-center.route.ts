@@ -1,8 +1,28 @@
 import { Router } from "express";
+import multer from "multer";
 import db from "../lib/db";
 import { foldName, BC_EXCLUDE } from "../lib/nameFold";
+import { ingestBuyCenterCommCsv } from "../lib/ingestBuyCenterComm";
 
 const router = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+
+// Real ingestion path for the BUY_CENTER_COMM feed (see
+// lib/ingestBuyCenterComm.ts), replacing scripts/import-buy-center-comm.js's
+// manual run. The mount gate in app.ts already limits this whole router to
+// full_admin.
+router.post("/import", upload.single("file"), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
+  }
+  try {
+    const result = await ingestBuyCenterCommCsv(req.file.buffer.toString("utf8"));
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    console.error("Failed to ingest BUY_CENTER_COMM CSV", error);
+    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+  }
+});
 
 // Grouped BC commission lines by person. See VB-817: the hand-entry form for
 // new BC commission lines (per the handoff doc - this is entirely manual,

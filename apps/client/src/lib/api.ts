@@ -259,6 +259,14 @@ export interface BuyCenterDetail {
   lines: BuyCenterCommissionLine[];
 }
 
+export interface BuyCenterCommResult {
+  rawRows: number;
+  validRows: number;
+  unmatchedVehicle: number;
+  inserted: number;
+  skippedDuplicate: number;
+}
+
 export const buyCenterApi = {
   async list(): Promise<BuyCenterLeaderboardEntry[]> {
     const response = await api.get<ApiResponse<BuyCenterLeaderboardEntry[]>>("/api/buy-center");
@@ -269,6 +277,9 @@ export const buyCenterApi = {
     const response = await api.get<ApiResponse<BuyCenterDetail>>(`/api/buy-center/${encodeURIComponent(staffId)}`);
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load buy center rep");
     return response.data.data;
+  },
+  async import(file: File): Promise<BuyCenterCommResult> {
+    return uploadCsv("/api/buy-center/import", file);
   },
 };
 
@@ -320,11 +331,26 @@ export interface ReconSummary {
   heaviest: ReconHeaviest[];
 }
 
+export interface CostLineResult {
+  feed: string;
+  rawRows: number;
+  validRows: number;
+  unmatchedVehicle: number;
+  inserted: number;
+  skippedDuplicate: number;
+}
+
 export const reconApi = {
   async summary(): Promise<ReconSummary> {
     const response = await api.get<ApiResponse<ReconSummary>>("/api/recon/summary");
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load recon summary");
     return response.data.data;
+  },
+  async importPdi(file: File): Promise<CostLineResult> {
+    return uploadCsv("/api/recon/import/pdi", file);
+  },
+  async importRetailPdi(file: File): Promise<CostLineResult> {
+    return uploadCsv("/api/recon/import/retail_pdi", file);
   },
 };
 
@@ -351,6 +377,15 @@ export const transportApi = {
     const response = await api.get<ApiResponse<TransportSummary>>("/api/transport/summary");
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load transport summary");
     return response.data.data;
+  },
+  async importIn(file: File): Promise<CostLineResult> {
+    return uploadCsv("/api/transport/import/transport_in", file);
+  },
+  async importOut(file: File): Promise<CostLineResult> {
+    return uploadCsv("/api/transport/import/transport_out", file);
+  },
+  async importKicked(file: File): Promise<CostLineResult> {
+    return uploadCsv("/api/transport/import/kicked_trans", file);
   },
 };
 

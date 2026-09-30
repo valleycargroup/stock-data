@@ -177,3 +177,24 @@ export async function ensureD2dDealTable() {
   `);
   d2dDealTableEnsured = true;
 }
+
+// idempotency_key (db/init.sql) was built for inter-service events from CRM
+// and Fleet Command - "a retried recon line inflates cost and therefore
+// somebody's commission." BC commissions and cost lines (PDI, transport,
+// etc.) have the exact same problem on CSV re-upload: no natural per-row
+// key exists in the source feed (CHECK #/INVOICE # each cover many lines,
+// confirmed by inspection - not assumed), so re-running an import would
+// duplicate real commission/cost lines. Rather than build a second
+// mechanism, this widens the same table's source_system check to also
+// accept 'csv_import' - see lib/idempotency.ts for the claim/skip helper.
+let csvImportSourceSystemEnsured = false;
+
+export async function ensureCsvImportSourceSystem() {
+  if (csvImportSourceSystemEnsured) return;
+  await db.raw(`
+    ALTER TABLE idempotency_key DROP CONSTRAINT IF EXISTS idempotency_key_source_system_check;
+    ALTER TABLE idempotency_key ADD CONSTRAINT idempotency_key_source_system_check
+      CHECK (source_system IN ('crm', 'fleet_command', 'csv_import'));
+  `);
+  csvImportSourceSystemEnsured = true;
+}

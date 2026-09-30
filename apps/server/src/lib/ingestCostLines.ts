@@ -1,0 +1,109 @@
+import { parse } from "csv-parse/sync";
+import db from "./db";
+import { claimCsvImportKey, hashRow } from "./idempotency";
+
+// Real ingestion path for the recon/transport line-item feeds (PDI,
+// RETAIL_PDI, IN_TRANS, OUT_TRANS, KICKED_TRANS), replacing
+// scripts/import-cost-lines.js's manual, insert-only run. Same
+// no-natural-key problem as BC commissions (see ingestBuyCenterComm.ts) -
+// confirmed INVOICE # covers many lines per invoice (17,999 PDI rows,
+// only 4,533 distinct invoice numbers in the 17 Sept export) - so this
+// hashes each row's stable fields into an idempotency_key and skips
+// anything already seen, per feed type (event_type = 'cost_line_<feed>').
+//
+// cost_type note: the schema's CHECK constraint on vehicle_cost_line has no
+// 'kicked_trans' value - kicked transport lines are stored as cost_type
+// 'other' with a "[KICKED]" description prefix (see VB-819).
+//
+// Matched to `vehicle` by stock_number, same caveat as BC commissions:
+// these feeds carry no VIN column.
+
+export type CostLineFeed = "pdi" | "retail_pdi" | "transport_in" | "transport_out" | "kicked_trans";
+
+const FEEDS: Record<CostLineFeed, { costType: string; descCol: string; kicked?: boolean }> = {
+  pdi: { costType: "pdi", descCol: "RECON" },
+  retail_pdi: { costType: "retail_pdi", descCol: "RECON" },
+  transport_in: { costType: "transport_in", descCol: "TRANSPORT" },
+  transport_out: { costType: "transport_out", descCol: "TRANSPORT" },
+  kicked_trans: { costType: "other", descCol: "TRANSPORT", kicked: true },
+};
+
+function money(v: string | undefined): number | null {
+  if (!v) return null;
+  const n = Number(String(v).replace(/[$,]/g, ""));
+  return Number.isFinite(n) ? n : null;
+}
+
+function dateOf(v: string | undefined): string | null {
+  if (!v) return null;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+}
+
+function normalizeKeys(row: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const key of Object.keys(row)) out[key.trim()] = row[key];
+  return out;
+}
+
+export interface CostLineResult {
+  feed: CostLineFeed;
+  rawRows: number;
+  validRows: number;
+  unmatchedVehicle: number;
+  inserted: number;
+  skippedDuplicate: number;
+}
+
+export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): Promise<CostLineResult> {
+  const { costType, descCol, kicked } = FEEDS[feed];
+  const rawRows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
+  const rows = rawRows.map(normalizeKeys);
+  const validRows = rows.filter((r) => (r["STOCK"] || "").trim() && money(r["AMOUNT"]) !== null);
+
+  const stockNumbers = Array.from(new Set(validRows.map((r) => r["STOCK"].trim())));
+  const vehicles = stockNumbers.length
+    ? await db("vehicle").whereIn("stock_number", stockNumbers).select("id", "stock_number")
+    : [];
+  const vehicleByStock = new Map(vehicles.map((v) => [v.stock_number, v.id]));
+
+  let unmatchedVehicle = 0;
+  let inserted = 0;
+  let skippedDuplicate = 0;
+
+  for (const row of validRows) {
+    const vehicleId = vehicleByStock.get(row["STOCK"].trim());
+    if (!vehicleId) {
+      unmatchedVehicle += 1;
+      continue;
+    }
+
+    const amount = money(row["AMOUNT"]);
+    const rawDesc = (row[descCol] || "").trim() || null;
+    const vendor = row["VENDOR"]?.trim() || null;
+    const invoice = row["INVOICE #"]?.trim() || null;
+    const lineDate = dateOf(row["DATE"]);
+
+    const key = hashRow([row["STOCK"].trim(), costType, rawDesc, amount, vendor, invoice, lineDate]);
+    const claimed = await claimCsvImportKey(`cost_line_${feed}`, key);
+    if (!claimed) {
+      skippedDuplicate += 1;
+      continue;
+    }
+
+    await db("vehicle_cost_line").insert({
+      vehicle_id: vehicleId,
+      payment_id: null,
+      cost_type: costType,
+      description: kicked && rawDesc ? `[KICKED] ${rawDesc}` : rawDesc,
+      amount,
+      vendor,
+      invoice_number: invoice,
+      line_date: lineDate,
+      source_event_id: null,
+    });
+    inserted += 1;
+  }
+
+  return { feed, rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, inserted, skippedDuplicate };
+}

@@ -4,11 +4,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { reconApi, type ReconSummary } from "@/lib/api";
+import { reconApi, type ReconSummary, type CostLineResult } from "@/lib/api";
 import StatTile from "@/components/dashboard/StatTile";
+import CsvUploadButton from "@/components/CsvUploadButton";
 
 function money(v: number): string {
   return `$${Math.round(v).toLocaleString()}`;
+}
+
+function describeCostLineImport(result: CostLineResult): string {
+  return `${result.inserted} new, ${result.skippedDuplicate} already seen (${result.unmatchedVehicle} rows had no matching vehicle).`;
 }
 
 const COST_TYPE_LABEL: Record<string, string> = { pdi: "Wholesale PDI", retail_pdi: "Retail PDI" };
@@ -18,18 +23,18 @@ const Recon = () => {
   const [summary, setSummary] = useState<ReconSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  function refresh() {
+    return reconApi.summary().then(setSummary).catch((error) => {
+      toast({
+        variant: "destructive",
+        title: "Failed to load recon summary",
+        description: error instanceof Error ? error.message : undefined,
+      });
+    });
+  }
+
   useEffect(() => {
-    reconApi
-      .summary()
-      .then(setSummary)
-      .catch((error) => {
-        toast({
-          variant: "destructive",
-          title: "Failed to load recon summary",
-          description: error instanceof Error ? error.message : undefined,
-        });
-      })
-      .finally(() => setIsLoading(false));
+    refresh().finally(() => setIsLoading(false));
   }, [toast]);
 
   if (isLoading || !summary) {
@@ -46,7 +51,23 @@ const Recon = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Recon</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Recon</h1>
+        <div className="flex gap-2">
+          <CsvUploadButton
+            label="Import PDI"
+            onUpload={reconApi.importPdi}
+            describeResult={describeCostLineImport}
+            onSuccess={refresh}
+          />
+          <CsvUploadButton
+            label="Import RETAIL_PDI"
+            onUpload={reconApi.importRetailPdi}
+            describeResult={describeCostLineImport}
+            onSuccess={refresh}
+          />
+        </div>
+      </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <StatTile label="Total recon spend" value={money(totalSpend)} sublabel={`${totalCount} lines`} />

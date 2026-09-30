@@ -3,11 +3,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { transportApi, type TransportBookSummary, type TransportSummary } from "@/lib/api";
+import { transportApi, type TransportBookSummary, type TransportSummary, type CostLineResult } from "@/lib/api";
 import StatTile from "@/components/dashboard/StatTile";
+import CsvUploadButton from "@/components/CsvUploadButton";
 
 function money(v: number): string {
   return `$${Math.round(v).toLocaleString()}`;
+}
+
+function describeCostLineImport(result: CostLineResult): string {
+  return `${result.inserted} new, ${result.skippedDuplicate} already seen (${result.unmatchedVehicle} rows had no matching vehicle).`;
 }
 
 function TransportBook({ title, book }: { title: string; book: TransportBookSummary }) {
@@ -46,18 +51,18 @@ const Transport = () => {
   const [summary, setSummary] = useState<TransportSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  function refresh() {
+    return transportApi.summary().then(setSummary).catch((error) => {
+      toast({
+        variant: "destructive",
+        title: "Failed to load transport summary",
+        description: error instanceof Error ? error.message : undefined,
+      });
+    });
+  }
+
   useEffect(() => {
-    transportApi
-      .summary()
-      .then(setSummary)
-      .catch((error) => {
-        toast({
-          variant: "destructive",
-          title: "Failed to load transport summary",
-          description: error instanceof Error ? error.message : undefined,
-        });
-      })
-      .finally(() => setIsLoading(false));
+    refresh().finally(() => setIsLoading(false));
   }, [toast]);
 
   if (isLoading || !summary) {
@@ -71,7 +76,29 @@ const Transport = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Transport</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Transport</h1>
+        <div className="flex gap-2">
+          <CsvUploadButton
+            label="Import IN_TRANS"
+            onUpload={transportApi.importIn}
+            describeResult={describeCostLineImport}
+            onSuccess={refresh}
+          />
+          <CsvUploadButton
+            label="Import OUT_TRANS"
+            onUpload={transportApi.importOut}
+            describeResult={describeCostLineImport}
+            onSuccess={refresh}
+          />
+          <CsvUploadButton
+            label="Import KICKED_TRANS"
+            onUpload={transportApi.importKicked}
+            describeResult={describeCostLineImport}
+            onSuccess={refresh}
+          />
+        </div>
+      </div>
       <p className="text-sm text-muted-foreground">
         Three books: inbound, outbound, and kicked. PHX/DAL are shown as a location breakdown within each book rather
         than separate tabs for this first cut — see VB-819.

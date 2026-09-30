@@ -1,7 +1,29 @@
 import { Router } from "express";
+import multer from "multer";
 import db from "../lib/db";
+import { ingestCostLinesCsv } from "../lib/ingestCostLines";
 
 const router = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+
+// Real ingestion path for PDI/RETAIL_PDI (see lib/ingestCostLines.ts),
+// replacing scripts/import-cost-lines.js's manual run. The mount gate in
+// app.ts already limits this whole router to full_admin.
+router.post("/import/:feed", upload.single("file"), async (req, res) => {
+  if (req.params.feed !== "pdi" && req.params.feed !== "retail_pdi") {
+    return res.status(404).json({ success: false, message: "Unknown feed" });
+  }
+  if (!req.file) {
+    return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
+  }
+  try {
+    const result = await ingestCostLinesCsv(req.params.feed, req.file.buffer.toString("utf8"));
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    console.error("Failed to ingest cost line CSV", error);
+    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+  }
+});
 
 // Recon = PDI + retail PDI cost lines. See VB-819: reconciling against the
 // main sheet's own RECON column (a per-car total Darren's export carries)

@@ -22,11 +22,11 @@ against Darren's real 17 Sept data export — 3,858 vehicles, not sample rows.
 |---|---|---|---|
 | **Vehicles** | Live | List (search/filter/paginate), detail view with every cost line and commission attached to a VIN, create/edit form with a live pack-rule warning. | `vehicle`, `vehicle_cost_line`, `vehicle_commission` |
 | **Dashboard** | Live | Year-over-year KPI tiles (units, revenue, gross, GPU), channel mix, month-by-month GPU chart, unsold inventory at cost. GROSS/GPU include real recon + transport spend, not just purchase price. | Computed from `vehicle` + `vehicle_cost_line` |
-| **Buyers & Sellers** | Live | Leaderboard of every wholesale rep by units and commission, per-rep drill-down. | `vehicle_commission` (wholesale_buyer / wholesale_seller) |
-| **Buy Center** | Live | BC commission lines grouped by person, per-person drill-down. Entry is still manual — no hand-entry form yet. | `vehicle_commission` (bc_buyer) |
+| **Buyers & Sellers** | Live | Leaderboard of every wholesale rep by units and commission, per-rep drill-down. **Real CSV upload now built** (VB-833, `POST /api/reps/import`, full_admin only) — upserts by vehicle+role, so a later export's PAID dates correctly update existing lines instead of only ever adding new ones. | `vehicle_commission` (wholesale_buyer / wholesale_seller) |
+| **Buy Center** | Live | BC commission lines grouped by person, per-person drill-down. Entry is still manual for one-off lines (no hand-entry form) but **bulk CSV upload is now built** (VB-833) — the feed has no natural per-row key (a CHECK # covers many lines), so this hashes each row's stable fields into an idempotency key instead; re-uploading the same export is a no-op. | `vehicle_commission` (bc_buyer) |
 | **Payroll** | Partial | Real earned/paid/due/waiting per person against the actual commission gates (wholesale: delivered + dealer paid; BC: we paid for the car). | Gap: no pay-calendar rollforward, no payroll-run write path |
-| **Recon** | Live | Total PDI/retail-PDI spend, top vendors, 20 heaviest cars — lands within a few percent of the handoff doc's own quoted figure. | `vehicle_cost_line` (pdi / retail_pdi) |
-| **Transport** | Live | Inbound/outbound/kicked spend, each broken down by Phoenix vs. Dallas vs. other. | `vehicle_cost_line` (transport_in / transport_out) |
+| **Recon** | Live | Total PDI/retail-PDI spend, top vendors, 20 heaviest cars — lands within a few percent of the handoff doc's own quoted figure. **Real CSV uploads now built** (VB-833, same hash-based idempotency as BC commissions — INVOICE # isn't unique per line either). | `vehicle_cost_line` (pdi / retail_pdi) |
+| **Transport** | Live | Inbound/outbound/kicked spend, each broken down by Phoenix vs. Dallas vs. other. **Real CSV uploads now built** (VB-833) for all three books (in/out/kicked). | `vehicle_cost_line` (transport_in / transport_out) |
 | **Dealers** | Live | Every dealer owed money on a sold car, with a "fully exposed" flag (car delivered AND title gone). | `vehicle.sold_to`, `dealer_paid_at`, `delivered_at` |
 | **Dealer to Dealer** | Partial | The D2D deal book — a genuinely separate set of vehicles. Fees/goodwill shown; full create/edit CRUD (VB-831) and a **real AUCTION-feed CSV upload** (VB-832, upserts by VIN, idempotent) now built, gated to full_admin/d2d_admin; the 10%-per-side commission split still not computed. | `d2d_deal` |
 | **Titles** | Live | Title state across the book (shipped/in-house/owed) plus the driveway chase list, reconciled under "the book outranks the register." Editing (VB-831) and **real CSV uploads for all three title feeds** (VB-832, replacing manual script runs) now built — status is a locked 3-value dropdown confirmed with Darren (In Transit/In House/Clear), plus dates, number/state, and a dedicated `title_notes` field, gated to full_admin/admin_title, schema-enforced to those fields only. `TITLE_NOTES` (auction-source notes) deliberately not ingested yet — needs a decision on append vs. overwrite before it's safe (see VB-832). | `vehicle` (title_*), `driveway_register` |
@@ -38,18 +38,18 @@ against Darren's real 17 Sept data export — 3,858 vehicles, not sample rows.
 
 ## Part 2 — How data moves through the app today
 
-Most feeds upstream of the `vehicle` table are still a person running a
-script against a downloaded CSV. Five now have a real upload endpoint
-(STOCK_DATA, the three title feeds, and D2D/AUCTION — VB-824, VB-832); the
-rest are either not yet converted or genuinely blocked on an external
-integration (email parsing, CRM push, DealerCenter API, Fleet Command
-webhooks) that isn't Stock Data's to build alone.
+Eleven of the 24 feeds now have a real upload endpoint (STOCK_DATA, the
+three title feeds, D2D/AUCTION, wholesale + BC commissions, and all five
+recon/transport cost-line feeds — VB-824, VB-832, VB-833). The rest are
+either not yet converted or genuinely blocked on an external integration
+(email parsing, CRM push, DealerCenter API, Fleet Command webhooks) that
+isn't Stock Data's to build alone.
 
 ```mermaid
 flowchart LR
     csv["Darren's CSV export<br/>(24 feeds, emailed)"]
     scripts["apps/server/scripts/*.js<br/>one-off import scripts"]
-    upload["Real upload endpoints<br/>STOCK_DATA · titles ×3 · D2D"]
+    upload["Real upload endpoints<br/>11 of 24 feeds"]
     db[("Postgres<br/>vehicle · cost_line · commission")]
     reports["11 report tabs<br/>Dashboard → Rules & Data Check"]
 

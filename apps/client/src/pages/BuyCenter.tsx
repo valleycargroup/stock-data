@@ -4,10 +4,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { buyCenterApi, type BuyCenterLeaderboardEntry } from "@/lib/api";
+import { buyCenterApi, type BuyCenterLeaderboardEntry, type BuyCenterCommResult } from "@/lib/api";
+import CsvUploadButton from "@/components/CsvUploadButton";
 
 function money(v: number): string {
   return `$${Math.round(v).toLocaleString()}`;
+}
+
+function describeBcImport(result: BuyCenterCommResult): string {
+  return `${result.inserted} new, ${result.skippedDuplicate} already seen (${result.unmatchedVehicle} rows had no matching vehicle).`;
 }
 
 const BuyCenter = () => {
@@ -15,25 +20,34 @@ const BuyCenter = () => {
   const [rows, setRows] = useState<BuyCenterLeaderboardEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  function refresh() {
+    return buyCenterApi.list().then(setRows).catch((error) => {
+      toast({
+        variant: "destructive",
+        title: "Failed to load Buy Center commissions",
+        description: error instanceof Error ? error.message : undefined,
+      });
+    });
+  }
+
   useEffect(() => {
-    buyCenterApi
-      .list()
-      .then(setRows)
-      .catch((error) => {
-        toast({
-          variant: "destructive",
-          title: "Failed to load Buy Center commissions",
-          description: error instanceof Error ? error.message : undefined,
-        });
-      })
-      .finally(() => setIsLoading(false));
+    refresh().finally(() => setIsLoading(false));
   }, [toast]);
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Buy Center</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Buy Center</h1>
+        <CsvUploadButton
+          label="Import BUY_CENTER_COMM"
+          onUpload={buyCenterApi.import}
+          describeResult={describeBcImport}
+          onSuccess={refresh}
+        />
+      </div>
       <p className="text-sm text-muted-foreground">
-        Commission lines grouped by person. Entry is manual today — a hand-entry form isn't built yet (see VB-817).
+        Commission lines grouped by person. A hand-entry form for one-off lines isn't built yet (see VB-817) — bulk
+        entry is via the CSV import above.
       </p>
 
       <Card>

@@ -1,7 +1,32 @@
 import { Router } from "express";
+import multer from "multer";
 import db from "../lib/db";
+import { ingestCostLinesCsv } from "../lib/ingestCostLines";
 
 const router = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+
+// Real ingestion path for IN_TRANS/OUT_TRANS/KICKED_TRANS (see
+// lib/ingestCostLines.ts), replacing scripts/import-cost-lines.js's manual
+// run. The mount gate in app.ts already limits this router to full_admin +
+// transportation - bulk transport-line entry is squarely "transport fields"
+// per the 8 Sept handoff's edit permission for that role.
+router.post("/import/:feed", upload.single("file"), async (req, res) => {
+  if (!["transport_in", "transport_out", "kicked_trans"].includes(req.params.feed)) {
+    return res.status(404).json({ success: false, message: "Unknown feed" });
+  }
+  if (!req.file) {
+    return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
+  }
+  try {
+    const feed = req.params.feed as "transport_in" | "transport_out" | "kicked_trans";
+    const result = await ingestCostLinesCsv(feed, req.file.buffer.toString("utf8"));
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    console.error("Failed to ingest cost line CSV", error);
+    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+  }
+});
 
 // Transport: in/out (real cost_type values) + kicked (stored as 'other'
 // with a "[KICKED]" description prefix - see the import script for why).
