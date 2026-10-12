@@ -265,6 +265,7 @@ export interface BuyCenterCommResult {
   unmatchedVehicle: number;
   inserted: number;
   skippedDuplicate: number;
+  replaced: number;
 }
 
 export const buyCenterApi = {

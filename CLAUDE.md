@@ -148,6 +148,34 @@ was available in that session. Treat the UI as typecheck-verified, not
 UI-verified, until someone (Claude with a browser tool, or Michael by hand)
 actually exercises `/titles/:id` and `/d2d/new`+`/d2d/:id`.
 
+### Update 2026-10-12 — Darren's 30 Sept file, first part; now on `hotfix/0.1.1`
+
+Darren emailed a newer face on 2026-09-30 (`stock-data-face-09-30.html`, one
+HTML file with the whole export embedded in its `PAYLOAD` variable; path and a
+line-by-line comparison with the 17 Sept face are in
+`D:\websites\claude-hub\handoffs\stock-data-integration-workflow.md`). **It is
+now the newest statement of the business rules**, ahead of the 17 Sept pack.
+
+- Built from it and committed on `hotfix/0.1.1` (branched from `main`, not
+  pushed): buyback title matching (`apps/server/src/lib/vin.ts`), deposits
+  shown apart from cash on hand on Accounts, and cost-line and Buy Center
+  commission uploads that replace the previous upload instead of adding to it.
+- Local data is the 30 Sept export (4,004 vehicles), loaded through the real
+  upload endpoints.
+- A local-only "sign in as" picker exists on the login page and sidebar
+  (`routes/dev-login.route.ts` holds the rules; `DEV_LOGIN_ENABLED` must never
+  be set outside local).
+- Browser-checked on 2026-10-12 with no errors: Accounts, Recon, Transport,
+  Titles, `/titles/:id`, `/d2d/new`, `/d2d/:id`. That closes the VB-831
+  verification gap above for rendering; saving a D2D deal in a browser is
+  still untested.
+- **Gotcha:** the server container does not reload on a file change here
+  (Windows bind mount); run `docker compose restart server` after editing
+  server code, or the old code answers.
+- Still to build from the 30 Sept file: the `CFAS_FUNDED` and `CFAS_CAPITAL`
+  feeds, the "cash moved and the cars do not explain it" check, and CFAS
+  interest with its new timing. The Accounts tab computes no interest yet.
+
 ## The prototype review and fixes
 
 A full review of `prototype/stockdataface0904.html` against Darren's original

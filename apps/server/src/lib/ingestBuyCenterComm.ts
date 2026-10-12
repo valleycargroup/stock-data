@@ -40,7 +40,10 @@ export interface BuyCenterCommResult {
   validRows: number;
   unmatchedVehicle: number;
   inserted: number;
+  // Identical lines within this one file, collapsed to one.
   skippedDuplicate: number;
+  // Lines from the previous upload that this upload replaced.
+  replaced: number;
 }
 
 export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenterCommResult> {
@@ -52,6 +55,18 @@ export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenter
     ? await db("vehicle").whereIn("stock_number", stockNumbers).select("id", "stock_number")
     : [];
   const vehicleByStock = new Map(vehicles.map((v) => [v.stock_number, v.id]));
+
+  // AN UPLOAD IS THE WHOLE FEED, so it replaces what the last upload left -
+  // same reasoning as ingestCostLines.ts: the hash below only recognises a
+  // line identical to one already seen, so a line edited in the sheet would
+  // otherwise be added beside its old self and a deleted one would stay for
+  // ever. A line already tied to a payment is kept: it has been paid out and
+  // is no longer just a copy of the sheet.
+  let replaced = 0;
+  if (validRows.length) {
+    replaced = await db("vehicle_commission").where({ commission_type: "bc_buyer" }).whereNull("payment_id").del();
+    await db("idempotency_key").where({ source_system: "csv_import", event_type: "buy_center_comm" }).del();
+  }
 
   let unmatchedVehicle = 0;
   let inserted = 0;
@@ -93,5 +108,5 @@ export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenter
     inserted += 1;
   }
 
-  return { rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, inserted, skippedDuplicate };
+  return { rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, inserted, skippedDuplicate, replaced };
 }

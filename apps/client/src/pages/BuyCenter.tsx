@@ -12,7 +12,7 @@ function money(v: number): string {
 }
 
 function describeBcImport(result: BuyCenterCommResult): string {
-  return `${result.inserted} new, ${result.skippedDuplicate} already seen (${result.unmatchedVehicle} rows had no matching vehicle).`;
+  return `${result.inserted} lines loaded, replacing the ${result.replaced} from the last upload. ${result.skippedDuplicate} identical lines in the file counted once; ${result.unmatchedVehicle} rows had no matching vehicle.`;
 }
 
 const BuyCenter = () => {
