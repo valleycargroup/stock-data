@@ -231,3 +231,13 @@ This still needs your AWS account access and a decision on the domain before any
 - **Sequencing.** Does Phase A (CRM) or Phase C (Fleet Command recon-complete) matter more first? The handoff doc calls recon-complete the single highest-value item, but CRM is the one that stops Stock Data needing a manual "Add Vehicle" click at all.
 - **Who owns the cross-repo work?** Phases B and D need changes in Fleet Command and Auction respectively — worth deciding whether that's the same engineering effort or two separate ones on two different timelines.
 - **VB-831 needs a real browser pass.** It was built and verified via typecheck + curl only — worth 20 minutes clicking through both new forms (as admin_title and d2d_admin) before treating it as done the way the rest of the app is.
+- **Where a buyback starts once the feeds are live — working assumption, not yet confirmed by Darren.** Asked by email on 2026-10-07. His reply the same day gave the mechanics but did not pick between the three options offered (marked in Stock Data, started in the Auction, or coming in through the CRM):
+  - a car kicked before it left "just gets kicked";
+  - kicked after delivery, "we leave the buying dealer in until it hits back on ground";
+  - a buyback that was not delivered: "we just paid for the car and we own it again and put BB on the stock number";
+  - a buyback that was delivered: "we pay for it. Ship it in market on ground and it's a BB stock";
+  - today the BB is added by hand ("Michelle Gian or Chelsey"), "until we can figure out a true way to clearly automate Fleet Command when a car gets kicked or bought back".
+
+  **Assumption adopted 2026-10-12 (Michael: go with this reading for now):** it should be automatic and tied to Fleet Command. Fleet Command is the system that knows a car is back on the ground, so that is the trigger: when a car that was sold and paid back to the dealer is grounded again, Stock Data creates the BB record (VIN + "BB", per `lib/vin.ts`) and leaves the original sale untouched. Until the car is back on the ground the buying dealer stays on the original row. A buyback of a car that was never delivered has no return trip to wait for, so its BB record is created when we pay the dealer back. A kick never creates one. Nobody types the BB line.
+
+  This is a reading of his reply, not his choice. Nothing is built on it yet (it needs the Fleet Command feed, Phase C). Confirm with Darren before building, and until then the hand-keyed BB rows in the spreadsheet upload remain how a buyback gets in.
