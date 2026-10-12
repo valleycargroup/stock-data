@@ -43,7 +43,11 @@ services:
       PORT: ${SERVER_PORT}
       CLIENT_PORT: ${CLIENT_PORT}
     ports:
-      - "${SERVER_PORT}:${SERVER_PORT}"
+      # Published on this machine only, not the whole network. Local dev
+      # holds real business data and (when DEV_LOGIN_ENABLED is on) a
+      # passwordless sign-in - neither should be reachable from another
+      # device on the same Wi-Fi/LAN.
+      - "127.0.0.1:${SERVER_PORT}:${SERVER_PORT}"
     command: >
       sh -c "if [ ! -d node_modules ] || [ -z \"$(ls -A node_modules)\" ]; then npm ci; fi;
       npm run dev"

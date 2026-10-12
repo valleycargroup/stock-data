@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import healthRouter from "./routes/health.route";
 import authRouter from "./routes/auth.route";
+import devLoginRouter, { isDevLoginEnabled } from "./routes/dev-login.route";
 import { requireAuth, requireRole } from "./middleware/requireAuth";
 import vehicleRouter from "./routes/vehicle.route";
 import dashboardRouter from "./routes/dashboard.route";
@@ -24,6 +25,13 @@ app.use(cors());
 app.use(express.json());
 
 app.use("/api/health", healthRouter);
+// Passwordless sign-in for local development only - see the gate in
+// routes/dev-login.route.ts. Mounted ahead of authRouter so /api/auth/dev/*
+// resolves here; on any deployed server this block never runs.
+if (isDevLoginEnabled()) {
+  console.warn("[dev-login] ENABLED - anyone who can reach this server can sign in as any user. Local development only.");
+  app.use("/api/auth/dev", devLoginRouter);
+}
 app.use("/api/auth", authRouter);
 
 // Everything below requires a valid session, and now (VB-830, following

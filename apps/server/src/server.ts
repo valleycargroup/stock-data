@@ -1,5 +1,8 @@
 import "dotenv/config";
 import app from "./app";
+import { assertDevLoginConfigIsSafe } from "./routes/dev-login.route";
+
+assertDevLoginConfigIsSafe();
 
 const PORT = Number(process.env.PORT) || 3002;
 

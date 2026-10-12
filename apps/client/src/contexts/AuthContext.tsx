@@ -5,6 +5,8 @@ interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  // Adopt a session the server has already issued (token + its user).
+  applySession: (session: { token: string; user: AuthUser }) => void;
   logout: () => void;
 }
 
@@ -33,12 +35,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(loggedInUser);
   }
 
+  function applySession(session: { token: string; user: AuthUser }) {
+    localStorage.setItem(authApi.tokenStorageKey, session.token);
+    setUser(session.user);
+  }
+
   function logout() {
     localStorage.removeItem(authApi.tokenStorageKey);
     setUser(null);
   }
 
-  return <AuthContext.Provider value={{ user, loading, login, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, login, applySession, logout }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextValue {

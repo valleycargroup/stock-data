@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
+import DevUserSwitcherSlot from "@/components/DevUserSwitcherSlot";
 
 const Login = () => {
   const { login } = useAuth();
@@ -66,6 +67,7 @@ const Login = () => {
               {isSubmitting ? "Signing in…" : "Sign in"}
             </Button>
           </form>
+          <DevUserSwitcherSlot className="mt-4" />
         </CardContent>
       </Card>
     </div>
