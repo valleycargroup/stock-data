@@ -52,7 +52,10 @@ export interface CostLineResult {
   validRows: number;
   unmatchedVehicle: number;
   inserted: number;
+  // Identical lines within this one file, collapsed to one.
   skippedDuplicate: number;
+  // Lines from the previous upload of this feed that this upload replaced.
+  replaced: number;
 }
 
 export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): Promise<CostLineResult> {
@@ -66,6 +69,23 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
     ? await db("vehicle").whereIn("stock_number", stockNumbers).select("id", "stock_number")
     : [];
   const vehicleByStock = new Map(vehicles.map((v) => [v.stock_number, v.id]));
+
+  // AN UPLOAD IS THE WHOLE FEED, so it replaces what the last upload left.
+  // The hash below only recognises a line that is identical to one already
+  // seen - a line EDITED in the sheet between exports hashes differently and
+  // used to be added alongside its old self. Proved on the 30 Sept export:
+  // one vendor renamed ("NORTH VALLEY BUMPER" -> "NORTH VALLEY BUMPERS") put
+  // 1,150 PDI lines in twice, $209,199 of recon that was never spent. A line
+  // deleted from the sheet stayed forever for the same reason. Only this
+  // feed's own CSV-loaded lines are cleared - anything carrying a
+  // source_event_id came from another system, not from this file.
+  let replaced = 0;
+  if (validRows.length) {
+    const existing = db("vehicle_cost_line").where({ cost_type: costType }).whereNull("source_event_id");
+    if (feed === "kicked_trans") existing.where("description", "like", "[KICKED]%");
+    replaced = await existing.del();
+    await db("idempotency_key").where({ source_system: "csv_import", event_type: `cost_line_${feed}` }).del();
+  }
 
   let unmatchedVehicle = 0;
   let inserted = 0;
@@ -105,5 +125,5 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
     inserted += 1;
   }
 
-  return { feed, rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, inserted, skippedDuplicate };
+  return { feed, rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, inserted, skippedDuplicate, replaced };
 }

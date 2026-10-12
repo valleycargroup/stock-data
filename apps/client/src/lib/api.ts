@@ -338,6 +338,7 @@ export interface CostLineResult {
   unmatchedVehicle: number;
   inserted: number;
   skippedDuplicate: number;
+  replaced: number;
 }
 
 export const reconApi = {
@@ -515,6 +516,9 @@ export interface TitleFeedResult {
   rawRows: number;
   withVin: number;
   matched: number;
+  // In-house feed only: certificates that went to a buyback (VIN+"BB") row
+  // rather than the original sold row.
+  sentToBuybackRow?: number;
 }
 
 export interface TitlesCounts {
@@ -649,12 +653,17 @@ export interface CfasBalanceEntry {
   balance: number;
   balance_date: string;
   source: string | null;
+  purpose: string | null;
+  isDeposit: boolean;
 }
 
 export interface AccountsSummary {
   accounts: BankAccount[];
   latestBalances: CfasBalanceEntry[];
+  // Balances only - deposit lines are excluded (see depositTotal).
   totalCash: number;
+  depositTotal: number;
+  cfasCash: number;
   asOf: string | null;
 }
 

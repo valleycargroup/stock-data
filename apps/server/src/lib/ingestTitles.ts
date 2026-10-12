@@ -1,5 +1,6 @@
 import { parse } from "csv-parse/sync";
 import db from "./db";
+import { currentVehicleForVin } from "./vin";
 
 // Real ingestion paths for the three title side-feeds, replacing
 // scripts/import-titles.js's manual run. Same VIN-matched UPDATE-only logic
@@ -66,21 +67,33 @@ export async function ingestTitlePresentCsv(csvText: string): Promise<TitleFeedR
 // does NOT set title_status = "In House" here - that's now a hand-set field
 // (VB-831) a side feed shouldn't drive automatically; a person still marks
 // it once the certificate is actually logged in.
-export async function ingestTitlesInHouseCsv(csvText: string): Promise<TitleFeedResult> {
+//
+// Matched on the base VIN, to the most current row for that car (see
+// lib/vin.ts) - a certificate that comes back in after a buyback belongs to
+// the buyback row, not the original sold one. This is the one title feed
+// Darren's 30 Sept face changed; the shipped/present feeds above still match
+// the exact VIN, same as his.
+export async function ingestTitlesInHouseCsv(
+  csvText: string,
+): Promise<TitleFeedResult & { sentToBuybackRow: number }> {
   const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
   const withVin = rows.filter((r) => (r["VIN"] || "").trim());
 
   let matched = 0;
+  let sentToBuybackRow = 0;
   for (const row of withVin) {
+    const current = await currentVehicleForVin(row["VIN"]);
+    if (!current) continue;
     const n = await db("vehicle")
-      .where({ vin: row["VIN"].trim() })
+      .where({ id: current.id })
       .update({
         title_number: row["TITLE"]?.trim() || null,
         title_state: row["STATE"]?.trim() || null,
         updated_at: db.fn.now(),
       });
     matched += n;
+    if (current.vin !== row["VIN"].trim()) sentToBuybackRow += n;
   }
 
-  return { rawRows: rows.length, withVin: withVin.length, matched };
+  return { rawRows: rows.length, withVin: withVin.length, matched, sentToBuybackRow };
 }

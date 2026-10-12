@@ -11,7 +11,8 @@ import StatTile from "@/components/dashboard/StatTile";
 import CsvUploadButton from "@/components/CsvUploadButton";
 
 function describeTitleFeed(result: TitleFeedResult): string {
-  return `${result.matched} of ${result.withVin} rows matched a vehicle (${result.rawRows} raw rows).`;
+  const buyback = result.sentToBuybackRow ? ` ${result.sentToBuybackRow} went to a buyback row.` : "";
+  return `${result.matched} of ${result.withVin} rows matched a vehicle (${result.rawRows} raw rows).${buyback}`;
 }
 
 function describeDrivewayImport(result: DrivewayImportResult): string {

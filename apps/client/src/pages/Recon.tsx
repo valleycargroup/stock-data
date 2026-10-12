@@ -13,7 +13,7 @@ function money(v: number): string {
 }
 
 function describeCostLineImport(result: CostLineResult): string {
-  return `${result.inserted} new, ${result.skippedDuplicate} already seen (${result.unmatchedVehicle} rows had no matching vehicle).`;
+  return `${result.inserted} lines loaded, replacing the ${result.replaced} from the last upload. ${result.skippedDuplicate} identical lines in the file counted once; ${result.unmatchedVehicle} rows had no matching vehicle.`;
 }
 
 const COST_TYPE_LABEL: Record<string, string> = { pdi: "Wholesale PDI", retail_pdi: "Retail PDI" };

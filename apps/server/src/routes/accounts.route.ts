@@ -52,20 +52,53 @@ router.get("/summary", async (_req, res) => {
       if (!latestByAccount.has(row.account)) latestByAccount.set(row.account, row);
     }
     const latest = Array.from(latestByAccount.values()).sort((a, b) => Number(b.balance) - Number(a.balance));
-    const totalCash = latest.reduce((s, r) => s + Number(r.balance), 0);
     const asOf = allBalances[0]?.balance_date ?? null;
+
+    // Purpose is read from the bank register, not guessed from the account
+    // name - "a rename must not silently move money between categories"
+    // (Darren's 30 Sept face). The name is only the fallback for an account
+    // the register doesn't list.
+    const purposeByName = new Map<string, string>();
+    for (const a of accounts) {
+      if (a.account_name) purposeByName.set(String(a.account_name).trim().toUpperCase(), String(a.purpose || "").trim().toUpperCase());
+    }
+    const purposeOf = (account: string): string => {
+      const name = account.trim().toUpperCase();
+      const registered = purposeByName.get(name);
+      if (registered !== undefined) return registered;
+      if (/DEPOSIT/.test(name)) return "DEPOSIT";
+      if (/CFAS/.test(name)) return "CFAS";
+      return "";
+    };
+
+    // A DEPOSIT line is not a balance. Darren, 14 Sep 2026: "Today's deposits
+    // are irrelevant, that'll land in tomorrow's balance on VBAA." It is money
+    // on its way into an account already being counted (DEPOSIT FWB and FIRST
+    // WESTERN BANK VBAA are the same ....8120), so adding it in counts the
+    // same dollars twice. Shown beside cash on hand, never inside it.
+    const balances = latest.map((r) => {
+      const purpose = purposeOf(r.account);
+      return {
+        account: r.account,
+        balance: Number(r.balance),
+        balance_date: r.balance_date,
+        source: r.source,
+        purpose: purpose || null,
+        isDeposit: purpose === "DEPOSIT",
+      };
+    });
+    const totalCash = balances.reduce((s, b) => s + (b.isDeposit ? 0 : b.balance), 0);
+    const depositTotal = balances.reduce((s, b) => s + (b.isDeposit ? b.balance : 0), 0);
+    const cfasCash = balances.reduce((s, b) => s + (b.purpose === "CFAS" ? b.balance : 0), 0);
 
     return res.json({
       success: true,
       data: {
         accounts,
-        latestBalances: latest.map((r) => ({
-          account: r.account,
-          balance: Number(r.balance),
-          balance_date: r.balance_date,
-          source: r.source,
-        })),
+        latestBalances: balances,
         totalCash,
+        depositTotal,
+        cfasCash,
         asOf,
       },
     });

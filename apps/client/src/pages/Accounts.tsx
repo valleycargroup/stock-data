@@ -52,6 +52,9 @@ const Accounts = () => {
     );
   }
 
+  const depositCount = summary.latestBalances.filter((b) => b.isDeposit).length;
+  const balanceCount = summary.latestBalances.length - depositCount;
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
@@ -72,17 +75,30 @@ const Accounts = () => {
         </div>
       </div>
       <p className="text-sm text-muted-foreground">
-        CFAS cash in the bank, latest balance per account{summary.asOf ? ` as of ${summary.asOf.slice(0, 10)}` : ""}.
+        Latest balance per account{summary.asOf ? ` as of ${summary.asOf.slice(0, 10)}` : ""}. Deposit lines are
+        money landing in accounts already counted, so they are shown beside cash on hand and not added to it.
         The 13%-annualized interest calculation on CFAS cash + funded inventory isn't computed yet — see VB-821.
       </p>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-        <StatTile label="CFAS cash in bank" value={money(summary.totalCash)} sublabel={`across ${summary.latestBalances.length} accounts`} />
+        <StatTile
+          label="Cash on hand"
+          value={money(summary.totalCash)}
+          sublabel={`${balanceCount} balance${balanceCount === 1 ? "" : "s"}`}
+        />
+        <StatTile label="CFAS cash in bank" value={money(summary.cfasCash)} sublabel="included in cash on hand" />
+        {depositCount > 0 && (
+          <StatTile
+            label="Landing today"
+            value={money(summary.depositTotal)}
+            sublabel={`${depositCount} deposit line${depositCount === 1 ? "" : "s"} · not yet a balance`}
+          />
+        )}
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-semibold text-muted-foreground">Latest CFAS balances</CardTitle>
+          <CardTitle className="text-sm font-semibold text-muted-foreground">Latest balances</CardTitle>
         </CardHeader>
         <CardContent>
           <Table>
@@ -96,7 +112,10 @@ const Accounts = () => {
             <TableBody>
               {summary.latestBalances.map((b) => (
                 <TableRow key={b.account}>
-                  <TableCell className="font-medium">{b.account}</TableCell>
+                  <TableCell className="font-medium">
+                    {b.account}
+                    {b.isDeposit && <span className="ml-2 text-xs text-muted-foreground">deposit · not in cash on hand</span>}
+                  </TableCell>
                   <TableCell>{money(b.balance)}</TableCell>
                   <TableCell>{b.balance_date.slice(0, 10)}</TableCell>
                 </TableRow>
