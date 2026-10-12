@@ -785,6 +785,98 @@ export const accountsApi = {
   },
 };
 
+export interface FeedDifference {
+  vin: string;
+  stock: string | null;
+  book: string;
+  fleetCommand: string;
+}
+
+export interface CameBack {
+  baseVin: string;
+  stock: string | null;
+  dealer: string | null;
+  soldDate: string | null;
+  kickedDate: string | null;
+  reason: string | null;
+  // buyback: the dealer had paid us, so we paid them back. kick: they had not.
+  kind: "buyback" | "kick";
+  delivered: boolean;
+  dealerPaid: string | null;
+  salePrice: number | null;
+  backOnGround: boolean | null;
+  buybackVin: string | null;
+  next: "done" | "none" | "create" | "waiting" | "check";
+}
+
+export interface FleetCommandSummary {
+  status: {
+    configured: boolean;
+    autoBuyback: boolean;
+    pullMinutes: number;
+    lastRun: {
+      startedAt: string;
+      finishedAt: string | null;
+      ok: boolean | null;
+      vehicles: number | null;
+      buybacksCreated: number;
+      triggeredBy: string | null;
+      error: string | null;
+    } | null;
+    lastGoodRun: string | null;
+  };
+  comparison: {
+    fleetCommandVehicles: number;
+    matched: number;
+    notInBook: number;
+    deliveredOnlyInFleetCommand: FeedDifference[];
+    deliveredOnlyInBook: FeedDifference[];
+    soldOnlyInBook: FeedDifference[];
+    soldOnlyInFleetCommand: FeedDifference[];
+    counts: {
+      deliveredOnlyInFleetCommand: number;
+      deliveredOnlyInBook: number;
+      soldOnlyInBook: number;
+      soldOnlyInFleetCommand: number;
+    };
+    cameBack: CameBack[];
+  };
+}
+
+// A refused request carries the reason in its body (a pull that could not reach Fleet Command, a
+// buyback that is really a kick); without this the screen would only say "status code 409".
+function reasonFrom(error: unknown, fallback: string): Error {
+  if (axios.isAxiosError(error)) {
+    const message = (error.response?.data as { message?: string } | undefined)?.message;
+    return new Error(message || fallback);
+  }
+  return error instanceof Error ? error : new Error(fallback);
+}
+
+export const fleetCommandApi = {
+  async summary(): Promise<FleetCommandSummary> {
+    const response = await api.get<ApiResponse<FleetCommandSummary>>("/api/fleet-command/summary");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the Fleet Command feed");
+    return response.data.data;
+  },
+  async pull(): Promise<{ vehicles: number; buybacksCreated: string[] }> {
+    try {
+      const response = await api.post<ApiResponse<{ vehicles: number; buybacksCreated: string[] }>>("/api/fleet-command/pull");
+      return response.data.data;
+    } catch (error) {
+      throw reasonFrom(error, "Pull failed");
+    }
+  },
+  async createBuyback(vin: string): Promise<{ id: string; vin: string; stock: string | null }> {
+    try {
+      const response = await api.post<ApiResponse<{ id: string; vin: string; stock: string | null }>>("/api/fleet-command/buybacks", { vin });
+      return response.data.data;
+    } catch (error) {
+      throw reasonFrom(error, "Could not create the buyback record");
+    }
+  },
+};
+
 export interface FleetAuditValue {
   value: string;
   count: number;

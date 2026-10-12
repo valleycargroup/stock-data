@@ -251,3 +251,55 @@ export async function ensureCfasTables() {
   `);
   cfasTablesEnsured = true;
 }
+
+// The Fleet Command feed (VB-811). fleet_command_vehicle is a COPY of what
+// Fleet Command last said about each car, replaced whole on every pull -
+// it is never edited here and never treated as the book. It sits beside
+// the book so the two can be compared before anything is trusted
+// (lib/fleetCommandFeed.ts). feed_run records each pull, including the
+// ones that failed.
+//
+// vehicle.created_by is the one thing the feed can add to the book: a
+// buyback record it created, marked so it can always be told apart from a
+// row that came out of the spreadsheet.
+let fleetCommandTablesEnsured = false;
+
+export async function ensureFleetCommandTables() {
+  if (fleetCommandTablesEnsured) return;
+  await db.raw(`
+    CREATE TABLE IF NOT EXISTS fleet_command_vehicle (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      vin text,
+      base_vin text,
+      stock_number text,
+      status text,
+      sold_to text,
+      sale_date date,
+      grounded_date date,
+      on_ground boolean NOT NULL DEFAULT false,
+      on_ground_date date,
+      returning_from_kick boolean NOT NULL DEFAULT false,
+      returning_from text,
+      outbound_delivered boolean NOT NULL DEFAULT false,
+      ready_for_delivery boolean NOT NULL DEFAULT false,
+      kicked boolean NOT NULL DEFAULT false,
+      kicks jsonb NOT NULL DEFAULT '[]',
+      fc_updated_at timestamptz,
+      pulled_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_fleet_command_vehicle_base_vin ON fleet_command_vehicle(base_vin);
+    CREATE TABLE IF NOT EXISTS feed_run (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      source text NOT NULL,
+      started_at timestamptz NOT NULL DEFAULT now(),
+      finished_at timestamptz,
+      ok boolean,
+      vehicle_count integer,
+      buybacks_created integer NOT NULL DEFAULT 0,
+      triggered_by text,
+      error text
+    );
+    ALTER TABLE vehicle ADD COLUMN IF NOT EXISTS created_by text;
+  `);
+  fleetCommandTablesEnsured = true;
+}

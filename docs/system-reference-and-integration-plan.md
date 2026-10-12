@@ -125,6 +125,15 @@ each independently verifiable before moving to the next.
 - Needs a matching inbound endpoint on Fleet Command's side — a two-repo change, not a Stock Data–only one.
 
 ### C — Fleet Command → Stock Data: cost lines, read-only
+
+**First part built 2026-10-12, as a pull, not pushed events** (branches `feature/vb-811-fleet-command-feed` here and `feature/vb-811-stock-data-feed` in Fleet Command; neither pushed or deployed). The decision to pull is recorded in the hub's `handoffs/stock-data-integration-workflow.md`: every existing integration between these systems is a pull, it needs no event machinery on the other side, and it is safe to repeat.
+
+- **Fleet Command** exposes `GET /api/integrations/stock-data/vehicles` (key in `x-stock-data-api-key`; closed when no key is configured): for every vehicle its status, sold-to and sale date, whether it is on the ground and ready for delivery, whether it was kicked, the kick history, and whether a kicked car is on its way back from the dealer. Nothing about the seller, costs, photos or bids.
+- **Stock Data** pulls it (`lib/fleetCommandFeed.ts`; `FLEET_COMMAND_BASE_URL` + `STOCKDATA_TO_FLEETCOMMAND_API_KEY`; on a timer if `FLEET_COMMAND_PULL_MINUTES` is set, otherwise from the "Pull now" button) into `fleet_command_vehicle`, a copy replaced whole on each pull. Every pull is logged in `feed_run`.
+- **A pull does not change the book.** The Fleet Command page sets the copy beside the book and lists where they disagree (delivered in one and not the other, sold in one and not the other). Which side wins is not decided, so neither overwrites the other yet. This is the "run each feed alongside the sheet before trusting it" step.
+- **Cars that came back.** Fleet Command only knows "kicked", so the book decides which kind: the dealer had paid us (SALE PAID DATE) means we paid them back, a buyback; not paid means a kick. A buyback gets a BB record once the car is back on the ground. See the buyback entry under Open questions: this is a working assumption, so the record is created by a full admin pressing a button unless `FLEET_COMMAND_AUTO_BUYBACK=true`.
+- **Not built:** cost lines, the recon-complete date, and the transport fields below. Those are the rest of this step and what the original plan describes:
+
 - Build `POST /api/events/fleet-command`, a new inbound key (`FLEETCOMMAND_TO_STOCKDATA_API_KEY`) that doesn't exist in `.env` yet.
 - Writes into `vehicle_cost_line` with `source_event_id` set to Fleet Command's own event id — the column exists for exactly this.
 - `recon.complete` needs a new `vehicle.recon_complete_at` column — the 17 Sept handoff calls this "the single highest-value integration item," since Stock Data currently has to guess recon status from dollars spent instead of a real flag.
@@ -240,4 +249,10 @@ This still needs your AWS account access and a decision on the domain before any
 
   **Assumption adopted 2026-10-12 (Michael: go with this reading for now):** it should be automatic and tied to Fleet Command. Fleet Command is the system that knows a car is back on the ground, so that is the trigger: when a car that was sold and paid back to the dealer is grounded again, Stock Data creates the BB record (VIN + "BB", per `lib/vin.ts`) and leaves the original sale untouched. Until the car is back on the ground the buying dealer stays on the original row. A buyback of a car that was never delivered has no return trip to wait for, so its BB record is created when we pay the dealer back. A kick never creates one. Nobody types the BB line.
 
-  This is a reading of his reply, not his choice. Nothing is built on it yet (it needs the Fleet Command feed, Phase C). Confirm with Darren before building, and until then the hand-keyed BB rows in the spreadsheet upload remain how a buyback gets in.
+  This is a reading of his reply, not his choice. Confirm with Darren.
+
+  **Built on it 2026-10-12, switched off by default** (`lib/fleetCommandFeed.ts`). Two things had to be added to make the assumption workable, and both are also unconfirmed:
+  - *How a buyback is told from a kick.* Fleet Command has no notion of a buyback. The feed treats a kicked car as a buyback when the book shows the dealer had paid for it (SALE PAID DATE filled), and as a kick when it had not. This fits the existing data: all 73 hand-keyed BB rows in the 30 Sept export sit on an original the dealer had paid for.
+  - *What goes on the BB record.* Copied from the hand-keyed ones: VIN + "BB", the stock number's last six + "BB", bought from the dealer it came back from, at the price that dealer paid (71 of 73 existing rows match that exactly), entered on the kick date, channel Wholesale. It is marked `created_by = fleet_command_feed:<who>` so it can always be told from a spreadsheet row.
+
+  One known gap: a car kicked through the spreadsheet upload in Fleet Command (rather than its Kicked button) never gets a return trip opened there, so the feed cannot tell whether it is back on the ground. Those show as "check" and are never created automatically. Until Darren confirms and the switch is turned on, the hand-keyed BB rows in the spreadsheet upload remain how a buyback normally gets in.

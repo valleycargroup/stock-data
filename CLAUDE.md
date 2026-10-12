@@ -186,6 +186,33 @@ now the newest statement of the business rules**, ahead of the 17 Sept pack.
 - Not looked at from the 30 Sept file: the four `AUCTION_*` cost files in
   its manifest (item 7 in the hub handoff).
 
+### Update 2026-10-12 (later) — first live feed: Fleet Command, on `feature/vb-811-fleet-command-feed`
+
+Branched from `hotfix/0.1.1`. Its other half is `feature/vb-811-stock-data-feed`
+in `D:\websites\fleet-command` (branched from that repo's `hotfix/1.0.30`).
+Neither is pushed or deployed. Read the header of `lib/fleetCommandFeed.ts`
+first: it holds the rules and Darren's own words.
+
+- Fleet Command: `GET /api/integrations/stock-data/vehicles`, key in
+  `x-stock-data-api-key` (`STOCK_DATA_API_KEY` there must equal
+  `STOCKDATA_TO_FLEETCOMMAND_API_KEY` here; both local `.env` files have a
+  matching generated key).
+- Stock Data: pulls into `fleet_command_vehicle` (a copy, replaced each
+  pull), logs each pull in `feed_run`, and shows it on the new Fleet Command
+  page (full admin only). **A pull never changes the book.**
+- Buybacks: detected from the feed plus the book's SALE PAID DATE, created
+  by a button, or automatically only if `FLEET_COMMAND_AUTO_BUYBACK=true`.
+  The whole rule is a working assumption Darren has not confirmed: see
+  "Open questions" in the system reference doc.
+- To run both locally: Stock Data as usual, and in fleet-command
+  `docker compose up -d server` (port 5002). Stock Data's container reaches
+  it at `http://host.docker.internal:5002`. After changing `.env` use
+  `docker compose up -d --force-recreate server`; a plain restart does not
+  re-read it.
+- Verified on local data only (Fleet Command's local copy is old test data):
+  744 vehicles pulled, and a rehearsed buyback and kick went through every
+  state. Never run against real Fleet Command data.
+
 ## The prototype review and fixes
 
 A full review of `prototype/stockdataface0904.html` against Darren's original

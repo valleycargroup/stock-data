@@ -1,0 +1,453 @@
+import db from "./db";
+import { ensureFleetCommandTables, ensureVehicleAuditColumns, ensureVehiclePayrollColumns, ensureVehicleSoldToColumn } from "./schema";
+import { baseVin } from "./vin";
+
+// Fleet Command -> Stock Data (VB-811), the first live feed.
+//
+// Fleet Command is the system that knows where a car physically is: on the
+// ground, ready, delivered, kicked back, on its way back from a dealer.
+// Until now that reached Stock Data only when somebody retyped it into the
+// spreadsheet. Stock Data now asks Fleet Command directly
+// (GET /api/integrations/stock-data/vehicles there) - a pull, like every
+// other integration between these systems, so nothing has to be running on
+// the other side for it to be safe to repeat.
+//
+// WHAT A PULL DOES, AND DOES NOT DO. It replaces fleet_command_vehicle, a
+// copy of what Fleet Command said. It does not touch the book: no delivered
+// date, sale or status on `vehicle` is changed by it. The spreadsheet upload
+// is still how those are keyed, and the first job of this feed is to be
+// compared against that (compareWithBook) until the two agree. Which one
+// wins when they disagree is a decision not yet made, so neither overwrites
+// the other.
+//
+// THE ONE EXCEPTION IS A BUYBACK RECORD, and it is off unless switched on
+// (FLEET_COMMAND_AUTO_BUYBACK=true) or a full admin presses the button.
+// Darren, 7 Oct 2026, on how a car comes back:
+//   never left:            "it just gets kicked"
+//   kicked after delivery: "we leave the buying dealer in until it hits back
+//                           on ground so we know it's on ground"
+//   bought back, not delivered: "we just paid for the car and we own it
+//                           again and put BB on the stock number"
+//   bought back, delivered: "we pay for it. Ship it in market on ground and
+//                           it's a BB stock"
+// and the BB is typed by hand today "until we can figure out a true way to
+// clearly automate Fleet Command when a car gets kicked or bought back".
+//
+// WORKING ASSUMPTION (Michael, 12 Oct 2026: go with this reading for now;
+// NOT yet confirmed by Darren, who was asked where a buyback should start
+// and did not pick): it is automatic and Fleet Command is the trigger.
+//   - Fleet Command has no idea what a buyback is. It only knows "kicked".
+//     What separates the two is money: a buyback is a car we PAID THE DEALER
+//     BACK for, so a kicked car whose dealer had already paid us is a
+//     buyback, and one whose dealer never paid is a plain kick. That reads
+//     the book's SALE PAID DATE. It fits every buyback already in the book:
+//     all 73 hand-keyed BB rows in the 30 Sept export sit on an original the
+//     dealer had paid for.
+//   - The BB record is created once the car is back on the ground, and the
+//     original sale row is left exactly as it is. A car that was never
+//     delivered has no trip back to wait for.
+//   - A kick never creates one.
+// A created record copies the hand-keyed ones: VIN + "BB", the stock number's
+// last six + "BB", bought from the dealer it came back from, at the price
+// that dealer paid (71 of the 73 match that exactly), entered on the day it
+// was kicked.
+
+export const FEED_SOURCE = "fleet_command";
+const BUYBACK_MARK = "fleet_command_feed";
+const LIST_CAP = 200;
+
+export function fleetCommandConfig(): { baseUrl: string; apiKey: string } | null {
+  const baseUrl = (process.env.FLEET_COMMAND_BASE_URL || "").trim().replace(/\/+$/, "");
+  const apiKey = (process.env.STOCKDATA_TO_FLEETCOMMAND_API_KEY || "").trim();
+  return baseUrl && apiKey ? { baseUrl, apiKey } : null;
+}
+
+export const autoBuybackEnabled = (): boolean => process.env.FLEET_COMMAND_AUTO_BUYBACK === "true";
+
+interface FeedKick {
+  dealer: string | null;
+  soldDate: string | null;
+  kickedDate: string | null;
+  reason: string | null;
+  source: string | null;
+}
+
+interface FeedVehicle {
+  vin: string | null;
+  stockNumber: string | null;
+  status: string | null;
+  soldTo: string | null;
+  saleDate: string | null;
+  groundedDate: string | null;
+  onGround: boolean;
+  onGroundDate: string | null;
+  returningFromKick: boolean;
+  returningFrom: string | null;
+  outboundDelivered: boolean;
+  readyForDelivery: boolean;
+  kicked: boolean;
+  kicks: FeedKick[];
+  updatedAt: string | null;
+}
+
+export interface PullResult {
+  vehicles: number;
+  buybacksCreated: string[];
+}
+
+let pulling = false;
+
+export async function pullFleetCommand(triggeredBy: string): Promise<PullResult> {
+  const config = fleetCommandConfig();
+  if (!config) throw new Error("The Fleet Command feed is not set up on this server (address or key missing).");
+  if (pulling) throw new Error("A pull from Fleet Command is already running.");
+  pulling = true;
+
+  await ensureFleetCommandTables();
+  const [run] = await db("feed_run").insert({ source: FEED_SOURCE, triggered_by: triggeredBy }).returning("id");
+  const runId = typeof run === "object" ? run.id : run;
+
+  try {
+    const response = await fetch(`${config.baseUrl}/api/integrations/stock-data/vehicles`, {
+      headers: { "x-stock-data-api-key": config.apiKey },
+      signal: AbortSignal.timeout(60000),
+    });
+    if (!response.ok) throw new Error(`Fleet Command answered ${response.status}`);
+    const body = (await response.json()) as { vehicles?: FeedVehicle[] };
+    if (!Array.isArray(body.vehicles)) throw new Error("Fleet Command's answer had no vehicle list");
+
+    const rows = body.vehicles.map((v) => ({
+      vin: v.vin,
+      base_vin: v.vin ? baseVin(v.vin) : null,
+      stock_number: v.stockNumber,
+      status: v.status,
+      sold_to: v.soldTo,
+      sale_date: v.saleDate,
+      grounded_date: v.groundedDate,
+      on_ground: !!v.onGround,
+      on_ground_date: v.onGroundDate,
+      returning_from_kick: !!v.returningFromKick,
+      returning_from: v.returningFrom,
+      outbound_delivered: !!v.outboundDelivered,
+      ready_for_delivery: !!v.readyForDelivery,
+      kicked: !!v.kicked,
+      kicks: JSON.stringify(Array.isArray(v.kicks) ? v.kicks : []),
+      fc_updated_at: v.updatedAt,
+    }));
+
+    // The whole copy is replaced in one step, so a pull that fails half way
+    // leaves the previous copy standing and never a mixture of the two.
+    await db.transaction(async (trx) => {
+      await trx("fleet_command_vehicle").del();
+      for (let i = 0; i < rows.length; i += 200) await trx("fleet_command_vehicle").insert(rows.slice(i, i + 200));
+    });
+
+    const buybacksCreated: string[] = [];
+    if (autoBuybackEnabled()) {
+      const { cameBack } = await compareWithBook();
+      for (const car of cameBack) {
+        if (car.next !== "create") continue;
+        const created = await createBuybackRecord(car.baseVin, "automatic");
+        buybacksCreated.push(created.vin);
+      }
+    }
+
+    await db("feed_run").where({ id: runId }).update({
+      finished_at: db.fn.now(),
+      ok: true,
+      vehicle_count: rows.length,
+      buybacks_created: buybacksCreated.length,
+    });
+    return { vehicles: rows.length, buybacksCreated };
+  } catch (error) {
+    await db("feed_run")
+      .where({ id: runId })
+      .update({ finished_at: db.fn.now(), ok: false, error: error instanceof Error ? error.message : String(error) });
+    throw error;
+  } finally {
+    pulling = false;
+  }
+}
+
+interface BookRow {
+  id: string;
+  vin: string;
+  stock_number: string | null;
+  location: string | null;
+  sale_price: string | null;
+  sale_date: string | null;
+  sold_to: string | null;
+  purchase_date: string | null;
+  delivered_at: string | null;
+  dealer_paid_at: string | null;
+  created_by: string | null;
+}
+
+interface FcRow {
+  vin: string | null;
+  base_vin: string | null;
+  stock_number: string | null;
+  status: string | null;
+  sold_to: string | null;
+  sale_date: string | null;
+  on_ground: boolean;
+  on_ground_date: string | null;
+  returning_from_kick: boolean;
+  returning_from: string | null;
+  kicked: boolean;
+  kicks: FeedKick[];
+}
+
+export interface FeedDifference {
+  vin: string;
+  stock: string | null;
+  book: string;
+  fleetCommand: string;
+}
+
+export interface CameBack {
+  baseVin: string;
+  stock: string | null;
+  dealer: string | null;
+  soldDate: string | null;
+  kickedDate: string | null;
+  reason: string | null;
+  // buyback: the dealer had paid us, so we paid them back. kick: they had not.
+  kind: "buyback" | "kick";
+  delivered: boolean;
+  dealerPaid: string | null;
+  salePrice: number | null;
+  // true / false, or null when Fleet Command has no return trip recorded to judge by.
+  backOnGround: boolean | null;
+  buybackVin: string | null;
+  // done: a BB record exists. none: a kick, nothing to create. create: bought back and on the
+  // ground. waiting: bought back, not back yet. check: bought back, Fleet Command cannot say
+  // whether it is back (kicked from the spreadsheet, so no return trip was ever opened).
+  next: "done" | "none" | "create" | "waiting" | "check";
+}
+
+export interface FeedComparison {
+  fleetCommandVehicles: number;
+  matched: number;
+  notInBook: number;
+  deliveredOnlyInFleetCommand: FeedDifference[];
+  deliveredOnlyInBook: FeedDifference[];
+  soldOnlyInBook: FeedDifference[];
+  soldOnlyInFleetCommand: FeedDifference[];
+  counts: Record<"deliveredOnlyInFleetCommand" | "deliveredOnlyInBook" | "soldOnlyInBook" | "soldOnlyInFleetCommand", number>;
+  cameBack: CameBack[];
+}
+
+const isBuybackVin = (vin: string): boolean => /BB$/.test(vin.trim().toUpperCase());
+
+async function loadBook(): Promise<Map<string, BookRow[]>> {
+  await ensureVehicleSoldToColumn();
+  await ensureVehiclePayrollColumns();
+  await ensureVehicleAuditColumns();
+  const rows: BookRow[] = await db("vehicle").select(
+    "id",
+    "vin",
+    "stock_number",
+    "location",
+    "sale_price",
+    "sold_to",
+    "created_by",
+    db.raw("to_char(sale_date, 'YYYY-MM-DD') as sale_date"),
+    db.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"),
+    db.raw("to_char(delivered_at, 'YYYY-MM-DD') as delivered_at"),
+    db.raw("to_char(dealer_paid_at, 'YYYY-MM-DD') as dealer_paid_at"),
+  );
+  const byBase = new Map<string, BookRow[]>();
+  for (const row of rows) {
+    const base = baseVin(row.vin);
+    if (!byBase.has(base)) byBase.set(base, []);
+    byBase.get(base)!.push(row);
+  }
+  // Oldest first; a buyback is always entered after the row it buys back, so on a tie the
+  // longer (more-BB) VIN is the later one - the same rule as lib/vin.ts.
+  for (const list of byBase.values()) {
+    list.sort((a, b) => (a.purchase_date || "").localeCompare(b.purchase_date || "") || a.vin.length - b.vin.length);
+  }
+  return byBase;
+}
+
+export async function compareWithBook(): Promise<FeedComparison> {
+  await ensureFleetCommandTables();
+  const fcRows: FcRow[] = await db("fleet_command_vehicle").select(
+    "vin",
+    "base_vin",
+    "stock_number",
+    "status",
+    "sold_to",
+    "on_ground",
+    "returning_from_kick",
+    "returning_from",
+    "kicked",
+    "kicks",
+    db.raw("to_char(sale_date, 'YYYY-MM-DD') as sale_date"),
+    db.raw("to_char(on_ground_date, 'YYYY-MM-DD') as on_ground_date"),
+  );
+  const book = await loadBook();
+
+  const out: FeedComparison = {
+    fleetCommandVehicles: fcRows.length,
+    matched: 0,
+    notInBook: 0,
+    deliveredOnlyInFleetCommand: [],
+    deliveredOnlyInBook: [],
+    soldOnlyInBook: [],
+    soldOnlyInFleetCommand: [],
+    counts: { deliveredOnlyInFleetCommand: 0, deliveredOnlyInBook: 0, soldOnlyInBook: 0, soldOnlyInFleetCommand: 0 },
+    cameBack: [],
+  };
+  const add = (list: keyof FeedComparison["counts"], difference: FeedDifference) => {
+    out.counts[list] += 1;
+    if (out[list].length < LIST_CAP) out[list].push(difference);
+  };
+
+  for (const fc of fcRows) {
+    if (!fc.base_vin) continue;
+    const rows = book.get(fc.base_vin);
+    if (!rows) {
+      out.notInBook += 1;
+      continue;
+    }
+    out.matched += 1;
+    const current = rows[rows.length - 1];
+    const where = { vin: current.vin, stock: current.stock_number };
+    const fcSold = fc.status === "sold" || fc.status === "delivered";
+
+    if (fc.status === "delivered" && !current.delivered_at) {
+      add("deliveredOnlyInFleetCommand", { ...where, book: "no delivered date", fleetCommand: "delivered" });
+    }
+    if (current.delivered_at && fc.status !== "delivered" && !fc.kicked) {
+      add("deliveredOnlyInBook", { ...where, book: `delivered ${current.delivered_at}`, fleetCommand: fc.status || "—" });
+    }
+    if (current.sale_date && !fcSold && !fc.kicked) {
+      add("soldOnlyInBook", { ...where, book: `sold ${current.sale_date} to ${current.sold_to || "—"}`, fleetCommand: fc.status || "—" });
+    }
+    if (fcSold && !current.sale_date) {
+      add("soldOnlyInFleetCommand", { ...where, book: "not sold", fleetCommand: `${fc.status} to ${fc.sold_to || "—"}` });
+    }
+
+    const kicks = Array.isArray(fc.kicks) ? fc.kicks : [];
+    const kick = kicks[kicks.length - 1];
+    if (!kick) continue;
+
+    // The sale the kick undid: the latest sold row in the book dated on or before the kick.
+    const kickedOn = kick.kickedDate || "9999-12-31";
+    const soldRow = [...rows].reverse().find((r) => r.sale_date && r.sale_date <= kickedOn) || null;
+    const buyback = soldRow
+      ? rows.find((r) => isBuybackVin(r.vin) && r.vin.length > soldRow.vin.length && (r.purchase_date || "") >= (soldRow.sale_date || ""))
+      : rows.find((r) => isBuybackVin(r.vin));
+    const dealerPaid = soldRow?.dealer_paid_at || null;
+    const delivered = !!soldRow?.delivered_at;
+    const kind: CameBack["kind"] = dealerPaid ? "buyback" : "kick";
+    const backOnGround = fc.returning_from_kick ? fc.on_ground : delivered ? null : true;
+
+    let next: CameBack["next"];
+    if (buyback) next = "done";
+    else if (kind === "kick") next = "none";
+    else if (backOnGround === true) next = "create";
+    else if (backOnGround === false) next = "waiting";
+    else next = "check";
+
+    out.cameBack.push({
+      baseVin: fc.base_vin,
+      stock: (soldRow || current).stock_number,
+      dealer: kick.dealer || soldRow?.sold_to || fc.returning_from || null,
+      soldDate: soldRow?.sale_date || kick.soldDate,
+      kickedDate: kick.kickedDate,
+      reason: kick.reason,
+      kind,
+      delivered,
+      dealerPaid,
+      salePrice: soldRow?.sale_price != null ? Number(soldRow.sale_price) : null,
+      backOnGround,
+      buybackVin: buyback?.vin || null,
+      next,
+    });
+  }
+
+  out.cameBack.sort((a, b) => (b.kickedDate || "").localeCompare(a.kickedDate || ""));
+  return out;
+}
+
+// Creates the BB record for a car the feed shows as bought back. Refuses a plain kick and a car
+// that already has one; a full admin may create one that is still "waiting" or "check" (they can
+// see the lot, the feed cannot always), which the automatic path never does.
+export async function createBuybackRecord(vin: string, by: string): Promise<{ id: string; vin: string; stock: string | null }> {
+  const base = baseVin(vin);
+  const { cameBack } = await compareWithBook();
+  const car = cameBack.find((c) => c.baseVin === base);
+  if (!car) throw new Error("Fleet Command does not show that car as kicked.");
+  if (car.next === "done") throw new Error(`That car already has a buyback record (${car.buybackVin}).`);
+  if (car.kind !== "buyback") throw new Error("The dealer had not paid for that car, so it is a kick and gets no buyback record.");
+
+  const rows = (await loadBook()).get(base) || [];
+  const kickedOn = car.kickedDate || "9999-12-31";
+  const soldRow = [...rows].reverse().find((r) => r.sale_date && r.sale_date <= kickedOn);
+  if (!soldRow) throw new Error("The book has no sale for that car to buy back.");
+
+  const stockBase = (soldRow.stock_number || "").trim().toUpperCase().replace(/(BB)+$/, "");
+  const record = {
+    vin: `${soldRow.vin.trim().toUpperCase()}BB`,
+    stock_number: stockBase ? `${stockBase.slice(-6)}BB` : null,
+    location: soldRow.location,
+    channel: "Wholesale",
+    purchase_price: soldRow.sale_price,
+    purchase_date: car.kickedDate || new Date().toISOString().slice(0, 10),
+    from_raw: soldRow.sold_to,
+    pack_override: false,
+    created_by: `${BUYBACK_MARK}:${by}`,
+  };
+  const [created] = await db("vehicle").insert(record).returning(["id", "vin", "stock_number"]);
+  return { id: created.id, vin: created.vin, stock: created.stock_number };
+}
+
+export interface FeedStatus {
+  configured: boolean;
+  autoBuyback: boolean;
+  pullMinutes: number;
+  lastRun: { startedAt: string; finishedAt: string | null; ok: boolean | null; vehicles: number | null; buybacksCreated: number; triggeredBy: string | null; error: string | null } | null;
+  lastGoodRun: string | null;
+}
+
+export const pullMinutes = (): number => {
+  const n = Number(process.env.FLEET_COMMAND_PULL_MINUTES);
+  return Number.isFinite(n) && n > 0 ? Math.max(5, Math.round(n)) : 0;
+};
+
+export async function feedStatus(): Promise<FeedStatus> {
+  await ensureFleetCommandTables();
+  const last = await db("feed_run").where({ source: FEED_SOURCE }).orderBy("started_at", "desc").first();
+  const good = await db("feed_run").where({ source: FEED_SOURCE, ok: true }).orderBy("started_at", "desc").first();
+  return {
+    configured: !!fleetCommandConfig(),
+    autoBuyback: autoBuybackEnabled(),
+    pullMinutes: pullMinutes(),
+    lastRun: last
+      ? {
+          startedAt: new Date(last.started_at).toISOString(),
+          finishedAt: last.finished_at ? new Date(last.finished_at).toISOString() : null,
+          ok: last.ok,
+          vehicles: last.vehicle_count,
+          buybacksCreated: last.buybacks_created,
+          triggeredBy: last.triggered_by,
+          error: last.error,
+        }
+      : null,
+    lastGoodRun: good ? new Date(good.finished_at || good.started_at).toISOString() : null,
+  };
+}
+
+// The scheduled pull. Off unless FLEET_COMMAND_PULL_MINUTES is set (never below five minutes).
+// A failed pull is recorded in feed_run and tried again on the next tick; it never stops the server.
+export function startFleetCommandSchedule(): void {
+  const minutes = pullMinutes();
+  if (!minutes || !fleetCommandConfig()) return;
+  console.log(`[fleet-command-feed] pulling every ${minutes} minutes`);
+  setInterval(() => {
+    pullFleetCommand("schedule").catch((error) => console.error("[fleet-command-feed] pull failed:", error instanceof Error ? error.message : error));
+  }, minutes * 60 * 1000).unref();
+}

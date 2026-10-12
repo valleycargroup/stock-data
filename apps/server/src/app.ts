@@ -18,6 +18,7 @@ import drivewayRouter from "./routes/driveway.route";
 import accountsRouter from "./routes/accounts.route";
 import rulesRouter from "./routes/rules.route";
 import vehicleImportRouter from "./routes/vehicle-import.route";
+import fleetCommandRouter from "./routes/fleet-command.route";
 
 const app = express();
 
@@ -69,6 +70,8 @@ app.use("/api/titles", requireAuth, requireRole("full_admin", "admin_title"), ti
 app.use("/api/driveway", requireAuth, requireRole("full_admin", "admin_title"), drivewayRouter);
 app.use("/api/accounts", requireAuth, requireRole("full_admin"), accountsRouter);
 app.use("/api/rules", requireAuth, requireRole("full_admin"), rulesRouter);
+// The first live feed (VB-811): what Fleet Command says about each car, beside the book.
+app.use("/api/fleet-command", requireAuth, requireRole("full_admin"), fleetCommandRouter);
 
 // TODO: /api/cost-lines, /api/commissions, /api/payments, /api/events (the
 // CRM-in / Fleet-Command-out webhook endpoints, gated by their own
