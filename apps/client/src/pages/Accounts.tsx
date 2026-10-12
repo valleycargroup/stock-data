@@ -8,9 +8,12 @@ import {
   type AccountsSummary,
   type BankAccountsImportResult,
   type CfasBalancesImportResult,
+  type CfasFeedImportResult,
+  type CfasInterest,
 } from "@/lib/api";
 import StatTile from "@/components/dashboard/StatTile";
 import CsvUploadButton from "@/components/CsvUploadButton";
+import CfasInterestPanel from "@/components/accounts/CfasInterestPanel";
 
 function money(v: number): string {
   return `$${Math.round(v).toLocaleString()}`;
@@ -24,19 +27,26 @@ function describeCfasImport(result: CfasBalancesImportResult): string {
   return `${result.inserted} new, ${result.updated} updated (${result.validRows} of ${result.rawRows} rows valid).`;
 }
 
+function describeCfasFeedImport(result: CfasFeedImportResult): string {
+  return `${result.loaded} of ${result.rawRows} rows loaded, replacing the ${result.replaced} from the last upload.`;
+}
+
 const Accounts = () => {
   const { toast } = useToast();
   const [summary, setSummary] = useState<AccountsSummary | null>(null);
+  const [ledger, setLedger] = useState<CfasInterest | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   function refresh() {
-    return accountsApi.summary().then(setSummary).catch((error) => {
-      toast({
-        variant: "destructive",
-        title: "Failed to load accounts summary",
-        description: error instanceof Error ? error.message : undefined,
-      });
-    });
+    return Promise.all([accountsApi.summary().then(setSummary), accountsApi.cfasInterest().then(setLedger)]).catch(
+      (error) => {
+        toast({
+          variant: "destructive",
+          title: "Failed to load accounts",
+          description: error instanceof Error ? error.message : undefined,
+        });
+      },
+    );
   }
 
   useEffect(() => {
@@ -59,7 +69,25 @@ const Accounts = () => {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Accounts</h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
+          <CsvUploadButton
+            label="Import CFAS_FUNDED"
+            onUpload={accountsApi.importCfasFunded}
+            describeResult={describeCfasFeedImport}
+            onSuccess={refresh}
+          />
+          <CsvUploadButton
+            label="Import CFAS_SETTLED"
+            onUpload={accountsApi.importCfasSettled}
+            describeResult={describeCfasFeedImport}
+            onSuccess={refresh}
+          />
+          <CsvUploadButton
+            label="Import CFAS_CAPITAL"
+            onUpload={accountsApi.importCfasCapital}
+            describeResult={describeCfasFeedImport}
+            onSuccess={refresh}
+          />
           <CsvUploadButton
             label="Import BANK_ACCOUNTS"
             onUpload={accountsApi.importBankAccounts}
@@ -77,7 +105,6 @@ const Accounts = () => {
       <p className="text-sm text-muted-foreground">
         Latest balance per account{summary.asOf ? ` as of ${summary.asOf.slice(0, 10)}` : ""}. Deposit lines are
         money landing in accounts already counted, so they are shown beside cash on hand and not added to it.
-        The 13%-annualized interest calculation on CFAS cash + funded inventory isn't computed yet — see VB-821.
       </p>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
@@ -124,6 +151,8 @@ const Accounts = () => {
           </Table>
         </CardContent>
       </Card>
+
+      {ledger && <CfasInterestPanel ledger={ledger} />}
 
       <Card>
         <CardHeader>

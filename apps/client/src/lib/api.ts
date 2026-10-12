@@ -679,7 +679,99 @@ export interface CfasBalancesImportResult {
   updated: number;
 }
 
+export interface CfasFeedImportResult {
+  rawRows: number;
+  loaded: number;
+  replaced: number;
+}
+
+export interface CfasFill {
+  stock: string;
+  vin: string;
+  date: string;
+  amount: number;
+  how: string | null;
+  source: string | null;
+}
+
+export interface CfasDay {
+  date: string;
+  cash: number;
+  // reported: a balance was sent that day. carried: taken from the next
+  // file (or the last one at the live edge). unknown: before any file.
+  state: "reported" | "carried" | "unknown";
+  carriedFrom: string | null;
+  inventory: number;
+  base: number;
+  interest: number;
+}
+
+export interface CfasMonth {
+  month: string;
+  days: number;
+  daysInMonth: number;
+  avgCash: number;
+  avgInventory: number;
+  avgBase: number;
+  open: number;
+  close: number;
+  peak: number;
+  interest: number;
+  draws: number;
+  drawAmount: number;
+  daysWithoutBalance: number;
+  unknownDays: number;
+}
+
+export interface CfasSwing {
+  date: string;
+  since: string;
+  days: number;
+  cashChange: number;
+  repaid: number;
+  drawn: number;
+  capital: number;
+  unexplained: number;
+  repaidCars: string[];
+  drawnCars: string[];
+  capitalNote: string;
+}
+
+export interface CfasInterest {
+  live: boolean;
+  rate: number;
+  start: string;
+  through: string | null;
+  totalInterest: number;
+  openCars: number;
+  openAmount: number;
+  cash: number;
+  base: number;
+  carriedDays: number;
+  unknownDays: number;
+  months: CfasMonth[];
+  daily: CfasDay[];
+  swings: CfasSwing[];
+  fundedFromRegister: CfasFill[];
+  settledFromRegister: CfasFill[];
+  capital: { date: string; amount: number; account: string | null; who: string | null; note: string | null }[];
+}
+
 export const accountsApi = {
+  async cfasInterest(): Promise<CfasInterest> {
+    const response = await api.get<ApiResponse<CfasInterest>>("/api/accounts/cfas-interest");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load CFAS interest");
+    return response.data.data;
+  },
+  async importCfasFunded(file: File): Promise<CfasFeedImportResult> {
+    return uploadCsv("/api/accounts/import/cfas-funded", file);
+  },
+  async importCfasSettled(file: File): Promise<CfasFeedImportResult> {
+    return uploadCsv("/api/accounts/import/cfas-settled", file);
+  },
+  async importCfasCapital(file: File): Promise<CfasFeedImportResult> {
+    return uploadCsv("/api/accounts/import/cfas-capital", file);
+  },
   async summary(): Promise<AccountsSummary> {
     const response = await api.get<ApiResponse<AccountsSummary>>("/api/accounts/summary");
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load accounts summary");

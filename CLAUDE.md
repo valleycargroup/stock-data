@@ -172,9 +172,19 @@ now the newest statement of the business rules**, ahead of the 17 Sept pack.
 - **Gotcha:** the server container does not reload on a file change here
   (Windows bind mount); run `docker compose restart server` after editing
   server code, or the old code answers.
-- Still to build from the 30 Sept file: the `CFAS_FUNDED` and `CFAS_CAPITAL`
-  feeds, the "cash moved and the cars do not explain it" check, and CFAS
-  interest with its new timing. The Accounts tab computes no interest yet.
+- **CFAS interest is built** (2026-10-12): `lib/cfasInterest.ts` is a
+  rule-for-rule port of the face's `M.cfasInt`, with the `CFAS_FUNDED`,
+  `CFAS_SETTLED` and `CFAS_CAPITAL` registers (`lib/ingestCfasFeeds.ts`) and
+  the "cash moved and the cars do not explain it" check, shown on Accounts
+  (`components/accounts/CfasInterestPanel.tsx`). On the 30 Sept export it
+  equals the face to the cent ($6,114.23 for September; every daily row and
+  all 14 cash movements). To re-check after a change, read the face's own
+  ledger by opening the HTML in a headless browser and injecting a script tag
+  that reads `M.cfasInt` (the page's variables are not visible to an isolated
+  evaluate). The 30 Sept export has no `CFAS_CAPITAL` rows, so that register's
+  upload and its effect on the check have only been typechecked.
+- Not looked at from the 30 Sept file: the four `AUCTION_*` cost files in
+  its manifest (item 7 in the hub handoff).
 
 ## The prototype review and fixes
 

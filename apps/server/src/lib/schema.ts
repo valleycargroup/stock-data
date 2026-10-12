@@ -198,3 +198,56 @@ export async function ensureCsvImportSourceSystem() {
   `);
   csvImportSourceSystemEnsured = true;
 }
+
+// CFAS flooring (Darren's 30 Sept face). The book keys the money going out
+// as CFAS / CFAS PMT / CHECK/WIRE on the STOCK_DATA sheet - those become
+// three vehicle columns. The three registers are small files Darren and
+// Michelle maintain by hand for what the sheet has not caught up with:
+//   cfas_funded   a draw the sheet never flagged (fills a blank CFAS PMT)
+//   cfas_settled  a repayment the sheet has not recorded (fills a blank PAID FOR DATE)
+//   cfas_capital  Darren's own money put into or taken out of the facility
+// See lib/cfasInterest.ts for how they are used; none of them ever
+// overwrites a value keyed in the book.
+let cfasTablesEnsured = false;
+
+export async function ensureCfasTables() {
+  if (cfasTablesEnsured) return;
+  await ensureBankAccountTables();
+  await db.raw(`
+    ALTER TABLE vehicle
+    ADD COLUMN IF NOT EXISTS cfas_flag boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS cfas_funded_at date,
+    ADD COLUMN IF NOT EXISTS cfas_how text;
+    CREATE TABLE IF NOT EXISTS cfas_funded (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      stock_number text,
+      vin text,
+      funded_date date NOT NULL,
+      amount numeric(14,2),
+      how text,
+      from_account text,
+      source text,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS cfas_settled (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      stock_number text,
+      vin text,
+      paid_date date NOT NULL,
+      amount numeric(14,2),
+      how text,
+      source text,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS cfas_capital (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      capital_date date NOT NULL,
+      amount numeric(14,2) NOT NULL,
+      account text,
+      who text,
+      note text,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+  `);
+  cfasTablesEnsured = true;
+}

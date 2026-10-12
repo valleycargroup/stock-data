@@ -3,6 +3,8 @@ import multer from "multer";
 import db from "../lib/db";
 import { ensureBankAccountTables } from "../lib/schema";
 import { ingestBankAccountsCsv, ingestCfasBalancesCsv } from "../lib/ingestBankAccounts";
+import { ingestCfasCapitalCsv, ingestCfasFundedCsv, ingestCfasSettledCsv } from "../lib/ingestCfasFeeds";
+import { computeCfasInterest } from "../lib/cfasInterest";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -37,9 +39,43 @@ router.post("/import/cfas-balances", upload.single("file"), async (req, res) => 
   }
 });
 
-// CFAS cash in the bank, latest balance per account. The 13%-annualized
-// interest calculation (base = CFAS cash + CFAS-funded inventory
-// outstanding) is NOT computed here - see VB-821's deferred list.
+// The three CFAS registers from Darren's 30 Sept face (see
+// lib/ingestCfasFeeds.ts). Each upload is the whole register.
+const CFAS_FEEDS = {
+  "cfas-funded": { name: "CFAS_FUNDED", ingest: ingestCfasFundedCsv },
+  "cfas-settled": { name: "CFAS_SETTLED", ingest: ingestCfasSettledCsv },
+  "cfas-capital": { name: "CFAS_CAPITAL", ingest: ingestCfasCapitalCsv },
+} as const;
+
+for (const [path, feed] of Object.entries(CFAS_FEEDS)) {
+  router.post(`/import/${path}`, upload.single("file"), async (req, res) => {
+    if (!req.file) {
+      return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
+    }
+    try {
+      const result = await feed.ingest(req.file.buffer.toString("utf8"));
+      return res.json({ success: true, data: result });
+    } catch (error) {
+      console.error(`Failed to ingest ${feed.name} CSV`, error);
+      return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+    }
+  });
+}
+
+// The 13%-a-year interest ledger on the CFAS facility: cash in the CFAS
+// accounts plus cars CFAS funded and has not been paid back on, day by day
+// from 1 September 2026. All the rules are in lib/cfasInterest.ts.
+router.get("/cfas-interest", async (_req, res) => {
+  try {
+    return res.json({ success: true, data: await computeCfasInterest() });
+  } catch (error) {
+    console.error("Failed to build CFAS interest ledger", error);
+    return res.status(500).json({ success: false, message: "Failed to build CFAS interest ledger" });
+  }
+});
+
+// CFAS cash in the bank, latest balance per account. The interest ledger
+// is its own endpoint, above.
 router.get("/summary", async (_req, res) => {
   try {
     await ensureBankAccountTables();

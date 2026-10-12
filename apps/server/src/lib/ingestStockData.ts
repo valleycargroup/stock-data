@@ -1,6 +1,11 @@
 import { parse } from "csv-parse/sync";
 import db from "./db";
-import { ensureVehicleAuditColumns, ensureVehiclePayrollColumns, ensureVehicleSoldToColumn } from "./schema";
+import {
+  ensureCfasTables,
+  ensureVehicleAuditColumns,
+  ensureVehiclePayrollColumns,
+  ensureVehicleSoldToColumn,
+} from "./schema";
 
 // The real ingestion path for the main STOCK_DATA feed, callable from an
 // API route (see routes/vehicle-import.route.ts) instead of only the
@@ -69,6 +74,7 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
   await ensureVehicleSoldToColumn();
   await ensureVehiclePayrollColumns();
   await ensureVehicleAuditColumns();
+  await ensureCfasTables();
 
   const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
 
@@ -100,6 +106,12 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
     delivered_at: dateOf(row["D-DELV"]),
     dealer_paid_at: dateOf(row["SALE PAID DATE"]),
     paid_for_at: dateOf(row["PAID FOR DATE"]),
+    // The money going out: CFAS funded this car, when, and how. CFAS PMT is
+    // a DATE, not an amount (a known trap in the 8 Sept handoff) - the amount
+    // lent is the purchase price.
+    cfas_flag: (row["CFAS"] || "").trim().toUpperCase() === "YES",
+    cfas_funded_at: dateOf(row["CFAS PMT"]),
+    cfas_how: row["CHECK/WIRE"]?.trim() || null,
     fleet_bc_raw: row["FLEET BC"]?.trim() || null,
     from_raw: row["FROM"]?.trim() || null,
     source_total_cost: money(row["TOTAL COST"]),
@@ -129,6 +141,9 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
     "delivered_at",
     "dealer_paid_at",
     "paid_for_at",
+    "cfas_flag",
+    "cfas_funded_at",
+    "cfas_how",
     "fleet_bc_raw",
     "from_raw",
     "source_total_cost",
