@@ -12,6 +12,7 @@ import {
   Landmark,
   ShieldCheck,
   ArrowLeftRight,
+  ShoppingCart,
 } from "lucide-react";
 import type { Role } from "@/lib/api";
 
@@ -31,6 +32,7 @@ export const NAV_ITEMS: { to: string; label: string; icon: typeof LayoutDashboar
   { to: "/titles", label: "Titles", icon: FileText, roles: ["full_admin", "admin_title"] },
   { to: "/accounts", label: "Accounts", icon: Landmark, roles: ["full_admin"] },
   { to: "/fleet-command", label: "Fleet Command", icon: ArrowLeftRight, roles: ["full_admin"] },
+  { to: "/crm-feed", label: "CRM", icon: ShoppingCart, roles: ["full_admin"] },
   { to: "/rules", label: "Rules & Data Check", icon: ShieldCheck, roles: ["full_admin"] },
 ];
 

@@ -303,3 +303,43 @@ export async function ensureFleetCommandTables() {
   `);
   fleetCommandTablesEnsured = true;
 }
+
+// VB-811, CRM -> Stock Data: what the CRM says about each car it bought (a copy, replaced on each
+// pull; the book itself is never changed by it). Runs are logged in feed_run with the Fleet Command
+// feed's.
+let crmFeedTablesEnsured = false;
+export async function ensureCrmFeedTables() {
+  if (crmFeedTablesEnsured) return;
+  await ensureFleetCommandTables();
+  await db.raw(`
+    CREATE TABLE IF NOT EXISTS crm_vehicle (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      crm_vehicle_id text,
+      vin text,
+      base_vin text,
+      stock_number text,
+      year text,
+      make text,
+      model text,
+      trim text,
+      color text,
+      mileage numeric,
+      purchase_date date,
+      purchase_price numeric(12,2),
+      status text,
+      buy_center text,
+      source text,
+      buyer text,
+      searcher text,
+      booker text,
+      agent text,
+      city text,
+      state text,
+      zip text,
+      crm_updated_at timestamptz,
+      pulled_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_crm_vehicle_base_vin ON crm_vehicle(base_vin);
+  `);
+  crmFeedTablesEnsured = true;
+}

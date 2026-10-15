@@ -877,6 +877,60 @@ export const fleetCommandApi = {
   },
 };
 
+// VB-811: the CRM feed (lib/crmFeed.ts on the server)
+export interface CrmDifference {
+  vin: string;
+  car: string;
+  book: string;
+  crm: string;
+}
+
+export interface CrmOnly {
+  vin: string;
+  car: string;
+  stock: string | null;
+  purchaseDate: string | null;
+  purchasePrice: number | null;
+  buyCenter: string | null;
+  source: string | null;
+  buyer: string | null;
+}
+
+export interface CrmFeedSummary {
+  status: {
+    configured: boolean;
+    pullMinutes: number;
+    lastRun: { startedAt: string; finishedAt: string | null; ok: boolean | null; vehicles: number | null; triggeredBy: string | null; error: string | null } | null;
+    lastGoodRun: string | null;
+  };
+  comparison: {
+    crmVehicles: number;
+    matched: number;
+    onlyInCrm: CrmOnly[];
+    priceDiffers: CrmDifference[];
+    dateDiffers: CrmDifference[];
+    stockDiffers: CrmDifference[];
+    missingInCrm: CrmDifference[];
+    counts: { onlyInCrm: number; priceDiffers: number; dateDiffers: number; stockDiffers: number; missingInCrm: number };
+  };
+}
+
+export const crmFeedApi = {
+  async summary(): Promise<CrmFeedSummary> {
+    const response = await api.get<ApiResponse<CrmFeedSummary>>("/api/crm-feed/summary");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the CRM feed");
+    return response.data.data;
+  },
+  async pull(): Promise<{ vehicles: number }> {
+    try {
+      const response = await api.post<ApiResponse<{ vehicles: number }>>("/api/crm-feed/pull");
+      return response.data.data;
+    } catch (error) {
+      throw reasonFrom(error, "Pull failed");
+    }
+  },
+};
+
 export interface FleetAuditValue {
   value: string;
   count: number;
