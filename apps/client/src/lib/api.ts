@@ -931,6 +931,77 @@ export const crmFeedApi = {
   },
 };
 
+// VB-811: the Auction feed (lib/auctionFeed.ts on the server)
+export interface AuctionDifference {
+  vin: string;
+  car: string;
+  book: string;
+  auction: string;
+  owner: string;
+}
+
+export interface AuctionOnly {
+  vin: string;
+  car: string;
+  stock: string | null;
+  saleDate: string | null;
+  salePrice: number | null;
+  buyer: string | null;
+}
+
+export interface AuctionFeedSummary {
+  status: {
+    configured: boolean;
+    pullMinutes: number;
+    lastRun: {
+      startedAt: string;
+      finishedAt: string | null;
+      ok: boolean | null;
+      sales: number | null;
+      bookChanges: number | null;
+      triggeredBy: string | null;
+      error: string | null;
+    } | null;
+    lastGoodRun: string | null;
+  };
+  comparison: {
+    sales: number;
+    ownStanding: number;
+    d2d: number;
+    pending: number;
+    matched: number;
+    notInBook: AuctionOnly[];
+    undone: AuctionDifference[];
+    priceDiffers: AuctionDifference[];
+    dateDiffers: AuctionDifference[];
+    feeDiffers: AuctionDifference[];
+    recentChanges: { vin: string; field: string; oldValue: string | null; newValue: string | null; changedAt: string }[];
+    counts: { notInBook: number; undone: number; priceDiffers: number; dateDiffers: number; feeDiffers: number };
+  };
+}
+
+export interface AuctionPullResult {
+  sales: number;
+  carsUpdated: number;
+  fieldsWritten: number;
+}
+
+export const auctionFeedApi = {
+  async summary(): Promise<AuctionFeedSummary> {
+    const response = await api.get<ApiResponse<AuctionFeedSummary>>("/api/auction-feed/summary");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the Auction feed");
+    return response.data.data;
+  },
+  async pull(): Promise<AuctionPullResult> {
+    try {
+      const response = await api.post<ApiResponse<AuctionPullResult>>("/api/auction-feed/pull");
+      return response.data.data;
+    } catch (error) {
+      throw reasonFrom(error, "Pull failed");
+    }
+  },
+};
+
 export interface FleetAuditValue {
   value: string;
   count: number;

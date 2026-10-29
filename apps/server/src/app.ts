@@ -20,6 +20,7 @@ import rulesRouter from "./routes/rules.route";
 import vehicleImportRouter from "./routes/vehicle-import.route";
 import fleetCommandRouter from "./routes/fleet-command.route";
 import crmFeedRouter from "./routes/crm-feed.route";
+import auctionFeedRouter from "./routes/auction-feed.route";
 
 const app = express();
 
@@ -75,6 +76,8 @@ app.use("/api/rules", requireAuth, requireRole("full_admin"), rulesRouter);
 app.use("/api/fleet-command", requireAuth, requireRole("full_admin"), fleetCommandRouter);
 // The second (VB-811): the cars the CRM bought, beside the book.
 app.use("/api/crm-feed", requireAuth, requireRole("full_admin"), crmFeedRouter);
+// The third (VB-811): the Auction's sales, written into the book.
+app.use("/api/auction-feed", requireAuth, requireRole("full_admin"), auctionFeedRouter);
 
 // TODO: /api/cost-lines, /api/commissions, /api/payments, /api/events (the
 // CRM-in / Fleet-Command-out webhook endpoints, gated by their own

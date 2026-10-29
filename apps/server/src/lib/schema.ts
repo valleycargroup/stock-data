@@ -343,3 +343,83 @@ export async function ensureCrmFeedTables() {
   `);
   crmFeedTablesEnsured = true;
 }
+
+// Who last set a field in the book, and every change made to it (lib/vehicleChanges.ts).
+// vehicle_field_source holds one row per (car, field) that a feed or a person has claimed: a
+// field a person edited by hand stays theirs, and a feed only keeps updating a field it set
+// itself. vehicle_change is the history: old value, new value, and which feed or person.
+let vehicleChangeTablesEnsured = false;
+export async function ensureVehicleChangeTables() {
+  if (vehicleChangeTablesEnsured) return;
+  await db.raw(`
+    CREATE TABLE IF NOT EXISTS vehicle_field_source (
+      vehicle_id uuid NOT NULL REFERENCES vehicle(id) ON DELETE CASCADE,
+      field text NOT NULL,
+      source text NOT NULL,
+      set_by text,
+      set_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (vehicle_id, field)
+    );
+    CREATE TABLE IF NOT EXISTS vehicle_change (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      vehicle_id uuid NOT NULL REFERENCES vehicle(id) ON DELETE CASCADE,
+      field text NOT NULL,
+      old_value text,
+      new_value text,
+      source text NOT NULL,
+      changed_by text,
+      feed_run_id uuid,
+      changed_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_vehicle_change_vehicle_id ON vehicle_change(vehicle_id);
+    CREATE INDEX IF NOT EXISTS idx_vehicle_change_changed_at ON vehicle_change(changed_at);
+  `);
+  vehicleChangeTablesEnsured = true;
+}
+
+// VB-811, Auction -> Stock Data: every sale the Auction has, one per vehicle (a copy, replaced on
+// each pull), plus the two book columns the Auction is the source for that the book did not
+// have yet: buy_fee (the sheet's BUY FEE) and auction_buyer (the buying dealership's full name in
+// the Auction; SOLD TO keeps the sheet's own short names).
+let auctionFeedTablesEnsured = false;
+export async function ensureAuctionFeedTables() {
+  if (auctionFeedTablesEnsured) return;
+  await ensureFleetCommandTables();
+  await ensureVehicleSoldToColumn();
+  await ensureVehicleChangeTables();
+  await db.raw(`
+    CREATE TABLE IF NOT EXISTS auction_sale (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      purchase_order_id text NOT NULL,
+      auction_vehicle_id text,
+      vin text,
+      base_vin text,
+      stock_number text,
+      vehicle_title text,
+      po_status text,
+      sale_type text,
+      vehicle_status text,
+      sale_stands boolean NOT NULL DEFAULT false,
+      own_stock boolean NOT NULL DEFAULT false,
+      seller_dealership text,
+      buyer_dealership_id text,
+      buyer_dealership text,
+      buyer_name text,
+      representative text,
+      final_price numeric(12,2),
+      buy_fee numeric(12,2),
+      transport_cost numeric(12,2),
+      buyer_responsible_transport boolean NOT NULL DEFAULT false,
+      po_date date,
+      po_created_at timestamptz,
+      purchase_orders_for_vehicle integer,
+      pulled_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_auction_sale_base_vin ON auction_sale(base_vin);
+    ALTER TABLE vehicle
+      ADD COLUMN IF NOT EXISTS buy_fee numeric(12,2),
+      ADD COLUMN IF NOT EXISTS auction_buyer text;
+    ALTER TABLE feed_run ADD COLUMN IF NOT EXISTS book_changes integer;
+  `);
+  auctionFeedTablesEnsured = true;
+}

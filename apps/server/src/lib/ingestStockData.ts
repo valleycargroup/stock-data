@@ -1,7 +1,10 @@
 import { parse } from "csv-parse/sync";
 import db from "./db";
+import { fieldSources, recordChanges, sameValue, type Change } from "./vehicleChanges";
 import {
+  ensureAuctionFeedTables,
   ensureCfasTables,
+  ensureVehicleChangeTables,
   ensureVehicleAuditColumns,
   ensureVehiclePayrollColumns,
   ensureVehicleSoldToColumn,
@@ -17,7 +20,8 @@ import {
 // full overwrite authority on every column it carries (the "fills a blank,
 // never overwrites a keyed value" rule from the handoff doc is about side
 // feeds disagreeing with the book - this IS the book) - EXCEPT title_status,
-// which is deliberately excluded below (see that note).
+// which is deliberately excluded below (see that note), and the four sale
+// fields the Auction feed also writes (see keepSaleFieldsFromApps).
 //
 // Also folds in sold_to, the three payroll-gate dates (delivered_at/
 // dealer_paid_at/paid_for_at), and the fleet-audit/source-of-truth columns
@@ -103,6 +107,7 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
     sale_price: money(row["SALE PRICE"]),
     sale_date: dateOf(row["SALE DATE"]),
     sold_to: row["SOLD TO"]?.trim() || null,
+    buy_fee: money(row["BUY FEE"]),
     delivered_at: dateOf(row["D-DELV"]),
     dealer_paid_at: dateOf(row["SALE PAID DATE"]),
     paid_for_at: dateOf(row["PAID FOR DATE"]),
@@ -138,6 +143,7 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
     "sale_price",
     "sale_date",
     "sold_to",
+    "buy_fee",
     "delivered_at",
     "dealer_paid_at",
     "paid_for_at",
@@ -152,11 +158,56 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
     "updated_at",
   ];
 
+  const csvChanges = await keepSaleFieldsFromApps(values);
+
   const chunkSize = 200;
   for (let i = 0; i < values.length; i += chunkSize) {
     const chunk = values.slice(i, i + chunkSize).map((v) => ({ ...v, updated_at: db.fn.now() }));
     await db("vehicle").insert(chunk).onConflict("vin").merge(mergeColumns);
   }
+  await recordChanges(db, csvChanges);
 
   return { rawRows: rows.length, uniqueVehicles: byVin.size, processed: values.length };
+}
+
+// The sale fields the Auction feed writes (lib/auctionFeed.ts). The sheet is still uploaded while
+// the feeds take over, so for these four the upload follows the feeds' rule instead of
+// overwriting everything:
+//   - a blank cell in the sheet never wipes a value already in the book (a sale the Auction filled
+//     in before anyone keyed it in the sheet);
+//   - a field edited by hand in Stock Data stays as it is;
+//   - a value the sheet does change is logged, and is the sheet's from then on, so the Auction
+//     feed lists a later difference instead of overwriting the sheet's correction.
+const SALE_FIELDS = ["sale_price", "sale_date", "sold_to", "buy_fee"] as const;
+
+async function keepSaleFieldsFromApps(values: Array<Record<string, unknown> & { vin: string }>): Promise<Change[]> {
+  await ensureVehicleChangeTables();
+  await ensureAuctionFeedTables();
+  const existing: Array<Record<string, unknown> & { id: string; vin: string }> = await db("vehicle").select(
+    "id",
+    "vin",
+    "sale_price",
+    "sold_to",
+    "buy_fee",
+    db.raw("to_char(sale_date, 'YYYY-MM-DD') as sale_date"),
+  );
+  const byVin = new Map(existing.map((row) => [row.vin, row]));
+  const sources = await fieldSources(db, [...SALE_FIELDS]);
+
+  const changes: Change[] = [];
+  for (const value of values) {
+    const row = byVin.get(value.vin);
+    if (!row) continue;
+    for (const field of SALE_FIELDS) {
+      const owner = sources.get(row.id)?.get(field);
+      if (owner === "hand" || value[field] === null) {
+        value[field] = row[field] ?? null;
+        continue;
+      }
+      if (!sameValue(row[field], value[field])) {
+        changes.push({ vehicleId: row.id, field, oldValue: row[field], newValue: value[field], source: "csv", by: "sheet upload" });
+      }
+    }
+  }
+  return changes;
 }

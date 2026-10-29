@@ -27,6 +27,7 @@ import TitleDetail from "@/pages/TitleDetail";
 import Accounts from "@/pages/Accounts";
 import FleetCommandFeed from "@/pages/FleetCommandFeed";
 import CrmFeed from "@/pages/CrmFeed";
+import AuctionFeed from "@/pages/AuctionFeed";
 import Rules from "@/pages/Rules";
 
 // admin_title/transportation/d2d_admin can't reach /dashboard (VB-830) - the
@@ -68,6 +69,7 @@ function App() {
               <Route path="accounts" element={<Accounts />} />
               <Route path="fleet-command" element={<FleetCommandFeed />} />
               <Route path="crm-feed" element={<CrmFeed />} />
+              <Route path="auction-feed" element={<AuctionFeed />} />
               <Route path="rules" element={<Rules />} />
             </Route>
           </Route>

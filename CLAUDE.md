@@ -213,6 +213,33 @@ first: it holds the rules and Darren's own words.
   744 vehicles pulled, and a rehearsed buyback and kick went through every
   state. Never run against real Fleet Command data.
 
+### Update 2026-10-29 — third live feed: the Auction's sales, on `feature/vb-811-auction-feed`
+
+Branched from `feature/vb-811-crm-feed`. Its other half is `feature/vb-811-stock-data-feed`
+in `D:\websites\auction` (from `main`). Neither is pushed. Read the header of
+`lib/auctionFeed.ts` first. **This is the first feed that writes the book** (Michael:
+"stock data is the source of truth").
+
+- Auction: `GET /api/integrations/stock-data/sales`, key in `x-stock-data-api-key`
+  (`STOCK_DATA_API_KEY` there = `STOCKDATA_TO_AUCTION_API_KEY` here). Its own key and
+  route; nothing shared with the MCP or CRM integrations. One row per vehicle (its
+  Latest PO), with whether the sale still stands and whether it is our own car.
+- Stock Data: copy in `auction_sale`; writes sale price (final + buy fee + transport
+  when we move it), sale date, buy fee, and sold to (only when blank; the Auction's
+  full name always goes in `vehicle.auction_buyer`). New `vehicle.buy_fee`, also read
+  from the sheet's BUY FEE now.
+- Who wins (`lib/vehicleChanges.ts`, tables `vehicle_field_source` and
+  `vehicle_change`): a blank is filled, a value the feed set is kept up to date, a
+  value from the sheet or a hand edit is never overwritten and is listed on the
+  Auction page. Hand edits on `PUT /api/vehicles/:id` are recorded as the person's.
+  The sheet upload keeps the same rule for the four sale fields (a blank cell never
+  wipes a value; a hand edit stays).
+- Checked locally with production's POs for 22-29 Sept (read through the MCP)
+  against the 30 Sept book: 95 of 100 prices, 90 dates, 97 fees agree; the
+  rehearsal (blank filled, Auction correction followed, hand edit kept, sheet
+  upload) passed; the local database was restored afterwards. D2D sales are
+  counted, not written. Kicks undone in the Auction are listed, not cleared.
+
 ## The prototype review and fixes
 
 A full review of `prototype/stockdataface0904.html` against Darren's original

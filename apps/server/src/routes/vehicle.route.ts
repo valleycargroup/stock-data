@@ -1,6 +1,8 @@
 import { Router } from "express";
 import db from "../lib/db";
 import { foldName } from "../lib/nameFold";
+import { ensureVehicleChangeTables } from "../lib/schema";
+import { recordChanges, sameValue, type Change } from "../lib/vehicleChanges";
 import { requireRole } from "../middleware/requireAuth";
 import {
   vehicleCreateSchema,
@@ -158,10 +160,23 @@ router.put("/:id", requireRole("full_admin"), async (req, res) => {
   }
 
   try {
-    const [vehicle] = await db("vehicle")
-      .where({ id: req.params.id })
-      .update({ ...parsed.data, updated_at: db.fn.now() })
-      .returning("*");
+    await ensureVehicleChangeTables();
+    // A field edited here is the person's from now on: no feed overwrites it (lib/vehicleChanges.ts).
+    const vehicle = await db.transaction(async (trx) => {
+      const before = await trx("vehicle")
+        .where({ id: req.params.id })
+        .first("*", trx.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"), trx.raw("to_char(sale_date, 'YYYY-MM-DD') as sale_date"));
+      if (!before) return null;
+      const [updated] = await trx("vehicle")
+        .where({ id: req.params.id })
+        .update({ ...parsed.data, updated_at: trx.fn.now() })
+        .returning("*");
+      const changes: Change[] = Object.entries(parsed.data)
+        .filter(([field, value]) => value !== undefined && !sameValue(before[field], value))
+        .map(([field, value]) => ({ vehicleId: before.id, field, oldValue: before[field], newValue: value, source: "hand", by: req.user?.email ?? null }));
+      await recordChanges(trx, changes);
+      return updated;
+    });
 
     if (!vehicle) {
       return res.status(404).json({ success: false, message: "Vehicle not found" });

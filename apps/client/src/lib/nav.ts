@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   ArrowLeftRight,
   ShoppingCart,
+  Gavel,
 } from "lucide-react";
 import type { Role } from "@/lib/api";
 
@@ -33,6 +34,7 @@ export const NAV_ITEMS: { to: string; label: string; icon: typeof LayoutDashboar
   { to: "/accounts", label: "Accounts", icon: Landmark, roles: ["full_admin"] },
   { to: "/fleet-command", label: "Fleet Command", icon: ArrowLeftRight, roles: ["full_admin"] },
   { to: "/crm-feed", label: "CRM", icon: ShoppingCart, roles: ["full_admin"] },
+  { to: "/auction-feed", label: "Auction", icon: Gavel, roles: ["full_admin"] },
   { to: "/rules", label: "Rules & Data Check", icon: ShieldCheck, roles: ["full_admin"] },
 ];
 
