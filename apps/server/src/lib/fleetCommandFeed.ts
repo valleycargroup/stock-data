@@ -8,6 +8,7 @@ import {
   ensureVehicleSoldToColumn,
 } from "./schema";
 import { baseVin } from "./vin";
+import { assertFeedNotPaused } from "./feedPause";
 import { feedMayWrite, fieldSources, ownerLabel, recentFeedChanges, recordChanges, type Change, type FeedChangeRow } from "./vehicleChanges";
 
 // Fleet Command -> Stock Data (VB-811), the first live feed.
@@ -122,6 +123,7 @@ let pulling = false;
 export async function pullFleetCommand(triggeredBy: string): Promise<PullResult> {
   const config = fleetCommandConfig();
   if (!config) throw new Error("The Fleet Command feed is not set up on this server (address or key missing).");
+  await assertFeedNotPaused("fleet_command", "Fleet Command");
   if (pulling) throw new Error("A pull from Fleet Command is already running.");
   pulling = true;
 
@@ -487,6 +489,7 @@ export async function compareWithBook(): Promise<FeedComparison> {
 // that already has one; a full admin may create one that is still "waiting" or "check" (they can
 // see the lot, the feed cannot always), which the automatic path never does.
 export async function createBuybackRecord(vin: string, by: string): Promise<{ id: string; vin: string; stock: string | null }> {
+  await assertFeedNotPaused("fleet_command", "Fleet Command");
   const base = baseVin(vin);
   const { cameBack } = await compareWithBook();
   const car = cameBack.find((c) => c.baseVin === base);

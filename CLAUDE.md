@@ -266,6 +266,26 @@ with who owns it. Each page now shows what its feed wrote (latest 50).
   (drop `vehicle_change` / `vehicle_field_source` before `pg_restore --clean`, or the restore
   half-fails on their foreign keys). Typechecked; the pages were not opened in a browser.
 
+### Update 2026-11-04 (later) — pings ("something changed, pull me") and the pause switch
+
+Same branch, `feature/vb-811-feeds-write-book`. Michael: "maybe both" (timer + instant), "focus locally first".
+
+- **Pings** (`lib/feedPings.ts`, `routes/feed-ping.route.ts`): `POST /api/feeds/:source/changed`
+  (crm | fleet_command | auction), no session, header `x-stock-data-api-key` = that app's own key
+  into Stock Data: `CRM_TO_STOCKDATA_API_KEY`, `FLEETCOMMAND_TO_STOCKDATA_API_KEY`,
+  `AUCTION_TO_STOCKDATA_API_KEY` (unset: 503). A ping carries no data; pings are gathered for
+  `FEED_PING_DELAY_SECONDS` (default 30) into one pull. The timers stay on as the safety net.
+  The senders are on each app's `feature/vb-811-stock-data-feed` (`STOCK_DATA_PING_URL`,
+  `STOCK_DATA_PING_KEY`, off unless both set).
+- **Pause switch** (`lib/feedPause.ts`, table `feed_setting`): Pause sync / Resume sync on each
+  feed page (full admin). While paused no pull runs from the button, timer or a ping, and Fleet
+  Command buyback records cannot be created. Instant, no restart.
+- **Each app's own switch**: `STOCK_DATA_SYNC_ENABLED=false` in its `.env` closes its feed (503)
+  and stops its pings, whatever keys are set; needs a restart.
+- Checked: 11-check rehearsal (keys, 3 pings → 1 pull, pause blocks pings and Pull now, resume)
+  on the local DB with a mock CRM; DB restored (drop `feed_setting` too before restoring).
+  Each app's sender has unit tests. Not run with all four apps together, not in a browser.
+
 ## The prototype review and fixes
 
 A full review of `prototype/stockdataface0904.html` against Darren's original

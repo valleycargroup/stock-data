@@ -21,6 +21,7 @@ import vehicleImportRouter from "./routes/vehicle-import.route";
 import fleetCommandRouter from "./routes/fleet-command.route";
 import crmFeedRouter from "./routes/crm-feed.route";
 import auctionFeedRouter from "./routes/auction-feed.route";
+import feedPingRouter from "./routes/feed-ping.route";
 
 const app = express();
 
@@ -28,6 +29,9 @@ app.use(cors());
 app.use(express.json());
 
 app.use("/api/health", healthRouter);
+// The apps' "something changed, pull me" pings (VB-811, lib/feedPings.ts): no session, each app
+// has its own key. Ahead of the session-gated routes on purpose.
+app.use("/api/feeds", feedPingRouter);
 // Passwordless sign-in for local development only - see the gate in
 // routes/dev-login.route.ts. Mounted ahead of authRouter so /api/auth/dev/*
 // resolves here; on any deployed server this block never runs.

@@ -7,6 +7,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import StatTile from "@/components/dashboard/StatTile";
 import FeedChangesCard from "@/components/feeds/FeedChangesCard";
+import PingLine from "@/components/feeds/PingLine";
+import { PauseButton, PausedBanner } from "@/components/feeds/PauseControl";
 import { crmFeedApi, type CrmDifference, type CrmFeedSummary } from "@/lib/api";
 
 function money(v: number | null): string {
@@ -111,11 +113,15 @@ const CrmFeed = () => {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">CRM</h1>
-        <Button onClick={pullNow} disabled={!status.configured || pulling} className="gap-2">
-          <RefreshCw className="h-4 w-4" />
-          {pulling ? "Pulling…" : "Pull now"}
-        </Button>
+        <div className="flex gap-2">
+          <PauseButton app="CRM" pause={summary.pause} setPaused={crmFeedApi.setPaused} onChanged={refresh} />
+          <Button onClick={pullNow} disabled={!status.configured || pulling || !!summary.pause?.paused} className="gap-2">
+            <RefreshCw className="h-4 w-4" />
+            {pulling ? "Pulling…" : "Pull now"}
+          </Button>
+        </div>
       </div>
+      <PausedBanner app="CRM" pause={summary.pause} />
       <p className="text-sm text-muted-foreground">
         The cars the CRM bought, written onto their rows in the book: the purchase price and stock number (a blank is
         filled and a value the CRM set before is kept up to date), and the purchase date only where the book has none,
@@ -124,6 +130,7 @@ const CrmFeed = () => {
         have are listed, never added.{" "}
         {status.pullMinutes ? `Pulled automatically every ${status.pullMinutes} minutes.` : "Pulled only when you press Pull now."}
       </p>
+      <PingLine app="The CRM" ping={summary.ping} />
 
       {!status.configured && (
         <Card>

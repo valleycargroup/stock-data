@@ -8,6 +8,7 @@ import {
   ensureVehicleSoldToColumn,
 } from "./schema";
 import { baseVin } from "./vin";
+import { assertFeedNotPaused } from "./feedPause";
 import {
   feedMayWrite,
   fieldSources,
@@ -105,6 +106,7 @@ let pulling = false;
 export async function pullCrm(triggeredBy: string): Promise<CrmPullResult> {
   const config = crmConfig();
   if (!config) throw new Error("The CRM feed is not set up on this server (address or key missing).");
+  await assertFeedNotPaused("crm", "CRM");
   if (pulling) throw new Error("A pull from the CRM is already running.");
   pulling = true;
 

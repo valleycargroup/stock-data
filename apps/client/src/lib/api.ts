@@ -793,6 +793,32 @@ export interface FeedDifference {
   owner?: string;
 }
 
+// VB-811: a feed's pause switch (lib/feedPause.ts on the server)
+export interface PauseState {
+  paused: boolean;
+  changedBy: string | null;
+  changedAt: string | null;
+}
+
+async function setFeedPaused(path: string, paused: boolean): Promise<PauseState> {
+  try {
+    const response = await api.post<ApiResponse<PauseState>>(`${path}/pause`, { paused });
+    return response.data.data;
+  } catch (error) {
+    throw reasonFrom(error, "Could not change the pause switch");
+  }
+}
+
+// VB-811: the apps' "something changed" pings (lib/feedPings.ts on the server)
+export interface PingStatus {
+  keyConfigured: boolean;
+  delaySeconds: number;
+  waiting: boolean;
+  lastPingAt: string | null;
+  lastPingReason: string | null;
+  lastPulledFromPingAt: string | null;
+}
+
 // VB-811: a value a feed wrote into the book (lib/vehicleChanges.ts on the server)
 export interface FeedChangeRow {
   vin: string;
@@ -820,6 +846,8 @@ export interface CameBack {
 }
 
 export interface FleetCommandSummary {
+  ping?: PingStatus;
+  pause?: PauseState;
   status: {
     configured: boolean;
     autoBuyback: boolean;
@@ -888,6 +916,7 @@ export const fleetCommandApi = {
       throw reasonFrom(error, "Pull failed");
     }
   },
+  setPaused: (paused: boolean) => setFeedPaused("/api/fleet-command", paused),
   async createBuyback(vin: string): Promise<{ id: string; vin: string; stock: string | null }> {
     try {
       const response = await api.post<ApiResponse<{ id: string; vin: string; stock: string | null }>>("/api/fleet-command/buybacks", { vin });
@@ -919,6 +948,8 @@ export interface CrmOnly {
 }
 
 export interface CrmFeedSummary {
+  ping?: PingStatus;
+  pause?: PauseState;
   status: {
     configured: boolean;
     pullMinutes: number;
@@ -954,6 +985,7 @@ export interface CrmPullResult {
 }
 
 export const crmFeedApi = {
+  setPaused: (paused: boolean) => setFeedPaused("/api/crm-feed", paused),
   async summary(): Promise<CrmFeedSummary> {
     const response = await api.get<ApiResponse<CrmFeedSummary>>("/api/crm-feed/summary");
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the CRM feed");
@@ -988,6 +1020,8 @@ export interface AuctionOnly {
 }
 
 export interface AuctionFeedSummary {
+  ping?: PingStatus;
+  pause?: PauseState;
   status: {
     configured: boolean;
     pullMinutes: number;
@@ -1025,6 +1059,7 @@ export interface AuctionPullResult {
 }
 
 export const auctionFeedApi = {
+  setPaused: (paused: boolean) => setFeedPaused("/api/auction-feed", paused),
   async summary(): Promise<AuctionFeedSummary> {
     const response = await api.get<ApiResponse<AuctionFeedSummary>>("/api/auction-feed/summary");
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the Auction feed");

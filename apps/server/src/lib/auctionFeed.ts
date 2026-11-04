@@ -2,6 +2,7 @@ import type { Knex } from "knex";
 import db from "./db";
 import { ensureAuctionFeedTables } from "./schema";
 import { baseVin } from "./vin";
+import { assertFeedNotPaused } from "./feedPause";
 import {
   feedMayWrite,
   fieldSources,
@@ -200,6 +201,7 @@ let pulling = false;
 export async function pullAuction(triggeredBy: string): Promise<AuctionPullResult> {
   const config = auctionConfig();
   if (!config) throw new Error("The Auction feed is not set up on this server (address or key missing).");
+  await assertFeedNotPaused("auction", "Auction");
   if (pulling) throw new Error("A pull from the Auction is already running.");
   pulling = true;
 

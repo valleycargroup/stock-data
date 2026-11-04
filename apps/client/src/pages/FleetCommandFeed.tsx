@@ -7,6 +7,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import StatTile from "@/components/dashboard/StatTile";
 import FeedChangesCard from "@/components/feeds/FeedChangesCard";
+import PingLine from "@/components/feeds/PingLine";
+import { PauseButton, PausedBanner } from "@/components/feeds/PauseControl";
 import { fleetCommandApi, type CameBack, type FeedDifference, type FleetCommandSummary } from "@/lib/api";
 
 function money(v: number | null): string {
@@ -150,11 +152,15 @@ const FleetCommandFeed = () => {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Fleet Command</h1>
-        <Button onClick={pullNow} disabled={!status.configured || busy !== null} className="gap-2">
-          <RefreshCw className="h-4 w-4" />
-          {busy === "pull" ? "Pulling…" : "Pull now"}
-        </Button>
+        <div className="flex gap-2">
+          <PauseButton app="Fleet Command" pause={summary.pause} setPaused={fleetCommandApi.setPaused} onChanged={refresh} />
+          <Button onClick={pullNow} disabled={!status.configured || busy !== null || !!summary.pause?.paused} className="gap-2">
+            <RefreshCw className="h-4 w-4" />
+            {busy === "pull" ? "Pulling…" : "Pull now"}
+          </Button>
+        </div>
       </div>
+      <PausedBanner app="Fleet Command" pause={summary.pause} />
       <p className="text-sm text-muted-foreground">
         Where Fleet Command says each car is, read straight from Fleet Command and set beside the book. A pull writes
         one thing into the book: the delivered date, from the day Fleet Command marked outbound transport delivered. A
@@ -164,6 +170,7 @@ const FleetCommandFeed = () => {
         come from the Auction; the lists below are where the two disagree.{" "}
         {status.pullMinutes ? `Pulled automatically every ${status.pullMinutes} minutes.` : "Pulled only when you press Pull now."}
       </p>
+      <PingLine app="Fleet Command" ping={summary.ping} />
 
       {!status.configured && (
         <Card>

@@ -7,6 +7,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import StatTile from "@/components/dashboard/StatTile";
 import FeedChangesCard from "@/components/feeds/FeedChangesCard";
+import PingLine from "@/components/feeds/PingLine";
+import { PauseButton, PausedBanner } from "@/components/feeds/PauseControl";
 import { auctionFeedApi, type AuctionDifference, type AuctionFeedSummary } from "@/lib/api";
 
 function money(v: number | null): string {
@@ -112,11 +114,15 @@ const AuctionFeed = () => {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Auction</h1>
-        <Button onClick={pullNow} disabled={!status.configured || pulling} className="gap-2">
-          <RefreshCw className="h-4 w-4" />
-          {pulling ? "Pulling…" : "Pull now"}
-        </Button>
+        <div className="flex gap-2">
+          <PauseButton app="Auction" pause={summary.pause} setPaused={auctionFeedApi.setPaused} onChanged={refresh} />
+          <Button onClick={pullNow} disabled={!status.configured || pulling || !!summary.pause?.paused} className="gap-2">
+            <RefreshCw className="h-4 w-4" />
+            {pulling ? "Pulling…" : "Pull now"}
+          </Button>
+        </div>
       </div>
+      <PausedBanner app="Auction" pause={summary.pause} />
       <p className="text-sm text-muted-foreground">
         Every sale in the Auction, written onto our cars in the book: the sale price (the dealer's price plus the buy fee,
         plus transport when we move the car), the sale date, the buy fee, and the buying dealer when the book has none. A
@@ -125,6 +131,7 @@ const AuctionFeed = () => {
         written.{" "}
         {status.pullMinutes ? `Pulled automatically every ${status.pullMinutes} minutes.` : "Pulled only when you press Pull now."}
       </p>
+      <PingLine app="The Auction" ping={summary.ping} />
 
       {!status.configured && (
         <Card>
