@@ -240,6 +240,32 @@ in `D:\websites\auction` (from `main`). Neither is pushed. Read the header of
   upload) passed; the local database was restored afterwards. D2D sales are
   counted, not written. Kicks undone in the Auction are listed, not cleared.
 
+### Update 2026-11-04 — the CRM and Fleet Command feeds write the book too, on `feature/vb-811-feeds-write-book`
+
+Branched from `feature/vb-811-auction-feed`. Its other half is Fleet Command
+`feature/vb-811-stock-data-feed` (one more commit: `outboundDeliveredDate` in the feed).
+Neither is pushed. All three feeds now follow one rule, `feedMayWrite` in
+`lib/vehicleChanges.ts`: a blank is filled, a value the same feed set is kept up to date,
+a value from the sheet or a hand edit is never overwritten and is listed on the feed's page
+with who owns it. Each page now shows what its feed wrote (latest 50).
+
+- CRM (`lib/crmFeed.ts`), onto the car's original (non-BB) row: purchase price and stock
+  number by the rule; purchase date **blank-fill only** (the CRM's date is the last time the
+  car was set to Purchased). Never adds a car the book lacks (the 1,534 wait on Darren). A VIN
+  purchased twice in the CRM is listed, not written.
+- Fleet Command (`lib/fleetCommandFeed.ts`): `delivered_at` only, from the outbound
+  delivered date, onto the current row; not when kicked since that delivery, on its way back,
+  no sale in the book, delivered over 3 days before the sale, or two Fleet Command records for
+  the VIN. `delivered_at` is a payroll gate. An older Fleet Command that does not send the date
+  writes nothing.
+- The sheet upload keeps the feeds' rule for all eight app fields now (sale price/date, sold to,
+  buy fee, purchase price/date, stock #, delivered).
+- Rehearsed against the local database with a mock CRM / Fleet Command (27 checks: fill, own
+  correction, blank-only date, hand edit kept, sheet takes over, purchased twice, kicked, early
+  delivery, sheet date listed, older Fleet Command); the database was restored afterwards
+  (drop `vehicle_change` / `vehicle_field_source` before `pg_restore --clean`, or the restore
+  half-fails on their foreign keys). Typechecked; the pages were not opened in a browser.
+
 ## The prototype review and fixes
 
 A full review of `prototype/stockdataface0904.html` against Darren's original

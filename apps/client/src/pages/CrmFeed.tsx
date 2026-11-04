@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import StatTile from "@/components/dashboard/StatTile";
+import FeedChangesCard from "@/components/feeds/FeedChangesCard";
 import { crmFeedApi, type CrmDifference, type CrmFeedSummary } from "@/lib/api";
 
 function money(v: number | null): string {
@@ -35,6 +36,7 @@ const DifferenceTable = ({ title, note, total, rows }: { title: string; note: st
               <TableHead>Car</TableHead>
               <TableHead>The book says</TableHead>
               <TableHead>The CRM says</TableHead>
+              <TableHead>Book value is</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -44,6 +46,7 @@ const DifferenceTable = ({ title, note, total, rows }: { title: string; note: st
                 <TableCell>{r.car}</TableCell>
                 <TableCell>{r.book}</TableCell>
                 <TableCell>{r.crm}</TableCell>
+                <TableCell className="text-muted-foreground">{r.owner || "—"}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -54,8 +57,8 @@ const DifferenceTable = ({ title, note, total, rows }: { title: string; note: st
   </Card>
 );
 
-// What the CRM last said about the cars it bought, beside the book. Nothing on this page changes
-// the book; the rules behind every list are in the server's lib/crmFeed.ts.
+// The cars the CRM bought, written onto their rows in the book. The rules (what is written, and
+// what is only listed) are in the server's lib/crmFeed.ts.
 const CrmFeed = () => {
   const { toast } = useToast();
   const [summary, setSummary] = useState<CrmFeedSummary | null>(null);
@@ -79,7 +82,10 @@ const CrmFeed = () => {
     setPulling(true);
     try {
       const result = await crmFeedApi.pull();
-      toast({ title: "Pulled from the CRM", description: `${result.vehicles} purchased cars read.` });
+      toast({
+        title: "Pulled from the CRM",
+        description: `${result.vehicles} purchased cars read; ${result.fieldsWritten} values written to ${result.carsUpdated} cars.`,
+      });
       await refresh();
     } catch (error) {
       toast({ variant: "destructive", title: "Pull failed", description: error instanceof Error ? error.message : undefined });
@@ -111,9 +117,11 @@ const CrmFeed = () => {
         </Button>
       </div>
       <p className="text-sm text-muted-foreground">
-        The cars the CRM bought, read straight from the CRM and set beside the book: the purchase price (the CRM's
-        purchase price is the price of record), the purchase date, the buy center and who bought it. A pull changes
-        nothing in the book; the lists below are where the two disagree, until they agree.{" "}
+        The cars the CRM bought, written onto their rows in the book: the purchase price and stock number (a blank is
+        filled and a value the CRM set before is kept up to date), and the purchase date only where the book has none,
+        because the CRM's date is the last time the car was set to Purchased, not always the day it was bought. A value
+        keyed in the sheet or edited here is never overwritten and is listed below instead. Cars the book does not
+        have are listed, never added.{" "}
         {status.pullMinutes ? `Pulled automatically every ${status.pullMinutes} minutes.` : "Pulled only when you press Pull now."}
       </p>
 
@@ -134,7 +142,11 @@ const CrmFeed = () => {
       )}
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <StatTile label="Last good pull" value={status.lastGoodRun ? new Date(status.lastGoodRun).toLocaleDateString() : "Never"} sublabel={when(status.lastGoodRun)} />
+        <StatTile
+          label="Last good pull"
+          value={status.lastGoodRun ? new Date(status.lastGoodRun).toLocaleDateString() : "Never"}
+          sublabel={last?.ok ? `${last.bookChanges ?? 0} values written` : when(status.lastGoodRun)}
+        />
         <StatTile label="Bought in the CRM" value={comparison.crmVehicles.toLocaleString()} sublabel={`${comparison.matched.toLocaleString()} found in the book`} />
         <StatTile label="Not in the book" value={comparison.counts.onlyInCrm.toLocaleString()} sublabel="in the CRM only" />
         <StatTile
@@ -194,13 +206,13 @@ const CrmFeed = () => {
 
       <DifferenceTable
         title="Purchase price differs"
-        note="The CRM's purchase price is the price of record. A dollar either way is treated as rounding."
+        note="Not overwritten, because the book's price was keyed in the sheet or edited here. The CRM's purchase price is the price of record, so each of these is worth a look. A dollar either way is treated as rounding."
         total={comparison.counts.priceDiffers}
         rows={comparison.priceDiffers}
       />
       <DifferenceTable
         title="Purchase date differs"
-        note="The book's date is its ENTER DATE; the CRM's is the day the car was marked purchased. A day or two apart is often just when it was keyed."
+        note="Not overwritten. The book's date is its ENTER DATE; the CRM's is the last time the car was marked purchased, so the CRM's is often the later one."
         total={comparison.counts.dateDiffers}
         rows={comparison.dateDiffers}
       />
@@ -216,6 +228,14 @@ const CrmFeed = () => {
         total={comparison.counts.missingInCrm}
         rows={comparison.missingInCrm}
       />
+      <DifferenceTable
+        title="Purchased more than once in the CRM"
+        note="The CRM has the same VIN as purchased more than once, so it is not known which purchase is the book's; nothing is written for these."
+        total={comparison.counts.purchasedTwice}
+        rows={comparison.purchasedTwice}
+      />
+
+      <FeedChangesCard feed="CRM" rows={comparison.recentChanges} />
     </div>
   );
 };

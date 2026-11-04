@@ -2,7 +2,16 @@ import type { Knex } from "knex";
 import db from "./db";
 import { ensureAuctionFeedTables } from "./schema";
 import { baseVin } from "./vin";
-import { fieldSources, recordChanges, sameValue, type Change } from "./vehicleChanges";
+import {
+  feedMayWrite,
+  fieldSources,
+  ownerLabel,
+  recentFeedChanges,
+  recordChanges,
+  sameValue,
+  type Change,
+  type FeedChangeRow,
+} from "./vehicleChanges";
 
 // Auction -> Stock Data (VB-811), the third live feed, and the first that WRITES the book.
 //
@@ -258,7 +267,10 @@ export async function pullAuction(triggeredBy: string): Promise<AuctionPullResul
 }
 
 async function writeSalesToBook(trx: Knex.Transaction, runId: string, by: string): Promise<{ carsUpdated: number; fieldsWritten: number }> {
-  const [sales, book, sources] = await Promise.all([loadSales(trx), loadBook(trx), fieldSources(trx, [...WRITTEN_FIELDS])]);
+  // one after another: a transaction is one connection, and pg does not take queries in parallel on it
+  const sales = await loadSales(trx);
+  const book = await loadBook(trx);
+  const sources = await fieldSources(trx, [...WRITTEN_FIELDS]);
 
   const changes: Change[] = [];
   let carsUpdated = 0;
@@ -273,10 +285,8 @@ async function writeSalesToBook(trx: Knex.Transaction, runId: string, by: string
     for (const field of WRITTEN_FIELDS) {
       const next = want[field];
       const current = row[field];
-      if (next === null || sameValue(current, next)) continue;
-      const blank = current === null || current === "";
-      const ours = owners?.get(field) === AUCTION_FEED_SOURCE;
-      if (!blank && !ours) continue; // keyed in the sheet or by a person: listed, never overwritten
+      // keyed in the sheet or by a person: listed, never overwritten
+      if (!feedMayWrite(current, next, owners?.get(field), "auction")) continue;
       update[field] = next;
       changes.push({ vehicleId: row.id, field, oldValue: current, newValue: next, source: "auction", by: `auction feed (${by})`, runId });
     }
@@ -308,13 +318,7 @@ export interface AuctionOnly {
   buyer: string | null;
 }
 
-export interface AuctionChangeRow {
-  vin: string;
-  field: string;
-  oldValue: string | null;
-  newValue: string | null;
-  changedAt: string;
-}
+export type AuctionChangeRow = FeedChangeRow;
 
 export interface AuctionComparison {
   sales: number;
@@ -330,14 +334,6 @@ export interface AuctionComparison {
   recentChanges: AuctionChangeRow[];
   counts: Record<"notInBook" | "undone" | "priceDiffers" | "dateDiffers" | "feeDiffers", number>;
 }
-
-const OWNER_LABEL: Record<string, string> = {
-  hand: "edited by hand",
-  csv: "from the sheet upload",
-  auction: "from the Auction",
-  crm: "from the CRM",
-  fleet_command: "from Fleet Command",
-};
 
 export async function compareAuctionWithBook(): Promise<AuctionComparison> {
   await ensureAuctionFeedTables();
@@ -395,7 +391,7 @@ export async function compareAuctionWithBook(): Promise<AuctionComparison> {
     if (!belongsToRow(sale, row)) continue;
     out.matched += 1;
     const owners = sources.get(row.id);
-    const owner = (f: WrittenField) => OWNER_LABEL[owners?.get(f) ?? "csv"] ?? owners?.get(f) ?? "";
+    const owner = (f: WrittenField) => ownerLabel(owners?.get(f));
     const where = { vin: row.vin, car };
     if (row.sale_price !== null && want.sale_price !== null && !sameValue(row.sale_price, want.sale_price)) {
       add("priceDiffers", {
@@ -414,19 +410,7 @@ export async function compareAuctionWithBook(): Promise<AuctionComparison> {
   }
 
   out.notInBook.sort((a, b) => (b.saleDate || "").localeCompare(a.saleDate || ""));
-  const recent = await db("vehicle_change as c")
-    .join("vehicle as v", "v.id", "c.vehicle_id")
-    .where("c.source", AUCTION_FEED_SOURCE)
-    .orderBy("c.changed_at", "desc")
-    .limit(50)
-    .select("v.vin", "c.field", "c.old_value", "c.new_value", "c.changed_at");
-  out.recentChanges = recent.map((r) => ({
-    vin: r.vin,
-    field: r.field,
-    oldValue: r.old_value,
-    newValue: r.new_value,
-    changedAt: new Date(r.changed_at).toISOString(),
-  }));
+  out.recentChanges = await recentFeedChanges(db, "auction");
   return out;
 }
 

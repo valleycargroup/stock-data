@@ -1,6 +1,14 @@
+import type { Knex } from "knex";
 import db from "./db";
-import { ensureFleetCommandTables, ensureVehicleAuditColumns, ensureVehiclePayrollColumns, ensureVehicleSoldToColumn } from "./schema";
+import {
+  ensureFleetCommandTables,
+  ensureVehicleAuditColumns,
+  ensureVehicleChangeTables,
+  ensureVehiclePayrollColumns,
+  ensureVehicleSoldToColumn,
+} from "./schema";
 import { baseVin } from "./vin";
+import { feedMayWrite, fieldSources, ownerLabel, recentFeedChanges, recordChanges, type Change, type FeedChangeRow } from "./vehicleChanges";
 
 // Fleet Command -> Stock Data (VB-811), the first live feed.
 //
@@ -12,15 +20,21 @@ import { baseVin } from "./vin";
 // other integration between these systems, so nothing has to be running on
 // the other side for it to be safe to repeat.
 //
-// WHAT A PULL DOES, AND DOES NOT DO. It replaces fleet_command_vehicle, a
-// copy of what Fleet Command said. It does not touch the book: no delivered
-// date, sale or status on `vehicle` is changed by it. The spreadsheet upload
-// is still how those are keyed, and the first job of this feed is to be
-// compared against that (compareWithBook) until the two agree. Which one
-// wins when they disagree is a decision not yet made, so neither overwrites
-// the other.
+// WHAT A PULL DOES. It replaces fleet_command_vehicle, a copy of what Fleet
+// Command said, and writes ONE field into the book: the delivered date
+// (delivered_at, the sheet's D-DELV), from the day Fleet Command marked
+// outbound transport delivered. Same rule as the other feeds
+// (lib/vehicleChanges.ts feedMayWrite): a blank is filled, a date Fleet
+// Command set before is kept up to date, a date keyed in the sheet or edited
+// by hand is never overwritten and is listed instead. Only onto the car's
+// current row, only when that row has a sale the delivery can belong to (on
+// or after three days before its sale date), and never when the car has
+// been kicked since that delivery or is on its way back. delivered_at is
+// one of the payroll gates, so filling it can make a commission payable.
+// Sale and status are not written: the sale comes from the Auction, and a
+// kicked car keeps its dealer until it is resold (Darren, 2026-10-21).
 //
-// THE ONE EXCEPTION IS A BUYBACK RECORD, and it is off unless switched on
+// THE OTHER WRITE IS A BUYBACK RECORD, and it is off unless switched on
 // (FLEET_COMMAND_AUTO_BUYBACK=true) or a full admin presses the button.
 // Darren, 7 Oct 2026, on how a car comes back:
 //   never left:            "it just gets kicked"
@@ -84,6 +98,8 @@ interface FeedVehicle {
   returningFromKick: boolean;
   returningFrom: string | null;
   outboundDelivered: boolean;
+  // since 2026-11-04; an older Fleet Command does not send it, and then nothing is written
+  outboundDeliveredDate?: string | null;
   readyForDelivery: boolean;
   kicked: boolean;
   kicks: FeedKick[];
@@ -93,7 +109,13 @@ interface FeedVehicle {
 export interface PullResult {
   vehicles: number;
   buybacksCreated: string[];
+  carsUpdated: number;
+  fieldsWritten: number;
 }
+
+// A delivery can be marked a day or so before the sale is dated (the Auction's PO date);
+// anything earlier belongs to an older sale.
+const DELIVERY_BEFORE_SALE_DAYS = 3;
 
 let pulling = false;
 
@@ -104,8 +126,9 @@ export async function pullFleetCommand(triggeredBy: string): Promise<PullResult>
   pulling = true;
 
   await ensureFleetCommandTables();
+  await ensureVehicleChangeTables();
   const [run] = await db("feed_run").insert({ source: FEED_SOURCE, triggered_by: triggeredBy }).returning("id");
-  const runId = typeof run === "object" ? run.id : run;
+  const runId: string = typeof run === "object" ? run.id : run;
 
   try {
     const response = await fetch(`${config.baseUrl}/api/integrations/stock-data/vehicles`, {
@@ -129,17 +152,19 @@ export async function pullFleetCommand(triggeredBy: string): Promise<PullResult>
       returning_from_kick: !!v.returningFromKick,
       returning_from: v.returningFrom,
       outbound_delivered: !!v.outboundDelivered,
+      outbound_delivered_date: v.outboundDelivered ? v.outboundDeliveredDate || null : null,
       ready_for_delivery: !!v.readyForDelivery,
       kicked: !!v.kicked,
       kicks: JSON.stringify(Array.isArray(v.kicks) ? v.kicks : []),
       fc_updated_at: v.updatedAt,
     }));
 
-    // The whole copy is replaced in one step, so a pull that fails half way
-    // leaves the previous copy standing and never a mixture of the two.
-    await db.transaction(async (trx) => {
+    // The copy and the book change in one step, so a pull that fails half way
+    // leaves both as they were.
+    const written = await db.transaction(async (trx) => {
       await trx("fleet_command_vehicle").del();
       for (let i = 0; i < rows.length; i += 200) await trx("fleet_command_vehicle").insert(rows.slice(i, i + 200));
+      return writeDeliveriesToBook(trx, runId, triggeredBy);
     });
 
     const buybacksCreated: string[] = [];
@@ -157,8 +182,9 @@ export async function pullFleetCommand(triggeredBy: string): Promise<PullResult>
       ok: true,
       vehicle_count: rows.length,
       buybacks_created: buybacksCreated.length,
+      book_changes: written.fieldsWritten,
     });
-    return { vehicles: rows.length, buybacksCreated };
+    return { vehicles: rows.length, buybacksCreated, ...written };
   } catch (error) {
     await db("feed_run")
       .where({ id: runId })
@@ -194,8 +220,78 @@ interface FcRow {
   on_ground_date: string | null;
   returning_from_kick: boolean;
   returning_from: string | null;
+  outbound_delivered_date: string | null;
   kicked: boolean;
   kicks: FeedKick[];
+}
+
+async function loadFleetCommandRows(q: Knex | Knex.Transaction = db): Promise<FcRow[]> {
+  return q("fleet_command_vehicle").select(
+    "vin",
+    "base_vin",
+    "stock_number",
+    "status",
+    "sold_to",
+    "on_ground",
+    "returning_from_kick",
+    "returning_from",
+    "kicked",
+    "kicks",
+    q.raw("to_char(sale_date, 'YYYY-MM-DD') as sale_date"),
+    q.raw("to_char(on_ground_date, 'YYYY-MM-DD') as on_ground_date"),
+    q.raw("to_char(outbound_delivered_date, 'YYYY-MM-DD') as outbound_delivered_date"),
+  );
+}
+
+const daysBefore = (isoDate: string, days: number): string => {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+};
+
+// The delivered date Fleet Command gives this car's current row, or why it gives none. See the
+// header: only a delivery that belongs to the row's sale and that no kick has undone.
+function deliveryFor(fc: FcRow, current: BookRow): { date: string } | { skip: string } {
+  const date = fc.outbound_delivered_date;
+  if (!date) return { skip: "not delivered" };
+  if (fc.returning_from_kick) return { skip: "on its way back from a kick" };
+  const kicks = Array.isArray(fc.kicks) ? fc.kicks : [];
+  if (kicks.some((k) => k.kickedDate && k.kickedDate >= date)) return { skip: "kicked since that delivery" };
+  if (!current.sale_date) return { skip: "the book has no sale" };
+  if (date < daysBefore(current.sale_date, DELIVERY_BEFORE_SALE_DAYS)) return { skip: "delivered before the book's sale" };
+  return { date };
+}
+
+async function writeDeliveriesToBook(trx: Knex.Transaction, runId: string, by: string): Promise<{ carsUpdated: number; fieldsWritten: number }> {
+  // one after another: a transaction is one connection, and pg does not take queries in parallel on it
+  const fcRows = await loadFleetCommandRows(trx);
+  const book = await loadBook(trx);
+  const sources = await fieldSources(trx, ["delivered_at"]);
+  const perVin = new Map<string, number>();
+  for (const fc of fcRows) if (fc.base_vin) perVin.set(fc.base_vin, (perVin.get(fc.base_vin) ?? 0) + 1);
+  const changes: Change[] = [];
+  for (const fc of fcRows) {
+    // two Fleet Command records for one car: which delivery is the book's is not known, so none
+    if (!fc.base_vin || (perVin.get(fc.base_vin) ?? 0) > 1) continue;
+    const rows = book.get(fc.base_vin);
+    if (!rows) continue;
+    const current = rows[rows.length - 1];
+    const delivery = deliveryFor(fc, current);
+    if (!("date" in delivery)) continue;
+    if (!feedMayWrite(current.delivered_at, delivery.date, sources.get(current.id)?.get("delivered_at"), "fleet_command")) continue;
+    await trx("vehicle").where({ id: current.id }).update({ delivered_at: delivery.date, updated_at: trx.fn.now() });
+    changes.push({
+      vehicleId: current.id,
+      field: "delivered_at",
+      oldValue: current.delivered_at,
+      newValue: delivery.date,
+      source: "fleet_command",
+      by: `fleet command feed (${by})`,
+      runId,
+    });
+  }
+  await recordChanges(trx, changes);
+  return { carsUpdated: changes.length, fieldsWritten: changes.length };
 }
 
 export interface FeedDifference {
@@ -203,6 +299,8 @@ export interface FeedDifference {
   stock: string | null;
   book: string;
   fleetCommand: string;
+  // who the book's value belongs to, when that is why Fleet Command's did not replace it
+  owner?: string;
 }
 
 export interface CameBack {
@@ -234,17 +332,23 @@ export interface FeedComparison {
   deliveredOnlyInBook: FeedDifference[];
   soldOnlyInBook: FeedDifference[];
   soldOnlyInFleetCommand: FeedDifference[];
-  counts: Record<"deliveredOnlyInFleetCommand" | "deliveredOnlyInBook" | "soldOnlyInBook" | "soldOnlyInFleetCommand", number>;
+  // both have a delivered date and they differ; the book's was keyed in the sheet or by hand
+  deliveredDateDiffers: FeedDifference[];
+  counts: Record<
+    "deliveredOnlyInFleetCommand" | "deliveredOnlyInBook" | "soldOnlyInBook" | "soldOnlyInFleetCommand" | "deliveredDateDiffers",
+    number
+  >;
   cameBack: CameBack[];
+  recentChanges: FeedChangeRow[];
 }
 
 const isBuybackVin = (vin: string): boolean => /BB$/.test(vin.trim().toUpperCase());
 
-async function loadBook(): Promise<Map<string, BookRow[]>> {
+async function loadBook(q: Knex | Knex.Transaction = db): Promise<Map<string, BookRow[]>> {
   await ensureVehicleSoldToColumn();
   await ensureVehiclePayrollColumns();
   await ensureVehicleAuditColumns();
-  const rows: BookRow[] = await db("vehicle").select(
+  const rows: BookRow[] = await q("vehicle").select(
     "id",
     "vin",
     "stock_number",
@@ -252,10 +356,10 @@ async function loadBook(): Promise<Map<string, BookRow[]>> {
     "sale_price",
     "sold_to",
     "created_by",
-    db.raw("to_char(sale_date, 'YYYY-MM-DD') as sale_date"),
-    db.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"),
-    db.raw("to_char(delivered_at, 'YYYY-MM-DD') as delivered_at"),
-    db.raw("to_char(dealer_paid_at, 'YYYY-MM-DD') as dealer_paid_at"),
+    q.raw("to_char(sale_date, 'YYYY-MM-DD') as sale_date"),
+    q.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"),
+    q.raw("to_char(delivered_at, 'YYYY-MM-DD') as delivered_at"),
+    q.raw("to_char(dealer_paid_at, 'YYYY-MM-DD') as dealer_paid_at"),
   );
   const byBase = new Map<string, BookRow[]>();
   for (const row of rows) {
@@ -273,21 +377,8 @@ async function loadBook(): Promise<Map<string, BookRow[]>> {
 
 export async function compareWithBook(): Promise<FeedComparison> {
   await ensureFleetCommandTables();
-  const fcRows: FcRow[] = await db("fleet_command_vehicle").select(
-    "vin",
-    "base_vin",
-    "stock_number",
-    "status",
-    "sold_to",
-    "on_ground",
-    "returning_from_kick",
-    "returning_from",
-    "kicked",
-    "kicks",
-    db.raw("to_char(sale_date, 'YYYY-MM-DD') as sale_date"),
-    db.raw("to_char(on_ground_date, 'YYYY-MM-DD') as on_ground_date"),
-  );
-  const book = await loadBook();
+  await ensureVehicleChangeTables();
+  const [fcRows, book, sources] = await Promise.all([loadFleetCommandRows(), loadBook(), fieldSources(db, ["delivered_at"])]);
 
   const out: FeedComparison = {
     fleetCommandVehicles: fcRows.length,
@@ -297,8 +388,10 @@ export async function compareWithBook(): Promise<FeedComparison> {
     deliveredOnlyInBook: [],
     soldOnlyInBook: [],
     soldOnlyInFleetCommand: [],
-    counts: { deliveredOnlyInFleetCommand: 0, deliveredOnlyInBook: 0, soldOnlyInBook: 0, soldOnlyInFleetCommand: 0 },
+    deliveredDateDiffers: [],
+    counts: { deliveredOnlyInFleetCommand: 0, deliveredOnlyInBook: 0, soldOnlyInBook: 0, soldOnlyInFleetCommand: 0, deliveredDateDiffers: 0 },
     cameBack: [],
+    recentChanges: [],
   };
   const add = (list: keyof FeedComparison["counts"], difference: FeedDifference) => {
     out.counts[list] += 1;
@@ -317,8 +410,24 @@ export async function compareWithBook(): Promise<FeedComparison> {
     const where = { vin: current.vin, stock: current.stock_number };
     const fcSold = fc.status === "sold" || fc.status === "delivered";
 
+    // After a pull, a delivery Fleet Command could date has been written; what is left here is
+    // a delivery the feed could not write, with the reason.
+    const delivery = deliveryFor(fc, current);
     if (fc.status === "delivered" && !current.delivered_at) {
-      add("deliveredOnlyInFleetCommand", { ...where, book: "no delivered date", fleetCommand: "delivered" });
+      const why = "date" in delivery ? "not written yet (pull to write it)" : delivery.skip;
+      add("deliveredOnlyInFleetCommand", {
+        ...where,
+        book: "no delivered date",
+        fleetCommand: fc.outbound_delivered_date ? `delivered ${fc.outbound_delivered_date}; ${why}` : "delivered, no date in Fleet Command",
+      });
+    }
+    if ("date" in delivery && current.delivered_at && current.delivered_at !== delivery.date) {
+      add("deliveredDateDiffers", {
+        ...where,
+        book: `delivered ${current.delivered_at}`,
+        fleetCommand: `delivered ${delivery.date}`,
+        owner: ownerLabel(sources.get(current.id)?.get("delivered_at")),
+      });
     }
     if (current.delivered_at && fc.status !== "delivered" && !fc.kicked) {
       add("deliveredOnlyInBook", { ...where, book: `delivered ${current.delivered_at}`, fleetCommand: fc.status || "—" });
@@ -370,6 +479,7 @@ export async function compareWithBook(): Promise<FeedComparison> {
   }
 
   out.cameBack.sort((a, b) => (b.kickedDate || "").localeCompare(a.kickedDate || ""));
+  out.recentChanges = await recentFeedChanges(db, "fleet_command");
   return out;
 }
 
@@ -409,7 +519,16 @@ export interface FeedStatus {
   configured: boolean;
   autoBuyback: boolean;
   pullMinutes: number;
-  lastRun: { startedAt: string; finishedAt: string | null; ok: boolean | null; vehicles: number | null; buybacksCreated: number; triggeredBy: string | null; error: string | null } | null;
+  lastRun: {
+    startedAt: string;
+    finishedAt: string | null;
+    ok: boolean | null;
+    vehicles: number | null;
+    buybacksCreated: number;
+    bookChanges: number | null;
+    triggeredBy: string | null;
+    error: string | null;
+  } | null;
   lastGoodRun: string | null;
 }
 
@@ -433,6 +552,7 @@ export async function feedStatus(): Promise<FeedStatus> {
           ok: last.ok,
           vehicles: last.vehicle_count,
           buybacksCreated: last.buybacks_created,
+          bookChanges: last.book_changes ?? null,
           triggeredBy: last.triggered_by,
           error: last.error,
         }

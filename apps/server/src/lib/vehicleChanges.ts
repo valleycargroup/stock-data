@@ -60,6 +60,62 @@ export async function recordChanges(trx: Knex | Knex.Transaction, changes: Chang
   }
 }
 
+// The one rule every feed follows when it wants a field to hold `next` and the book has `current`:
+//   - a blank is filled;
+//   - a value this same feed set before is kept up to date;
+//   - anything else (keyed in the sheet, edited by hand, set by another feed) is left alone and
+//     the feed's page lists the difference instead.
+// blankOnly: fill a blank and nothing more, not even a correction to the feed's own earlier value
+// (for a field the feed is not trusted to keep current, e.g. the CRM's purchase date).
+export function feedMayWrite(
+  current: unknown,
+  next: unknown,
+  owner: string | undefined,
+  source: ChangeSource,
+  opts: { blankOnly?: boolean } = {},
+): boolean {
+  if (next === null || next === undefined || sameValue(current, next)) return false;
+  const blank = current === null || current === undefined || current === "";
+  if (blank) return true;
+  return !opts.blankOnly && owner === source;
+}
+
+export const OWNER_LABEL: Record<string, string> = {
+  hand: "edited by hand",
+  csv: "from the sheet upload",
+  auction: "from the Auction",
+  crm: "from the CRM",
+  fleet_command: "from Fleet Command",
+};
+
+// A field nobody has claimed came in with the sheet before any of this was recorded.
+export const ownerLabel = (owner: string | undefined): string => OWNER_LABEL[owner ?? "csv"] ?? owner ?? "";
+
+export interface FeedChangeRow {
+  vin: string;
+  field: string;
+  oldValue: string | null;
+  newValue: string | null;
+  changedAt: string;
+}
+
+// The latest values a feed wrote into the book, for its page.
+export async function recentFeedChanges(trx: Knex | Knex.Transaction, source: ChangeSource, limit = 50): Promise<FeedChangeRow[]> {
+  const rows = await trx("vehicle_change as c")
+    .join("vehicle as v", "v.id", "c.vehicle_id")
+    .where("c.source", source)
+    .orderBy("c.changed_at", "desc")
+    .limit(limit)
+    .select("v.vin", "c.field", "c.old_value", "c.new_value", "c.changed_at");
+  return rows.map((r) => ({
+    vin: r.vin,
+    field: r.field,
+    oldValue: r.old_value,
+    newValue: r.new_value,
+    changedAt: new Date(r.changed_at).toISOString(),
+  }));
+}
+
 // vehicle id -> field -> source, for the given fields.
 export async function fieldSources(trx: Knex | Knex.Transaction, fields: string[]): Promise<Map<string, Map<string, string>>> {
   const rows: { vehicle_id: string; field: string; source: string }[] = await trx("vehicle_field_source")

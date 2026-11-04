@@ -790,6 +790,16 @@ export interface FeedDifference {
   stock: string | null;
   book: string;
   fleetCommand: string;
+  owner?: string;
+}
+
+// VB-811: a value a feed wrote into the book (lib/vehicleChanges.ts on the server)
+export interface FeedChangeRow {
+  vin: string;
+  field: string;
+  oldValue: string | null;
+  newValue: string | null;
+  changedAt: string;
 }
 
 export interface CameBack {
@@ -820,6 +830,7 @@ export interface FleetCommandSummary {
       ok: boolean | null;
       vehicles: number | null;
       buybacksCreated: number;
+      bookChanges: number | null;
       triggeredBy: string | null;
       error: string | null;
     } | null;
@@ -833,14 +844,24 @@ export interface FleetCommandSummary {
     deliveredOnlyInBook: FeedDifference[];
     soldOnlyInBook: FeedDifference[];
     soldOnlyInFleetCommand: FeedDifference[];
+    deliveredDateDiffers: FeedDifference[];
     counts: {
       deliveredOnlyInFleetCommand: number;
       deliveredOnlyInBook: number;
       soldOnlyInBook: number;
       soldOnlyInFleetCommand: number;
+      deliveredDateDiffers: number;
     };
     cameBack: CameBack[];
+    recentChanges: FeedChangeRow[];
   };
+}
+
+export interface FleetCommandPullResult {
+  vehicles: number;
+  buybacksCreated: string[];
+  carsUpdated: number;
+  fieldsWritten: number;
 }
 
 // A refused request carries the reason in its body (a pull that could not reach Fleet Command, a
@@ -859,9 +880,9 @@ export const fleetCommandApi = {
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the Fleet Command feed");
     return response.data.data;
   },
-  async pull(): Promise<{ vehicles: number; buybacksCreated: string[] }> {
+  async pull(): Promise<FleetCommandPullResult> {
     try {
-      const response = await api.post<ApiResponse<{ vehicles: number; buybacksCreated: string[] }>>("/api/fleet-command/pull");
+      const response = await api.post<ApiResponse<FleetCommandPullResult>>("/api/fleet-command/pull");
       return response.data.data;
     } catch (error) {
       throw reasonFrom(error, "Pull failed");
@@ -883,6 +904,7 @@ export interface CrmDifference {
   car: string;
   book: string;
   crm: string;
+  owner: string;
 }
 
 export interface CrmOnly {
@@ -900,7 +922,15 @@ export interface CrmFeedSummary {
   status: {
     configured: boolean;
     pullMinutes: number;
-    lastRun: { startedAt: string; finishedAt: string | null; ok: boolean | null; vehicles: number | null; triggeredBy: string | null; error: string | null } | null;
+    lastRun: {
+      startedAt: string;
+      finishedAt: string | null;
+      ok: boolean | null;
+      vehicles: number | null;
+      bookChanges: number | null;
+      triggeredBy: string | null;
+      error: string | null;
+    } | null;
     lastGoodRun: string | null;
   };
   comparison: {
@@ -911,8 +941,16 @@ export interface CrmFeedSummary {
     dateDiffers: CrmDifference[];
     stockDiffers: CrmDifference[];
     missingInCrm: CrmDifference[];
-    counts: { onlyInCrm: number; priceDiffers: number; dateDiffers: number; stockDiffers: number; missingInCrm: number };
+    purchasedTwice: CrmDifference[];
+    counts: { onlyInCrm: number; priceDiffers: number; dateDiffers: number; stockDiffers: number; missingInCrm: number; purchasedTwice: number };
+    recentChanges: FeedChangeRow[];
   };
+}
+
+export interface CrmPullResult {
+  vehicles: number;
+  carsUpdated: number;
+  fieldsWritten: number;
 }
 
 export const crmFeedApi = {
@@ -921,9 +959,9 @@ export const crmFeedApi = {
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the CRM feed");
     return response.data.data;
   },
-  async pull(): Promise<{ vehicles: number }> {
+  async pull(): Promise<CrmPullResult> {
     try {
-      const response = await api.post<ApiResponse<{ vehicles: number }>>("/api/crm-feed/pull");
+      const response = await api.post<ApiResponse<CrmPullResult>>("/api/crm-feed/pull");
       return response.data.data;
     } catch (error) {
       throw reasonFrom(error, "Pull failed");
@@ -975,7 +1013,7 @@ export interface AuctionFeedSummary {
     priceDiffers: AuctionDifference[];
     dateDiffers: AuctionDifference[];
     feeDiffers: AuctionDifference[];
-    recentChanges: { vin: string; field: string; oldValue: string | null; newValue: string | null; changedAt: string }[];
+    recentChanges: FeedChangeRow[];
     counts: { notInBook: number; undone: number; priceDiffers: number; dateDiffers: number; feeDiffers: number };
   };
 }

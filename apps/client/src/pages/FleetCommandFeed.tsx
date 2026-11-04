@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import StatTile from "@/components/dashboard/StatTile";
+import FeedChangesCard from "@/components/feeds/FeedChangesCard";
 import { fleetCommandApi, type CameBack, type FeedDifference, type FleetCommandSummary } from "@/lib/api";
 
 function money(v: number | null): string {
@@ -24,7 +25,19 @@ const NEXT_LABEL: Record<CameBack["next"], string> = {
   check: "Bought back; Fleet Command has no return trip to go by",
 };
 
-const DifferenceTable = ({ title, note, total, rows }: { title: string; note: string; total: number; rows: FeedDifference[] }) => (
+const DifferenceTable = ({
+  title,
+  note,
+  total,
+  rows,
+  showOwner = false,
+}: {
+  title: string;
+  note: string;
+  total: number;
+  rows: FeedDifference[];
+  showOwner?: boolean;
+}) => (
   <Card>
     <CardHeader>
       <CardTitle className="text-sm font-semibold text-muted-foreground">
@@ -43,6 +56,7 @@ const DifferenceTable = ({ title, note, total, rows }: { title: string; note: st
               <TableHead>Stock #</TableHead>
               <TableHead>The book says</TableHead>
               <TableHead>Fleet Command says</TableHead>
+              {showOwner && <TableHead>Book value is</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -52,6 +66,7 @@ const DifferenceTable = ({ title, note, total, rows }: { title: string; note: st
                 <TableCell>{r.stock ?? "—"}</TableCell>
                 <TableCell>{r.book}</TableCell>
                 <TableCell>{r.fleetCommand}</TableCell>
+                {showOwner && <TableCell className="text-muted-foreground">{r.owner || "—"}</TableCell>}
               </TableRow>
             ))}
           </TableBody>
@@ -62,9 +77,9 @@ const DifferenceTable = ({ title, note, total, rows }: { title: string; note: st
   </Card>
 );
 
-// What Fleet Command last said about each car, beside the book. Nothing on
-// this page changes the book except the "Create buyback record" button; the
-// rules behind every list are in the server's lib/fleetCommandFeed.ts.
+// What Fleet Command last said about each car, beside the book. A pull writes
+// the delivered date into the book; the "Create buyback record" button adds a
+// BB row. The rules behind every list are in the server's lib/fleetCommandFeed.ts.
 const FleetCommandFeed = () => {
   const { toast } = useToast();
   const [summary, setSummary] = useState<FleetCommandSummary | null>(null);
@@ -95,7 +110,7 @@ const FleetCommandFeed = () => {
       const made = result.buybacksCreated.length;
       toast({
         title: "Pulled from Fleet Command",
-        description: `${result.vehicles} vehicles read.${made ? ` ${made} buyback record${made === 1 ? "" : "s"} created.` : ""}`,
+        description: `${result.vehicles} vehicles read; ${result.fieldsWritten} delivered date${result.fieldsWritten === 1 ? "" : "s"} written.${made ? ` ${made} buyback record${made === 1 ? "" : "s"} created.` : ""}`,
       });
       await refresh();
     } catch (error) {
@@ -141,9 +156,12 @@ const FleetCommandFeed = () => {
         </Button>
       </div>
       <p className="text-sm text-muted-foreground">
-        Where Fleet Command says each car is, read straight from Fleet Command and set beside the book. A pull changes
-        nothing in the book: the spreadsheet upload is still what keys sales and delivered dates, and the lists below
-        are where the two disagree.{" "}
+        Where Fleet Command says each car is, read straight from Fleet Command and set beside the book. A pull writes
+        one thing into the book: the delivered date, from the day Fleet Command marked outbound transport delivered. A
+        blank is filled and a date Fleet Command set before is kept up to date; a date keyed in the sheet is never
+        overwritten. It is not written when the car has been kicked since, is on its way back, or has no sale in the
+        book. The delivered date is one of the commission gates, so filling it can make a commission payable. Sales
+        come from the Auction; the lists below are where the two disagree.{" "}
         {status.pullMinutes ? `Pulled automatically every ${status.pullMinutes} minutes.` : "Pulled only when you press Pull now."}
       </p>
 
@@ -164,7 +182,11 @@ const FleetCommandFeed = () => {
       )}
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <StatTile label="Last good pull" value={status.lastGoodRun ? new Date(status.lastGoodRun).toLocaleDateString() : "Never"} sublabel={when(status.lastGoodRun)} />
+        <StatTile
+          label="Last good pull"
+          value={status.lastGoodRun ? new Date(status.lastGoodRun).toLocaleDateString() : "Never"}
+          sublabel={last?.ok ? `${last.bookChanges ?? 0} delivered dates written` : when(status.lastGoodRun)}
+        />
         <StatTile label="In Fleet Command" value={comparison.fleetCommandVehicles.toLocaleString()} sublabel={`${comparison.matched.toLocaleString()} found in the book`} />
         <StatTile label="Not in the book" value={comparison.notInBook.toLocaleString()} sublabel="in Fleet Command only" />
         <StatTile label="Came back" value={comparison.cameBack.length.toLocaleString()} sublabel="kicked or bought back" />
@@ -231,9 +253,16 @@ const FleetCommandFeed = () => {
 
       <DifferenceTable
         title="Delivered in Fleet Command, no delivered date in the book"
-        note="Fleet Command only marks a car delivered once it is grounded, recon is done and outbound is set. Delivered gates the wholesale commission, so each of these is a date the book is missing."
+        note="A delivery the pull could not write, with the reason. Delivered gates the wholesale commission, so each of these is a date the book is missing."
         total={comparison.counts.deliveredOnlyInFleetCommand}
         rows={comparison.deliveredOnlyInFleetCommand}
+      />
+      <DifferenceTable
+        title="Delivered date differs"
+        note="Not overwritten, because the book's date was keyed in the sheet."
+        total={comparison.counts.deliveredDateDiffers}
+        rows={comparison.deliveredDateDiffers}
+        showOwner
       />
       <DifferenceTable
         title="Delivered in the book, not in Fleet Command"
@@ -253,6 +282,8 @@ const FleetCommandFeed = () => {
         total={comparison.counts.soldOnlyInFleetCommand}
         rows={comparison.soldOnlyInFleetCommand}
       />
+
+      <FeedChangesCard feed="Fleet Command" rows={comparison.recentChanges} />
     </div>
   );
 };

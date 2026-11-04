@@ -300,6 +300,10 @@ export async function ensureFleetCommandTables() {
       error text
     );
     ALTER TABLE vehicle ADD COLUMN IF NOT EXISTS created_by text;
+    -- how many values a pull wrote into the book (every feed writes since 2026-11-04)
+    ALTER TABLE feed_run ADD COLUMN IF NOT EXISTS book_changes integer;
+    -- the day Fleet Command marked outbound transport delivered (the book's D-DELV)
+    ALTER TABLE fleet_command_vehicle ADD COLUMN IF NOT EXISTS outbound_delivered_date date;
   `);
   fleetCommandTablesEnsured = true;
 }

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import StatTile from "@/components/dashboard/StatTile";
+import FeedChangesCard from "@/components/feeds/FeedChangesCard";
 import { auctionFeedApi, type AuctionDifference, type AuctionFeedSummary } from "@/lib/api";
 
 function money(v: number | null): string {
@@ -15,13 +16,6 @@ function money(v: number | null): string {
 function when(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString() : "never";
 }
-
-const FIELD_LABEL: Record<string, string> = {
-  sale_price: "Sale price",
-  sale_date: "Sale date",
-  buy_fee: "Buy fee",
-  sold_to: "Sold to",
-};
 
 const DifferenceTable = ({ title, note, total, rows }: { title: string; note: string; total: number; rows: AuctionDifference[] }) => (
   <Card>
@@ -63,9 +57,9 @@ const DifferenceTable = ({ title, note, total, rows }: { title: string; note: st
   </Card>
 );
 
-// The Auction's sales, written into the book. Unlike the CRM and Fleet Command pages, a pull here
-// changes the book: it fills each of our cars' sale from the Auction. The rules (what is written,
-// and what is only listed) are in the server's lib/auctionFeed.ts.
+// The Auction's sales, written into the book: a pull fills each of our cars' sale from the
+// Auction. The rules (what is written, and what is only listed) are in the server's
+// lib/auctionFeed.ts.
 const AuctionFeed = () => {
   const { toast } = useToast();
   const [summary, setSummary] = useState<AuctionFeedSummary | null>(null);
@@ -234,39 +228,7 @@ const AuctionFeed = () => {
         rows={comparison.feeDiffers}
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm font-semibold text-muted-foreground">Written by the Auction feed (latest 50)</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {comparison.recentChanges.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nothing yet.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>When</TableHead>
-                  <TableHead>VIN</TableHead>
-                  <TableHead>Field</TableHead>
-                  <TableHead>Was</TableHead>
-                  <TableHead>Now</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {comparison.recentChanges.map((c, i) => (
-                  <TableRow key={`${c.vin}-${c.field}-${i}`}>
-                    <TableCell>{when(c.changedAt)}</TableCell>
-                    <TableCell className="font-medium">{c.vin}</TableCell>
-                    <TableCell>{FIELD_LABEL[c.field] ?? c.field}</TableCell>
-                    <TableCell>{c.oldValue ?? "blank"}</TableCell>
-                    <TableCell>{c.newValue ?? "blank"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+      <FeedChangesCard feed="Auction" rows={comparison.recentChanges} />
     </div>
   );
 };

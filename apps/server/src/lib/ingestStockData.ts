@@ -21,7 +21,7 @@ import {
 // never overwrites a keyed value" rule from the handoff doc is about side
 // feeds disagreeing with the book - this IS the book) - EXCEPT title_status,
 // which is deliberately excluded below (see that note), and the four sale
-// fields the Auction feed also writes (see keepSaleFieldsFromApps).
+// fields the app feeds also write (see keepSaleFieldsFromApps).
 //
 // Also folds in sold_to, the three payroll-gate dates (delivered_at/
 // dealer_paid_at/paid_for_at), and the fleet-audit/source-of-truth columns
@@ -170,15 +170,16 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
   return { rawRows: rows.length, uniqueVehicles: byVin.size, processed: values.length };
 }
 
-// The sale fields the Auction feed writes (lib/auctionFeed.ts). The sheet is still uploaded while
-// the feeds take over, so for these four the upload follows the feeds' rule instead of
-// overwriting everything:
-//   - a blank cell in the sheet never wipes a value already in the book (a sale the Auction filled
-//     in before anyone keyed it in the sheet);
+// The fields the apps' feeds write: the sale from the Auction (lib/auctionFeed.ts), the purchase
+// from the CRM (lib/crmFeed.ts) and the delivered date from Fleet Command (lib/fleetCommandFeed.ts).
+// The sheet is still uploaded while the feeds take over, so for these the upload follows the
+// feeds' rule instead of overwriting everything:
+//   - a blank cell in the sheet never wipes a value already in the book (one a feed filled in
+//     before anyone keyed it in the sheet);
 //   - a field edited by hand in Stock Data stays as it is;
-//   - a value the sheet does change is logged, and is the sheet's from then on, so the Auction
-//     feed lists a later difference instead of overwriting the sheet's correction.
-const SALE_FIELDS = ["sale_price", "sale_date", "sold_to", "buy_fee"] as const;
+//   - a value the sheet does change is logged, and is the sheet's from then on, so the feed lists
+//     a later difference instead of overwriting the sheet's correction.
+const APP_FIELDS = ["sale_price", "sale_date", "sold_to", "buy_fee", "purchase_price", "purchase_date", "stock_number", "delivered_at"] as const;
 
 async function keepSaleFieldsFromApps(values: Array<Record<string, unknown> & { vin: string }>): Promise<Change[]> {
   await ensureVehicleChangeTables();
@@ -189,16 +190,20 @@ async function keepSaleFieldsFromApps(values: Array<Record<string, unknown> & { 
     "sale_price",
     "sold_to",
     "buy_fee",
+    "purchase_price",
+    "stock_number",
     db.raw("to_char(sale_date, 'YYYY-MM-DD') as sale_date"),
+    db.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"),
+    db.raw("to_char(delivered_at, 'YYYY-MM-DD') as delivered_at"),
   );
   const byVin = new Map(existing.map((row) => [row.vin, row]));
-  const sources = await fieldSources(db, [...SALE_FIELDS]);
+  const sources = await fieldSources(db, [...APP_FIELDS]);
 
   const changes: Change[] = [];
   for (const value of values) {
     const row = byVin.get(value.vin);
     if (!row) continue;
-    for (const field of SALE_FIELDS) {
+    for (const field of APP_FIELDS) {
       const owner = sources.get(row.id)?.get(field);
       if (owner === "hand" || value[field] === null) {
         value[field] = row[field] ?? null;

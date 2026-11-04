@@ -1,6 +1,22 @@
+import type { Knex } from "knex";
 import db from "./db";
-import { ensureCrmFeedTables, ensureVehicleAuditColumns, ensureVehiclePayrollColumns, ensureVehicleSoldToColumn } from "./schema";
+import {
+  ensureCrmFeedTables,
+  ensureVehicleAuditColumns,
+  ensureVehicleChangeTables,
+  ensureVehiclePayrollColumns,
+  ensureVehicleSoldToColumn,
+} from "./schema";
 import { baseVin } from "./vin";
+import {
+  feedMayWrite,
+  fieldSources,
+  ownerLabel,
+  recentFeedChanges,
+  recordChanges,
+  type Change,
+  type FeedChangeRow,
+} from "./vehicleChanges";
 
 // CRM -> Stock Data (VB-811), the second live feed.
 //
@@ -10,11 +26,26 @@ import { baseVin } from "./vin";
 // price of record (the CRM's purchase price field, Michael 2026-10-07), the purchase date, the
 // buy center, the lead source and who worked it.
 //
-// WHAT A PULL DOES, AND DOES NOT DO. Like the Fleet Command feed, it replaces a copy
-// (crm_vehicle) and leaves the book alone. The first job is to compare: which purchases the CRM
-// has that the book does not, and where the two disagree on price, date or stock number, until
-// they agree. Which one wins when they disagree is a decision not yet made, so neither
-// overwrites the other.
+// WHAT A PULL DOES
+//   1. Replaces the copy (crm_vehicle) with what the CRM says now. Every pull is in feed_run.
+//   2. Writes the purchase onto the car's original row in the book (Stock Data is the source of
+//      truth and its data comes from the apps, Michael 2026-10-15 / 2026-10-29), by the same rule
+//      as the Auction feed (lib/vehicleChanges.ts feedMayWrite):
+//        purchase_price  blank filled; a price the CRM set before is kept up to date.
+//        stock_number    the same.
+//        purchase_date   a blank is filled and NOTHING MORE. The CRM's date looks like the last
+//                        time the car was set to Purchased, not the day it was bought (232 of 708
+//                        differ from the book's ENTER DATE, the CRM's usually later), so it is
+//                        not trusted to correct itself or anyone else.
+//      A value keyed in the sheet or edited by hand is never overwritten; it is listed on the CRM
+//      page with who owns it. Every write is logged in vehicle_change.
+//
+// WHAT IT LEAVES ALONE
+//   - Purchases the book has no row for (1,534 against the 30 Sept book, ~1,100 of them May 2025
+//     to Jan 2026, unexplained): listed, never added. Adding them waits on Darren.
+//   - A VIN the CRM has as purchased more than once: listed, not written (which purchase is the
+//     book's original is not known).
+//   - Buyback (BB) rows: a buyback is bought from a dealer, not through the CRM.
 //
 // MATCHING. On the base VIN (a buyback's trailing BB removed, lib/vin.ts). The CRM records a
 // purchase once; the book also has a BB row for each buyback, which is a later purchase from a
@@ -61,7 +92,13 @@ const dateOnly = (value: string | null | undefined): string | null => {
 
 export interface CrmPullResult {
   vehicles: number;
+  carsUpdated: number;
+  fieldsWritten: number;
 }
+
+const WRITTEN_FIELDS = ["purchase_price", "stock_number", "purchase_date"] as const;
+type WrittenField = (typeof WRITTEN_FIELDS)[number];
+const BLANK_ONLY: ReadonlySet<WrittenField> = new Set(["purchase_date"]);
 
 let pulling = false;
 
@@ -72,8 +109,9 @@ export async function pullCrm(triggeredBy: string): Promise<CrmPullResult> {
   pulling = true;
 
   await ensureCrmFeedTables();
+  await ensureVehicleChangeTables();
   const [run] = await db("feed_run").insert({ source: CRM_FEED_SOURCE, triggered_by: triggeredBy }).returning("id");
-  const runId = typeof run === "object" ? run.id : run;
+  const runId: string = typeof run === "object" ? run.id : run;
 
   try {
     const response = await fetch(`${config.baseUrl}/external/db-access/stock-data/purchased-vehicles`, {
@@ -112,15 +150,18 @@ export async function pullCrm(triggeredBy: string): Promise<CrmPullResult> {
         crm_updated_at: v.updatedAt,
       }));
 
-    // The whole copy is replaced in one step, so a pull that fails half way leaves the previous
-    // copy standing and never a mixture of the two.
-    await db.transaction(async (trx) => {
+    // The copy and the book change in one step, so a pull that fails half way leaves both as
+    // they were.
+    const written = await db.transaction(async (trx) => {
       await trx("crm_vehicle").del();
       for (let i = 0; i < rows.length; i += 200) await trx("crm_vehicle").insert(rows.slice(i, i + 200));
+      return writePurchasesToBook(trx, runId, triggeredBy);
     });
 
-    await db("feed_run").where({ id: runId }).update({ finished_at: db.fn.now(), ok: true, vehicle_count: rows.length });
-    return { vehicles: rows.length };
+    await db("feed_run")
+      .where({ id: runId })
+      .update({ finished_at: db.fn.now(), ok: true, vehicle_count: rows.length, book_changes: written.fieldsWritten });
+    return { vehicles: rows.length, ...written };
   } catch (error) {
     await db("feed_run")
       .where({ id: runId })
@@ -160,6 +201,8 @@ export interface CrmDifference {
   car: string;
   book: string;
   crm: string;
+  // who the book's value belongs to, which is why the CRM's did not replace it
+  owner: string;
 }
 
 export interface CrmOnly {
@@ -183,7 +226,10 @@ export interface CrmComparison {
   stockDiffers: CrmDifference[];
   // the CRM has the purchase but not the price or date, so it cannot be checked
   missingInCrm: CrmDifference[];
-  counts: Record<"onlyInCrm" | "priceDiffers" | "dateDiffers" | "stockDiffers" | "missingInCrm", number>;
+  // the CRM has the VIN as purchased more than once, so nothing is written for it
+  purchasedTwice: CrmDifference[];
+  counts: Record<"onlyInCrm" | "priceDiffers" | "dateDiffers" | "stockDiffers" | "missingInCrm" | "purchasedTwice", number>;
+  recentChanges: FeedChangeRow[];
 }
 
 const isBuybackVin = (vin: string): boolean => /BB$/.test(vin.trim().toUpperCase());
@@ -192,18 +238,18 @@ const num = (v: string | number | null): number | null => (v === null || v === "
 const carName = (c: CrmRow): string => [c.year, c.make, c.model].filter(Boolean).join(" ") || c.vin;
 const cleanStock = (s: string | null): string => (s || "").trim().toUpperCase();
 
-async function loadOriginals(): Promise<Map<string, BookRow>> {
+async function loadOriginals(q: Knex | Knex.Transaction = db): Promise<Map<string, BookRow>> {
   await ensureVehicleSoldToColumn();
   await ensureVehiclePayrollColumns();
   await ensureVehicleAuditColumns();
-  const rows: BookRow[] = await db("vehicle").select(
+  const rows: BookRow[] = await q("vehicle").select(
     "id",
     "vin",
     "stock_number",
     "channel",
     "purchase_price",
     "from_raw",
-    db.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"),
+    q.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"),
   );
   // the original purchase of each car: the oldest row that is not a buyback
   const byBase = new Map<string, BookRow>();
@@ -216,9 +262,8 @@ async function loadOriginals(): Promise<Map<string, BookRow>> {
   return byBase;
 }
 
-export async function compareCrmWithBook(): Promise<CrmComparison> {
-  await ensureCrmFeedTables();
-  const crmRows: CrmRow[] = await db("crm_vehicle").select(
+async function loadCrmRows(q: Knex | Knex.Transaction = db): Promise<CrmRow[]> {
+  return q("crm_vehicle").select(
     "vin",
     "base_vin",
     "stock_number",
@@ -229,9 +274,62 @@ export async function compareCrmWithBook(): Promise<CrmComparison> {
     "buy_center",
     "source",
     "buyer",
-    db.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"),
+    q.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"),
   );
-  const book = await loadOriginals();
+}
+
+// base VIN -> how many times the CRM has it as purchased
+const purchaseCounts = (rows: CrmRow[]): Map<string, number> => {
+  const counts = new Map<string, number>();
+  for (const r of rows) counts.set(r.base_vin, (counts.get(r.base_vin) ?? 0) + 1);
+  return counts;
+};
+
+// What the book's original row should say for this purchase.
+function bookValues(crm: CrmRow): Record<WrittenField, string | number | null> {
+  return {
+    purchase_price: num(crm.purchase_price),
+    stock_number: crm.stock_number?.trim() || null,
+    purchase_date: crm.purchase_date,
+  };
+}
+
+async function writePurchasesToBook(trx: Knex.Transaction, runId: string, by: string): Promise<{ carsUpdated: number; fieldsWritten: number }> {
+  // one after another: a transaction is one connection, and pg does not take queries in parallel on it
+  const crmRows = await loadCrmRows(trx);
+  const book = await loadOriginals(trx);
+  const sources = await fieldSources(trx, [...WRITTEN_FIELDS]);
+  const counts = purchaseCounts(crmRows);
+
+  const changes: Change[] = [];
+  let carsUpdated = 0;
+  for (const crm of crmRows) {
+    if ((counts.get(crm.base_vin) ?? 0) > 1) continue; // purchased twice in the CRM: listed, not written
+    const row = book.get(crm.base_vin);
+    if (!row) continue;
+    const want = bookValues(crm);
+    const owners = sources.get(row.id);
+    const update: Record<string, unknown> = {};
+    for (const field of WRITTEN_FIELDS) {
+      const current = row[field];
+      if (!feedMayWrite(current, want[field], owners?.get(field), "crm", { blankOnly: BLANK_ONLY.has(field) })) continue;
+      update[field] = want[field];
+      changes.push({ vehicleId: row.id, field, oldValue: current, newValue: want[field], source: "crm", by: `crm feed (${by})`, runId });
+    }
+    if (Object.keys(update).length) {
+      await trx("vehicle").where({ id: row.id }).update({ ...update, updated_at: trx.fn.now() });
+      carsUpdated += 1;
+    }
+  }
+  await recordChanges(trx, changes);
+  return { carsUpdated, fieldsWritten: changes.length };
+}
+
+export async function compareCrmWithBook(): Promise<CrmComparison> {
+  await ensureCrmFeedTables();
+  await ensureVehicleChangeTables();
+  const [crmRows, book, sources] = await Promise.all([loadCrmRows(), loadOriginals(), fieldSources(db, [...WRITTEN_FIELDS])]);
+  const counts = purchaseCounts(crmRows);
 
   const out: CrmComparison = {
     crmVehicles: crmRows.length,
@@ -241,8 +339,11 @@ export async function compareCrmWithBook(): Promise<CrmComparison> {
     dateDiffers: [],
     stockDiffers: [],
     missingInCrm: [],
-    counts: { onlyInCrm: 0, priceDiffers: 0, dateDiffers: 0, stockDiffers: 0, missingInCrm: 0 },
+    purchasedTwice: [],
+    counts: { onlyInCrm: 0, priceDiffers: 0, dateDiffers: 0, stockDiffers: 0, missingInCrm: 0, purchasedTwice: 0 },
+    recentChanges: [],
   };
+  const twiceListed = new Set<string>();
   const add = <K extends keyof CrmComparison["counts"]>(list: K, item: CrmComparison[K][number]) => {
     out.counts[list] += 1;
     if (out[list].length < LIST_CAP) (out[list] as unknown[]).push(item);
@@ -267,34 +368,60 @@ export async function compareCrmWithBook(): Promise<CrmComparison> {
     out.matched += 1;
     const where = { vin: original.vin, car: carName(crm) };
     const bookPrice = num(original.purchase_price);
+    const owners = sources.get(original.id);
+    const owner = (f: WrittenField) => ownerLabel(owners?.get(f));
+
+    if ((counts.get(crm.base_vin) ?? 0) > 1) {
+      if (!twiceListed.has(crm.base_vin)) {
+        twiceListed.add(crm.base_vin);
+        const all = crmRows.filter((r) => r.base_vin === crm.base_vin);
+        add("purchasedTwice", {
+          ...where,
+          book: `${money(bookPrice)}, ${original.purchase_date || "no date"}`,
+          crm: all.map((r) => `${money(num(r.purchase_price))} on ${r.purchase_date || "no date"}`).join("; "),
+          owner: "",
+        });
+      }
+      continue;
+    }
 
     if (price === null || !crm.purchase_date) {
       add("missingInCrm", {
         ...where,
         book: `${money(bookPrice)}, ${original.purchase_date || "no date"}`,
         crm: [price === null ? "no purchase price" : null, crm.purchase_date ? null : "no purchase date"].filter(Boolean).join(", "),
+        owner: "",
       });
     }
     // a dollar either way is rounding, not a different price
     if (price !== null && bookPrice !== null && Math.abs(price - bookPrice) >= 1) {
-      add("priceDiffers", { ...where, book: money(bookPrice), crm: money(price) });
+      add("priceDiffers", { ...where, book: money(bookPrice), crm: money(price), owner: owner("purchase_price") });
     }
     if (crm.purchase_date && original.purchase_date && crm.purchase_date !== original.purchase_date) {
-      add("dateDiffers", { ...where, book: original.purchase_date, crm: crm.purchase_date });
+      add("dateDiffers", { ...where, book: original.purchase_date, crm: crm.purchase_date, owner: owner("purchase_date") });
     }
     if (crm.stock_number && original.stock_number && cleanStock(crm.stock_number) !== cleanStock(original.stock_number)) {
-      add("stockDiffers", { ...where, book: original.stock_number, crm: crm.stock_number });
+      add("stockDiffers", { ...where, book: original.stock_number, crm: crm.stock_number, owner: owner("stock_number") });
     }
   }
 
   out.onlyInCrm.sort((a, b) => (b.purchaseDate || "").localeCompare(a.purchaseDate || ""));
+  out.recentChanges = await recentFeedChanges(db, "crm");
   return out;
 }
 
 export interface CrmFeedStatus {
   configured: boolean;
   pullMinutes: number;
-  lastRun: { startedAt: string; finishedAt: string | null; ok: boolean | null; vehicles: number | null; triggeredBy: string | null; error: string | null } | null;
+  lastRun: {
+    startedAt: string;
+    finishedAt: string | null;
+    ok: boolean | null;
+    vehicles: number | null;
+    bookChanges: number | null;
+    triggeredBy: string | null;
+    error: string | null;
+  } | null;
   lastGoodRun: string | null;
 }
 
@@ -316,6 +443,7 @@ export async function crmFeedStatus(): Promise<CrmFeedStatus> {
           finishedAt: last.finished_at ? new Date(last.finished_at).toISOString() : null,
           ok: last.ok,
           vehicles: last.vehicle_count,
+          bookChanges: last.book_changes ?? null,
           triggeredBy: last.triggered_by,
           error: last.error,
         }
