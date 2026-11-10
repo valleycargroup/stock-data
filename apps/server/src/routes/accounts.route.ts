@@ -5,6 +5,7 @@ import { ensureBankAccountTables } from "../lib/schema";
 import { ingestBankAccountsCsv, ingestCfasBalancesCsv } from "../lib/ingestBankAccounts";
 import { ingestCfasCapitalCsv, ingestCfasFundedCsv, ingestCfasSettledCsv } from "../lib/ingestCfasFeeds";
 import { computeCfasInterest } from "../lib/cfasInterest";
+import { dailyBalances } from "../lib/dailyBalances";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -71,6 +72,17 @@ router.get("/cfas-interest", async (_req, res) => {
   } catch (error) {
     console.error("Failed to build CFAS interest ledger", error);
     return res.status(500).json({ success: false, message: "Failed to build CFAS interest ledger" });
+  }
+});
+
+// Darren's daily balances grid (day x account) with the days-of-balances and
+// overdrawn tiles. Rules in lib/dailyBalances.ts.
+router.get("/daily-balances", async (_req, res) => {
+  try {
+    return res.json({ success: true, data: await dailyBalances() });
+  } catch (error) {
+    console.error("Failed to build daily balances", error);
+    return res.status(500).json({ success: false, message: "Failed to build daily balances" });
   }
 });
 

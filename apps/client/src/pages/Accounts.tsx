@@ -14,6 +14,8 @@ import {
 import StatTile from "@/components/dashboard/StatTile";
 import CsvUploadButton from "@/components/CsvUploadButton";
 import CfasInterestPanel from "@/components/accounts/CfasInterestPanel";
+import DailyBalancesGrid from "@/components/accounts/DailyBalancesGrid";
+import { dailyBalancesApi, type DailyBalances } from "@/lib/dailyBalancesApi";
 
 function money(v: number): string {
   return `$${Math.round(v).toLocaleString()}`;
@@ -35,10 +37,15 @@ const Accounts = () => {
   const { toast } = useToast();
   const [summary, setSummary] = useState<AccountsSummary | null>(null);
   const [ledger, setLedger] = useState<CfasInterest | null>(null);
+  const [daily, setDaily] = useState<DailyBalances | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   function refresh() {
-    return Promise.all([accountsApi.summary().then(setSummary), accountsApi.cfasInterest().then(setLedger)]).catch(
+    return Promise.all([
+      accountsApi.summary().then(setSummary),
+      accountsApi.cfasInterest().then(setLedger),
+      dailyBalancesApi.get().then(setDaily),
+    ]).catch(
       (error) => {
         toast({
           variant: "destructive",
@@ -107,7 +114,7 @@ const Accounts = () => {
         money landing in accounts already counted, so they are shown beside cash on hand and not added to it.
       </p>
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
         <StatTile
           label="Cash on hand"
           value={money(summary.totalCash)}
@@ -119,6 +126,34 @@ const Accounts = () => {
             label="Landing today"
             value={money(summary.depositTotal)}
             sublabel={`${depositCount} deposit line${depositCount === 1 ? "" : "s"} · not yet a balance`}
+          />
+        )}
+        {daily && (
+          <StatTile
+            label="Days of balances"
+            value={daily.daysOfBalances.toLocaleString()}
+            sublabel={
+              daily.daysOfBalances === 0
+                ? "no balance file loaded"
+                : `${daily.oldest} to ${daily.newest} · ${
+                    daily.behind ? `${daily.behind} day${daily.behind === 1 ? "" : "s"} behind the book` : "current to the book"
+                  }`
+            }
+            negative={!!daily.behind}
+          />
+        )}
+        {daily && (
+          <StatTile
+            label="Overdrawn"
+            value={daily.overdrawn.length.toLocaleString()}
+            sublabel={
+              daily.overdrawn.length
+                ? daily.overdrawn.map((a) => `${a.account} ${money(a.balance)}`).join(" · ")
+                : `no account below zero on its latest balance${
+                    daily.daysBelowZero ? ` · ${daily.daysBelowZero} day${daily.daysBelowZero === 1 ? "" : "s"} below zero in the grid` : ""
+                  }`
+            }
+            negative={daily.overdrawn.length > 0}
           />
         )}
       </div>
@@ -151,6 +186,8 @@ const Accounts = () => {
           </Table>
         </CardContent>
       </Card>
+
+      {daily && <DailyBalancesGrid data={daily} />}
 
       {ledger && <CfasInterestPanel ledger={ledger} />}
 

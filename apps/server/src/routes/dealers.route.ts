@@ -1,79 +1,69 @@
 import { Router } from "express";
-import db from "../lib/db";
+import multer from "multer";
 import { ensureVehiclePayrollColumns, ensureVehicleSoldToColumn, ensureVehicleTitleColumns } from "../lib/schema";
+import { dealerCarsBehind, dealerDetail, dealersSummary, ingestCheckStatusCsv } from "../lib/dealerStatements";
 
 const router = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
-// Every dealer who owes: sold, a dealer name on file, and dealer_paid_at
-// still null. "Fully exposed" (per the handoff doc's money-on-the-street
-// language) means both the car and the title have gone - delivered_at set
-// and the title shipped out.
+// The rules (owed, over 30 days, fully exposed, dealers in the book, chase notes) are in
+// lib/dealerStatements.ts, ported from Darren's 17 Sept dealer face.
 //
-// Bug fix 2026-09-29: this used to check title_status === "Sent" - "Sent"
-// was never a real status (confirmed with Darren, see title.schema.ts's
-// TITLE_STATUSES) and never appeared in the data, so this branch never
-// actually fired. Fixed to check title_shipped_at, the real date field that
-// records exactly this event - "read from dates, not flags" per the 8 Sept
-// handoff's own warning about trusting status/checkbox fields.
+// Bug fix 2026-09-29 kept: "fully exposed" checks the title shipped date (or status Clear), not the
+// title_status "Sent" that never existed (see title.schema.ts's TITLE_STATUSES).
+
+async function ensureColumns() {
+  await ensureVehiclePayrollColumns();
+  await ensureVehicleSoldToColumn();
+  await ensureVehicleTitleColumns();
+}
+
 router.get("/summary", async (_req, res) => {
   try {
-    await ensureVehiclePayrollColumns();
-    await ensureVehicleSoldToColumn();
-    await ensureVehicleTitleColumns();
-
-    const owed = await db("vehicle")
-      .whereNotNull("sold_to")
-      .whereNotNull("sale_price")
-      .whereNull("dealer_paid_at");
-
-    const byDealer = new Map<
-      string,
-      { dealer: string; count: number; total: number; fullyExposedCount: number }
-    >();
-
-    for (const v of owed) {
-      const dealer = v.sold_to as string;
-      const entry = byDealer.get(dealer) || { dealer, count: 0, total: 0, fullyExposedCount: 0 };
-      entry.count += 1;
-      entry.total += Number(v.sale_price);
-      const titleGone = Boolean(v.title_shipped_at) || v.title_status === "Clear";
-      if (v.delivered_at && titleGone) entry.fullyExposedCount += 1;
-      byDealer.set(dealer, entry);
-    }
-
-    const dealers = Array.from(byDealer.values()).sort((a, b) => b.total - a.total);
-    const totalReceivable = dealers.reduce((s, d) => s + d.total, 0);
-    const totalVehicles = dealers.reduce((s, d) => s + d.count, 0);
-
-    return res.json({
-      success: true,
-      data: { dealers, totalReceivable, totalVehicles, dealerCount: dealers.length },
-    });
+    await ensureColumns();
+    return res.json({ success: true, data: await dealersSummary() });
   } catch (error) {
     console.error("Failed to build dealers summary", error);
     return res.status(500).json({ success: false, message: "Failed to build dealers summary" });
   }
 });
 
+// The cars behind a tile: ?set=owed | exposed | over30
+router.get("/cars", async (req, res) => {
+  try {
+    await ensureColumns();
+    return res.json({ success: true, data: await dealerCarsBehind(String(req.query.set || "")) });
+  } catch (error) {
+    console.error("Failed to list dealer cars", error);
+    return res.status(500).json({ success: false, message: "Failed to list the cars" });
+  }
+});
+
+// Michelle's CHECK_STATUS sheet: only the CHECK STATUS note is kept, by VIN. Each upload replaces the last.
+router.post("/import/check-status", upload.single("file"), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
+  }
+  try {
+    const result = await ingestCheckStatusCsv(req.file.buffer.toString("utf8"), req.user?.email || "full_admin");
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    console.error("Failed to ingest CHECK_STATUS CSV", error);
+    if (error instanceof Error && /CHECK STATUS column/.test(error.message)) {
+      return res.status(400).json({ success: false, message: error.message });
+    }
+    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+  }
+});
+
+// A dealer's whole position: every car they owe on (with the chase note), all-time figures, and the
+// cars behind each tile. A dealer with nothing owed still opens (Darren's search reaches every dealer).
 router.get("/:dealer", async (req, res) => {
   try {
-    await ensureVehiclePayrollColumns();
-    await ensureVehicleSoldToColumn();
-    await ensureVehicleTitleColumns();
-
-    const dealer = req.params.dealer;
-    const vehicles = await db("vehicle")
-      .where({ sold_to: dealer })
-      .whereNotNull("sale_price")
-      .whereNull("dealer_paid_at")
-      .select("id", "vin", "stock_number", "sale_price", "sale_date", "delivered_at", "title_status")
-      .orderBy("sale_date", "asc");
-
-    if (vehicles.length === 0) {
-      return res.status(404).json({ success: false, message: "No outstanding vehicles found for this dealer" });
-    }
-
-    return res.json({ success: true, data: { dealer, vehicles } });
+    await ensureColumns();
+    const data = await dealerDetail(req.params.dealer);
+    if (!data) return res.status(404).json({ success: false, message: "No cars sold to this dealer" });
+    return res.json({ success: true, data });
   } catch (error) {
     console.error("Failed to load dealer detail", error);
     return res.status(500).json({ success: false, message: "Failed to load dealer detail" });

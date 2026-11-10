@@ -1,34 +1,48 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { dealersApi, type DealersSummary } from "@/lib/api";
+import { dealerBookApi, type CheckStatusImportResult, type DealerBookSummary } from "@/lib/dealerBookApi";
 import StatTile from "@/components/dashboard/StatTile";
+import CsvUploadButton from "@/components/CsvUploadButton";
+import DealerCarsDialog, { type DealerCarsTarget } from "@/components/dealers/DealerCarsDialog";
 
 function money(v: number): string {
   return `$${Math.round(v).toLocaleString()}`;
 }
 
+function describeCheckStatus(r: CheckStatusImportResult): string {
+  return `${r.notes} chase notes loaded from ${r.rawRows} rows (${r.inBook} match a car in the book, ${r.onOwedCars} on cars still owed), replacing the ${r.replaced} from the last upload.`;
+}
+
 const Dealers = () => {
   const { toast } = useToast();
-  const [summary, setSummary] = useState<DealersSummary | null>(null);
+  const [summary, setSummary] = useState<DealerBookSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [target, setTarget] = useState<DealerCarsTarget | null>(null);
+
+  const refresh = useCallback(
+    () =>
+      dealerBookApi
+        .summary()
+        .then(setSummary)
+        .catch((error) => {
+          toast({
+            variant: "destructive",
+            title: "Failed to load dealers",
+            description: error instanceof Error ? error.message : undefined,
+          });
+        }),
+    [toast],
+  );
 
   useEffect(() => {
-    dealersApi
-      .summary()
-      .then(setSummary)
-      .catch((error) => {
-        toast({
-          variant: "destructive",
-          title: "Failed to load dealers summary",
-          description: error instanceof Error ? error.message : undefined,
-        });
-      })
-      .finally(() => setIsLoading(false));
-  }, [toast]);
+    refresh().finally(() => setIsLoading(false));
+  }, [refresh]);
 
   if (isLoading || !summary) {
     return (
@@ -39,57 +53,139 @@ const Dealers = () => {
     );
   }
 
+  // Darren: without a search the table shows the dealers who owe; a search reaches every dealer in the book.
+  const q = query.trim().toUpperCase();
+  const rows = q ? summary.dealers.filter((d) => d.dealer.includes(q)) : summary.dealers.filter((d) => d.owedN > 0);
+  const maxOwed = Math.max(0, ...rows.map((r) => r.owedAmt));
+  const chase = summary.chase;
+
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Dealers</h1>
-      <p className="text-sm text-muted-foreground">Every dealer who owes — sold, a dealer on file, not yet paid.</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold">Dealers</h1>
+        <CsvUploadButton
+          label="Import CHECK_STATUS"
+          onUpload={dealerBookApi.importCheckStatus}
+          describeResult={describeCheckStatus}
+          onSuccess={refresh}
+        />
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Every dealer who owes: sold, not yet paid. Days owed are counted to {summary.asOf}, the newest date in the book. Click a
+        dealer for their whole position and a statement.
+      </p>
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-        <StatTile label="Receivable" value={money(summary.totalReceivable)} />
-        <StatTile label="Vehicles owed" value={summary.totalVehicles.toLocaleString()} />
-        <StatTile label="Dealers" value={summary.dealerCount.toLocaleString()} />
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <StatTile
+          label="Dealers owing"
+          value={summary.owing.dealers.toLocaleString()}
+          sublabel={`${money(summary.owing.amount)} on ${summary.owing.units.toLocaleString()} vehicles`}
+          onClick={() => setTarget({ set: "owed", title: "Every vehicle owed for" })}
+        />
+        <StatTile
+          label="Fully exposed"
+          value={money(summary.exposed.amount)}
+          sublabel={`${summary.exposed.units.toLocaleString()} vehicles · car and title gone`}
+          negative={summary.exposed.units > 0}
+          onClick={() => setTarget({ set: "exposed", title: "Car and title gone, still not paid" })}
+        />
+        <StatTile
+          label="Over 30 days"
+          value={money(summary.over30.amount)}
+          sublabel={`${summary.over30.units.toLocaleString()} vehicles${summary.oldest ? ` · oldest ${summary.oldest.days}d${summary.oldest.dealer ? ` (${summary.oldest.dealer})` : ""}` : ""}`}
+          negative={summary.over30.units > 0}
+          onClick={() => setTarget({ set: "over30", title: "Owed more than 30 days" })}
+        />
+        <StatTile label="Dealers in the book" value={summary.dealersInBook.toLocaleString()} sublabel="every dealer ever sold a car" />
       </div>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
           <CardTitle className="text-sm font-semibold text-muted-foreground">By dealer</CardTitle>
+          <Input
+            type="search"
+            placeholder="Find a dealer"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="h-8 w-64"
+          />
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Dealer</TableHead>
-                <TableHead>Vehicles</TableHead>
-                <TableHead>Owed</TableHead>
-                <TableHead>Fully exposed</TableHead>
+                <TableHead className="text-right">Bought</TableHead>
+                <TableHead className="text-right">Owes on</TableHead>
+                <TableHead className="text-right">Owed</TableHead>
+                <TableHead className="w-32" />
+                <TableHead className="text-right">Exposed</TableHead>
+                <TableHead className="text-right">Oldest</TableHead>
+                <TableHead className="text-right">Chase notes</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {summary.dealers.length === 0 && (
+              {rows.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center text-muted-foreground">
-                    No outstanding receivables.
+                  <TableCell colSpan={8} className="text-center text-muted-foreground">
+                    {q ? "No dealer in the book matches that." : "No outstanding receivables."}
                   </TableCell>
                 </TableRow>
               )}
-              {summary.dealers.map((d) => (
+              {rows.map((d) => (
                 <TableRow key={d.dealer}>
                   <TableCell className="font-medium">
-                    <Link to={`/dealers/${encodeURIComponent(d.dealer)}`} className="hover:underline">
+                    <Link to={`/dealers/${encodeURIComponent(d.dealer)}`} className="text-primary hover:underline">
                       {d.dealer}
                     </Link>
                   </TableCell>
-                  <TableCell>{d.count}</TableCell>
-                  <TableCell>{money(d.total)}</TableCell>
-                  <TableCell className={d.fullyExposedCount > 0 ? "text-destructive" : "text-muted-foreground"}>
-                    {d.fullyExposedCount}
+                  <TableCell className="text-right tabular-nums">{d.bought.toLocaleString()}</TableCell>
+                  <TableCell className="text-right tabular-nums">{d.owedN ? d.owedN : "—"}</TableCell>
+                  <TableCell className="text-right tabular-nums">{d.owedAmt ? money(d.owedAmt) : "—"}</TableCell>
+                  <TableCell>
+                    {d.owedAmt > 0 && maxOwed > 0 && (
+                      <div className="h-2 rounded bg-primary/70" style={{ width: `${Math.max(4, (d.owedAmt / maxOwed) * 100)}%` }} />
+                    )}
                   </TableCell>
+                  <TableCell className={`text-right tabular-nums ${d.expAmt > 0 ? "text-destructive" : "text-muted-foreground"}`}>
+                    {d.expAmt ? money(d.expAmt) : "—"}
+                  </TableCell>
+                  <TableCell className={`text-right tabular-nums ${d.oldest > 30 ? "text-destructive" : ""}`}>
+                    {d.owedN ? `${d.oldest}d` : "—"}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums text-muted-foreground">{d.notes || "—"}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
+          {!q && (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Showing the {summary.owing.dealers.toLocaleString()} dealers who owe. Search to reach any of the{" "}
+              {summary.dealersInBook.toLocaleString()} in the book.
+            </p>
+          )}
         </CardContent>
       </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm font-semibold text-muted-foreground">Michelle's chase notes (CHECK_STATUS)</CardTitle>
+        </CardHeader>
+        <CardContent className="text-sm text-muted-foreground">
+          {chase.uploadedAt ? (
+            <p>
+              {chase.notes.toLocaleString()} notes from the upload of {new Date(chase.uploadedAt).toLocaleString()}
+              {chase.uploadedBy ? ` by ${chase.uploadedBy}` : ""}. {chase.onOwedCars.toLocaleString()} sit on a car still owed for
+              and show under that car on the dealer's page; {chase.owedWithoutNote.toLocaleString()} owed cars have no note yet.
+            </p>
+          ) : (
+            <p>No CHECK_STATUS file has been uploaded. Use Import CHECK_STATUS above; each upload replaces the last.</p>
+          )}
+          <p className="mt-1 text-xs">Only the CHECK STATUS column is read, matched to the car by VIN. Every other column on that sheet copies the main sheet.</p>
+        </CardContent>
+      </Card>
+
+      <DealerCarsDialog target={target} onClose={() => setTarget(null)} />
     </div>
   );
 };

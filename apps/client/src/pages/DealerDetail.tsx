@@ -1,39 +1,51 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { dealersApi, type DealerDetail as DealerDetailType } from "@/lib/api";
+import StatTile from "@/components/dashboard/StatTile";
+import {
+  copyText,
+  dealerBookApi,
+  STATEMENT_RULES,
+  statementSet,
+  statementText,
+  type DealerCar,
+  type DealerPosition,
+  type StatementRule,
+} from "@/lib/dealerBookApi";
 
-function money(v: string): string {
-  const n = Number(v);
-  return Number.isFinite(n) ? `$${Math.round(n).toLocaleString()}` : "—";
-}
+const money = (n: number | null | undefined) => (n === null || n === undefined ? "—" : `$${Math.round(n).toLocaleString()}`);
 
-function shortDate(v: string | null): string {
-  return v ? v.slice(0, 10) : "—";
-}
-
-function daysOutstanding(saleDate: string | null): number | null {
-  if (!saleDate) return null;
-  const diff = Date.now() - new Date(saleDate).getTime();
-  return Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24)));
-}
+type View = "owed" | "over30" | "exposed" | "all";
+const VIEW_TITLES: Record<View, string> = {
+  owed: "Owed",
+  over30: "Owed more than 30 days",
+  exposed: "Car and title gone, still not paid",
+  all: "Every vehicle sold to this dealer",
+};
 
 const DealerDetail = () => {
   const { dealer } = useParams<{ dealer: string }>();
   const { toast } = useToast();
-  const [detail, setDetail] = useState<DealerDetailType | null>(null);
+  const [pos, setPos] = useState<DealerPosition | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [view, setView] = useState<View>("owed");
+  const [email, setEmail] = useState<{ subject: string; body: string } | null>(null);
 
   useEffect(() => {
     if (!dealer) return;
     setIsLoading(true);
-    dealersApi
-      .get(dealer)
-      .then(setDetail)
+    setView("owed");
+    setEmail(null);
+    dealerBookApi
+      .position(dealer)
+      .then(setPos)
       .catch((error) => {
+        setPos(null);
         toast({
           variant: "destructive",
           title: "Failed to load dealer",
@@ -42,6 +54,14 @@ const DealerDetail = () => {
       })
       .finally(() => setIsLoading(false));
   }, [dealer, toast]);
+
+  const shown: DealerCar[] = useMemo(() => {
+    if (!pos) return [];
+    if (view === "all") return pos.all;
+    if (view === "over30") return pos.owed.filter((c) => (c.days ?? 0) > 30);
+    if (view === "exposed") return pos.owed.filter((c) => c.exposed);
+    return pos.owed;
+  }, [pos, view]);
 
   if (isLoading) {
     return (
@@ -52,51 +72,253 @@ const DealerDetail = () => {
     );
   }
 
-  if (!detail) {
-    return <p className="text-muted-foreground">No outstanding vehicles found for this dealer.</p>;
+  if (!pos) {
+    return (
+      <div className="flex flex-col gap-2">
+        <p className="text-muted-foreground">No cars sold to this dealer.</p>
+        <Link to="/dealers" className="text-sm text-primary hover:underline">
+          Back to Dealers
+        </Link>
+      </div>
+    );
   }
+
+  async function copyStatement(rule: StatementRule) {
+    if (!pos) return;
+    const { text } = statementText(pos.dealer, pos.asOf, statementSet(pos.owed, rule.key), rule, { internal: true });
+    const ok = await copyText(text);
+    toast(
+      ok
+        ? { title: "Statement copied", description: `${rule.label}: paste it anywhere. It includes the chase notes.` }
+        : { variant: "destructive", title: "Could not copy", description: "Your browser blocked the clipboard. Use Email text and copy from the box." },
+    );
+  }
+
+  function showEmail(rule: StatementRule) {
+    if (!pos) return;
+    const set = statementSet(pos.owed, rule.key);
+    const { text, total } = statementText(pos.dealer, pos.asOf, set, rule, { internal: false });
+    setEmail({
+      subject: `Outstanding balance — ${pos.dealer} — $${total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${rule.label.toLowerCase()})`,
+      body: text,
+    });
+  }
+
+  const owedTotal = shown.filter((c) => c.owed).reduce((s, c) => s + (c.sale_price || 0), 0);
+  const goneRows = shown.filter((c) => c.owed && c.exposed);
+  const oldestShown = shown.reduce((m, c) => Math.max(m, c.owed ? c.days ?? 0 : 0), 0);
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">{detail.dealer}</h1>
+      <div>
+        <Link to="/dealers" className="text-sm text-primary hover:underline">
+          ← Dealers
+        </Link>
+        <h1 className="text-2xl font-semibold">{pos.dealer}</h1>
+        <p className="text-sm text-muted-foreground">
+          {pos.bought.toLocaleString()} bought · GPU {money(pos.gpu)} · days owed counted to {pos.asOf}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
+        <StatTile label="Owes on" value={pos.owedN.toLocaleString()} sublabel={money(pos.owedAmt)} onClick={() => setView("owed")} />
+        <StatTile
+          label="Over 30 days"
+          value={pos.o30N.toLocaleString()}
+          sublabel={money(pos.o30Amt)}
+          negative={pos.o30N > 0}
+          onClick={() => setView("over30")}
+        />
+        <StatTile
+          label="Car and title gone"
+          value={pos.expN.toLocaleString()}
+          sublabel={`${money(pos.expAmt)} · no leverage left`}
+          negative={pos.expN > 0}
+          onClick={() => setView("exposed")}
+        />
+        <StatTile label="Oldest" value={pos.owedN ? `${pos.oldest}d` : "—"} negative={pos.oldest > 30} />
+        <StatTile label="All time" value={pos.bought.toLocaleString()} sublabel={`${money(pos.revenue)} revenue`} onClick={() => setView("all")} />
+      </div>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <CardTitle className="text-sm font-semibold text-muted-foreground">
+            {VIEW_TITLES[view]} ({shown.length})
+          </CardTitle>
+          {view !== "owed" && (
+            <Button variant="ghost" size="sm" onClick={() => setView("owed")}>
+              Show everything owed
+            </Button>
+          )}
+        </CardHeader>
+        <CardContent>
+          {shown.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nothing outstanding.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Stock #</TableHead>
+                  <TableHead>VIN</TableHead>
+                  <TableHead>Sold</TableHead>
+                  <TableHead className="text-right">Days</TableHead>
+                  <TableHead className="text-right">{view === "all" ? "Sale" : "Owed"}</TableHead>
+                  <TableHead>Car delivered</TableHead>
+                  <TableHead>Title</TableHead>
+                  <TableHead>Title shipped</TableHead>
+                  <TableHead>Market</TableHead>
+                  {view === "all" && <TableHead>Paid</TableHead>}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {shown.map((c) => {
+                  const shade = c.owed && c.exposed ? "bg-destructive/5" : undefined;
+                  return [
+                    <TableRow key={c.id} className={shade}>
+                      <TableCell className="font-mono text-xs">{c.stock_number || "—"}</TableCell>
+                      <TableCell>
+                        <Link to={`/vehicles/${c.id}`} className="hover:underline">
+                          {c.vin}
+                        </Link>
+                      </TableCell>
+                      <TableCell>{c.sale_date || "—"}</TableCell>
+                      <TableCell className={`text-right tabular-nums ${(c.days ?? 0) > 30 ? "text-destructive" : ""}`}>
+                        {c.owed ? c.days ?? "—" : "—"}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">{money(c.sale_price)}</TableCell>
+                      <TableCell className={c.delivered_at ? "text-destructive" : "text-muted-foreground"}>
+                        {c.delivered_at || "not delivered"}
+                      </TableCell>
+                      <TableCell>{c.title_status || "—"}</TableCell>
+                      <TableCell className={c.title_shipped_at ? "" : "text-muted-foreground"}>{c.title_shipped_at || "—"}</TableCell>
+                      <TableCell>{c.location}</TableCell>
+                      {view === "all" && <TableCell>{c.owed ? <span className="text-destructive">owed</span> : "paid"}</TableCell>}
+                    </TableRow>,
+                    c.chase_note && c.owed ? (
+                      <TableRow key={`${c.id}-note`} className={shade}>
+                        <TableCell />
+                        <TableCell colSpan={view === "all" ? 9 : 8} className="pt-0 text-xs text-muted-foreground">
+                          <span className="mr-2 rounded bg-amber-100 px-1.5 py-0.5 font-semibold uppercase text-amber-800">chase</span>
+                          {c.chase_note}
+                        </TableCell>
+                      </TableRow>
+                    ) : null,
+                  ];
+                })}
+                {view !== "all" && (
+                  <TableRow className="border-t-2 font-semibold">
+                    <TableCell>Total</TableCell>
+                    <TableCell>
+                      {shown.length} vehicle{shown.length === 1 ? "" : "s"}
+                    </TableCell>
+                    <TableCell />
+                    <TableCell className={`text-right tabular-nums ${oldestShown > 30 ? "text-destructive" : ""}`}>{oldestShown}d oldest</TableCell>
+                    <TableCell className="text-right tabular-nums">{money(owedTotal)}</TableCell>
+                    <TableCell colSpan={4} className="font-normal">
+                      {goneRows.length ? (
+                        <span className="text-destructive">
+                          {goneRows.length} of them, {money(goneRows.reduce((s, c) => s + (c.sale_price || 0), 0))}, car and title both gone
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">still holding the car or the title on every one</span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          )}
+          <p className="mt-3 text-xs text-muted-foreground">
+            A delivered date in red means the car has already left us: leverage gone. Shaded rows are cars where the car and the
+            title are both gone and the dealer still has not paid.
+          </p>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-semibold text-muted-foreground">
-            Outstanding vehicles ({detail.vehicles.length})
-          </CardTitle>
+          <CardTitle className="text-sm font-semibold text-muted-foreground">Send a statement</CardTitle>
         </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>VIN</TableHead>
-                <TableHead>Stock #</TableHead>
-                <TableHead>Sale price</TableHead>
-                <TableHead>Sale date</TableHead>
-                <TableHead>Days outstanding</TableHead>
-                <TableHead>Delivered</TableHead>
-                <TableHead>Title</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {detail.vehicles.map((v) => (
-                <TableRow key={v.id}>
-                  <TableCell>
-                    <Link to={`/vehicles/${v.id}`} className="hover:underline">
-                      {v.vin}
-                    </Link>
-                  </TableCell>
-                  <TableCell>{v.stock_number ?? "—"}</TableCell>
-                  <TableCell>{money(v.sale_price)}</TableCell>
-                  <TableCell>{shortDate(v.sale_date)}</TableCell>
-                  <TableCell>{daysOutstanding(v.sale_date) ?? "—"}</TableCell>
-                  <TableCell>{v.delivered_at ? "Yes" : "No"}</TableCell>
-                  <TableCell>{v.title_status ?? "—"}</TableCell>
+        <CardContent className="flex flex-col gap-3">
+          <p className="text-xs text-muted-foreground">
+            Pick the rule this dealer pays on. Every line, the count and the total come from the cars owed above. Copy includes
+            Michelle's chase notes for our own use; Email text leaves them out. Nothing is sent from Stock Data.
+          </p>
+          {pos.owedN === 0 ? (
+            <p className="text-sm text-muted-foreground">Nothing outstanding.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>What to bill for</TableHead>
+                  <TableHead className="text-right">Vehicles</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
+                  <TableHead />
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {STATEMENT_RULES.map((rule) => {
+                  const set = statementSet(pos.owed, rule.key);
+                  const amt = set.reduce((s, c) => s + (c.sale_price || 0), 0);
+                  return (
+                    <TableRow key={rule.key}>
+                      <TableCell>
+                        <div className="font-medium">{rule.label}</div>
+                        <div className="text-xs text-muted-foreground">{rule.note}</div>
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">{set.length}</TableCell>
+                      <TableCell className="text-right font-semibold tabular-nums">{money(amt)}</TableCell>
+                      <TableCell className="text-right">
+                        {set.length ? (
+                          <div className="flex justify-end gap-2">
+                            <Button size="sm" variant="outline" onClick={() => showEmail(rule)}>
+                              Email text
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => copyStatement(rule)}>
+                              Copy as text
+                            </Button>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">nothing due on this rule</span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+          {email && (
+            <div className="flex flex-col gap-2 rounded-md border p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-sm">
+                  <span className="text-muted-foreground">Subject: </span>
+                  {email.subject}
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      const ok = await copyText(`Subject: ${email.subject}\n\n${email.body}`);
+                      toast(ok ? { title: "Email text copied" } : { variant: "destructive", title: "Could not copy; select the text in the box" });
+                    }}
+                  >
+                    Copy
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setEmail(null)}>
+                    Close
+                  </Button>
+                </div>
+              </div>
+              <Textarea readOnly value={email.body} rows={Math.min(20, email.body.split("\n").length + 1)} className="font-mono text-xs" />
+              <p className="text-xs text-muted-foreground">Paste this into your own email to the dealer. Stock Data does not send it.</p>
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground">
+            Darren's rule tests the sheet's DATE TITLE SENT. The book doesn't hold that date yet, so "title sent" here is the same
+            test as Fully exposed: a title shipped date or title status Clear. Check the title before billing on the strictest rule.
+          </p>
         </CardContent>
       </Card>
     </div>
