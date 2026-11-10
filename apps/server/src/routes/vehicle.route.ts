@@ -6,6 +6,7 @@ import { ensureVehicleChangeTables } from "../lib/schema";
 import { recordChanges, sameValue, type Change } from "../lib/vehicleChanges";
 import { requireRole } from "../middleware/requireAuth";
 import { carMoney } from "../lib/rulesBook";
+import { activeMarkets, foldLocation, loadBookConfig, marketLocations } from "../lib/bookConfig";
 import {
   vehicleCreateSchema,
   vehicleListQuerySchema,
@@ -80,7 +81,9 @@ router.get("/filter-options", async (_req, res) => {
   try {
     const distinct = async (col: string) =>
       (await db("vehicle").whereNotNull(col).whereNot(col, "").distinct(col).orderBy(col)).map((r) => r[col] as string);
-    const [locations, channels, titleStatuses] = await Promise.all([distinct("location"), distinct("channel"), distinct("title_status")]);
+    const [rawLocations, channels, titleStatuses, cfg] = await Promise.all([distinct("location"), distinct("channel"), distinct("title_status"), loadBookConfig()]);
+    // a market's other spellings are offered as the one market (Settings > Book setup)
+    const locations = Array.from(new Set(rawLocations.map((l) => foldLocation(cfg, l))));
     return res.json({ success: true, data: { locations, channels, titleStatuses } });
   } catch (error) {
     console.error("Failed to load filter options", error);
@@ -144,7 +147,13 @@ router.get("/", async (req, res) => {
         }
       });
     }
-    if (location) query.where({ location });
+    if (location) {
+      // a market also finds the cars whose location is one of its other spellings
+      const mk = activeMarkets(await loadBookConfig()).find((m) => m.name === location);
+      const spellings = mk ? marketLocations(mk).slice(1) : [];
+      if (spellings.length) query.where((w) => w.where({ location }).orWhereRaw("upper(trim(location)) = any(?)", [spellings]));
+      else query.where({ location });
+    }
     if (channel) query.where({ channel });
     if (title_status) query.where({ title_status });
     if (req.user!.role === "wholesale_rep") {

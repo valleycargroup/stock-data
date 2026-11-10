@@ -13,6 +13,7 @@ import VehicleStory from "@/components/vehicles/VehicleStory";
 import VehicleMoney from "@/components/vehicles/VehicleMoney";
 import BcEntryDialog from "@/components/buyCenter/BcEntryDialog";
 import { HelpTerm } from "@/components/HelpTerm";
+import { locationLabel, packRuleForm, useBookConfig } from "@/lib/bookConfig";
 
 function formatMoney(value: string | null): string {
   if (value === null) return "—";
@@ -46,6 +47,7 @@ interface MoreFields {
 }
 
 const VehicleDetail = () => {
+  const book = useBookConfig(); // the pack rule in words (Settings > Book setup)
   const { id } = useParams<{ id: string }>();
   const { toast } = useToast();
   const { user } = useAuth();
@@ -108,8 +110,7 @@ const VehicleDetail = () => {
 
       {mismatch && (
         <div className="rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          Pack amount doesn't match the location/channel rule (Phoenix wholesale $250, $350
-          everywhere else, $0 on D2D).
+          Pack amount doesn't match the location/channel rule ({packRuleForm(book)}).
         </div>
       )}
 
@@ -137,7 +138,7 @@ const VehicleDetail = () => {
           <CardTitle className="text-sm font-semibold text-muted-foreground">Location &amp; channel</CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-3 gap-4">
-          <Field label="Location" value={vehicle.location ?? "—"} missing={blank(vehicle.location)} />
+          <Field label="Location" value={vehicle.location ? locationLabel(book, vehicle.location) : "—"} missing={blank(vehicle.location)} />
           <Field label="Channel" value={vehicle.channel ?? "—"} missing={blank(vehicle.channel)} />
           <Field label="Title status" value={vehicle.title_status ?? "—"} missing={sold && blank(vehicle.title_status)} />
         </CardContent>

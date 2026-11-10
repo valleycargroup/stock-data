@@ -8,6 +8,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { settingsApi, type SettingUpdate, type SettingsFeed, type StockDataSettings } from "@/lib/api";
 import PayrollAccessCard from "@/components/settings/PayrollAccessCard";
+import BookSetupCard from "@/components/settings/BookSetupCard";
+import { useBookConfig } from "@/lib/bookConfig";
 
 // Settings (full admin): every switch for how Stock Data gets its data, in one place. The feed pages keep
 // their own pause and pull buttons; these are the same switches.
@@ -19,6 +21,12 @@ const NAMES: Record<string, string> = {
   crm_pull_minutes: "CRM pull timing",
   auction_pull_minutes: "Auction pull timing",
   fleet_command_pull_minutes: "Fleet Command pull timing",
+  book_channels: "Book setup: channels",
+  book_markets: "Book setup: markets",
+  book_pack: "Book setup: pack",
+  book_rules: "Book setup: channel rules for the upload",
+  book_fleet: "Book setup: fleet accounts",
+  book_apps: "Book setup: channel the apps add cars on",
 };
 const shown = (v: unknown) => (v === null || v === undefined ? "server default" : v === true ? "on" : v === false ? "off" : v === 0 ? "off" : `${v}`);
 
@@ -103,6 +111,7 @@ const Settings = () => {
   const [data, setData] = useState<StockDataSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [fromDate, setFromDate] = useState("");
+  const book = useBookConfig();
 
   const load = useCallback(() => {
     settingsApi.get().then(setData).catch((e) => toast({ variant: "destructive", title: "Failed to load settings", description: e instanceof Error ? e.message : undefined }));
@@ -164,7 +173,7 @@ const Settings = () => {
           onChange={(on) => save({ setting: "crmAutoAdd", enabled: on, fromDate: on ? fromDate || null : null }, on ? "New CRM purchases will be added" : "CRM purchases are no longer added")}
           help={
             <>
-              A car the CRM marks Purchased is added to the book (channel BC regular, bought from its buy center).{" "}
+              A car the CRM marks Purchased is added to the book (channel {book.crmChannel}, bought from its buy center).{" "}
               {data.crmAutoAdd.enabled ? `Cars purchased from ${data.crmAutoAdd.fromDate ?? "—"}` : "Only cars purchased on or after the date you pick (today if blank)."}
               {!data.crmAutoAdd.enabled && (
                 <span className="mt-2 flex items-center gap-2">
@@ -222,6 +231,8 @@ const Settings = () => {
           help="Labels like GPU, Pack, Fully exposed and Due show a dotted underline; hovering explains them in plain words. Tech Support always sees them. Turn this on to show them to every login."
         />
       </Section>
+
+      <BookSetupCard />
 
       <PayrollAccessCard />
 

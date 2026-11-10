@@ -4,6 +4,7 @@ import db from "./db";
 import { baseVin } from "./vin";
 import { BC_EXCLUDE, foldName } from "./nameFold";
 import { ensureRepColumns } from "./reps";
+import { activeMarkets, foldLocation, bookConfigNow, fleetAccountNames, foldFleetLoose, isBuyCenter, isDriveway, isFleet, loadBookConfig } from "./bookConfig";
 
 // Rules & Data Check (VB-811 rebuild of Darren's "Rules", "Data check" and "Fleet audit" tabs, 17 Sept face,
 // source/part5_checks.js and part4_faces.js). Every figure here is recomputed from the book on each request;
@@ -19,7 +20,8 @@ import { ensureRepColumns } from "./reps";
 //   none when the buyer sold it himself, none when Darren is the seller.
 
 export const SELLER_FLAT = 100;
-export const FLEET_ACCOUNTS = ["UNITED RENTALS", "EZ K LIQUIDATORS", "HERC RENTALS", "GOLF CART FARM"];
+// the fleet accounts are in Settings > Book setup > Fleet accounts (lib/bookConfig.ts)
+export const fleetAccounts = (): string[] => fleetAccountNames(bookConfigNow());
 const MIN_GPU_CARS = 5; // Darren: GPU greyed under 5 cars sold
 const TITLE_STALE = 7; // part4i_titles.js: in the post this long with nobody marking it
 const COST_TYPES = ["recon", "retail_pdi", "pdi", "transport_in", "transport_out", "other"];
@@ -80,15 +82,10 @@ export function originState(o: string): string {
 }
 
 // The FLEET BC box is typed by hand: HERCRENTALS, EZK LIQUIDATOR, UNTIED RENTALS are the same four accounts.
-// Folded for naming where a car came from; anything else is kept as typed.
+// Folded for naming where a car came from; anything else is kept as typed. The accounts, their spellings and
+// the looser matches used here are in Settings > Book setup > Fleet accounts.
 export function foldFleetAccount(raw: string | null | undefined): string {
-  const s = String(raw || "").trim().toUpperCase();
-  const flat = s.replace(/[^A-Z]/g, "");
-  if (/^UN[IT]{2}EDRENTAL/.test(flat)) return "UNITED RENTALS";
-  if (/^EZKLIQUIDAT/.test(flat)) return "EZ K LIQUIDATORS";
-  if (/^HERCRENTAL/.test(flat) || flat === "HERC") return "HERC RENTALS";
-  if (/^GOLFCARTFARM/.test(flat)) return "GOLF CART FARM";
-  return s;
+  return foldFleetLoose(bookConfigNow(), raw);
 }
 
 function dateOf(v: string | undefined): string | null {
@@ -192,6 +189,7 @@ const isDarren = (name: string) => name.toUpperCase().includes("DARREN");
 
 // opts.base: only the rows of one car (its base VIN, so the original and any BB rows) - for the car page.
 export async function loadBook(opts: { base?: string } = {}): Promise<BookCar[]> {
+  const cfg = await loadBookConfig(); // fleet accounts and channels (Settings > Book setup)
   await Promise.all([ensureLeadSourceTable(), ensureRepColumns()]);
   const d = (col: string) => db.raw(`to_char(${col}, 'YYYY-MM-DD') as ${col}`);
   const one = opts.base !== undefined;
@@ -261,11 +259,11 @@ export async function loadBook(opts: { base?: string } = {}): Promise<BookCar[]>
       base,
       bb: vin !== base,
       stock: String(v.stock_number || "").trim(),
-      location: String(v.location || "").trim(),
+      location: String(foldLocation(cfg, v.location) || "").trim(),
       channel: String(v.channel || "").trim(),
       origin: String(v.origin || "").trim(),
       from: String(v.from_raw || "").trim().toUpperCase(),
-      fleetTag: foldFleetAccount(v.fleet_bc_raw),
+      fleetTag: foldFleetLoose(cfg, v.fleet_bc_raw),
       purchase,
       purchaseDate: v.purchase_date,
       pack,
@@ -392,6 +390,7 @@ const titleInHouse = (v: BookCar) => v.titleStatus === "In House" || v.titleStat
 const sum = (list: BookCar[], f: (v: BookCar) => number) => list.reduce((s, v) => s + f(v), 0);
 
 export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
+  const cfg = await loadBookConfig();
   const L: CheckLine[] = [];
   const add = (group: string, key: string, level: Level, badge: string | number, label: string, detail: string, list?: BookCar[]) =>
     L.push({ group, key, level, badge: typeof badge === "number" ? N(badge) : badge, label, detail, ids: list?.map((v) => v.id) });
@@ -525,7 +524,7 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
       add("Delivery and driveway", "dwyStale", stale.length ? "warn" : "ok", stale.length, "Driveway deals open more than 21 days",
         stale.length ? stale.slice(0, 10).map((l) => `${l.car?.stock || String(l.vin).slice(-6)} (${daysBetween(l.sold_date as string, now)}d)`).join(" · ") : "Nothing has been sitting three weeks.", carsOf(stale));
       const onList = new Set(lines.map((l) => baseVin(String(l.vin))));
-      const notOnList = real.filter((v) => v.channel === "BC driveway" && !onList.has(v.base));
+      const notOnList = real.filter((v) => isDriveway(cfg, v.channel) && !onList.has(v.base));
       add("Delivery and driveway", "dwyNotOnList", notOnList.length ? "warn" : "ok", notOnList.length, "BC driveway in the book but not on the register",
         notOnList.length ? "Nobody is chasing the delivery on these — the register has never seen them." : "The book and the register agree on which cars are driveway.", notOnList);
     }
@@ -567,9 +566,11 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
     // (D.O.G.), and no inbound line. Cars whose ORIGIN never resolves are the "cannot reach" line.
     const inbound = new Set((await db("vehicle_cost_line").where({ cost_type: "transport_in" }).distinct("vehicle_id")).map((r) => r.vehicle_id as string));
     const candidate = (v: BookCar) => !!v.grounded && !inbound.has(v.id) && !v.from.includes("BUY CENTER") && !v.from.includes("TRADE");
+    // home = the state of the car's market (Settings > Book setup), else the first market's (AZ)
+    const homeState = (loc: string) => cfg.markets.find((m) => m.active && m.name === loc)?.state || activeMarkets(cfg)[0]?.state || "AZ";
     const miss = real.filter((v) => {
       const st = originState(v.origin);
-      return candidate(v) && st && st !== (v.location === "DALLAS" ? "TX" : "AZ");
+      return candidate(v) && st && st !== homeState(v.location);
     });
     const avgIn = await db("vehicle_cost_line").where({ cost_type: "transport_in" }).where("amount", ">", 0).avg({ a: "amount" }).first();
     const avg = Number(avgIn?.a || 0);
@@ -644,10 +645,10 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
 
   // ---- lead source
   {
-    const bc = real.filter((v) => v.channel.startsWith("BC"));
-    const fleet = bc.filter((v) => v.channel === "BC fleet" && v.fleetTag);
-    const lead = bc.filter((v) => !(v.channel === "BC fleet" && v.fleetTag) && v.leadSource);
-    const none = bc.filter((v) => !(v.channel === "BC fleet" && v.fleetTag) && !v.leadSource);
+    const bc = real.filter((v) => isBuyCenter(cfg, v.channel));
+    const fleet = bc.filter((v) => isFleet(cfg, v.channel) && v.fleetTag);
+    const lead = bc.filter((v) => !(isFleet(cfg, v.channel) && v.fleetTag) && v.leadSource);
+    const none = bc.filter((v) => !(isFleet(cfg, v.channel) && v.fleetTag) && !v.leadSource);
     const anyLead = real.some((v) => v.leadSource);
     if (!anyLead) {
       add("Lead source", "noLeadSource", "warn", "—", "No lead source loaded", "Upload Darren's LEAD_SOURCE sheet below, or let the CRM feed pull: the CRM knows where every Buy Center lead came from.");
@@ -727,7 +728,8 @@ export function salesYears(book: BookCar[]): number[] {
 // "Who is credited on Buy Center fleet cars · <year>": every Buy Center commission line on a BC fleet car sold
 // that year, by person - cars, gross, GPU, commission - and how many of the year's fleet cars name nobody.
 export function fleetCredit(book: BookCar[], year: number) {
-  const fleetSold = book.filter((v) => v.channel === "BC fleet" && v.sold && (v.saleDate as string).startsWith(String(year)));
+  const cfg = bookConfigNow(); // loaded by loadBook()
+  const fleetSold = book.filter((v) => isFleet(cfg, v.channel) && v.sold && (v.saleDate as string).startsWith(String(year)));
   const byWho = new Map<string, { cars: Map<string, BookCar>; amt: number }>();
   // Darren's table reads the board's lines (M.bcc), which leave out the override held off the board (BC_EXCLUDE,
   // James Onken), so a car only he is on counts as naming nobody.
@@ -753,10 +755,11 @@ export function fleetCredit(book: BookCar[], year: number) {
 
 // "Where the Buy Center cars came from": fleet accounts first, then the advertised lead sources, then the gap.
 export function leadSourceView(book: BookCar[]) {
-  const bc = book.filter((v) => v.channel.startsWith("BC"));
+  const cfg = bookConfigNow(); // loaded by loadBook()
+  const bc = book.filter((v) => isBuyCenter(cfg, v.channel));
   const groups = new Map<string, { kind: string; list: BookCar[] }>();
   bc.forEach((v) => {
-    const fleet = v.channel === "BC fleet" && v.fleetTag;
+    const fleet = isFleet(cfg, v.channel) && v.fleetTag;
     const kind = fleet ? "fleet" : v.leadSource ? "lead" : "none";
     const key = fleet ? v.fleetTag : v.leadSource || "(nothing recorded)";
     const g = groups.get(key) || { kind, list: [] };
@@ -812,6 +815,7 @@ export function carRows(book: BookCar[], ids: string[]) {
 // the car has that story: the lead (Buy Center cars), retail, buyback, kicked. Full admin only - it shows every
 // person's commission and the pack.
 export async function carMoney(id: string) {
+  const cfg = await loadBookConfig();
   const row = await db("vehicle").where({ id }).first("vin");
   if (!row) return null;
   const base = baseVin(String(row.vin || ""));
@@ -853,10 +857,10 @@ export async function carMoney(id: string) {
     : null;
 
   // ---- the bands, only where the book has data for them
-  const lead = v.channel.startsWith("BC")
+  const lead = isBuyCenter(cfg, v.channel)
     ? {
-        cameFrom: v.channel === "BC fleet" && v.fleetTag ? v.fleetTag : v.leadSource || null,
-        kind: v.channel === "BC fleet" && v.fleetTag ? "fleet" : v.leadSource ? "lead" : "none",
+        cameFrom: isFleet(cfg, v.channel) && v.fleetTag ? v.fleetTag : v.leadSource || null,
+        kind: isFleet(cfg, v.channel) && v.fleetTag ? "fleet" : v.leadSource ? "lead" : "none",
         from: v.leadFrom || null,
         booker: v.leadBooker || null,
         crmBuyer: v.leadCrmBuyer || null,

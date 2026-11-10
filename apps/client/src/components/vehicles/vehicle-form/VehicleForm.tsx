@@ -10,6 +10,7 @@ import { scrollToFirstError, getFirstErrorMessage } from "@/utils/formErrors";
 import { expectedPack, packMismatch } from "@/utils/packRule";
 import { vehicleFormSchema, type VehicleFormSchema } from "./formConfig";
 import { mapVehicleToFormValues } from "./formUtils";
+import { activeChannels, packRuleForm, useBookConfig } from "@/lib/bookConfig";
 
 // A new car opened from a link carries what is already known (Fleet Command's "waiting for purchase details" list)
 function prefillFromLink(): Partial<VehicleFormSchema> {
@@ -28,6 +29,7 @@ interface VehicleFormProps {
 }
 
 const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
+  const book = useBookConfig(); // channel suggestions and the pack rule (Settings > Book setup)
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -104,7 +106,7 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
           <Label htmlFor="channel">Channel</Label>
           <Input id="channel" list="channel-options" {...register("channel")} />
           <datalist id="channel-options">
-            {["Wholesale", "Trade", "BC regular", "BC fleet", "BC driveway"].map((c) => (
+            {activeChannels(book).map((x) => x.name).map((c) => (
               <option key={c} value={c} />
             ))}
           </datalist>
@@ -154,8 +156,7 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
 
       {showPackWarning && (
         <div className="rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          Pack amount doesn't match the location/channel rule (Phoenix wholesale $250, $350 everywhere
-          else, $0 on D2D). Check the value or set "Pack override" if this is intentional.
+          Pack amount doesn't match the location/channel rule ({packRuleForm(book)}). Check the value or set "Pack override" if this is intentional.
         </div>
       )}
 

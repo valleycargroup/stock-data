@@ -1,6 +1,7 @@
 import db from "./db";
 import { foldName, BC_EXCLUDE } from "./nameFold";
 import { agg, loadCars, soldIn, type Car } from "./reps";
+import { BC_KINDS, bcKindOf, isBuyCenter, isFleet, loadBookConfig, type BcKind, type BookConfig } from "./bookConfig";
 
 // Buy Center (VB-811, rebuilt 2026-11-10 from Darren's 17 Sept face, source/part4_faces.js renderBC).
 //
@@ -79,7 +80,7 @@ interface Person {
 }
 
 async function people(year: number) {
-  const [cars, { lines, excluded }] = await Promise.all([loadCars(), loadBcLines()]);
+  const [cars, { lines, excluded }, cfg] = await Promise.all([loadCars(), loadBcLines(), loadBookConfig()]);
   const byId = new Map(cars.map((c) => [c.id, c]));
   const map = new Map<string, { name: string; cars: Map<string, Car>; amount: number }>();
   let otherYear = 0;
@@ -96,16 +97,17 @@ async function people(year: number) {
     map.set(l.who, p);
   }
   const all: Person[] = Array.from(map.values()).map((p) => ({ name: p.name, cars: Array.from(p.cars.values()), amount: p.amount }));
-  return { cars, lines, excluded, otherYear, all };
+  return { cars, lines, excluded, otherYear, all, cfg };
 }
 
-const chCell = (cars: Car[], channel: string) => {
-  const l = cars.filter((c) => c.channel === channel);
+// the Regular / Fleet / Driveway columns: every channel set up as that Buy Center column (Settings > Book setup)
+const chCell = (cfg: BookConfig, cars: Car[], kind: BcKind) => {
+  const l = cars.filter((c) => bcKindOf(cfg, c.channel) === kind);
   return { cars: l.length, gpu: l.length ? agg(l).gpu : null };
 };
 
 export async function bcBoard(year: number) {
-  const { cars, lines, excluded, otherYear, all } = await people(year);
+  const { cars, lines, excluded, otherYear, all, cfg } = await people(year);
   const list = all.filter((p) => p.cars.length >= BC_MIN_CARS).sort((x, y) => y.cars.length - x.cars.length);
   const under = all.filter((p) => p.cars.length < BC_MIN_CARS);
 
@@ -118,9 +120,9 @@ export async function bcBoard(year: number) {
       gpu: g.gpu,
       gpuPack: g.gpuPack,
       pack: g.pack,
-      regular: chCell(l, "BC regular"),
-      fleet: chCell(l, "BC fleet"),
-      driveway: chCell(l, "BC driveway"),
+      regular: chCell(cfg, l, "regular"),
+      fleet: chCell(cfg, l, "fleet"),
+      driveway: chCell(cfg, l, "driveway"),
       commission: amount,
     };
   };
@@ -129,7 +131,7 @@ export async function bcBoard(year: number) {
   list.forEach((p) => p.cars.forEach((c) => allCars.set(c.id, c)));
   const total = rowOf(`All ${list.length} on the board`, Array.from(allCars.values()), list.reduce((s, p) => s + p.amount, 0));
 
-  const bcCars = cars.filter((c) => soldIn(c, year) && c.channel.startsWith("BC"));
+  const bcCars = cars.filter((c) => soldIn(c, year) && isBuyCenter(cfg, c.channel));
   const named = new Set(lines.map((l) => l.vehicle_id));
   const covered = bcCars.filter((c) => named.has(c.id)).length;
 
@@ -153,7 +155,7 @@ export async function bcBoard(year: number) {
 }
 
 export async function bcPerson(name: string, year: number) {
-  const { lines, all, cars } = await people(year);
+  const { lines, all, cars, cfg } = await people(year);
   const p = all.find((x) => x.name === name);
   const mineCars = p?.cars || [];
   const g = agg(mineCars);
@@ -168,7 +170,7 @@ export async function bcPerson(name: string, year: number) {
     return { month: m, cars: a.units, gross: a.gross, gpu: a.gpu };
   });
   const ladder = months.map((m) => {
-    const n = mineCars.filter((c) => monthOf(c) === m && c.channel !== "BC fleet").length;
+    const n = mineCars.filter((c) => monthOf(c) === m && !isFleet(cfg, c.channel)).length;
     return { month: m, cars: n, pays: LADDER.find((r) => n >= r.cars)?.pays || 0 };
   });
 
@@ -217,9 +219,9 @@ export async function bcPerson(name: string, year: number) {
 }
 
 // The cars behind a number. who = person ("" for the board-wide sets).
-// set: cars | mtd | month:<n> | ladder:<n> | channel:<BC regular|BC fleet|BC driveway> | total | named | notnamed
+// set: cars | mtd | month:<n> | ladder:<n> | channel:<regular|fleet|driveway or a channel name> | total | named | notnamed
 export async function bcCars(who: string, set: string, year: number): Promise<Car[]> {
-  const { cars, lines, all } = await people(year);
+  const { cars, lines, all, cfg } = await people(year);
   const [kind, a] = set.split(":");
   const p = all.find((x) => x.name === who);
   const mine = p?.cars || [];
@@ -228,14 +230,15 @@ export async function bcCars(who: string, set: string, year: number): Promise<Ca
   if (kind === "cars") out = who ? mine : [];
   else if (kind === "month") out = mine.filter((c) => monthOf(c) === Number(a));
   else if (kind === "mtd") out = mine.filter((c) => monthOf(c) === Number(a));
-  else if (kind === "ladder") out = mine.filter((c) => monthOf(c) === Number(a) && c.channel !== "BC fleet");
+  else if (kind === "ladder") out = mine.filter((c) => monthOf(c) === Number(a) && !isFleet(cfg, c.channel));
   else if (kind === "channel") {
     const pool = who ? mine : Array.from(new Map(all.filter((x) => x.cars.length >= BC_MIN_CARS).flatMap((x) => x.cars).map((c) => [c.id, c])).values());
-    out = pool.filter((c) => c.channel === a);
+    // a Buy Center column (regular | fleet | driveway), or a channel by name
+    out = (BC_KINDS as readonly string[]).includes(a) ? pool.filter((c) => bcKindOf(cfg, c.channel) === a) : pool.filter((c) => c.channel === a);
   } else if (kind === "total") out = Array.from(new Map(all.filter((x) => x.cars.length >= BC_MIN_CARS).flatMap((x) => x.cars).map((c) => [c.id, c])).values());
   else if (kind === "named" || kind === "notnamed") {
     const named = new Set(lines.map((l) => l.vehicle_id));
-    out = cars.filter((c) => soldIn(c, year) && c.channel.startsWith("BC") && named.has(c.id) === (kind === "named"));
+    out = cars.filter((c) => soldIn(c, year) && isBuyCenter(cfg, c.channel) && named.has(c.id) === (kind === "named"));
   }
   return out.sort((x, y) => String(y.sale_date || "").localeCompare(String(x.sale_date || "")));
 }

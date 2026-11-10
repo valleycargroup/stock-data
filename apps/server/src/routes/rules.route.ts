@@ -4,7 +4,6 @@ import { findCars } from "../lib/findCars";
 import { ensureVehicleAuditColumns } from "../lib/schema";
 import multer from "multer";
 import {
-  FLEET_ACCOUNTS as BOOK_FLEET_ACCOUNTS,
   SELLER_FLAT,
   carRows,
   dataChecks,
@@ -16,11 +15,10 @@ import {
   moneyRules,
   salesYears,
 } from "../lib/rulesBook";
+import { fleetAccountNames, fleetRuleText, isFleet, loadBookConfig, packRuleText } from "../lib/bookConfig";
 
 const router = Router();
 const leadUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
-
-const FLEET_ACCOUNTS = new Set(["UNITED RENTALS", "EZ K LIQUIDATORS", "HERC RENTALS", "GOLF CART FARM"]);
 
 // Fleet audit: every value seen in the raw FLEET BC column, what our own
 // classifyChannel() (scripts/import-stock-data.js) ruled it as, flagged if
@@ -30,6 +28,8 @@ const FLEET_ACCOUNTS = new Set(["UNITED RENTALS", "EZ K LIQUIDATORS", "HERC RENT
 router.get("/fleet-audit", async (_req, res) => {
   try {
     await ensureVehicleAuditColumns();
+    const cfg = await loadBookConfig(); // fleet accounts and channels: Settings > Book setup
+    const FLEET_ACCOUNTS = new Set(fleetAccountNames(cfg));
     const rows = await db("vehicle").select("fleet_bc_raw", "from_raw", "channel");
 
     const byValue = new Map<string, { value: string; count: number; channels: Set<string> }>();
@@ -46,7 +46,7 @@ router.get("/fleet-audit", async (_req, res) => {
       .sort((a, b) => b.count - a.count);
 
     const worthReviewing = values.filter(
-      (v) => v.value !== "(blank)" && !FLEET_ACCOUNTS.has(v.value.toUpperCase()) && v.channels.includes("BC fleet"),
+      (v) => v.value !== "(blank)" && !FLEET_ACCOUNTS.has(v.value.toUpperCase()) && v.channels.some((c) => isFleet(cfg, c)),
     );
 
     return res.json({ success: true, data: { values, worthReviewing } });
@@ -183,7 +183,7 @@ router.get("/data-check", async (_req, res) => {
 // "What the build applies" and "Open — not ruled" (part5_checks.js renderRules()).
 router.get("/commission", async (_req, res) => {
   try {
-    const book = await loadBook();
+    const [book, cfg] = await Promise.all([loadBook(), loadBookConfig()]);
     const rules = moneyRules(book).map(({ missIds, ...r }) => ({ ...r, misses: missIds.length }));
     const vendorOpen = await db("vehicle_cost_line")
       .whereIn("cost_type", ["pdi", "retail_pdi", "recon", "transport_in", "transport_out", "other"])
@@ -194,11 +194,11 @@ router.get("/commission", async (_req, res) => {
     const n = Number(vendorOpen?.n ?? 0);
     const amt = Math.round(Number(vendorOpen?.amt ?? 0));
     const applies = [
-      "Pack: $250 Phoenix wholesale · $350 everywhere else · never on D2D. A rep never sees pack; his numbers are plain GPU.",
+      `Pack: ${packRuleText(cfg)}. A rep never sees pack; his numbers are plain GPU.`,
       "Gross = sale price − total cost − buy fee. Total cost = purchase + pack + recon + inbound, outbound and kicked transport.",
       "Buyer commission = half of (gross − the seller's $100 flat). A losing car goes down the same path: the buyer carries half the loss.",
       "Seller flat: $100 when two different people are on the car; none when the buyer sold it himself; none when Darren is the seller.",
-      `BC fleet is four accounts: ${BOOK_FLEET_ACCOUNTS.join(" · ")}. Anything else in that column is wholesale.`,
+      fleetRuleText(cfg),
       "Trade is its own lane: no buyer, no buyer commission.",
       "Kicks come from the sheet's KICKED date and from Fleet Command. A car that ends at Overstock was pulled for retail — neither a kick nor a buyback, however it came back.",
       "Buyback chargeback: a seller paid his flat on a car we then bought back owes it back on his next cheque (Darren, 9 Sept), only where the flat was actually paid, never on an Overstock pull. The buyer's side is not charged back — no rule set. Payroll does not take it off yet (VB-859).",

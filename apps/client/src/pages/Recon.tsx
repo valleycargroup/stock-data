@@ -11,6 +11,7 @@ import StatTile from "@/components/dashboard/StatTile";
 import FindCarBox, { carsCount, useFind } from "@/components/FindCarBox";
 import CsvUploadButton from "@/components/CsvUploadButton";
 import { Bar, Fold, GroupTable, LineTable, MarketPicker, PayRunTable, count, money, useScrollTo } from "@/components/costs/CostParts";
+import { bookConfigNow, locationLabel } from "@/lib/bookConfig";
 
 // Darren's Recon tab (part4d_recon.js): what was actually spent, line by line, from the PDI and
 // RETAIL PDI sheets, plus Fleet Command's recon where the sheet has none for the car.
@@ -74,7 +75,7 @@ function CarsTouchedDialog({ market, open, onClose }: { market: Market; open: bo
                     </Link>
                   </TableCell>
                   <TableCell>{c.stock_number || "—"}</TableCell>
-                  <TableCell>{c.location}</TableCell>
+                  <TableCell>{locationLabel(bookConfigNow(), c.location)}</TableCell>
                   <TableCell>{c.purchase_date || "—"}</TableCell>
                   <TableCell>{c.sale_date || "—"}</TableCell>
                   <TableCell>{c.sold_to || "—"}</TableCell>

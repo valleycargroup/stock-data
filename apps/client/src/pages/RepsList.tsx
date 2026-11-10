@@ -11,6 +11,7 @@ import { repsBoardApi, type CommImportResult, type RepBoard, type RepBoardRow } 
 import { useAuth } from "@/contexts/AuthContext";
 import CsvUploadButton from "@/components/CsvUploadButton";
 import CarListDialog, { CarsButton, money, type CarListTarget } from "@/components/reps/CarListDialog";
+import { activeMarkets, marketWord, useBookConfig } from "@/lib/bookConfig";
 
 function describeCommImport(result: CommImportResult): string {
   return `${result.inserted} new, ${result.updated} updated${result.removed ? `, ${result.removed} unpaid lines the sheet no longer shows removed` : ""} (${result.unmatchedVehicle} rows had no matching vehicle).`;
@@ -50,6 +51,7 @@ const RepsList = () => {
   const { user } = useAuth();
   const [year, setYear] = useState<number | undefined>(undefined);
   const [board, setBoard] = useState<RepBoard | null>(null);
+  const book = useBookConfig();
   const [isLoading, setIsLoading] = useState(true);
   const [target, setTarget] = useState<CarListTarget | null>(null);
 
@@ -113,9 +115,16 @@ const RepsList = () => {
   );
 
   const mk = board?.market;
-  const phx = mk?.markets.find((m) => m.market === "PHOENIX");
-  const dal = mk?.markets.find((m) => m.market === "DALLAS");
-  const mkLabel = (m: string) => (m === "DALLAS" ? "Dallas (TX)" : "Phoenix (AZ)");
+  // Darren's head-to-head: the first two markets in Settings > Book setup (Phoenix, then Dallas)
+  const [mA, mB] = activeMarkets(book);
+  const wA = mA ? marketWord(mA) : "";
+  const wB = mB ? marketWord(mB) : "";
+  const phx = mA && mk?.markets.find((m) => m.market === mA.name);
+  const dal = mB && mk?.markets.find((m) => m.market === mB.name);
+  const mkLabel = (m: string) => {
+    const x = book.markets.find((k) => k.name === m);
+    return x ? `${marketWord(x)}${x.state ? ` (${x.state})` : ""}` : m;
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -190,16 +199,16 @@ const RepsList = () => {
         </CardContent>
       </Card>
 
-      {mk && phx && dal && (
+      {mk && mA && mB && phx && dal && (
         <Fold
-          title="Phoenix against Dallas"
-          summary={`${mkLabel("PHOENIX")} ${money(phx.bought.gpuPack)} on ${phx.bought.n} · ${mkLabel("DALLAS")} ${money(dal.bought.gpuPack)} on ${dal.bought.n}`}
+          title={`${wA} against ${wB}`}
+          summary={`${mkLabel(mA.name)} ${money(phx.bought.gpuPack)} on ${phx.bought.n} · ${mkLabel(mB.name)} ${money(dal.bought.gpuPack)} on ${dal.bought.n}`}
           defaultOpen
         >
           <p className="text-sm text-muted-foreground">
             Cars <b>sold in {y}</b> on the <b>wholesale channel only</b>, bought by somebody on this board. Buy Center, fleet and trade cars
-            are held out: Phoenix absorbs nearly all of them and they carry a much fatter GPU. Read the <b>with pack</b> column: Phoenix packs{" "}
-            {money(phx.bought.packPer)} and Dallas {money(dal.bought.packPer)}, so raw GPU charges Dallas {money(dal.bought.packPer - phx.bought.packPer)} a
+            are held out: {wA} absorbs nearly all of them and they carry a much fatter GPU. Read the <b>with pack</b> column: {wA} packs{" "}
+            {money(phx.bought.packPer)} and {wB} {money(dal.bought.packPer)}, so raw GPU charges {wB} {money(dal.bought.packPer - phx.bought.packPer)} a
             car before anyone has done anything.
           </p>
           <Table>
@@ -266,9 +275,9 @@ const RepsList = () => {
             </TableBody>
           </Table>
           <p className="text-xs text-muted-foreground">
-            Dallas's good deals are worth {money(phx.bought.winGpuPack - dal.bought.winGpuPack)} less than Phoenix's. The {money(mk.gap)} gap is mostly
-            the loser rate: Dallas loses money on <b>{dal.bought.losPct.toFixed(0)}%</b> of its cars against Phoenix's {phx.bought.losPct.toFixed(0)}%. Hold
-            Dallas's own deals steady and just take it to Phoenix's loser rate and it earns about {money(mk.dallasAtPhxLossRate)} a car.
+            {wB}'s good deals are worth {money(phx.bought.winGpuPack - dal.bought.winGpuPack)} less than {wA}'s. The {money(mk.gap)} gap is mostly
+            the loser rate: {wB} loses money on <b>{dal.bought.losPct.toFixed(0)}%</b> of its cars against {wA}'s {phx.bought.losPct.toFixed(0)}%. Hold
+            {wB}'s own deals steady and just take it to {wA}'s loser rate and it earns about {money(mk.dallasAtPhxLossRate)} a car.
           </p>
 
           {mk.sameBuyer.length > 0 && (
@@ -278,9 +287,9 @@ const RepsList = () => {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Buyer</TableHead>
-                    <TableHead className="text-right">Phoenix</TableHead>
+                    <TableHead className="text-right">{wA}</TableHead>
                     <TableHead className="text-right">GPU with pack</TableHead>
-                    <TableHead className="text-right">Dallas</TableHead>
+                    <TableHead className="text-right">{wB}</TableHead>
                     <TableHead className="text-right">GPU with pack</TableHead>
                     <TableHead className="text-right">Difference</TableHead>
                   </TableRow>
@@ -292,7 +301,7 @@ const RepsList = () => {
                       <TableCell className="text-right tabular-nums">{b.phoenix}</TableCell>
                       <TableCell className="text-right tabular-nums">{money(b.phoenixGpuPack)}</TableCell>
                       <TableCell className="text-right">
-                        <CarsButton n={b.dallas} onClick={() => open(`${b.name}: his Dallas cars`, "", `mktb:${b.name}`)} />
+                        <CarsButton n={b.dallas} onClick={() => open(`${b.name}: his ${wB} cars`, "", `mktb:${b.name}`)} />
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{money(b.dallasGpuPack)}</TableCell>
                       <TableCell className={`text-right tabular-nums ${b.difference < 0 ? "text-destructive" : ""}`}>
@@ -306,10 +315,10 @@ const RepsList = () => {
               <p className="text-xs text-muted-foreground">
                 Both columns add pack back, so the pack difference is out of it.{" "}
                 {mk.sameBuyer.every((b) => b.difference < 0) ? (
-                  <b>Every one of the {mk.sameBuyer.length} buyers who works both markets does worse in Dallas.</b>
+                  <b>Every one of the {mk.sameBuyer.length} buyers who works both markets does worse in {wB}.</b>
                 ) : (
                   <b>
-                    {mk.sameBuyer.filter((b) => b.difference < 0).length} of {mk.sameBuyer.length} buyers who work both markets do worse in Dallas.
+                    {mk.sameBuyer.filter((b) => b.difference < 0).length} of {mk.sameBuyer.length} buyers who work both markets do worse in {wB}.
                   </b>
                 )}{" "}
                 Needs {mk.minEachMarket}+ cars in each market to appear.

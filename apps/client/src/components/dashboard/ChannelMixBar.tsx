@@ -1,26 +1,20 @@
 import { HelpTerm } from "@/components/HelpTerm";
 import type { ChannelMixEntry } from "@/lib/api";
+import { channelColor, useBookConfig } from "@/lib/bookConfig";
 
 // Fixed color order - never cycled - matching the channel identity used
 // throughout the prototype (Wholesale/BC regular/BC fleet/BC driveway get a
 // categorical color each; Trade and anything unclassified stay neutral gray
 // since they're a source vehicles arrived through, not a lane sold into).
-const CHANNEL_COLORS: Record<string, string> = {
-  Wholesale: "var(--series-1)",
-  "BC regular": "var(--series-2)",
-  "BC fleet": "var(--series-3)",
-  "BC driveway": "var(--series-4)",
-};
-
-function colorFor(channel: string): string {
-  return CHANNEL_COLORS[channel] || "var(--series-neutral)";
-}
+// The colours are set per channel in Settings > Book setup (set up as above).
 
 interface ChannelMixBarProps {
   data: ChannelMixEntry[];
 }
 
 const ChannelMixBar = ({ data }: ChannelMixBarProps) => {
+  const book = useBookConfig();
+  const colorFor = (channel: string) => channelColor(book, channel);
   const total = data.reduce((s, d) => s + d.units, 0);
   if (total === 0) {
     return <p className="text-sm text-muted-foreground">No sales in this year yet.</p>;

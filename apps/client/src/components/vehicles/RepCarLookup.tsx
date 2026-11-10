@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { vehicleLookupApi, type VehicleLookup } from "@/lib/api";
+import { bookConfigNow, locationLabel } from "@/lib/bookConfig";
 
 // Darren's one carve-out for reps (8 Sept): look up ANY car by full VIN, stock # or the last six of the
 // VIN and see what we are in it and whose it is. Exact match only, one car at a time; no pack, no sale
@@ -53,7 +54,7 @@ const RepCarLookup = () => {
             <div><span className="block text-xs text-muted-foreground">Buyer</span>{r.buyer || "—"}</div>
             <div><span className="block text-xs text-muted-foreground">Seller</span>{r.seller || "—"}</div>
             <div><span className="block text-xs text-muted-foreground">Status</span>{r.sold ? `Sold${r.sold_to ? ` to ${r.sold_to}` : ""}` : "Not sold"}</div>
-            <div><span className="block text-xs text-muted-foreground">Location</span>{r.location || "—"}</div>
+            <div><span className="block text-xs text-muted-foreground">Location</span>{locationLabel(bookConfigNow(), r.location) || "—"}</div>
             <div><span className="block text-xs text-muted-foreground">Channel</span>{r.channel || "—"}</div>
             <div><span className="block text-xs text-muted-foreground">Bought</span>{r.purchase_date ? String(r.purchase_date).slice(0, 10) : "—"}</div>
             <div><span className="block text-xs text-muted-foreground">Title</span>{r.title_status || "—"}</div>

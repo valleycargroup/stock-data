@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { money, type DrivewayLine, type DrivewayRegister } from "@/lib/titleBookApi";
 import { cn } from "@/lib/utils";
 import { CheckLine, Tile } from "./TitleParts";
+import { bookConfigNow, kindLabel } from "@/lib/bookConfig";
 
 // Darren's Driveway tab (source/part4f_driveway.js): the register, and what the book says about it.
 // The register raises a chase; the book closes it.
@@ -96,7 +97,7 @@ const DrivewaySection = ({ reg, open }: { reg: DrivewayRegister; open: (title: s
             <Tile label="Still standing" value={t.stillStanding.lines.toLocaleString()} sub="not ticked, no delivery in the book" negative={t.stillStanding.lines > 0} onClick={t.stillStanding.ids.length ? () => open("Still standing", t.stillStanding.ids) : undefined} />
             <Tile label="Gone, register not ticked" value={t.goneNotTicked.lines.toLocaleString()} sub="the book has a delivery date" onClick={t.goneNotTicked.ids.length ? () => open("Delivered per the book, still open on the register", t.goneNotTicked.ids) : undefined} />
             <Tile label="Paid for and still here" value={t.paidStillHere.lines.toLocaleString()} sub={`${money(t.paidStillHere.collected)} collected`} negative={t.paidStillHere.lines > 0} onClick={t.paidStillHere.ids.length ? () => open("Dealer paid, car not picked up", t.paidStillHere.ids) : undefined} />
-            <Tile label="Tagged in the book" value={t.taggedInBook.cars.toLocaleString()} sub="channel BC driveway" onClick={() => open("Cars on channel BC driveway in the book", t.taggedInBook.ids)} />
+            <Tile label="Tagged in the book" value={t.taggedInBook.cars.toLocaleString()} sub={`channel ${kindLabel(bookConfigNow(), "driveway")}`} onClick={() => open(`Cars on channel ${kindLabel(bookConfigNow(), "driveway")} in the book`, t.taggedInBook.ids)} />
             <Tile label="Ticked, no delivery date" value={t.tickedNoDelivery.lines.toLocaleString()} sub={`${money(t.tickedNoDelivery.amount)} in sales`} negative={t.tickedNoDelivery.lines > 0} onClick={t.tickedNoDelivery.ids.length ? () => open("Ticked off the register, no delivery date in the book", t.tickedNoDelivery.ids) : undefined} />
           </div>
 
@@ -136,11 +137,11 @@ const DrivewaySection = ({ reg, open }: { reg: DrivewayRegister; open: (title: s
           <CardTitle className="text-sm font-semibold text-muted-foreground">The register against the book (joined on VIN)</CardTitle>
         </CardHeader>
         <CardContent className="divide-y">
-          <CheckLine ok={!ck.taggedNotOnRegister.count} badge={String(ck.taggedNotOnRegister.count)} title="On BC driveway in the book, not on the register">
+          <CheckLine ok={!ck.taggedNotOnRegister.count} badge={String(ck.taggedNotOnRegister.count)} title={`On ${kindLabel(bookConfigNow(), "driveway")} in the book, not on the register`}>
             {ck.taggedNotOnRegister.count ? (
               <>
                 The book says driveway and the register has never seen them, so nobody is chasing the delivery.{" "}
-                <button type="button" className="text-primary hover:underline" onClick={() => open("BC driveway in the book, not on the register", ck.taggedNotOnRegister.ids)}>
+                <button type="button" className="text-primary hover:underline" onClick={() => open(`${kindLabel(bookConfigNow(), "driveway")} in the book, not on the register`, ck.taggedNotOnRegister.ids)}>
                   See them
                 </button>
               </>
@@ -156,7 +157,7 @@ const DrivewaySection = ({ reg, open }: { reg: DrivewayRegister; open: (title: s
               Marked OLD SD on the register: deals that predate the current Stock Data. Absent on purpose, not missing.
             </CheckLine>
           )}
-          <CheckLine ok={!ck.notTagged.count} badge={String(ck.notTagged.count)} title="On the register, not on channel BC driveway in the book">
+          <CheckLine ok={!ck.notTagged.count} badge={String(ck.notTagged.count)} title={`On the register, not on channel ${kindLabel(bookConfigNow(), "driveway")} in the book`}>
             {ck.notTagged.count ? (
               <>
                 These fall into the wrong channel in every count.{" "}
@@ -165,7 +166,7 @@ const DrivewaySection = ({ reg, open }: { reg: DrivewayRegister; open: (title: s
                 </button>
               </>
             ) : (
-              "Every register car is on BC driveway."
+              `Every register car is on ${kindLabel(bookConfigNow(), "driveway")}.`
             )}
           </CheckLine>
           <CheckLine ok={!ck.dateGap.count} badge={String(ck.dateGap.count)} title="Pickup date and the book's delivery date disagree">

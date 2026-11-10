@@ -22,6 +22,76 @@ export interface DealerRow {
   expAmt: number;
   oldest: number;
   notes: number;
+  // only on a dealer from the dealer table (copied from the Auction, or a local dealer)
+  key?: string;
+  dealerId?: string;
+  source?: "auction" | "local";
+  aka?: string[];
+}
+
+// what a row or page is opened by: the dealer table key, or the SOLD TO name as before
+export const dealerLinkKey = (d: Pick<DealerRow, "dealer" | "key">): string => d.key ?? d.dealer;
+
+export interface DealerInfo {
+  id: string;
+  name: string;
+  source: "auction" | "local";
+  active: boolean;
+  city: string | null;
+  state: string | null;
+  phone: string | null;
+  email: string | null;
+  billingContact: string | null;
+  billingEmail: string | null;
+  pulledAt: string | null;
+}
+
+export interface DealerSuggestion {
+  dealerId: string;
+  name: string;
+  city: string | null;
+  state: string | null;
+  score: number;
+  auctionCars: number;
+}
+
+export interface UnmatchedDealerName {
+  name: string;
+  spellings: string[];
+  cars: number;
+  owedN: number;
+  owedAmt: number;
+  suggestions: DealerSuggestion[];
+  skipped: { by: string | null; at: string } | null;
+}
+
+export interface DealerAlias {
+  id: string;
+  alias: string;
+  source: "auction" | "hand" | "sheet";
+  dealerId: string;
+  dealerName: string;
+  dealerSource: "auction" | "local";
+  createdBy: string | null;
+  createdAt: string;
+  cars: number;
+}
+
+export interface DealerMatching {
+  dealers: { auction: number; local: number; active: number; lastPulledAt: string | null };
+  cars: { byAuction: number; byAlias: number; unlinked: number };
+  unmatched: UnmatchedDealerName[];
+  aliases: DealerAlias[];
+  recent: { at: string; by: string | null; action: string; dealerName: string | null; alias: string | null; detail: string | null }[];
+}
+
+export interface DealerChoice {
+  id: string;
+  name: string;
+  city: string | null;
+  state: string | null;
+  source: "auction" | "local";
+  active: boolean;
 }
 
 export interface DealerBookSummary {
@@ -66,6 +136,7 @@ export interface DealerPosition extends DealerRow {
   gpu: number;
   owed: DealerCar[];
   all: DealerCar[];
+  dealerInfo?: DealerInfo;
 }
 
 export interface CheckStatusImportResult {
@@ -103,7 +174,46 @@ export const dealerBookApi = {
     if (!r.data.success) throw new Error(r.data.message ?? "Import failed");
     return r.data.data;
   },
+  // the dealer table (lib/dealerBook.ts on the server)
+  async tableStatus(): Promise<{ dealers: number }> {
+    const r = await api.get<ApiResponse<{ dealers: number }>>("/api/dealers/names/status");
+    if (!r.data.success) throw new Error(r.data.message ?? "Failed to read the dealer table");
+    return r.data.data;
+  },
+  async matching(): Promise<DealerMatching> {
+    const r = await api.get<ApiResponse<DealerMatching>>("/api/dealers/names/matching");
+    if (!r.data.success) throw new Error(r.data.message ?? "Failed to load the names");
+    return r.data.data;
+  },
+  async choices(): Promise<DealerChoice[]> {
+    const r = await api.get<ApiResponse<DealerChoice[]>>("/api/dealers/names/choices");
+    if (!r.data.success) throw new Error(r.data.message ?? "Failed to list the dealers");
+    return r.data.data;
+  },
+  async link(name: string, dealerId: string): Promise<void> {
+    const r = await api.post<ApiResponse<unknown>>("/api/dealers/names/link", { name, dealerId });
+    if (!r.data.success) throw new Error(r.data.message ?? "Failed to link the name");
+  },
+  async keepLocal(name: string): Promise<void> {
+    const r = await api.post<ApiResponse<unknown>>("/api/dealers/names/local", { name });
+    if (!r.data.success) throw new Error(r.data.message ?? "Failed to keep the name as a local dealer");
+  },
+  async skip(name: string, skipped: boolean): Promise<void> {
+    const r = await api.post<ApiResponse<unknown>>("/api/dealers/names/skip", { name, skipped });
+    if (!r.data.success) throw new Error(r.data.message ?? "Failed to skip the name");
+  },
+  async unlink(aliasId: string): Promise<void> {
+    const r = await api.delete<ApiResponse<unknown>>(`/api/dealers/names/aliases/${encodeURIComponent(aliasId)}`);
+    if (!r.data.success) throw new Error(r.data.message ?? "Failed to unlink the name");
+  },
 };
+
+// The message the server sent with a 400 (axios puts it on error.response), else the error's own text
+export function errorText(error: unknown): string | undefined {
+  const data = (error as { response?: { data?: { message?: string } } })?.response?.data;
+  if (data?.message) return data.message;
+  return error instanceof Error ? error.message : undefined;
+}
 
 // ---- Statements: Darren's three billing rules (9 Sept 2026: "some dealers only pay us when the
 // vehicle's been delivered and the title's been sent. Some pay for everything. Some pay when the

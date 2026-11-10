@@ -1,5 +1,6 @@
 import { parse } from "csv-parse/sync";
 import db from "./db";
+import { classifyStockDataRow, loadBookConfig } from "./bookConfig";
 import { fieldSources, recordChanges, sameValue, type Change } from "./vehicleChanges";
 import {
   ensureAuctionFeedTables,
@@ -33,27 +34,13 @@ import {
 // None of these have any hand-edit UI elsewhere (unlike title_status), so
 // full overwrite authority is safe for all of them.
 
-const FLEET_ACCOUNTS = new Set(["UNITED RENTALS", "EZ K LIQUIDATORS", "HERC RENTALS", "GOLF CART FARM"]);
-const FLEET_NAME_FOLDS: Record<string, string> = {
-  "UNTIED RENTALS": "UNITED RENTALS",
-  "EZK LIQUIDATOR": "EZ K LIQUIDATORS",
-  "EZK LIQUIDATORS": "EZ K LIQUIDATORS",
-  HERCRENTALS: "HERC RENTALS",
-};
-
-function foldFleetName(name: string | undefined): string {
-  const up = (name || "").trim().toUpperCase();
-  return FLEET_NAME_FOLDS[up] || up;
-}
-
-function classifyChannel(row: Record<string, string>): string {
-  const from = (row["FROM"] || "").trim().toUpperCase();
-  const fleetBc = foldFleetName(row["FLEET BC"]);
-  if (fleetBc === "DRIVEWAY") return "BC driveway";
-  if (FLEET_ACCOUNTS.has(fleetBc)) return "BC fleet";
-  if (from.includes("BUY CENTER")) return "BC regular";
-  if (from === "TRADE") return "Trade";
-  return "Wholesale";
+// The car's channel comes from Settings > Book setup > "Channel rules for the STOCK_DATA upload" (an ordered
+// list, first match wins, then "anything else") and its fleet accounts (lib/bookConfig.ts). Set up as the code
+// was: FLEET BC = DRIVEWAY -> BC driveway; FLEET BC a fleet account (or one of its spellings) -> BC fleet;
+// FROM contains BUY CENTER -> BC regular; FROM = TRADE -> Trade; anything else -> Wholesale.
+export async function classifyChannelFn(): Promise<(row: Record<string, string>) => string> {
+  const cfg = await loadBookConfig();
+  return (row) => classifyStockDataRow(cfg, row);
 }
 
 function money(v: string | undefined): number | null {
@@ -81,6 +68,7 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
   await ensureCfasTables();
 
   const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
+  const classifyChannel = await classifyChannelFn();
 
   const byVin = new Map<string, { row: Record<string, string>; enterDate: string }>();
   rows.forEach((row) => {

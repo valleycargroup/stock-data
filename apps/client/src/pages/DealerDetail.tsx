@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import StatTile from "@/components/dashboard/StatTile";
+import { HelpTerm } from "@/components/HelpTerm";
 import {
   copyText,
   dealerBookApi,
@@ -28,13 +29,24 @@ const VIEW_TITLES: Record<View, string> = {
   all: "Every vehicle sold to this dealer",
 };
 
+function InfoLine({ label, value }: { label: string; value: string | null | undefined }) {
+  return (
+    <div>
+      <div className="text-xs text-muted-foreground">
+        <HelpTerm text={label} />
+      </div>
+      <div>{value || "—"}</div>
+    </div>
+  );
+}
+
 const DealerDetail = () => {
   const { dealer } = useParams<{ dealer: string }>();
   const { toast } = useToast();
   const [pos, setPos] = useState<DealerPosition | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [view, setView] = useState<View>("owed");
-  const [email, setEmail] = useState<{ subject: string; body: string } | null>(null);
+  const [email, setEmail] = useState<{ to: string | null; subject: string; body: string } | null>(null);
 
   useEffect(() => {
     if (!dealer) return;
@@ -99,11 +111,13 @@ const DealerDetail = () => {
     const set = statementSet(pos.owed, rule.key);
     const { text, total } = statementText(pos.dealer, pos.asOf, set, rule, { internal: false });
     setEmail({
+      to: pos.dealerInfo?.billingEmail ?? null,
       subject: `Outstanding balance — ${pos.dealer} — $${total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${rule.label.toLowerCase()})`,
       body: text,
     });
   }
 
+  const info = pos.dealerInfo;
   const owedTotal = shown.filter((c) => c.owed).reduce((s, c) => s + (c.sale_price || 0), 0);
   const goneRows = shown.filter((c) => c.owed && c.exposed);
   const oldestShown = shown.reduce((m, c) => Math.max(m, c.owed ? c.days ?? 0 : 0), 0);
@@ -119,6 +133,47 @@ const DealerDetail = () => {
           {pos.bought.toLocaleString()} bought · GPU {money(pos.gpu)} · days owed counted to {pos.asOf}
         </p>
       </div>
+
+      {info && (
+        <Card>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+            <CardTitle className="text-sm font-semibold text-muted-foreground">
+              {info.source === "auction" ? "On the Auction" : "Local dealer"}
+            </CardTitle>
+            {info.source === "auction" && !info.active && (
+              <span className="text-xs text-destructive">No longer in the Auction's list of dealerships</span>
+            )}
+          </CardHeader>
+          <CardContent className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            {info.source === "auction" ? (
+              <>
+                <InfoLine label="City" value={[info.city, info.state].filter(Boolean).join(", ")} />
+                <InfoLine label="Phone" value={info.phone} />
+                <InfoLine label="Billing contact" value={info.billingContact} />
+                <InfoLine label="Billing email" value={info.billingEmail} />
+              </>
+            ) : (
+              <p className="text-muted-foreground sm:col-span-2 lg:col-span-4">
+                A sheet name kept as a dealer of our own; it is not on the Auction.
+              </p>
+            )}
+            {pos.aka && pos.aka.length > 0 && (
+              <div className="sm:col-span-2 lg:col-span-4">
+                <span className="text-muted-foreground">
+                  <HelpTerm text="Also known as" />:{" "}
+                </span>
+                {pos.aka.join(", ")}
+              </div>
+            )}
+            {info.source === "auction" && (
+              <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-4">
+                Copied from the Auction{info.pulledAt ? ` (last pulled ${new Date(info.pulledAt).toLocaleString()})` : ""}. Change
+                these details on the Auction; Stock Data does not edit them.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
         <StatTile label="Owes on" value={pos.owedN.toLocaleString()} sublabel={money(pos.owedAmt)} onClick={() => setView("owed")} />
@@ -292,6 +347,12 @@ const DealerDetail = () => {
             <div className="flex flex-col gap-2 rounded-md border p-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="text-sm">
+                  {email.to && (
+                    <div>
+                      <span className="text-muted-foreground">To: </span>
+                      {email.to}
+                    </div>
+                  )}
                   <span className="text-muted-foreground">Subject: </span>
                   {email.subject}
                 </div>
@@ -300,7 +361,7 @@ const DealerDetail = () => {
                     size="sm"
                     variant="outline"
                     onClick={async () => {
-                      const ok = await copyText(`Subject: ${email.subject}\n\n${email.body}`);
+                      const ok = await copyText(`${email.to ? `To: ${email.to}\n` : ""}Subject: ${email.subject}\n\n${email.body}`);
                       toast(ok ? { title: "Email text copied" } : { variant: "destructive", title: "Could not copy; select the text in the box" });
                     }}
                   >

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { crmAutoAddApi, type CrmAddedCar, type CrmAutoAdd } from "@/lib/api";
+import { bookConfigNow } from "@/lib/bookConfig";
 
 // "Add new purchases from the CRM" (VB-811): when the CRM marks a car Purchased, Stock Data adds it to the
 // book by itself, from the day this is turned on. Below it, the cars it added, to check (channel above all).
@@ -44,7 +45,7 @@ const CrmAutoAddCard = ({ autoAdd, added, onChanged }: { autoAdd?: CrmAutoAdd; a
       <CardContent className="space-y-3">
         <p className="text-sm text-muted-foreground">
           {autoAdd.enabled
-            ? `On since ${autoAdd.fromDate}: a car the CRM marks Purchased on or after that day is added to the book by itself (VIN, stock number, price, date; channel BC regular, change it on the car if it is fleet or driveway).`
+            ? `On since ${autoAdd.fromDate}: a car the CRM marks Purchased on or after that day is added to the book by itself (VIN, stock number, price, date; channel ${bookConfigNow().crmChannel}, change it on the car if it is fleet or driveway).`
             : "Off: cars the CRM buys are only updated in the book, not added. Turn on to add new ones from a day (blank: today); older CRM purchases are never added in bulk."}{" "}
           Auction and trade purchases are added on the Vehicles page (Fleet Command lists the ones waiting), and the STOCK_DATA CSV upload still works.
         </p>

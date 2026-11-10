@@ -2,6 +2,7 @@ import type { Knex } from "knex";
 import db from "./db";
 import { loadBookCars } from "./dashboardPanels";
 import { findCars } from "./findCars";
+import { bookConfigNow, loadBookConfig, marketFilterLabel, marketLabelSql, marketLabels } from "./bookConfig";
 
 // The Recon and Transport tabs as Darren's face had them (part4d_recon.js / part4e_trans.js, 4 and
 // 17 Sept), rebuilt on the book's cost lines (VB-811, 2026-11-10):
@@ -22,7 +23,7 @@ export type CostArea = "recon" | "transport";
 type Row = Record<string, any>;
 
 export interface LineFilters {
-  market?: string; // phoenix | dallas | other
+  market?: string; // a market (its name or label, any case) | other
   leg?: string; // in | out | kick (transport)
   book?: string; // ws | retail (recon)
   month?: string; // YYYY-MM of the line date
@@ -39,7 +40,9 @@ const WORK_SQL = `case when l.source_event_id like 'fc:%' then split_part(l.desc
 const LANE_SQL = `case when l.source_event_id like 'fc:%' then '(Fleet Command, no lane)' else coalesce(nullif(upper(trim(regexp_replace(coalesce(l.description, ''), '^\\[KICKED\\]\\s*', ''))), ''), '(blank)') end`;
 const VENDOR_SQL = `coalesce(nullif(upper(trim(l.vendor)), ''), '(blank)')`;
 const LEG_SQL = `case when l.cost_type = 'transport_in' then 'in' when l.cost_type = 'transport_out' then 'out' else 'kick' end`;
-const MARKET_SQL = `case when upper(coalesce(v.location, '')) like '%PHOENIX%' then 'Phoenix' when upper(coalesce(v.location, '')) like '%DALLAS%' then 'Dallas' else 'Other' end`;
+// the market a line belongs to: the car's location contains a market's name (Settings > Book setup), else Other.
+// Every exported report awaits loadBookConfig() first, so bookConfigNow() is current here.
+const marketSql = () => marketLabelSql(bookConfigNow());
 const MONTH_SQL = `to_char(l.line_date, 'YYYY-MM')`;
 
 function base(area: CostArea, f: LineFilters): Knex.QueryBuilder {
@@ -48,7 +51,8 @@ function base(area: CostArea, f: LineFilters): Knex.QueryBuilder {
   else q.where((w) => w.whereIn("l.cost_type", ["transport_in", "transport_out"]).orWhere((k) => k.where("l.cost_type", "other").where("l.description", "like", "[KICKED]%")));
 
   const market = (f.market || "").toLowerCase();
-  if (market === "phoenix" || market === "dallas" || market === "other") q.whereRaw(`${MARKET_SQL} = ?`, [market[0].toUpperCase() + market.slice(1)]);
+  const marketLabel = marketFilterLabel(bookConfigNow(), market);
+  if (marketLabel) q.whereRaw(`${marketSql()} = ?`, [marketLabel]);
   if (area === "transport" && ["in", "out", "kick"].includes(f.leg || "")) q.whereRaw(`${LEG_SQL} = ?`, [f.leg as string]);
   if (area === "recon" && f.book === "ws") q.where("l.cost_type", "pdi");
   if (area === "recon" && f.book === "retail") q.where("l.cost_type", "retail_pdi");
@@ -127,6 +131,7 @@ export interface CostLineRow {
 }
 
 export async function costLines(area: CostArea, f: LineFilters, limit: number, offset: number) {
+  await loadBookConfig();
   const [agg] = await base(area, f).select(db.raw("count(*)::int as lines"), db.raw("coalesce(sum(l.amount), 0)::float as amount"), db.raw("count(distinct l.vehicle_id)::int as cars"));
   const rows: Row[] = await base(area, f)
     .select(
@@ -142,7 +147,7 @@ export async function costLines(area: CostArea, f: LineFilters, limit: number, o
       "l.paid_date",
       "l.approved",
       "l.source_event_id",
-      db.raw(`${MARKET_SQL} as market`),
+      db.raw(`${marketSql()} as market`),
       db.raw(`${VENDOR_SQL} as vendor_key`),
       db.raw(`${area === "recon" ? WORK_SQL : LANE_SQL} as what`),
       db.raw(`${LEG_SQL} as leg`),
@@ -210,6 +215,7 @@ async function lastMonths(area: CostArea, f: LineFilters): Promise<string[]> {
 }
 
 export async function reconReport(f: LineFilters) {
+  await loadBookConfig();
   const books: Row[] = await base("recon", f).select("l.cost_type").select(db.raw("count(*)::int as lines"), db.raw("sum(l.amount)::float as amount")).groupBy("l.cost_type");
   const book = (t: string) => {
     const b = books.find((x) => x.cost_type === t);
@@ -237,7 +243,7 @@ export async function reconReport(f: LineFilters) {
 
   // heaviest cars: top 40 by recon, with the car's total cost and gross (dashboardPanels' rules)
   const heavyRows = await base("recon", f)
-    .select("l.vehicle_id", "v.vin", "v.stock_number", db.raw(`${MARKET_SQL} as market`), db.raw("count(*)::int as lines"), db.raw("sum(l.amount)::float as amount"))
+    .select("l.vehicle_id", "v.vin", "v.stock_number", db.raw(`${marketSql()} as market`), db.raw("count(*)::int as lines"), db.raw("sum(l.amount)::float as amount"))
     .groupBy("l.vehicle_id", "v.vin", "v.stock_number", "v.location")
     .orderByRaw("sum(l.amount) desc")
     .limit(40);
@@ -274,14 +280,15 @@ export async function reconReport(f: LineFilters) {
 }
 
 export async function transportReport(f: LineFilters) {
+  await loadBookConfig();
   const legRows: Row[] = await base("transport", f)
-    .select(db.raw(`${LEG_SQL} as leg`), db.raw(`${MARKET_SQL} as market`), db.raw("count(*)::int as loads"), db.raw("sum(l.amount)::float as amount"))
-    .groupByRaw(`${LEG_SQL}, ${MARKET_SQL}`);
+    .select(db.raw(`${LEG_SQL} as leg`), db.raw(`${marketSql()} as market`), db.raw("count(*)::int as loads"), db.raw("sum(l.amount)::float as amount"))
+    .groupByRaw(`${LEG_SQL}, ${marketSql()}`);
   const leg = (key: string | null) => {
     const rows = legRows.filter((r) => key === null || r.leg === key);
     const loads = rows.reduce((s, r) => s + r.loads, 0);
     const amount = rows.reduce((s, r) => s + r.amount, 0);
-    const byMarket = ["Phoenix", "Dallas", "Other"]
+    const byMarket = marketLabels(bookConfigNow())
       .map((m) => {
         const mr = rows.filter((r) => r.market === m);
         return { market: m, loads: mr.reduce((s, r) => s + r.loads, 0), amount: mr.reduce((s, r) => s + r.amount, 0) };
@@ -316,6 +323,7 @@ export async function transportReport(f: LineFilters) {
 
 // the cars behind "Cars touched": every car with a recon line, heaviest first
 export async function reconCars(f: LineFilters, q = "") {
+  await loadBookConfig();
   const rows: Row[] = await base("recon", f).select("l.vehicle_id").select(db.raw("sum(l.amount)::float as recon")).groupBy("l.vehicle_id").orderByRaw("sum(l.amount) desc");
   const bookCars = new Map((await loadBookCars()).map((c) => [c.id, c]));
   const all = rows.map((r) => ({ ...bookCars.get(r.vehicle_id)!, recon: r.recon })).filter((c) => c.id);

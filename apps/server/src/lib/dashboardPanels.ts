@@ -1,5 +1,6 @@
 import db from "./db";
 import { ensureRepColumns } from "./reps";
+import { foldLocation, loadBookConfig } from "./bookConfig";
 import { bookAsOf } from "./dealerStatements";
 
 // The Dashboard panels Darren's "Main" tab had (VB-811, rebuilt 2026-11-10): channel and market, month
@@ -47,6 +48,7 @@ const iso = (d: unknown): string | null => {
 
 export async function loadBookCars(): Promise<BookCar[]> {
   await ensureRepColumns(); // title_sent_at
+  const cfg = await loadBookConfig(); // a market's other spellings read as the market (Settings > Book setup)
   const [rows, costs] = await Promise.all([
     db("vehicle").select("id", "vin", "stock_number", "location", "channel", "purchase_price", "purchase_date", "pack_amount", "sale_price", "sale_date", "sold_to", "buy_fee", "dealer_paid_at", "delivered_at", "title_sent_at"),
     db("vehicle_cost_line").whereIn("cost_type", COST_TYPES).select("vehicle_id").sum("amount as total").groupBy("vehicle_id"),
@@ -68,7 +70,7 @@ export async function loadBookCars(): Promise<BookCar[]> {
       id: v.id,
       vin: v.vin,
       stock_number: v.stock_number,
-      location: v.location || "Unknown",
+      location: foldLocation(cfg, v.location) || "Unknown",
       channel: v.channel || "Unknown",
       purchase_date: purchaseDate,
       sale_date: saleDate,

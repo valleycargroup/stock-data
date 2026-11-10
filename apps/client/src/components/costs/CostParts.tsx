@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CostLine, CostLinePage, Group, LineFilters, Market, PayRuns } from "@/lib/costReportsApi";
+import { activeMarkets, marketWord, useBookConfig } from "@/lib/bookConfig";
 
 // Pieces shared by the Recon and Transport tabs (Darren's part4d_recon.js / part4e_trans.js).
 
@@ -17,14 +18,14 @@ export const money = (n: number | null | undefined) => {
 };
 export const count = (n: number) => Math.round(n).toLocaleString();
 
-const MARKETS: { value: Market; label: string }[] = [
-  { value: "", label: "All markets" },
-  { value: "phoenix", label: "Phoenix" },
-  { value: "dallas", label: "Dallas" },
-  { value: "other", label: "Other" },
-];
-
+// the markets come from Settings > Book setup; the value sent is the market's name in lower case
 export function MarketPicker({ value, onChange }: { value: Market; onChange: (m: Market) => void }) {
+  const book = useBookConfig();
+  const MARKETS: { value: Market; label: string }[] = [
+    { value: "", label: "All markets" },
+    ...activeMarkets(book).map((m) => ({ value: m.name.toLowerCase(), label: marketWord(m) })),
+    { value: "other", label: "Other" },
+  ];
   return (
     <div className="inline-flex rounded-md border border-input p-0.5" role="group" aria-label="Market">
       {MARKETS.map((m) => (

@@ -8,7 +8,8 @@ interface Resp<T> {
   message?: string;
 }
 
-export type Market = "" | "phoenix" | "dallas" | "other";
+// "" = all, a market's name in lower case (Settings > Book setup), or "other"
+export type Market = string;
 
 export interface LineFilters {
   market?: Market;

@@ -25,6 +25,7 @@ import feedPingRouter from "./routes/feed-ping.route";
 import connectionsRouter from "./routes/connections.route";
 import settingsRouter from "./routes/settings.route";
 import { getSetting } from "./lib/appSettings";
+import { clientBookConfig } from "./lib/bookConfig";
 import testingRouter from "./routes/testing.route";
 
 const app = express();
@@ -93,6 +94,16 @@ app.use("/api/settings", requireAuth, requireRole("tech_support"), settingsRoute
 // whether the label explanations are on for everyone (any signed-in user may ask)
 app.get("/api/help-tips", requireAuth, async (_req, res) => {
   res.json({ success: true, data: { everyone: !!(await getSetting("helpTipsEveryone")) } });
+});
+// the book setup (channels, markets, pack) every page needs for its labels, colours and the pack check;
+// any signed-in user may read it, only Tech Support changes it (Settings > Book setup)
+app.get("/api/book-config", requireAuth, async (_req, res) => {
+  try {
+    res.json({ success: true, data: await clientBookConfig() });
+  } catch (error) {
+    console.error("Failed to load the book setup", error);
+    res.status(500).json({ success: false, message: "Failed to load the book setup" });
+  }
 });
 // The Testing tab: test plan results and test data (Tech Support only - requireRole without full_admin
 // lets nobody else in; creating test data also needs TEST_DATA_ENABLED=true and a non-production server)

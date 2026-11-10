@@ -2,6 +2,8 @@
 // appears on screen, lower case. Rules are Darren's unless a line says otherwise. Shown to Tech Support always,
 // and to everyone when Settings > "Explanations on labels for everyone" is on.
 
+import { activeChannels, activeMarkets, bookConfigNow, marketWord, packRuleLong, packRuleShort, type BookChannel, type ClientBookConfig } from "@/lib/bookConfig";
+
 const G: Record<string, string> = {
   // money on a car
   gpu: "Gross profit per unit: gross ÷ number of cars sold. The average profit on each car, after the pack.",
@@ -38,6 +40,11 @@ const G: Record<string, string> = {
   market: "Phoenix or Dallas: where the car is.",
   location: "Phoenix or Dallas: where the car is.",
   "channel mix": "How the year's sales split across the channels.",
+  // Settings > Book setup
+  "counts as": "How every page treats a channel: Wholesale, Buy Center (Buy Center payroll gate and board), Trade (no buyer commission) or D2D.",
+  "buy center column": "Which column of the Buy Center board a Buy Center channel fills: Regular, Fleet or Driveway. Fleet cars are left out of the bonus ladder.",
+  "other spellings": "Other ways the same thing is written in the data (in capitals). They are read as the one market or account.",
+  "rules check matches": "Looser matches used only by Rules & Data Check to name a fleet car's account: letters only, * at the end means \"starts with\".",
   // owed and exposure
   owed: "Sold, and the dealer hasn't paid us yet.",
   "owed to us": "Cars sold where the dealer hasn't paid yet, and the amount.",
@@ -100,6 +107,15 @@ const G: Record<string, string> = {
   "not collected": "D2D deals with no sale-paid date yet.",
   "loss ratio": "Share of a dealer's D2D deals that lost money.",
   "losing deals": "D2D deals where gross came out below zero.",
+  // the dealer table (copied from the Auction)
+  "on the auction": "This dealer is a dealership on our Auction. Its name, city, phone and billing contact are copied from the Auction and kept up to date with every Auction pull; Stock Data never changes them.",
+  "local dealer": "A dealer name from the sheet that is not on the Auction, kept as a dealer of our own so its cars stay together.",
+  "also known as": "The SOLD TO names on the sheet that mean this dealer. Each was linked to the dealer by the Auction itself or by a person on Match dealer names.",
+  "match dealer names": "SOLD TO names on the sheet that are not linked to a dealer yet. Link each to the Auction dealer it means, keep it as a local dealer, or skip it. Nothing is linked by a suggestion alone.",
+  "unmatched names": "SOLD TO names on cars that no dealer has yet. Their cars still show on the Dealers tab under the name, as before.",
+  suggestions: "The Auction dealers whose names are closest to the sheet name. A dealer the Auction itself sold some of these cars to comes first.",
+  "billing contact": "The dealership's payment department contact on the Auction.",
+  "billing email": "The payment department's email on the Auction. Email text for a statement is addressed to it.",
   // titles and CFAS
   "title status": "In Transit, In House or Clear (Darren's three).",
   "paid for, no title": "We paid for the car but don't hold its title yet.",
@@ -118,8 +134,49 @@ const G: Record<string, string> = {
 
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
 
+// The labels that come from Settings > Book setup (channels, markets, pack, fleet accounts) are worded from it,
+// so a renamed or added channel still explains itself. With the setup as shipped the words are the ones above.
+const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const orList = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} or ${xs[xs.length - 1]}`);
+const titleWords = (s: string) => s.split(" ").map((w) => (w.length <= 2 ? w : w[0] + w.slice(1).toLowerCase())).join(" ");
+const KIND_SUFFIX: Record<string, string> = { wholesale: " (bought at auction)", buy_center: " (bought by the buy center)", trade: "", d2d: " (dealer to dealer)" };
+
+function channelSentence(c: ClientBookConfig): string {
+  const groups: { kind: string; names: string[] }[] = [];
+  for (const x of activeChannels(c)) {
+    const g = groups.find((y) => y.kind === x.counts_as);
+    if (g) g.names.push(x.name);
+    else groups.push({ kind: x.counts_as, names: [x.name] });
+  }
+  const parts = groups.map((g) => `${g.names.join(" / ")}${KIND_SUFFIX[g.kind] ?? ""}`);
+  const list = parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")}, or ${parts[parts.length - 1]}`;
+  return `What kind of purchase the car was: ${list}.`;
+}
+function channelExplain(c: ClientBookConfig, x: BookChannel): string {
+  if (x.counts_as === "wholesale") return G.wholesale;
+  if (x.counts_as === "trade") return G.trade;
+  if (x.counts_as === "d2d") return "A dealer to dealer deal: another dealer's car sold through us. Kept in the D2D book; no pack.";
+  if (x.bc_kind === "fleet") {
+    const n = c.fleetAccounts.length;
+    return `A buy center car bought from one of the ${WORDS[n] ?? n} fleet account${n === 1 ? "" : "s"}: ${c.fleetAccounts.map((f) => titleWords(f.name)).join(", ")}.`;
+  }
+  if (x.bc_kind === "driveway") return G["bc driveway"];
+  return G["bc regular"];
+}
+function fromBookSetup(k: string): string | null {
+  const c = bookConfigNow();
+  if (k === "pack") return `A fixed company charge added to each car's cost: ${packRuleLong(c)}. Never shown to reps.`;
+  if (k === "pack amount") return `The pack on this car: ${packRuleShort(c)}.`;
+  if (k === "channel") return channelSentence(c);
+  if (k === "market" || k === "location") return `${orList(activeMarkets(c).map(marketWord))}: where the car is.`;
+  const x = activeChannels(c).find((y) => y.name.toLowerCase() === k);
+  return x ? channelExplain(c, x) : null;
+}
+
 export function explain(label: string): string | null {
   const k = norm(label);
+  const configured = fromBookSetup(k);
+  if (configured) return configured;
   if (G[k]) return G[k];
   // "Purchase price (CRM)", "Sale price (Auction)": explain the part before the brackets
   const base = k.replace(/\s*\(.*\)\s*$/, "");

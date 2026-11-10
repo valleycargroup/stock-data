@@ -10,6 +10,7 @@ import {
   ensureVehicleSoldToColumn,
 } from "./schema";
 import { baseVin } from "./vin";
+import { channelName, loadBookConfig } from "./bookConfig";
 import { assertFeedNotPaused } from "./feedPause";
 import { feedMayWrite, fieldSources, ownerLabel, recentFeedChanges, recordChanges, type Change, type FeedChangeRow } from "./vehicleChanges";
 
@@ -542,7 +543,8 @@ export async function createBuybackRecord(vin: string, by: string): Promise<{ id
     vin: `${soldRow.vin.trim().toUpperCase()}BB`,
     stock_number: stockBase ? `${stockBase.slice(-6)}BB` : null,
     location: soldRow.location,
-    channel: "Wholesale",
+    // Settings > Book setup > "Channel the apps add cars on" (set up as Wholesale)
+    channel: await loadBookConfig().then((cfg) => channelName(cfg, cfg.buybackChannelId, "Wholesale")),
     purchase_price: soldRow.sale_price,
     purchase_date: car.kickedDate || new Date().toISOString().slice(0, 10),
     from_raw: soldRow.sold_to,

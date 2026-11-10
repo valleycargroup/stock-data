@@ -1,5 +1,6 @@
 import db from "./db";
 import { foldName } from "./nameFold";
+import { activeMarkets, foldLocation, isTrade as isTradeChannel, isWholesale, loadBookConfig, type BookConfig } from "./bookConfig";
 
 // Buyers & Sellers (VB-811, rebuilt 2026-11-10 from Darren's 17 Sept face, source/part4_faces.js
 // renderReps / repFace / marketSplit, and the car states in source/part2_engine.js).
@@ -16,7 +17,7 @@ import { foldName } from "./nameFold";
 //   - GPU belongs to the buyer. GPU is the rep's number, pack charged against the car; "with pack" adds
 //     the pack back (what the company kept). Reps never see pack or "with pack" (Darren, 7 Sep).
 //   - Open car = not (sold and delivered) and the dealer has not paid.
-//   - Phoenix against Dallas: wholesale channel only, cars sold that year, bought by someone on the
+//   - Phoenix against Dallas (the first two markets in Settings > Book setup): wholesale channels only, cars sold that year, bought by someone on the
 //     board; the same-buyer cut needs 25+ cars in each market.
 //
 // From the book (not Darren's sheet columns): gross = sale - (purchase + pack + recon + transport) - buy
@@ -32,7 +33,7 @@ const OWNER_NAME = "DARREN COLBY";
 const OWNER_REAL_BUYS = ["CUDA INC"];
 export const HOUSE_BUYER = "BUY CENTER";
 export const HOUSE_SELLER = "NOT WHOLESALED";
-const MARKETS = ["PHOENIX", "DALLAS"] as const;
+// the markets come from Settings > Book setup (set up as PHOENIX, DALLAS)
 const COST_TYPES = ["recon", "retail_pdi", "pdi", "transport_in", "transport_out", "other"];
 const RECON_TYPES = ["recon", "pdi"];
 const DAY = 86400000;
@@ -99,7 +100,7 @@ export interface Car {
 
 export async function loadCars(): Promise<Car[]> {
   await ensureRepColumns();
-  const [rows, costs, comms, fc] = await Promise.all([
+  const [rows, costs, comms, fc, cfg] = await Promise.all([
     db("vehicle").select(
       "id", "vin", "stock_number", "location", "channel", "from_raw", "purchase_price", "purchase_date", "pack_amount",
       "sale_price", "sale_date", "sold_to", "buy_fee", "delivered_at", "dealer_paid_at", "title_shipped_at", "title_status",
@@ -108,6 +109,7 @@ export async function loadCars(): Promise<Car[]> {
     db("vehicle_cost_line").whereIn("cost_type", COST_TYPES).select("vehicle_id", "cost_type").sum("amount as total").groupBy("vehicle_id", "cost_type"),
     db("vehicle_commission").whereIn("commission_type", ["wholesale_buyer", "wholesale_seller"]).select("vehicle_id", "commission_type", "staff_id", "amount"),
     db("fleet_command_vehicle").select("base_vin", "kicks", "on_ground", "grounded_date").catch(() => [] as any[]),
+    loadBookConfig(),
   ]);
   const costBy = new Map<string, number>();
   const reconBy = new Map<string, number>();
@@ -151,7 +153,7 @@ export async function loadCars(): Promise<Car[]> {
     const comm = commBy.get(v.id) || {};
     const buyer = v.buyer_rep ? foldName(v.buyer_rep) : comm.buyer?.who || "";
     const seller = v.seller_rep ? foldName(v.seller_rep) : comm.seller?.who || "";
-    const isTrade = from === TRADE || v.channel === "Trade";
+    const isTrade = from === TRADE || isTradeChannel(cfg, v.channel);
     const ownerRealBuy = buyer === OWNER_NAME && OWNER_REAL_BUYS.includes(from);
     const buyerReal = isTrade ? TRADE : buyer === OWNER_NAME && !ownerRealBuy ? HOUSE_BUYER : buyer;
     const sellerReal = seller === OWNER_NAME ? HOUSE_SELLER : seller;
@@ -164,7 +166,7 @@ export async function loadCars(): Promise<Car[]> {
       id: v.id,
       vin: v.vin,
       stock_number: v.stock_number,
-      location: v.location || "",
+      location: foldLocation(cfg, v.location) || "", // a market's other spellings read as the market
       channel: v.channel || "",
       purchase_date: purchaseDate,
       sale_date: saleDate,
@@ -281,9 +283,17 @@ function marketBox(cars: Car[]) {
   };
 }
 
-function marketSplit(cars: Car[], year: number, names: Set<string>) {
-  const ws = cars.filter((v) => soldIn(v, year) && v.channel === "Wholesale" && v.location);
-  if (!MARKETS.every((mk) => ws.some((v) => v.location === mk))) return null;
+// Darren's head-to-head is between two markets: the first market in Settings > Book setup (Phoenix, "phoenix" in
+// the field names below) and the second (Dallas, "dallas"). The field names stay as they were so the page and
+// anything reading this keep working; the client labels them from the setup. A third market is listed in
+// "markets" once it has wholesale sales, but is not in the head-to-head.
+function marketSplit(cars: Car[], year: number, names: Set<string>, cfg: BookConfig) {
+  const all = activeMarkets(cfg).map((m) => m.name);
+  if (all.length < 2) return null;
+  const [A, B] = all;
+  const ws = cars.filter((v) => soldIn(v, year) && isWholesale(cfg, v.channel) && v.location);
+  if (![A, B].every((mk) => ws.some((v) => v.location === mk))) return null;
+  const MARKETS = all.filter((mk) => mk === A || mk === B || ws.some((v) => v.location === mk));
   const buy: Record<string, ReturnType<typeof marketBox>> = {};
   const sell: Record<string, ReturnType<typeof marketBox>> = {};
   for (const mk of MARKETS) {
@@ -291,13 +301,13 @@ function marketSplit(cars: Car[], year: number, names: Set<string>) {
     sell[mk] = marketBox(ws.filter((v) => v.location === mk && names.has(v.sellerReal)));
   }
   // Dallas's own deals re-weighted to Phoenix's hit rate (Darren's dallasAtPhxLossRate)
-  const d = buy.DALLAS;
-  const w = buy.PHOENIX.winPct / 100;
+  const d = buy[B];
+  const w = buy[A].winPct / 100;
   const dallasAtPhxLossRate = !d.los || !d.win ? d.gpuPack : w * d.winGpuPack + (1 - w) * (d.lossTot / d.los + d.packPer);
   const both = Array.from(names)
     .map((name) => {
-      const px = ws.filter((v) => v.buyerReal === name && v.location === "PHOENIX");
-      const dl = ws.filter((v) => v.buyerReal === name && v.location === "DALLAS");
+      const px = ws.filter((v) => v.buyerReal === name && v.location === A);
+      const dl = ws.filter((v) => v.buyerReal === name && v.location === B);
       if (px.length < MKT_MIN || dl.length < MKT_MIN) return null;
       const a = agg(px);
       const c = agg(dl);
@@ -307,7 +317,7 @@ function marketSplit(cars: Car[], year: number, names: Set<string>) {
     .sort((a, b) => a.difference - b.difference);
   return {
     markets: MARKETS.map((mk) => ({ market: mk, bought: buy[mk], sold: sell[mk] })),
-    gap: buy.PHOENIX.gpuPack - buy.DALLAS.gpuPack,
+    gap: buy[A].gpuPack - buy[B].gpuPack,
     dallasAtPhxLossRate,
     sameBuyer: both,
     minEachMarket: MKT_MIN,
@@ -365,7 +375,7 @@ export async function repBoard(year: number) {
     total,
     packNote: packSpread(allBought),
     notOnBoard,
-    market: marketSplit(cars, year, names),
+    market: marketSplit(cars, year, names, await loadBookConfig()),
     buyerSellerFromSheet: cars.some((c) => c.buyerReal === HOUSE_BUYER || c.sellerReal === HOUSE_SELLER),
   };
 }
@@ -486,7 +496,7 @@ function repBoxes(open: Car[]) {
 // set: bought | sold | open | box:<n> | paid | owed | undelivered | notitle | market:<loc> | month:<n> | kicks | buybacks
 //      board-wide: boardopen | att:<name> | mkt:<PHOENIX|DALLAS>:<bought|sold|losers> | mktb:<name>
 export async function repCars(who: string, set: string, year: number): Promise<Car[]> {
-  const cars = await loadCars();
+  const [cars, cfg] = await Promise.all([loadCars(), loadBookConfig()]);
   const [kind, a, b] = set.split(":");
   const mine = who ? cars.filter((v) => v.buyerReal === who || v.sellerReal === who) : [];
   const bought = mine.filter((v) => soldIn(v, year) && v.buyerReal === who);
@@ -522,11 +532,13 @@ export async function repCars(who: string, set: string, year: number): Promise<C
         const boughtAny = cars.some((v) => soldIn(v, year) && v.buyerReal === a);
         out = cars.filter((v) => soldIn(v, year) && (boughtAny ? v.buyerReal === a : v.sellerReal === a));
       } else if (kind === "mkt") {
-        const ws = cars.filter((v) => soldIn(v, year) && v.channel === "Wholesale" && v.location === a);
+        const ws = cars.filter((v) => soldIn(v, year) && isWholesale(cfg, v.channel) && v.location === a);
         if (b === "sold") out = ws.filter((v) => names.has(v.sellerReal));
         else out = ws.filter((v) => names.has(v.buyerReal) && (b !== "losers" || (v.gross || 0) < 0));
       } else if (kind === "mktb") {
-        out = cars.filter((v) => soldIn(v, year) && v.channel === "Wholesale" && v.location === "DALLAS" && v.buyerReal === a);
+        // his cars in the second market (Dallas) - the head-to-head's "dallas" column
+        const second = activeMarkets(cfg)[1]?.name;
+        out = cars.filter((v) => soldIn(v, year) && isWholesale(cfg, v.channel) && v.location === second && v.buyerReal === a);
       }
     }
   }

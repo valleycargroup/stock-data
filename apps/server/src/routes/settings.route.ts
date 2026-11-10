@@ -11,10 +11,14 @@ import { fleetCommandConfig } from "../lib/fleetCommandFeed";
 import { costLineSummary } from "../lib/fleetCommandCosts";
 import { ensureD2dAuctionColumns } from "../lib/auctionD2d";
 import { ensureFleetCommandTables } from "../lib/schema";
+import bookConfigRouter from "./book-config.route";
 
 // Settings (full admin, the mount gate in app.ts): everything about how Stock Data gets its data, in one
 // place. Each feed's page still has its own pause button and pull button; these are the same switches.
 const router = Router();
+
+// Settings > Book setup: channels, markets, pack, the upload's channel rules, fleet accounts (lib/bookConfig.ts)
+router.use("/book", bookConfigRouter);
 
 const FEEDS: { feed: FeedName; label: string; page: string; configured: () => boolean; minutesSetting: SettingName }[] = [
   { feed: "crm", label: "CRM", page: "/crm-feed", configured: () => !!crmConfig(), minutesSetting: "crmPullMinutes" },

@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { bcBoardApi, type EntryCar } from "@/lib/buyCenterApi";
+import { bookConfigNow, isBuyCenter } from "@/lib/bookConfig";
 
 // Typing in a single Buy Center commission (Darren's 4 Sept prototype had this in the browser only; VB-817).
 // Saved as an ordinary Buy Center commission line, so Payroll counts it, with who added it. The
@@ -107,7 +108,7 @@ const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson, carQuery 
             {car && (
               <p className="text-xs text-muted-foreground">
                 {car.vin} · stock {car.stock_number || "—"} · {car.channel || "no channel"} · bought {car.purchase_date || "—"}
-                {car.channel && !car.channel.startsWith("BC") ? " · not a Buy Center channel car" : ""}
+                {car.channel && !isBuyCenter(bookConfigNow(), car.channel) ? " · not a Buy Center channel car" : ""}
               </p>
             )}
           </div>

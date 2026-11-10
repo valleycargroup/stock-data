@@ -5,7 +5,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { dealerBookApi, type CheckStatusImportResult, type DealerBookSummary } from "@/lib/dealerBookApi";
+import { Button } from "@/components/ui/button";
+import { dealerBookApi, dealerLinkKey, type CheckStatusImportResult, type DealerBookSummary } from "@/lib/dealerBookApi";
 import StatTile from "@/components/dashboard/StatTile";
 import CsvUploadButton from "@/components/CsvUploadButton";
 import DealerCarsDialog, { type DealerCarsTarget } from "@/components/dealers/DealerCarsDialog";
@@ -44,6 +45,15 @@ const Dealers = () => {
     refresh().finally(() => setIsLoading(false));
   }, [refresh]);
 
+  // how many dealers the dealer table holds (0 until the first pull from the Auction)
+  const [dealerTable, setDealerTable] = useState(0);
+  useEffect(() => {
+    dealerBookApi
+      .tableStatus()
+      .then((s) => setDealerTable(s.dealers))
+      .catch(() => setDealerTable(0));
+  }, []);
+
   if (isLoading || !summary) {
     return (
       <div className="flex flex-col gap-4">
@@ -54,8 +64,11 @@ const Dealers = () => {
   }
 
   // Darren: without a search the table shows the dealers who owe; a search reaches every dealer in the book.
+  // A dealer from the dealer table is found by its own name or any sheet name under it.
   const q = query.trim().toUpperCase();
-  const rows = q ? summary.dealers.filter((d) => d.dealer.includes(q)) : summary.dealers.filter((d) => d.owedN > 0);
+  const rows = q
+    ? summary.dealers.filter((d) => [d.dealer, ...(d.aka ?? [])].some((n) => n.toUpperCase().includes(q)))
+    : summary.dealers.filter((d) => d.owedN > 0);
   const maxOwed = Math.max(0, ...rows.map((r) => r.owedAmt));
   const chase = summary.chase;
 
@@ -133,11 +146,14 @@ const Dealers = () => {
                 </TableRow>
               )}
               {rows.map((d) => (
-                <TableRow key={d.dealer}>
+                <TableRow key={dealerLinkKey(d)}>
                   <TableCell className="font-medium">
-                    <Link to={`/dealers/${encodeURIComponent(d.dealer)}`} className="text-primary hover:underline">
+                    <Link to={`/dealers/${encodeURIComponent(dealerLinkKey(d))}`} className="text-primary hover:underline">
                       {d.dealer}
                     </Link>
+                    {d.aka && d.aka.length > 0 && (
+                      <div className="text-xs font-normal text-muted-foreground">also known as {d.aka.join(", ")}</div>
+                    )}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{d.bought.toLocaleString()}</TableCell>
                   <TableCell className="text-right tabular-nums">{d.owedN ? d.owedN : "—"}</TableCell>
@@ -184,6 +200,25 @@ const Dealers = () => {
           <p className="mt-1 text-xs">Only the CHECK STATUS column is read, matched to the car by VIN. Every other column on that sheet copies the main sheet.</p>
         </CardContent>
       </Card>
+
+      {/* only once dealers have been copied from the Auction: until then the tab is exactly as it was */}
+      {dealerTable > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-semibold text-muted-foreground">Match dealer names</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+            <p>
+              {dealerTable.toLocaleString()} dealers are in Stock Data, copied from the Auction. Sheet names that are not linked to
+              one of them yet still show above under the name, as before. Link them to the dealer they mean, or keep them as
+              local dealers.
+            </p>
+            <Button asChild size="sm" variant="outline">
+              <Link to="/dealer-names">Match dealer names</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       <DealerCarsDialog target={target} onClose={() => setTarget(null)} />
     </div>

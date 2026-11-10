@@ -10,6 +10,7 @@ import { bcBoardApi, type BcBoard, type BcBoardRow, type ChannelCell } from "@/l
 import CsvUploadButton from "@/components/CsvUploadButton";
 import CarListDialog, { CarsButton, money, type CarListTarget } from "@/components/reps/CarListDialog";
 import BcEntryDialog from "@/components/buyCenter/BcEntryDialog";
+import { kindLabel, useBookConfig } from "@/lib/bookConfig";
 
 function describeBcImport(result: BuyCenterCommResult): string {
   return `${result.inserted} lines loaded, replacing the ${result.replaced} from the last upload. ${result.skippedDuplicate} identical lines in the file counted once; ${result.unmatchedVehicle} rows had no matching vehicle. Lines typed in by hand are kept.`;
@@ -42,6 +43,7 @@ const BuyCenter = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toast, year]);
 
+  const book = useBookConfig(); // the Regular / Fleet / Driveway columns' channels (Settings > Book setup)
   const y = board?.year ?? year ?? new Date().getFullYear();
   const open = (title: string, who: string, set: string) => setTarget({ title, load: (q) => bcBoardApi.cars(who, set, y, q) });
 
@@ -50,7 +52,7 @@ const BuyCenter = () => {
     if (!c.cars) return <span className="text-muted-foreground">—</span>;
     return (
       <span className="tabular-nums">
-        <CarsButton n={c.cars} onClick={() => open(`${total ? "Board" : r.name}: ${channel}`, total ? "" : r.name, `channel:${channel}`)} /> @ {money(c.gpu)}
+        <CarsButton n={c.cars} onClick={() => open(`${total ? "Board" : r.name}: ${channel}`, total ? "" : r.name, `channel:${key}`)} /> @ {money(c.gpu)}
       </span>
     );
   };
@@ -72,9 +74,9 @@ const BuyCenter = () => {
       <TableCell className={`text-right tabular-nums ${r.gpu < 0 ? "text-destructive" : ""}`}>{money(r.gpu)}</TableCell>
       <TableCell className={`text-right tabular-nums ${r.gpuPack < 0 ? "text-destructive" : ""}`}>{money(r.gpuPack)}</TableCell>
       <TableCell className="text-right tabular-nums">{money(r.pack)}</TableCell>
-      <TableCell className="text-right">{chCell(r, "regular", "BC regular", total)}</TableCell>
-      <TableCell className="text-right">{chCell(r, "fleet", "BC fleet", total)}</TableCell>
-      <TableCell className="text-right">{chCell(r, "driveway", "BC driveway", total)}</TableCell>
+      <TableCell className="text-right">{chCell(r, "regular", kindLabel(book, "regular"), total)}</TableCell>
+      <TableCell className="text-right">{chCell(r, "fleet", kindLabel(book, "fleet"), total)}</TableCell>
+      <TableCell className="text-right">{chCell(r, "driveway", kindLabel(book, "driveway"), total)}</TableCell>
       <TableCell className="text-right tabular-nums">{money(r.commission)}</TableCell>
     </TableRow>
   );

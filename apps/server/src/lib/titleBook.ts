@@ -1,6 +1,7 @@
 import db from "./db";
 import { ensureDrivewayRegisterTable, ensureVehiclePayrollColumns, ensureVehicleTitleColumns } from "./schema";
 import { loadBookCars, type BookCar } from "./dashboardPanels";
+import { isDriveway, loadBookConfig } from "./bookConfig";
 
 // Darren's 17 Sept Titles tab and his Driveway tab, worked out from the book (source/part4i_titles.js,
 // part4f_driveway.js and the TSHIP / TPRES / TCERT / DWY readers in part2_engine.js). Rebuilt 2026-11-10 (VB-811).
@@ -257,6 +258,7 @@ export async function titleCarsByIds(idList: string[], today = iso(new Date()) a
 
 // ---------------------------------------------------------------- the driveway register against the book
 export async function buildDrivewayRegister(showGross: boolean, today = iso(new Date()) as string) {
+  const cfg = await loadBookConfig(); // which channels are the driveway column (Settings > Book setup)
   await ensureDrivewayRegisterColumns();
   await ensureVehiclePayrollColumns();
   const [register, book, delivered] = await Promise.all([
@@ -314,11 +316,11 @@ export async function buildDrivewayRegister(showGross: boolean, today = iso(new 
   const closedByBook = lines.filter((l) => l.closed_by_book);
   const tickNoDelv = lines.filter((l) => l.ticked_no_delivery);
   const onRegister = new Set(matched.map((l) => l.car_id));
-  const tagged = book.filter((c) => c.channel === "BC driveway");
+  const tagged = book.filter((c) => isDriveway(cfg, c.channel));
   const taggedNotOnList = tagged.filter((c) => !onRegister.has(c.id));
   const orphans = lines.filter((l) => !l.car_id && !l.before_this_book);
   const beforeBook = lines.filter((l) => !l.car_id && l.before_this_book);
-  const notTagged = matched.filter((l) => l.channel !== "BC driveway");
+  const notTagged = matched.filter((l) => !isDriveway(cfg, l.channel));
   const dateGap = matched.filter((l) => l.pickup_date && l.book_delivered_at && l.pickup_date !== l.book_delivered_at);
 
   // who sells driveway, and how fast they move (median days from sale to pickup or the book's delivery)

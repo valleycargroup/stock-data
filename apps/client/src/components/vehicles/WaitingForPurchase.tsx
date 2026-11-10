@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { waitingCarsApi, type WaitingCar } from "@/lib/api";
+import { bookConfigNow, firstOfKind } from "@/lib/bookConfig";
 
 // Cars Fleet Command has that the book does not (bought at auction or traded in, so not through the CRM):
 // "Add" opens the Add Vehicle form filled in with what Fleet Command knows; the purchase price is entered there.
@@ -14,7 +15,7 @@ function addLink(c: WaitingCar): string {
   if (c.origin) p.set("origin", c.origin);
   if (c.source) p.set("from", c.source.toUpperCase());
   if (c.purchase_date || c.enter_date) p.set("date", (c.purchase_date || c.enter_date) as string);
-  p.set("channel", "Wholesale");
+  p.set("channel", firstOfKind(bookConfigNow(), "wholesale") ?? "Wholesale"); // Settings > Book setup
   return `/vehicles/new?${p.toString()}`;
 }
 

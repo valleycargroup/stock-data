@@ -19,6 +19,7 @@ import Recon from "@/pages/Recon";
 import Transport from "@/pages/Transport";
 import Dealers from "@/pages/Dealers";
 import DealerDetail from "@/pages/DealerDetail";
+import DealerNames from "@/pages/DealerNames";
 import D2D from "@/pages/D2D";
 import D2dNew from "@/pages/D2dNew";
 import D2dDetail from "@/pages/D2dDetail";
@@ -32,6 +33,7 @@ import Rules from "@/pages/Rules";
 import Settings from "@/pages/Settings";
 import Testing from "@/pages/Testing";
 import { HelpTipsProvider } from "@/components/HelpTerm";
+import { BookConfigProvider } from "@/lib/bookConfig";
 
 // admin_title/transportation/d2d_admin can't reach /dashboard (VB-830) - the
 // index route lands each role on the first tab its role can actually open,
@@ -46,6 +48,7 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <HelpTipsProvider>
+        <BookConfigProvider>
         <Routes>
           <Route path="login" element={<Login />} />
           <Route element={<RouteGuard />}>
@@ -65,6 +68,7 @@ function App() {
               <Route path="transport" element={<Transport />} />
               <Route path="dealers" element={<Dealers />} />
               <Route path="dealers/:dealer" element={<DealerDetail />} />
+              <Route path="dealer-names" element={<DealerNames />} />
               <Route path="d2d" element={<D2D />} />
               <Route path="d2d/new" element={<D2dNew />} />
               <Route path="d2d/:id" element={<D2dDetail />} />
@@ -80,6 +84,7 @@ function App() {
             </Route>
           </Route>
         </Routes>
+        </BookConfigProvider>
         </HelpTipsProvider>
         <Toaster />
       </AuthProvider>

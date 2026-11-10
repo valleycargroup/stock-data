@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import type { Vehicle } from "@/lib/api";
 import { packMismatch } from "@/utils/packRule";
+import { bookConfigNow, locationLabel } from "@/lib/bookConfig";
 
 function formatMoney(value: string | null): string {
   if (value === null) return "—";
@@ -24,7 +25,7 @@ const VehiclesTableRow = ({ vehicle, showPack = true }: { vehicle: Vehicle; show
         </Link>
       </TableCell>
       <TableCell>{vehicle.stock_number ?? "—"}</TableCell>
-      <TableCell>{vehicle.location ?? "—"}</TableCell>
+      <TableCell>{vehicle.location ? locationLabel(bookConfigNow(), vehicle.location) : "—"}</TableCell>
       <TableCell>{vehicle.channel ?? "—"}</TableCell>
       <TableCell>{formatMoney(vehicle.purchase_price)}</TableCell>
       <TableCell>{formatMoney(vehicle.sale_price)}</TableCell>

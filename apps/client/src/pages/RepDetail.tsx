@@ -10,6 +10,7 @@ import { repsApi, type RepDetail as RepDetailType } from "@/lib/api";
 import { repsBoardApi, type RepPage } from "@/lib/repsApi";
 import { useAuth } from "@/contexts/AuthContext";
 import CarListDialog, { CarsButton, MONTHS, money, type CarListTarget } from "@/components/reps/CarListDialog";
+import { bookConfigNow, locationLabel } from "@/lib/bookConfig";
 
 function shortDate(v: string | null): string {
   return v ? v.slice(0, 10) : "—";
@@ -172,9 +173,9 @@ const RepDetail = () => {
                 <TableBody>
                   {page.byMarket.map((m) => (
                     <TableRow key={m.market}>
-                      <TableCell>{m.market}</TableCell>
+                      <TableCell>{locationLabel(bookConfigNow(), m.market)}</TableCell>
                       <TableCell className="text-right">
-                        <CarsButton n={m.bought} onClick={() => open(`${name}: bought, ${m.market}`, `market:${m.market}`)} />
+                        <CarsButton n={m.bought} onClick={() => open(`${name}: bought, ${locationLabel(bookConfigNow(), m.market)}`, `market:${m.market}`)} />
                       </TableCell>
                       <TableCell className={`text-right tabular-nums ${m.gross < 0 ? "text-destructive" : ""}`}>{money(m.gross)}</TableCell>
                       <TableCell className={`text-right tabular-nums ${m.gpu < 0 ? "text-destructive" : ""}`}>{money(m.gpu)}</TableCell>

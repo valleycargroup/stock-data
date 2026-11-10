@@ -5,6 +5,7 @@ import db from "./db";
 import { ensureAuctionFeedTables } from "./schema";
 import { baseVin } from "./vin";
 import { assertFeedNotPaused } from "./feedPause";
+import { ensureDealerTables, pullDealersFromAuction, type DealerPullResult } from "./dealerBook";
 import {
   feedMayWrite,
   fieldSources,
@@ -145,7 +146,7 @@ const writable = (sale: SaleRow): boolean => sale.own_stock && sale.sale_stands 
 
 // Each base VIN's current row: the latest purchase_date, a tie going to the longer (more-BB) VIN,
 // the same rule as lib/vin.ts currentVehicleForVin.
-async function loadBook(q: Knex | Knex.Transaction = db): Promise<Map<string, BookRow>> {
+export async function loadBook(q: Knex | Knex.Transaction = db): Promise<Map<string, BookRow>> {
   const rows: BookRow[] = await q("vehicle").select(
     "id",
     "vin",
@@ -172,7 +173,7 @@ async function loadBook(q: Knex | Knex.Transaction = db): Promise<Map<string, Bo
 // After a buyback the current row is the BB row, and a sale from before it was entered belongs to
 // the original row (see the header). Only for BB rows: an ordinary car is often sold before its
 // ENTER DATE (fleet and buy center cars sold the day they are bought; 11 of 100 in the week checked).
-const belongsToRow = (sale: SaleRow, row: BookRow): boolean =>
+export const belongsToRow = (sale: Pick<SaleRow, "po_date">, row: Pick<BookRow, "vin" | "purchase_date">): boolean =>
   !/BB$/i.test(row.vin) || !row.purchase_date || !sale.po_date || sale.po_date >= row.purchase_date;
 
 async function loadSales(q: Knex | Knex.Transaction = db): Promise<SaleRow[]> {
@@ -199,6 +200,8 @@ export interface AuctionPullResult {
   fieldsWritten: number;
   d2d?: D2dWriteResult | null;
   d2dError?: string | null;
+  dealers?: DealerPullResult | null;
+  dealersError?: string | null;
 }
 
 let pulling = false;
@@ -211,6 +214,7 @@ export async function pullAuction(triggeredBy: string): Promise<AuctionPullResul
   pulling = true;
 
   await ensureAuctionFeedTables();
+  await ensureDealerTables(); // feed_run.dealer_count
   const [run] = await db("feed_run").insert({ source: AUCTION_FEED_SOURCE, triggered_by: triggeredBy }).returning("id");
   const runId: string = typeof run === "object" ? run.id : run;
 
@@ -269,10 +273,29 @@ export async function pullAuction(triggeredBy: string): Promise<AuctionPullResul
       console.error("[auction-feed] D2D failed:", d2dError);
     }
 
+    // Dealerships into Stock Data's dealer table (lib/dealerBook.ts), then the cars re-linked. A
+    // failure there is recorded, not fatal; an older Auction that does not send dealers (404) is fine.
+    let dealers: DealerPullResult | null = null;
+    let dealersError: string | null = null;
+    try {
+      dealers = await pullDealersFromAuction(config, triggeredBy);
+    } catch (error) {
+      dealersError = error instanceof Error ? error.message : String(error);
+      console.error("[auction-feed] dealers failed:", dealersError);
+    }
+
+    const problems = [d2dError ? `D2D: ${d2dError}` : null, dealersError ? `Dealers: ${dealersError}` : null].filter(Boolean).join("; ");
     await db("feed_run")
       .where({ id: runId })
-      .update({ finished_at: db.fn.now(), ok: true, vehicle_count: rows.length, book_changes: written.fieldsWritten, error: d2dError ? `D2D: ${d2dError}` : null });
-    return { sales: rows.length, ...written, d2d, d2dError };
+      .update({
+        finished_at: db.fn.now(),
+        ok: true,
+        vehicle_count: rows.length,
+        book_changes: written.fieldsWritten,
+        dealer_count: dealers?.supported ? dealers.dealers : null,
+        error: problems || null,
+      });
+    return { sales: rows.length, ...written, d2d, d2dError, dealers, dealersError };
   } catch (error) {
     await db("feed_run")
       .where({ id: runId })

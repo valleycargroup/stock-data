@@ -5,6 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import FindCarBox, { carsCount, useFind } from "@/components/FindCarBox";
 import type { CarList } from "@/lib/repsApi";
+import { bookConfigNow, locationLabel } from "@/lib/bookConfig";
 
 // The cars behind a number on Buyers & Sellers and Buy Center (Darren: every number opens its cars).
 // `load` fetches the list (q is what is in the "Find a car" box); pack shows only when the server sent it (admins).
@@ -75,7 +76,7 @@ const CarListDialog = ({ target, onClose }: { target: CarListTarget | null; onCl
                     </Link>
                   </TableCell>
                   <TableCell>{c.stock_number || "—"}</TableCell>
-                  <TableCell>{c.location || "—"}</TableCell>
+                  <TableCell>{locationLabel(bookConfigNow(), c.location) || "—"}</TableCell>
                   <TableCell>{c.channel || "—"}</TableCell>
                   <TableCell>{c.purchase_date || "—"}</TableCell>
                   <TableCell>{c.sale_date || "—"}</TableCell>

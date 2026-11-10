@@ -6,6 +6,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import StatTile from "@/components/dashboard/StatTile";
 import type { CarsTarget } from "@/components/dashboard/CarsBehindDialog";
 import { dashboardPanelsApi, type DashboardPanels as Panels, type DashRoll } from "@/lib/api";
+import { bookConfigNow, locationLabel } from "@/lib/bookConfig";
+
+// a market's label from Settings > Book setup (set up as the name itself)
+const marketShown = (k: string) => locationLabel(bookConfigNow(), k);
 
 // The rest of Darren's "Main" tab, rebuilt 2026-11-10: channel and market, month by month with a
 // breakdown, money on the street, pipeline, buy fees, kicks and buybacks, and D2D. Every number that is a
@@ -14,7 +18,7 @@ import { dashboardPanelsApi, type DashboardPanels as Panels, type DashRoll } fro
 const money = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(Math.round(n)).toLocaleString()}`;
 const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleString("en-US", { month: "long", timeZone: "UTC" });
 
-function RollTable({ rows, label, onPick }: { rows: DashRoll[]; label: string; onPick?: (key: string) => void }) {
+function RollTable({ rows, label, onPick, show = (k) => k }: { rows: DashRoll[]; label: string; onPick?: (key: string) => void; show?: (key: string) => string }) {
   return (
     <Table>
       <TableHeader>
@@ -32,10 +36,10 @@ function RollTable({ rows, label, onPick }: { rows: DashRoll[]; label: string; o
             <TableCell className="font-medium">
               {onPick ? (
                 <button type="button" className="text-primary hover:underline" onClick={() => onPick(r.key)}>
-                  {r.key}
+                  {show(r.key)}
                 </button>
               ) : (
-                r.key
+                show(r.key)
               )}
             </TableCell>
             <TableCell className="text-right tabular-nums">{r.units.toLocaleString()}</TableCell>
@@ -95,7 +99,7 @@ const DashboardPanels = ({ year, show }: { year: number; show: (t: CarsTarget) =
             <CardDescription>Sales in {year}.</CardDescription>
           </CardHeader>
           <CardContent>
-            <RollTable rows={data.byMarket} label="Market" onPick={(k) => show({ set: `market:${k}`, title: `${k} sales in ${year}` })} />
+            <RollTable rows={data.byMarket} label="Market" show={marketShown} onPick={(k) => show({ set: `market:${k}`, title: `${marketShown(k)} sales in ${year}` })} />
           </CardContent>
         </Card>
       </div>
@@ -142,7 +146,7 @@ const DashboardPanels = ({ year, show }: { year: number; show: (t: CarsTarget) =
               </div>
               <div className="grid gap-4 lg:grid-cols-2">
                 <RollTable rows={picked.byChannel} label="Channel" />
-                <RollTable rows={picked.byMarket} label="Market" />
+                <RollTable rows={picked.byMarket} label="Market" show={marketShown} />
               </div>
             </div>
           )}
@@ -169,7 +173,7 @@ const DashboardPanels = ({ year, show }: { year: number; show: (t: CarsTarget) =
             <TableBody>
               {data.pipeline.map((p) => (
                 <TableRow key={p.location}>
-                  <TableCell className="font-medium">{p.location}</TableCell>
+                  <TableCell className="font-medium">{marketShown(p.location)}</TableCell>
                   <TableCell className="text-right tabular-nums">{p.units}</TableCell>
                   {(["0-30", "31-60", "60+"] as const).map((b) => (
                     <TableCell key={b} className={`text-right tabular-nums ${b === "60+" && p[b] > 0 ? "text-destructive" : ""}`}>

@@ -2,6 +2,7 @@ import db from "./db";
 import { ensureVehiclePayrollColumns, ensureVehicleSoldToColumn, ensureUserTable, ensureBankAccountTables } from "./schema";
 import { foldName } from "./nameFold";
 import { baseVin } from "./vin";
+import { bookConfigNow, isBuyCenter, loadBookConfig } from "./bookConfig";
 
 // THE PAY RUN - Darren's Payroll tab (17 Sept face, source/part4c_payroll.js), rebuilt so it
 // writes. His words (8 Sept): "when we hit that payroll point ... we can run a report and pay
@@ -14,7 +15,7 @@ import { baseVin } from "./vin";
 //
 // THE GATE, by lane (his GATES table; the lane comes from the CAR's channel, as in his buildRun):
 //   wholesale   a non-Buy-Center car with a sale price; delivered AND the buying dealer paid
-//   bc          a Buy Center car (channel starts "BC"), or a Buy Center commission line; we paid for it
+//   bc          a Buy Center car (a channel that counts as Buy Center in Settings > Book setup), or a Buy Center commission line; we paid for it
 //   retail      funded - the book has no retail sales or retail commission, so this lane is empty
 //
 // THE PAY CALENDAR: wholesale on the 1st and the 15th; Buy Center and retail biweekly,
@@ -272,6 +273,7 @@ interface BookLine {
 const lineKey = (vehicleId: string, type: string, staff: string, amount: number) => `${vehicleId}|${type}|${staff}|${amount.toFixed(2)}`;
 
 async function loadBookLines(): Promise<BookLine[]> {
+  await loadBookConfig(); // laneOf reads the channels (Settings > Book setup)
   const rows = await db("vehicle_commission as c")
     .join("vehicle as v", "v.id", "c.vehicle_id")
     .select(
@@ -357,7 +359,7 @@ const isPaid = (l: BookLine) => !!l.paid_at || !!l.paid_here;
 // Which lane a commission line pays in (his buildRun pool): the CAR's channel decides.
 export function laneOf(l: { commission_type: string; channel: string | null; sale_price: number | null }): Lane | null {
   if (l.commission_type === "bc_buyer") return "bc";
-  if ((l.channel ?? "").toUpperCase().startsWith("BC")) return "bc";
+  if (isBuyCenter(bookConfigNow(), l.channel, { anyCase: true })) return "bc"; // a channel that counts as Buy Center
   if ((l.sale_price ?? 0) > 0) return "wholesale";
   return null; // not sold yet: not on any run (his pool needs v.sale > 0)
 }

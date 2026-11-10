@@ -1,6 +1,7 @@
 import type { Knex } from "knex";
 import db from "./db";
 import { recordChanges, type Change } from "./vehicleChanges";
+import { channelName, loadBookConfig } from "./bookConfig";
 
 // New CRM purchases into the book by themselves (VB-811, Michael 2026-11-10: "a setting to auto pull new
 // purchased vehicles from the CRM with the status purchased, but also keep the spreadsheet option").
@@ -11,7 +12,7 @@ import { recordChanges, type Change } from "./vehicleChanges";
 //
 // What an added car gets: VIN, stock number, purchase price and date from the CRM (owned by the CRM
 // from then on, so the CRM keeps them current and a hand edit or the sheet still wins), channel
-// "BC regular" (the CRM only buys from private sellers; fleet or driveway is set by hand when it is
+// "BC regular" by default, Settings > Book setup (the CRM only buys from private sellers; fleet or driveway is set by hand when it is
 // one), origin from the car's city, FROM from the buy center. created_by "crm feed" marks it for the
 // review list. Never a buyback, never a VIN the CRM has as purchased twice, never a VIN already in the
 // book (any row, BB included). The spreadsheet upload still works: it matches on the VIN, so a car
@@ -82,6 +83,8 @@ const dateOnly = (d: string | Date | null): string | null => (d ? new Date(d).to
 export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, by: string): Promise<{ carsAdded: number; added: string[] }> {
   const state = await crmAutoAddState(trx);
   if (!state.enabled || !state.fromDate) return { carsAdded: 0, added: [] };
+  // Settings > Book setup > "Channel the apps add cars on" (set up as BC regular)
+  const crmChannel = await loadBookConfig().then((cfg) => channelName(cfg, cfg.crmChannelId, "BC regular"));
   const crm: CrmCopyRow[] = await trx("crm_vehicle").select(
     "vin", "base_vin", "stock_number", "purchase_date", "purchase_price", "buy_center", "city", "state", "make", "model", "year",
   );
@@ -105,7 +108,7 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
         stock_number: r.stock_number?.trim() || null,
         purchase_price: Number.isFinite(price) ? price : null,
         purchase_date: date,
-        channel: "BC regular",
+        channel: crmChannel,
         origin: where,
         from_raw: r.buy_center ? r.buy_center.toUpperCase() : "CRM",
         created_by: "crm feed",

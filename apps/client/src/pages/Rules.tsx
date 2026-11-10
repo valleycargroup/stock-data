@@ -15,6 +15,7 @@ import {
   type LeadSources,
 } from "@/lib/rulesExtrasApi";
 import RulesCarsDialog, { type RulesCarsTarget } from "@/components/rules/RulesCarsDialog";
+import { bookConfigNow, kindLabel } from "@/lib/bookConfig";
 
 // Darren's Rules, Data check and Fleet audit tabs (17 Sept face), on one page. Every number is recomputed from the
 // book each time the page opens; a count that is a set of cars opens the list.
@@ -263,7 +264,7 @@ const Rules = () => {
                     <TableRow key={r.key}>
                       <TableCell className="font-medium">{r.label}</TableCell>
                       <TableCell className="text-right">
-                        <CarsLink n={r.cars} onClick={() => setTarget({ set: `credit:${credit.year}:${r.key}`, title: `${r.label} · BC fleet cars ${credit.year}` })} />
+                        <CarsLink n={r.cars} onClick={() => setTarget({ set: `credit:${credit.year}:${r.key}`, title: `${r.label} · ${kindLabel(bookConfigNow(), "fleet")} cars ${credit.year}` })} />
                       </TableCell>
                       <TableCell className={`text-right tabular-nums ${r.gross < 0 ? "text-destructive" : ""}`}>{money(r.gross)}</TableCell>
                       <TableCell className="text-right tabular-nums">{money(r.gpu)}</TableCell>
@@ -274,8 +275,8 @@ const Rules = () => {
               </Table>
             )}
             <p className="mt-3 text-xs text-muted-foreground">
-              <CarsLink n={credit.nobody} onClick={() => setTarget({ set: `credit:${credit.year}:__nobody`, title: `BC fleet cars ${credit.year} that name nobody` })} /> of{" "}
-              <CarsLink n={credit.fleetSold} onClick={() => setTarget({ set: `credit:${credit.year}:__all`, title: `BC fleet cars sold in ${credit.year}` })} /> name nobody.
+              <CarsLink n={credit.nobody} onClick={() => setTarget({ set: `credit:${credit.year}:__nobody`, title: `${kindLabel(bookConfigNow(), "fleet")} cars ${credit.year} that name nobody` })} /> of{" "}
+              <CarsLink n={credit.fleetSold} onClick={() => setTarget({ set: `credit:${credit.year}:__all`, title: `${kindLabel(bookConfigNow(), "fleet")} cars sold in ${credit.year}` })} /> name nobody.
               Fleet cars do not count toward the ladder. As on Darren's board, James Onken (an override, held off the board) is
               not counted as a credit.
             </p>

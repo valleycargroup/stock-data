@@ -3,6 +3,7 @@ import multer from "multer";
 import db from "../lib/db";
 import { ingestCostLinesCsv } from "../lib/ingestCostLines";
 import { costLines, filtersFrom, transportReport } from "../lib/costReports";
+import { loadBookConfig, marketContaining, marketWord } from "../lib/bookConfig";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -36,6 +37,7 @@ router.post("/import/:feed", upload.single("file"), async (req, res) => {
 // (see VB-819); splitting into genuinely separate views is a follow-up.
 router.get("/summary", async (_req, res) => {
   try {
+    const cfg = await loadBookConfig();
     const rows = await db("vehicle_cost_line")
       .join("vehicle", "vehicle.id", "vehicle_cost_line.vehicle_id")
       .whereIn("vehicle_cost_line.cost_type", ["transport_in", "transport_out", "other"])
@@ -54,11 +56,9 @@ router.get("/summary", async (_req, res) => {
       const total = list.reduce((s, r) => s + Number(r.amount), 0);
       const byLocation = new Map<string, { total: number; count: number }>();
       list.forEach((r) => {
-        const loc = (r.location || "Unknown").toUpperCase().includes("PHOENIX")
-          ? "Phoenix"
-          : (r.location || "Unknown").toUpperCase().includes("DALLAS")
-            ? "Dallas"
-            : "Other";
+        // the market whose name the location contains (Settings > Book setup), else Other
+        const mk = marketContaining(cfg, r.location || "Unknown");
+        const loc = mk ? marketWord(mk) : "Other";
         const entry = byLocation.get(loc) || { total: 0, count: 0 };
         entry.total += Number(r.amount);
         entry.count += 1;

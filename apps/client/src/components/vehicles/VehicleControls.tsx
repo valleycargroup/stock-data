@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { isAdmin, vehicleLookupApi, type VehicleFilterOptions } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import { bookConfigNow, locationLabel } from "@/lib/bookConfig";
 
 interface VehicleControlsProps {
   search: string;
@@ -19,13 +20,13 @@ interface VehicleControlsProps {
 const selectClass =
   "h-9 w-44 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
 
-function Filter({ id, label, value, options, onChange }: { id: string; label: string; value: string; options: string[]; onChange: (v: string) => void }) {
+function Filter({ id, label, value, options, onChange, show = (o) => o }: { id: string; label: string; value: string; options: string[]; onChange: (v: string) => void; show?: (o: string) => string }) {
   return (
     <select id={id} aria-label={label} className={selectClass} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{label}: all</option>
       {options.map((o) => (
         <option key={o} value={o}>
-          {o}
+          {show(o)}
         </option>
       ))}
     </select>
@@ -59,7 +60,7 @@ const VehicleControls = ({
         onChange={(e) => onSearchChange(e.target.value)}
         className={wide ? "w-96" : "w-64"}
       />
-      <Filter id="filter-location" label="Location" value={location} options={options.locations} onChange={onLocationChange} />
+      <Filter id="filter-location" label="Location" value={location} options={options.locations} onChange={onLocationChange} show={(o) => locationLabel(bookConfigNow(), o)} />
       <Filter id="filter-channel" label="Channel" value={channel} options={options.channels} onChange={onChannelChange} />
       <Filter id="filter-title" label="Title status" value={titleStatus} options={options.titleStatuses} onChange={onTitleStatusChange} />
     </div>

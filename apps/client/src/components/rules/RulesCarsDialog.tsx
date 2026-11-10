@@ -5,6 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import FindCarBox, { carsCount, useFind } from "@/components/FindCarBox";
 import { rulesExtrasApi, type RulesCar } from "@/lib/rulesExtrasApi";
+import { bookConfigNow, locationLabel } from "@/lib/bookConfig";
 
 // The cars behind a number on Rules & Data Check (Darren: every count opened its list of cars).
 export interface RulesCarsTarget {
@@ -71,7 +72,7 @@ const RulesCarsDialog = ({ target, onClose }: { target: RulesCarsTarget | null; 
                     </Link>
                   </TableCell>
                   <TableCell>{c.stock_number || "—"}</TableCell>
-                  <TableCell>{c.location || "—"}</TableCell>
+                  <TableCell>{locationLabel(bookConfigNow(), c.location) || "—"}</TableCell>
                   <TableCell>{c.channel || "—"}</TableCell>
                   <TableCell>{c.purchase_date || "—"}</TableCell>
                   <TableCell>{c.sale_date || "—"}</TableCell>

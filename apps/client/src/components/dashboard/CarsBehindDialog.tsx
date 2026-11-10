@@ -5,6 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { dashboardPanelsApi, type DashCar } from "@/lib/api";
+import { bookConfigNow, locationLabel } from "@/lib/bookConfig";
 
 // The cars behind a number on the Dashboard (Darren's Main tab: every tile opened its list of cars).
 export interface CarsTarget {
@@ -79,7 +80,7 @@ const CarsBehindDialog = ({ target, year, onClose }: { target: CarsTarget | null
                     </Link>
                   </TableCell>
                   <TableCell>{c.stock_number || "—"}</TableCell>
-                  <TableCell>{c.location}</TableCell>
+                  <TableCell>{locationLabel(bookConfigNow(), c.location)}</TableCell>
                   <TableCell>{c.channel}</TableCell>
                   <TableCell className="whitespace-nowrap">{c.purchase_date || "—"}</TableCell>
                   <TableCell className="whitespace-nowrap">{c.sale_date || "—"}</TableCell>
