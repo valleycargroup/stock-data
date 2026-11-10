@@ -175,6 +175,8 @@ export default function Testing() {
   const [busy, setBusy] = useState<string | null>(null);
   const [newRunName, setNewRunName] = useState("");
   const [note, setNote] = useState("");
+  // after a result is recorded: the test data that case used, and whether a case not yet run still needs it
+  const [afterResult, setAfterResult] = useState<{ caseTitle: string; items: { id: ScenarioId; label: string; stillNeededBy: string[] }[] } | null>(null);
   const [lastClear, setLastClear] = useState<ClearResult | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -268,6 +270,7 @@ export default function Testing() {
     act(`clear:${id}`, async () => {
       clearReport(await testingApi.clear(id), scenarioById.get(id)?.label ?? id);
       await loadStatus();
+      setAfterResult((a) => (a ? { ...a, items: a.items.filter((x) => x.id !== id) } : a));
     });
   const clearAll = () => {
     if (!window.confirm("Clear ALL test data in Stock Data and the other apps' local databases, and put the settings back as they were before the first test data? Pay runs that hold a test line are undone too.")) return;
@@ -297,7 +300,17 @@ export default function Testing() {
     act(`result:${st}`, async () => {
       if (!runId) throw new Error("Start a run first (top of the page): every result belongs to a run.");
       const r = await testingApi.record(runId, current.id, st, note.trim() || null);
-      setResults((m) => new Map(m).set(current.id, r));
+      const done = new Map(results).set(current.id, r);
+      setResults(done);
+      // offer to clear this case's test data, unless a case not yet run still needs it
+      const items = current.scenarios
+        .filter((id) => scenarioById.get(id)?.created)
+        .map((id) => ({
+          id,
+          label: scenarioById.get(id)?.label ?? id,
+          stillNeededBy: TEST_PLAN.filter((c) => c.scenarios.includes(id) && !done.has(c.id)).map((c) => c.title),
+        }));
+      setAfterResult(items.length ? { caseTitle: current.title, items } : null);
       void loadRuns();
       // on to the next case not yet marked in this run
       const i = TEST_PLAN.findIndex((c) => c.id === current.id);
@@ -481,6 +494,33 @@ export default function Testing() {
         {/* the selected case */}
         {current && (
           <div className="flex min-w-0 flex-col gap-4">
+            {afterResult && afterResult.items.length > 0 && (
+              <Card className="border-blue-300 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/30">
+                <CardContent className="flex flex-col gap-2 p-4 text-sm">
+                  <div className="font-medium">Result saved for "{afterResult.caseTitle}". Clear its test data?</div>
+                  {afterResult.items.map((x) => (
+                    <div key={x.id} className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium">{x.label}:</span>
+                      {x.stillNeededBy.length === 0 ? (
+                        <span>no case still to run needs it.</span>
+                      ) : (
+                        <span title={x.stillNeededBy.join(" · ")}>
+                          still needed by {x.stillNeededBy.length} case{x.stillNeededBy.length === 1 ? "" : "s"} not run yet (e.g. "{x.stillNeededBy[0]}"), so keeping it is best.
+                        </span>
+                      )}
+                      <Button size="sm" variant={x.stillNeededBy.length === 0 ? "default" : "outline"} disabled={!!busy} onClick={() => clear(x.id)}>
+                        {x.stillNeededBy.length === 0 ? "Clear it now" : "Clear anyway"}
+                      </Button>
+                    </div>
+                  ))}
+                  <div>
+                    <Button size="sm" variant="ghost" onClick={() => setAfterResult(null)}>
+                      Keep the test data
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground">
