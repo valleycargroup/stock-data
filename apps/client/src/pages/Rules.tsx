@@ -79,9 +79,8 @@ const Rules = () => {
             </TableBody>
           </Table>
           <p className="mt-3 text-xs text-muted-foreground">
-            GROSS/NET hit rates are low because BUY FEE isn't ingested anywhere yet (no source column, no feed) — the
-            source GROSS/NET both subtract it and ours doesn't, so nearly every row differs by exactly that amount.
-            TOTAL COST's high match rate is the real signal: recon/transport ingestion (VB-819) is working.
+            GROSS and NET take off the buy fee (from the sheet's BUY FEE column or the Auction), as the sheet's own
+            columns do. A car whose buy fee is missing from the book will miss by that amount.
           </p>
         </CardContent>
       </Card>

@@ -42,7 +42,7 @@ function Step({ title, from, link, empty, children }: { title: string; from: str
   );
 }
 
-const VehicleStory = ({ id, purchasePrice, salePrice, pack }: { id: string; purchasePrice: string | null; salePrice: string | null; pack: string | null }) => {
+const VehicleStory = ({ id, purchasePrice, salePrice, pack, buyFee }: { id: string; purchasePrice: string | null; salePrice: string | null; pack: string | null; buyFee?: string | null }) => {
   const [story, setStory] = useState<Story | null>(null);
   useEffect(() => {
     vehicleStoryApi.get(id).then(setStory).catch(() => setStory(null));
@@ -57,7 +57,7 @@ const VehicleStory = ({ id, purchasePrice, salePrice, pack }: { id: string; purc
     m[c.cost_type] = (m[c.cost_type] || 0) + (Number(c.amount) || 0);
     return m;
   }, {});
-  const gross = salePrice && purchasePrice ? Number(salePrice) - Number(purchasePrice) - costs - (Number(pack) || 0) : null;
+  const gross = salePrice && purchasePrice ? Number(salePrice) - Number(purchasePrice) - costs - (Number(pack) || 0) - (Number(buyFee) || 0) : null;
   const kicks: { dealer: string | null; kickedDate: string | null; reason: string | null }[] = Array.isArray(fc?.kicks) ? fc!.kicks : [];
   const owner = new Map(story.sources.map((s) => [s.field, s]));
   const ownerOf = (field: string) => {
@@ -192,7 +192,8 @@ const VehicleStory = ({ id, purchasePrice, salePrice, pack }: { id: string; purc
           />
           <Item label="Pack" value={money(pack)} />
           <Item label={`Sale price${ownerOf("sale_price")}`} value={money(salePrice)} />
-          <Item label="Gross (sale − purchase − costs − pack)" value={gross === null ? "—" : money(gross)} />
+          <Item label={`Buy fee${ownerOf("buy_fee")}`} value={money(buyFee)} />
+          <Item label="Gross (sale − purchase − costs − pack − buy fee)" value={gross === null ? "—" : money(gross)} />
           <Item label="CFAS funded" value={cfasFunded.length ? cfasFunded.map((f) => `${money(f.amount)} ${day(f.funded_date)}`).join(", ") : "—"} />
           <Item label="CFAS paid off" value={cfasSettled.length ? cfasSettled.map((f) => `${money(f.amount)} ${day(f.paid_date)}`).join(", ") : "—"} />
         </CardContent>

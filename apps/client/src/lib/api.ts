@@ -54,6 +54,8 @@ export interface Vehicle {
   sale_price: string | null;
   sale_date: string | null;
   title_status: string | null;
+  // the sheet's BUY FEE or the Auction's; taken off gross
+  buy_fee?: string | null;
   created_at: string;
   updated_at: string;
 }

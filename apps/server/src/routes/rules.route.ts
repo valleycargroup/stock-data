@@ -52,7 +52,7 @@ router.get("/verify", async (_req, res) => {
     const vehicles = await db("vehicle")
       .whereNotNull("sale_price")
       .whereNotNull("source_total_cost")
-      .select("id", "purchase_price", "pack_amount", "sale_price", "source_total_cost", "source_gross", "source_net");
+      .select("id", "purchase_price", "pack_amount", "sale_price", "source_total_cost", "source_gross", "source_net", "buy_fee");
 
     const vehicleIds = vehicles.map((v) => v.id);
     const costRows = vehicleIds.length
@@ -92,14 +92,14 @@ router.get("/verify", async (_req, res) => {
 
       if (v.source_gross !== null) {
         grossChecked++;
-        const computedGross = Number(v.sale_price) - computedTotalCost;
+        const computedGross = Number(v.sale_price) - computedTotalCost - Number(v.buy_fee || 0);
         if (Math.abs(computedGross - Number(v.source_gross)) <= TOLERANCE) grossMatch++;
       }
 
       if (v.source_net !== null) {
         netChecked++;
         const commTotal = commByVehicle.get(v.id) || 0;
-        const computedGross = Number(v.sale_price) - computedTotalCost;
+        const computedGross = Number(v.sale_price) - computedTotalCost - Number(v.buy_fee || 0);
         const computedNet = computedGross - commTotal;
         if (Math.abs(computedNet - Number(v.source_net)) <= TOLERANCE) netMatch++;
       }
@@ -110,7 +110,7 @@ router.get("/verify", async (_req, res) => {
       data: {
         rules: [
           { name: "TOTAL COST = purchase + pack + recon + in/out trans", checked: totalCostChecked, matched: totalCostMatch },
-          { name: "GROSS = SALE PRICE - TOTAL COST", checked: grossChecked, matched: grossMatch },
+          { name: "GROSS = SALE PRICE - TOTAL COST - BUY FEE", checked: grossChecked, matched: grossMatch },
           { name: "NET = GROSS - SELLER COMM - BUYER COMM", checked: netChecked, matched: netMatch },
         ],
       },

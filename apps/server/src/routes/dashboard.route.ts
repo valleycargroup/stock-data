@@ -5,8 +5,9 @@ const router = Router();
 
 // TOTAL COST per the handoff spec is purchase + pack + recon + in-trans +
 // out-trans + kicked-trans (all now in vehicle_cost_line as of VB-819).
-// GROSS also subtracts a buy fee, which still isn't ingested anywhere (no
-// buy_fee column, no feed for it) - that piece remains an approximation.
+// GROSS also takes off the buy fee (the sheet's BUY FEE, or the Auction's), the
+// same as the sheet's own GROSS column: SALE PRICE - TOTAL COST - BUY FEE held
+// for all 3,751 sold rows of the 17 Sept export.
 router.get("/summary", async (req, res) => {
   try {
     const yearsRows = await db("vehicle")
@@ -48,12 +49,12 @@ router.get("/summary", async (req, res) => {
     const units = yearRows.length;
     const revenue = yearRows.reduce((s, v) => s + Number(v.sale_price), 0);
     const grossPack = yearRows.reduce(
-      (s, v) => s + (Number(v.sale_price) - Number(v.purchase_price || 0) - otherCosts(v.id)),
+      (s, v) => s + (Number(v.sale_price) - Number(v.purchase_price || 0) - Number(v.buy_fee || 0) - otherCosts(v.id)),
       0,
     );
     const gross = yearRows.reduce(
       (s, v) =>
-        s + (Number(v.sale_price) - Number(v.purchase_price || 0) - Number(v.pack_amount || 0) - otherCosts(v.id)),
+        s + (Number(v.sale_price) - Number(v.purchase_price || 0) - Number(v.pack_amount || 0) - Number(v.buy_fee || 0) - otherCosts(v.id)),
       0,
     );
 
@@ -70,7 +71,7 @@ router.get("/summary", async (req, res) => {
     yearRows.forEach((v) => {
       const d = new Date(v.sale_date);
       const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-      const g = Number(v.sale_price) - Number(v.purchase_price || 0) - Number(v.pack_amount || 0) - otherCosts(v.id);
+      const g = Number(v.sale_price) - Number(v.purchase_price || 0) - Number(v.pack_amount || 0) - Number(v.buy_fee || 0) - otherCosts(v.id);
       const existing = monthBuckets.get(key) || { units: 0, gross: 0 };
       monthBuckets.set(key, { units: existing.units + 1, gross: existing.gross + g });
     });

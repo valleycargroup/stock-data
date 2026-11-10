@@ -196,7 +196,7 @@ const VehicleDetail = () => {
 
       {/* the whole car across the CRM, Fleet Command and the Auction (full admin) */}
       {user?.role === "full_admin" && (
-        <VehicleStory id={vehicle.id} purchasePrice={vehicle.purchase_price} salePrice={vehicle.sale_price} pack={vehicle.pack_amount} />
+        <VehicleStory id={vehicle.id} purchasePrice={vehicle.purchase_price} salePrice={vehicle.sale_price} pack={vehicle.pack_amount} buyFee={vehicle.buy_fee} />
       )}
     </div>
   );

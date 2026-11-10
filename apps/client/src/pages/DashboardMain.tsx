@@ -122,8 +122,8 @@ const DashboardMain = () => {
       </Card>
 
       <p className="text-xs text-muted-foreground">
-        TOTAL COST includes purchase, pack, recon, and transport (in/out/kicked). Buy fee isn't ingested yet — no
-        source column or feed exists for it — so GROSS is still a slight overstatement until that lands.
+        TOTAL COST includes purchase, pack, recon, and transport (in/out/kicked). GROSS is sale price − total cost − buy
+        fee, the same as the sheet's GROSS column.
       </p>
     </div>
   );
