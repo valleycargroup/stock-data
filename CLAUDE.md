@@ -14,6 +14,11 @@ the guide in the same piece of work:** fix the tab's section and its status rows
 (https://claude.ai/artifact/Qk2zHuq5QkfvJHcMhhdLLh, Artifact publish with that `url`). Write it for
 non-technical readers.
 
+**And the test plan** (Michael, 2026-11-10): every change a tester could see also gets its steps in
+`apps/client/src/testing/testPlan.ts` (Testing tab, Tech Support only): where on screen, exactly what to click or
+type, real example values one per line ("\n• "), labelled by column, no placeholders. Steps that need test data use
+the scenarios in `apps/server/src/lib/testScenarios.ts`.
+
 ## What this project is
 
 A new monorepo for "Stock Data" — the money side of a three-system
