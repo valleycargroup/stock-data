@@ -1,0 +1,296 @@
+import db from "./db";
+import { foldName, BC_EXCLUDE } from "./nameFold";
+import { agg, loadCars, soldIn, type Car } from "./reps";
+
+// Buy Center (VB-811, rebuilt 2026-11-10 from Darren's 17 Sept face, source/part4_faces.js renderBC).
+//
+// Darren's rules, kept:
+//   - Driven by the Buy Center commission lines, the only person <-> car join there is. JAMES ONKEN is
+//     left off (an override, not a buyer).
+//   - One year: cars SOLD that year. A person's cars are the cars with a line in their name; the
+//     commission is the sum of those lines.
+//   - The board shows people with 3 or more cars, most cars first.
+//   - Columns: Cars, GPU, GPU with pack, Pack, Regular / Fleet / Driveway (cars @ GPU), Commission;
+//     the total counts each car once even when two people are named on it.
+//   - Coverage: "Named on X of Y BC cars" (BC channel cars sold that year).
+//   - Person page: Cars, Gross, GPU, GPU with pack, Commission, month to date; by month; the bonus
+//     ladder (15 cars = $500, 21 = $1,500 in a calendar month, fleet excluded), reference only.
+// Gross is the book's (sale - total cost - buy fee), not the sheet's GROSS column.
+//
+// Hand entry (VB-817): a single Buy Center commission typed in by a full admin is saved as an ordinary
+// bc_buyer commission line (so Payroll counts it) and recorded in bc_commission_entry with who added it.
+// The BUY_CENTER_COMM upload leaves those lines alone (lib/ingestBuyCenterComm.ts).
+
+export const BC_MIN_CARS = 3;
+const LADDER = [
+  { cars: 21, pays: 1500 },
+  { cars: 15, pays: 500 },
+];
+
+let ensured: Promise<void> | null = null;
+export function ensureBcEntryTable(): Promise<void> {
+  if (!ensured) {
+    ensured = db
+      .raw(
+        `CREATE TABLE IF NOT EXISTS bc_commission_entry (
+           commission_id uuid PRIMARY KEY REFERENCES vehicle_commission(id) ON DELETE CASCADE,
+           added_by text NOT NULL,
+           added_by_email text,
+           note text,
+           created_at timestamptz NOT NULL DEFAULT now()
+         )`,
+      )
+      .then(() => undefined)
+      .catch((e) => {
+        ensured = null;
+        throw e;
+      });
+  }
+  return ensured;
+}
+
+interface BcLine {
+  id: string;
+  vehicle_id: string;
+  who: string;
+  amount: number;
+  paid_at: string | null;
+}
+
+async function loadBcLines(): Promise<{ lines: BcLine[]; excluded: number }> {
+  const rows = await db("vehicle_commission").where({ commission_type: "bc_buyer" }).select("id", "vehicle_id", "staff_id", "amount", "paid_at");
+  const lines: BcLine[] = [];
+  let excluded = 0;
+  for (const r of rows) {
+    const who = foldName(r.staff_id);
+    if (BC_EXCLUDE.has(who)) {
+      excluded++;
+      continue;
+    }
+    lines.push({ id: r.id, vehicle_id: r.vehicle_id, who, amount: Number(r.amount) || 0, paid_at: r.paid_at ? new Date(r.paid_at).toISOString().slice(0, 10) : null });
+  }
+  return { lines, excluded };
+}
+
+interface Person {
+  name: string;
+  cars: Car[];
+  amount: number;
+}
+
+async function people(year: number) {
+  const [cars, { lines, excluded }] = await Promise.all([loadCars(), loadBcLines()]);
+  const byId = new Map(cars.map((c) => [c.id, c]));
+  const map = new Map<string, { name: string; cars: Map<string, Car>; amount: number }>();
+  let otherYear = 0;
+  for (const l of lines) {
+    const v = byId.get(l.vehicle_id);
+    if (!v) continue;
+    if (!soldIn(v, year)) {
+      otherYear++;
+      continue;
+    }
+    const p = map.get(l.who) || { name: l.who, cars: new Map<string, Car>(), amount: 0 };
+    p.cars.set(v.id, v);
+    p.amount += l.amount;
+    map.set(l.who, p);
+  }
+  const all: Person[] = Array.from(map.values()).map((p) => ({ name: p.name, cars: Array.from(p.cars.values()), amount: p.amount }));
+  return { cars, lines, excluded, otherYear, all };
+}
+
+const chCell = (cars: Car[], channel: string) => {
+  const l = cars.filter((c) => c.channel === channel);
+  return { cars: l.length, gpu: l.length ? agg(l).gpu : null };
+};
+
+export async function bcBoard(year: number) {
+  const { cars, lines, excluded, otherYear, all } = await people(year);
+  const list = all.filter((p) => p.cars.length >= BC_MIN_CARS).sort((x, y) => y.cars.length - x.cars.length);
+  const under = all.filter((p) => p.cars.length < BC_MIN_CARS);
+
+  const rowOf = (name: string, l: Car[], amount: number) => {
+    const g = agg(l);
+    return {
+      name,
+      cars: l.length,
+      gross: g.gross,
+      gpu: g.gpu,
+      gpuPack: g.gpuPack,
+      pack: g.pack,
+      regular: chCell(l, "BC regular"),
+      fleet: chCell(l, "BC fleet"),
+      driveway: chCell(l, "BC driveway"),
+      commission: amount,
+    };
+  };
+  const rows = list.map((p) => rowOf(p.name, p.cars, p.amount));
+  const allCars = new Map<string, Car>();
+  list.forEach((p) => p.cars.forEach((c) => allCars.set(c.id, c)));
+  const total = rowOf(`All ${list.length} on the board`, Array.from(allCars.values()), list.reduce((s, p) => s + p.amount, 0));
+
+  const bcCars = cars.filter((c) => soldIn(c, year) && c.channel.startsWith("BC"));
+  const named = new Set(lines.map((l) => l.vehicle_id));
+  const covered = bcCars.filter((c) => named.has(c.id)).length;
+
+  return {
+    year,
+    minCars: BC_MIN_CARS,
+    rows,
+    total,
+    personCarLines: list.reduce((s, p) => s + p.cars.length, 0),
+    provenance: {
+      linesInBook: lines.length + excluded,
+      excluded,
+      excludedNames: Array.from(BC_EXCLUDE),
+      otherYear,
+      counted: lines.length - otherYear,
+      heldOff: under.length,
+      heldOffCars: under.reduce((s, p) => s + p.cars.length, 0),
+    },
+    coverage: { named: covered, bcCars: bcCars.length },
+  };
+}
+
+export async function bcPerson(name: string, year: number) {
+  const { lines, all, cars } = await people(year);
+  const p = all.find((x) => x.name === name);
+  const mineCars = p?.cars || [];
+  const g = agg(mineCars);
+  // "month to date": the month of the latest sale in the book for that year (Darren used his export date)
+  const lastSale = cars.filter((c) => soldIn(c, year)).reduce((m, c) => (c.sale_date! > m ? c.sale_date! : m), "");
+  const asOfMonth = lastSale ? Number(lastSale.slice(5, 7)) : 12;
+  const monthOf = (c: Car) => Number(c.sale_date!.slice(5, 7));
+  const mtd = mineCars.filter((c) => monthOf(c) === asOfMonth);
+  const months = Array.from(new Set(mineCars.map(monthOf))).sort((a, b) => a - b);
+  const byMonth = months.map((m) => {
+    const a = agg(mineCars.filter((c) => monthOf(c) === m));
+    return { month: m, cars: a.units, gross: a.gross, gpu: a.gpu };
+  });
+  const ladder = months.map((m) => {
+    const n = mineCars.filter((c) => monthOf(c) === m && c.channel !== "BC fleet").length;
+    return { month: m, cars: n, pays: LADDER.find((r) => n >= r.cars)?.pays || 0 };
+  });
+
+  // every line in their name, every year, with who typed it in when it was entered by hand
+  await ensureBcEntryTable();
+  const myLineIds = lines.filter((l) => l.who === name).map((l) => l.id);
+  const lineRows = myLineIds.length
+    ? await db("vehicle_commission as vc")
+        .join("vehicle as v", "v.id", "vc.vehicle_id")
+        .leftJoin("bc_commission_entry as e", "e.commission_id", "vc.id")
+        .whereIn("vc.id", myLineIds)
+        .select("vc.id", "vc.amount", "vc.paid_at", "v.id as vehicle_id", "v.vin", "v.stock_number", "v.purchase_date", "v.sale_date", "v.paid_for_at", "e.added_by", "e.note", "e.created_at as added_at")
+        .orderBy([{ column: "v.sale_date", order: "desc", nulls: "first" } as any, { column: "vc.paid_at", order: "desc" }])
+    : [];
+
+  return {
+    name,
+    year,
+    onBoard: mineCars.length >= BC_MIN_CARS,
+    tiles: {
+      cars: g.units,
+      gross: g.gross,
+      gpu: g.gpu,
+      gpuPack: g.gpuPack,
+      pack: g.pack,
+      commission: p?.amount || 0,
+      monthToDate: { month: asOfMonth, cars: mtd.length, gpu: mtd.length ? agg(mtd).gpu : null, lastSale: lastSale || null },
+    },
+    byMonth,
+    ladder,
+    lines: lineRows.map((r: any) => ({
+      id: r.id,
+      amount: Number(r.amount),
+      paid_at: r.paid_at ? new Date(r.paid_at).toISOString().slice(0, 10) : null,
+      vehicle_id: r.vehicle_id,
+      vin: r.vin,
+      stock_number: r.stock_number,
+      purchase_date: r.purchase_date ? new Date(r.purchase_date).toISOString().slice(0, 10) : null,
+      sale_date: r.sale_date ? new Date(r.sale_date).toISOString().slice(0, 10) : null,
+      paid_for: !!r.paid_for_at,
+      added_by: r.added_by || null,
+      added_at: r.added_at ? new Date(r.added_at).toISOString() : null,
+      note: r.note || null,
+    })),
+  };
+}
+
+// The cars behind a number. who = person ("" for the board-wide sets).
+// set: cars | mtd | month:<n> | ladder:<n> | channel:<BC regular|BC fleet|BC driveway> | total | named | notnamed
+export async function bcCars(who: string, set: string, year: number): Promise<Car[]> {
+  const { cars, lines, all } = await people(year);
+  const [kind, a] = set.split(":");
+  const p = all.find((x) => x.name === who);
+  const mine = p?.cars || [];
+  const monthOf = (c: Car) => Number(c.sale_date!.slice(5, 7));
+  let out: Car[] = [];
+  if (kind === "cars") out = who ? mine : [];
+  else if (kind === "month") out = mine.filter((c) => monthOf(c) === Number(a));
+  else if (kind === "mtd") out = mine.filter((c) => monthOf(c) === Number(a));
+  else if (kind === "ladder") out = mine.filter((c) => monthOf(c) === Number(a) && c.channel !== "BC fleet");
+  else if (kind === "channel") {
+    const pool = who ? mine : Array.from(new Map(all.filter((x) => x.cars.length >= BC_MIN_CARS).flatMap((x) => x.cars).map((c) => [c.id, c])).values());
+    out = pool.filter((c) => c.channel === a);
+  } else if (kind === "total") out = Array.from(new Map(all.filter((x) => x.cars.length >= BC_MIN_CARS).flatMap((x) => x.cars).map((c) => [c.id, c])).values());
+  else if (kind === "named" || kind === "notnamed") {
+    const named = new Set(lines.map((l) => l.vehicle_id));
+    out = cars.filter((c) => soldIn(c, year) && c.channel.startsWith("BC") && named.has(c.id) === (kind === "named"));
+  }
+  return out.sort((x, y) => String(y.sale_date || "").localeCompare(String(x.sale_date || "")));
+}
+
+// ---------- hand entry ----------
+
+export async function findCarForEntry(query: string) {
+  const q = query.trim().toUpperCase();
+  if (!q) return [];
+  const rows = await db("vehicle")
+    .where((w) => {
+      w.whereRaw("upper(vin) = ?", [q]).orWhereRaw("upper(stock_number) = ?", [q]);
+      if (q.length === 6) w.orWhereRaw("right(upper(vin), 6) = ?", [q]);
+    })
+    .select("id", "vin", "stock_number", "channel", "purchase_date", "sale_date")
+    .limit(10);
+  return rows.map((r) => ({
+    id: r.id,
+    vin: r.vin,
+    stock_number: r.stock_number,
+    channel: r.channel,
+    purchase_date: r.purchase_date ? new Date(r.purchase_date).toISOString().slice(0, 10) : null,
+    sale_date: r.sale_date ? new Date(r.sale_date).toISOString().slice(0, 10) : null,
+  }));
+}
+
+export async function knownBcNames(): Promise<string[]> {
+  const rows = await db("vehicle_commission").where({ commission_type: "bc_buyer" }).distinct("staff_id");
+  return Array.from(new Set(rows.map((r) => foldName(r.staff_id)))).filter((n) => !BC_EXCLUDE.has(n)).sort();
+}
+
+export async function addBcEntry(input: { vehicleId: string; person: string; amount: number; paidAt: string | null; note: string | null }, by: { name: string; email: string }) {
+  await ensureBcEntryTable();
+  return db.transaction(async (trx) => {
+    const [line] = await trx("vehicle_commission")
+      .insert({
+        vehicle_id: input.vehicleId,
+        payment_id: null,
+        commission_type: "bc_buyer",
+        staff_id: foldName(input.person),
+        amount: input.amount,
+        eligible_at: null,
+        paid_at: input.paidAt,
+      })
+      .returning(["id"]);
+    await trx("bc_commission_entry").insert({ commission_id: line.id, added_by: by.name, added_by_email: by.email, note: input.note });
+    return line.id as string;
+  });
+}
+
+// Only a line typed in by hand can be removed here; uploaded lines belong to the sheet.
+export async function removeBcEntry(commissionId: string): Promise<boolean> {
+  await ensureBcEntryTable();
+  const entry = await db("bc_commission_entry").where({ commission_id: commissionId }).first();
+  if (!entry) return false;
+  const n = await db("vehicle_commission").where({ id: commissionId, commission_type: "bc_buyer" }).whereNull("payment_id").del();
+  return n > 0;
+}

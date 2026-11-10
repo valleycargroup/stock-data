@@ -3,6 +3,10 @@ import multer from "multer";
 import db from "../lib/db";
 import { foldName, BC_EXCLUDE } from "../lib/nameFold";
 import { ingestBuyCenterCommCsv } from "../lib/ingestBuyCenterComm";
+import { z } from "zod";
+import { requireRole } from "../middleware/requireAuth";
+import { carRow, pickYear, salesYears } from "../lib/reps";
+import { addBcEntry, bcBoard, bcCars, bcPerson, findCarForEntry, knownBcNames, removeBcEntry } from "../lib/buyCenter";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -56,6 +60,105 @@ router.get("/", async (_req, res) => {
   } catch (error) {
     console.error("Failed to load buy center commissions", error);
     return res.status(500).json({ success: false, message: "Failed to load buy center commissions" });
+  }
+});
+
+// ---------- Darren's board, person page and hand entry (lib/buyCenter.ts) ----------
+
+router.get("/board", async (req, res) => {
+  try {
+    const years = await salesYears();
+    const year = pickYear(years, req.query.year);
+    return res.json({ success: true, data: { years, ...(await bcBoard(year)) } });
+  } catch (error) {
+    console.error("Failed to build the Buy Center board", error);
+    return res.status(500).json({ success: false, message: "Failed to build the Buy Center board" });
+  }
+});
+
+router.get("/cars", async (req, res) => {
+  try {
+    const years = await salesYears();
+    const year = pickYear(years, req.query.year);
+    const who = req.query.who ? foldName(String(req.query.who)) : "";
+    const cars = await bcCars(who, String(req.query.set || ""), year);
+    return res.json({ success: true, data: { total: cars.length, cars: cars.slice(0, 1000).map((c) => carRow(c, false)) } });
+  } catch (error) {
+    console.error("Failed to list Buy Center cars", error);
+    return res.status(500).json({ success: false, message: "Failed to list the cars" });
+  }
+});
+
+// Hand entry: find the car, the names already used, add a line, remove a line typed in by hand.
+router.get("/entry/car", async (req, res) => {
+  try {
+    return res.json({ success: true, data: await findCarForEntry(String(req.query.q || "")) });
+  } catch (error) {
+    console.error("Failed to find a car for a Buy Center entry", error);
+    return res.status(500).json({ success: false, message: "Failed to find the car" });
+  }
+});
+
+router.get("/entry/names", async (_req, res) => {
+  try {
+    return res.json({ success: true, data: await knownBcNames() });
+  } catch (error) {
+    console.error("Failed to list Buy Center names", error);
+    return res.status(500).json({ success: false, message: "Failed to list names" });
+  }
+});
+
+const entrySchema = z.object({
+  vehicleId: z.string().uuid(),
+  person: z.string().trim().min(2).max(80),
+  amount: z.coerce.number().refine((n) => Number.isFinite(n) && n !== 0 && Math.abs(n) < 100000, "Enter an amount other than zero"),
+  paidAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  note: z.string().trim().max(500).nullable().optional(),
+});
+
+router.post("/entry", requireRole("full_admin"), async (req, res) => {
+  const parsed = entrySchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ success: false, message: parsed.error.issues[0]?.message || "Check the entry" });
+  }
+  try {
+    const car = await db("vehicle").where({ id: parsed.data.vehicleId }).first("id");
+    if (!car) return res.status(404).json({ success: false, message: "That car is not in the book" });
+    const person = foldName(parsed.data.person);
+    if (BC_EXCLUDE.has(person)) {
+      return res.status(400).json({ success: false, message: `${person} is left off the Buy Center board (an override, not a buyer)` });
+    }
+    const me = await db("app_user").where({ id: req.user!.sub }).first("full_name", "email");
+    const id = await addBcEntry(
+      { vehicleId: car.id, person, amount: parsed.data.amount, paidAt: parsed.data.paidAt || null, note: parsed.data.note || null },
+      { name: me?.full_name || me?.email || req.user!.email, email: me?.email || req.user!.email },
+    );
+    return res.json({ success: true, data: { id, person } });
+  } catch (error) {
+    console.error("Failed to add a Buy Center commission", error);
+    return res.status(500).json({ success: false, message: "Failed to save the commission" });
+  }
+});
+
+router.delete("/entry/:id", requireRole("full_admin"), async (req, res) => {
+  try {
+    const ok = await removeBcEntry(req.params.id);
+    if (!ok) return res.status(404).json({ success: false, message: "Only a line typed in by hand, not yet in a payment, can be removed here" });
+    return res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to remove a Buy Center commission", error);
+    return res.status(500).json({ success: false, message: "Failed to remove the commission" });
+  }
+});
+
+router.get("/:staffId/page", async (req, res) => {
+  try {
+    const years = await salesYears();
+    const year = pickYear(years, req.query.year);
+    return res.json({ success: true, data: { years, ...(await bcPerson(foldName(req.params.staffId), year)) } });
+  } catch (error) {
+    console.error("Failed to build a Buy Center person page", error);
+    return res.status(500).json({ success: false, message: "Failed to build the page" });
   }
 });
 

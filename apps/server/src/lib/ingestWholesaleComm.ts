@@ -1,5 +1,6 @@
 import { parse } from "csv-parse/sync";
 import db from "./db";
+import { ensureRepColumns } from "./reps";
 
 // Real ingestion path for wholesale buyer/seller commission lines, replacing
 // scripts/import-wholesale-comm.js's manual, insert-only run. Read out of
@@ -15,10 +16,17 @@ import db from "./db";
 // This also means a later day's export correctly updates PD (paid) dates
 // as they land, not just the first import.
 //
-// Only writes a line when the commission amount is > 0, which naturally
-// excludes the two documented placeholder cases (Darren as BUYER on Buy
-// Center cars, Darren as SELLER meaning no rep wholesaled it) - both are
-// $0.00 by the handoff doc's own account.
+// Writes a line whenever the commission is not zero (Darren's own test,
+// buyerComm !== 0, in his payroll run and rep face): a negative BUYER COMM is
+// a loss charged back to the buyer and is real money (475 such rows in the
+// 30 Sept export; before 10 Nov 2026 only amounts above zero were loaded).
+// Zero still excludes the two placeholder cases (Darren as BUYER on Buy
+// Center cars, Darren as SELLER meaning no rep wholesaled it).
+//
+// Also copies onto the car the sheet columns Buyers & Sellers needs and the
+// book had nowhere else (lib/reps.ts): BUYER and SELLER as typed (so a car
+// with no commission still has its people), D.O.G. (on the ground), KICKED
+// and DATE TITLE SENT. These are sheet-only fields: no feed writes them.
 
 function money(v: string | undefined): number | null {
   if (!v) return null;
@@ -37,9 +45,12 @@ export interface WholesaleCommResult {
   unmatchedVehicle: number;
   inserted: number;
   updated: number;
+  // unpaid lines from an earlier upload where the sheet now shows no commission
+  removed: number;
 }
 
 export async function ingestWholesaleCommCsv(csvText: string): Promise<WholesaleCommResult> {
+  await ensureRepColumns();
   const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
   const withVin = rows.filter((r) => (r["VIN"] || "").trim() && (r["MAKE"] || "").trim().toUpperCase() !== "DUMMY");
 
@@ -80,6 +91,17 @@ export async function ingestWholesaleCommCsv(csvText: string): Promise<Wholesale
     }
   }
 
+  // The sheet now shows no commission (or no person) on a side that has a line from an earlier upload:
+  // the line came from the sheet, so it goes, unless it has been paid or tied to a payment.
+  let removed = 0;
+  async function dropUnpaidLine(vehicleId: string, commissionType: "wholesale_buyer" | "wholesale_seller") {
+    removed += await db("vehicle_commission")
+      .where({ vehicle_id: vehicleId, commission_type: commissionType })
+      .whereNull("paid_at")
+      .whereNull("payment_id")
+      .del();
+  }
+
   for (const row of withVin) {
     const vehicleId = vehicleByVin.get(row["VIN"].trim());
     if (!vehicleId) {
@@ -87,16 +109,30 @@ export async function ingestWholesaleCommCsv(csvText: string): Promise<Wholesale
       continue;
     }
 
+    await db("vehicle")
+      .where({ id: vehicleId })
+      .update({
+        buyer_rep: (row["BUYER"] || "").trim() || null,
+        seller_rep: (row["SELLER"] || "").trim() || null,
+        grounded_at: dateOf(row["D.O.G."]),
+        kicked_at: dateOf(row["KICKED"]),
+        title_sent_at: dateOf(row["DATE TITLE SENT"]),
+      });
+
     const buyerComm = money(row["BUYER COMM"]);
-    if (buyerComm && buyerComm > 0 && (row["BUYER"] || "").trim()) {
+    if (buyerComm && (row["BUYER"] || "").trim()) {
       await upsertLine(vehicleId, "wholesale_buyer", row["BUYER"].trim(), buyerComm, dateOf(row["BUYER COMM PD"]));
+    } else {
+      await dropUnpaidLine(vehicleId, "wholesale_buyer");
     }
 
     const sellerComm = money(row["SELLER COMM"]);
-    if (sellerComm && sellerComm > 0 && (row["SELLER"] || "").trim()) {
+    if (sellerComm && (row["SELLER"] || "").trim()) {
       await upsertLine(vehicleId, "wholesale_seller", row["SELLER"].trim(), sellerComm, dateOf(row["SELLER COMM PD"]));
+    } else {
+      await dropUnpaidLine(vehicleId, "wholesale_seller");
     }
   }
 
-  return { rowsWithVin: withVin.length, unmatchedVehicle, inserted, updated };
+  return { rowsWithVin: withVin.length, unmatchedVehicle, inserted, updated, removed };
 }

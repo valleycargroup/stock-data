@@ -1,6 +1,7 @@
 import { parse } from "csv-parse/sync";
 import db from "./db";
 import { claimCsvImportKey, hashRow } from "./idempotency";
+import { ensureBcEntryTable } from "./buyCenter";
 
 // Real ingestion path for the BUY_CENTER_COMM feed, replacing
 // scripts/import-buy-center-comm.js's manual, insert-only run.
@@ -62,9 +63,16 @@ export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenter
   // otherwise be added beside its old self and a deleted one would stay for
   // ever. A line already tied to a payment is kept: it has been paid out and
   // is no longer just a copy of the sheet.
+  // Lines a full admin typed in by hand on the Buy Center tab (lib/buyCenter.ts) are not the sheet's, so
+  // an upload leaves them too.
   let replaced = 0;
   if (validRows.length) {
-    replaced = await db("vehicle_commission").where({ commission_type: "bc_buyer" }).whereNull("payment_id").del();
+    await ensureBcEntryTable();
+    replaced = await db("vehicle_commission")
+      .where({ commission_type: "bc_buyer" })
+      .whereNull("payment_id")
+      .whereNotIn("id", db("bc_commission_entry").select("commission_id"))
+      .del();
     await db("idempotency_key").where({ source_system: "csv_import", event_type: "buy_center_comm" }).del();
   }
 

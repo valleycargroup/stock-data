@@ -4,6 +4,7 @@ import db from "../lib/db";
 import { foldName } from "../lib/nameFold";
 import { requireRole } from "../middleware/requireAuth";
 import { ingestWholesaleCommCsv } from "../lib/ingestWholesaleComm";
+import { carRow, pickYear, repBoard, repCars, repPage, salesYears } from "../lib/reps";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -84,6 +85,66 @@ router.get("/", async (req, res) => {
   } catch (error) {
     console.error("Failed to build rep leaderboard", error);
     return res.status(500).json({ success: false, message: "Failed to build rep leaderboard" });
+  }
+});
+
+// ---------- Darren's board and rep page (lib/reps.ts) ----------
+
+// Which rep a request is about. A wholesale_rep is only ever about themself, whatever the address says
+// (Darren, 8 Sept: a rep sees their own page, never other reps).
+function whoFor(req: import("express").Request, raw: string): string | null {
+  if (req.user!.role === "wholesale_rep") return req.user!.staffId || null;
+  if (!raw || raw === "me") return req.user!.staffId || null;
+  return foldName(raw);
+}
+
+// The board: admins only (a rep never gets other reps' numbers). Pack columns are admin-only by
+// construction, since only admins reach this.
+router.get("/board", async (req, res) => {
+  if (req.user!.role === "wholesale_rep") {
+    return res.status(403).json({ success: false, message: "Not permitted" });
+  }
+  try {
+    const years = await salesYears();
+    const year = pickYear(years, req.query.year);
+    return res.json({ success: true, data: { years, ...(await repBoard(year)) } });
+  } catch (error) {
+    console.error("Failed to build the reps board", error);
+    return res.status(500).json({ success: false, message: "Failed to build the board" });
+  }
+});
+
+// The cars behind a number. A rep may only open sets about their own cars.
+router.get("/cars", async (req, res) => {
+  try {
+    const isRep = req.user!.role === "wholesale_rep";
+    const set = String(req.query.set || "");
+    const boardWide = /^(boardopen|att|mkt|mktb)(:|$)/.test(set);
+    if (isRep && boardWide) return res.status(403).json({ success: false, message: "Not permitted" });
+    const who = boardWide ? "" : whoFor(req, String(req.query.who || ""));
+    if (!boardWide && !who) return res.status(403).json({ success: false, message: "Not permitted" });
+    const years = await salesYears();
+    const year = pickYear(years, req.query.year);
+    const cars = await repCars(who || "", set, year);
+    return res.json({ success: true, data: { total: cars.length, cars: cars.slice(0, 1000).map((c) => carRow(c, isRep)) } });
+  } catch (error) {
+    console.error("Failed to list a rep's cars", error);
+    return res.status(500).json({ success: false, message: "Failed to list the cars" });
+  }
+});
+
+// One rep's page: tiles, his cars by stage, commission, still coming in, by market / month, kicks.
+router.get("/:staffId/page", async (req, res) => {
+  try {
+    const isRep = req.user!.role === "wholesale_rep";
+    const who = whoFor(req, req.params.staffId);
+    if (!who) return res.status(403).json({ success: false, message: "Not permitted" });
+    const years = await salesYears();
+    const year = pickYear(years, req.query.year);
+    return res.json({ success: true, data: { years, ...(await repPage(who, year, isRep)) } });
+  } catch (error) {
+    console.error("Failed to build a rep page", error);
+    return res.status(500).json({ success: false, message: "Failed to build the rep page" });
   }
 });
 
