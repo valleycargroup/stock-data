@@ -62,7 +62,7 @@ const CarsBehindDialog = ({ target, year, onClose }: { target: CarsTarget | null
                 <TableHead className="text-right">Cost</TableHead>
                 <TableHead className="text-right">Sale</TableHead>
                 <TableHead className="text-right">Gross</TableHead>
-                <TableHead className="text-right">Days waiting</TableHead>
+                <TableHead className="text-right">Days Waiting</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
