@@ -1,8 +1,23 @@
 import { Router } from "express";
 import db from "../lib/db";
 import { ensureVehicleAuditColumns } from "../lib/schema";
+import multer from "multer";
+import {
+  FLEET_ACCOUNTS as BOOK_FLEET_ACCOUNTS,
+  SELLER_FLAT,
+  carRows,
+  dataChecks,
+  fleetCredit,
+  ingestLeadSourceCsv,
+  leadSourceUploadInfo,
+  leadSourceView,
+  loadBook,
+  moneyRules,
+  salesYears,
+} from "../lib/rulesBook";
 
 const router = Router();
+const leadUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 const FLEET_ACCOUNTS = new Set(["UNITED RENTALS", "EZ K LIQUIDATORS", "HERC RENTALS", "GOLF CART FARM"]);
 
@@ -157,6 +172,134 @@ router.get("/data-check", async (_req, res) => {
   } catch (error) {
     console.error("Failed to run data check", error);
     return res.status(500).json({ success: false, message: "Failed to run data check" });
+  }
+});
+
+// ---------------------------------------------------------------- Darren's Rules / Data check / Fleet audit, rebuilt
+// (lib/rulesBook.ts holds every rule and its source in his files). The whole route is full admin only (app.ts).
+
+// GET /rules/commission - the seven money rules with hit rates, and the two folds:
+// "What the build applies" and "Open — not ruled" (part5_checks.js renderRules()).
+router.get("/commission", async (_req, res) => {
+  try {
+    const book = await loadBook();
+    const rules = moneyRules(book).map(({ missIds, ...r }) => ({ ...r, misses: missIds.length }));
+    const vendorOpen = await db("vehicle_cost_line")
+      .whereIn("cost_type", ["pdi", "retail_pdi", "recon", "transport_in", "transport_out", "other"])
+      .whereNull("paid_date")
+      .count({ n: "*" })
+      .sum({ amt: "amount" })
+      .first();
+    const n = Number(vendorOpen?.n ?? 0);
+    const amt = Math.round(Number(vendorOpen?.amt ?? 0));
+    const applies = [
+      "Pack: $250 Phoenix wholesale · $350 everywhere else · never on D2D. A rep never sees pack; his numbers are plain GPU.",
+      "Gross = sale price − total cost − buy fee. Total cost = purchase + pack + recon + inbound, outbound and kicked transport.",
+      "Buyer commission = half of (gross − the seller's $100 flat). A losing car goes down the same path: the buyer carries half the loss.",
+      "Seller flat: $100 when two different people are on the car; none when the buyer sold it himself; none when Darren is the seller.",
+      `BC fleet is four accounts: ${BOOK_FLEET_ACCOUNTS.join(" · ")}. Anything else in that column is wholesale.`,
+      "Trade is its own lane: no buyer, no buyer commission.",
+      "Kicks come from the sheet's KICKED date and from Fleet Command. A car that ends at Overstock was pulled for retail — neither a kick nor a buyback, however it came back.",
+      "Buyback chargeback: a seller paid his flat on a car we then bought back owes it back on his next cheque (Darren, 9 Sept), only where the flat was actually paid, never on an Overstock pull. The buyer's side is not charged back — no rule set. Payroll does not take it off yet (VB-859).",
+      "D2D: 10% of each fee to its side. An unwind is a reversal, not a loss.",
+      "Owed to CFAS = CFAS funded (flag or CFAS PMT date) with no paid-for date.",
+      "Commission pays when the car is delivered and the dealer has paid. Buy Center pays on the purchase date. Paid means a date in BUYER COMM PD / SELLER COMM PD.",
+      "Recon and transport are read from the line items (the sheet's PDI and TRANS tabs, and Fleet Command's lines), not the per-car columns.",
+      "Age counts from the purchase date: the book doesn't hold Darren's ENTER DATE.",
+      "A feed fills a blank and keeps its own value up to date; a value from the sheet or typed by hand is never overwritten.",
+      "Money questions never filter on delivered — that once hid $2.6M.",
+      "Every year with sales is shown; sales before 1 Feb 2026 are no longer held out (Michael, 10 Nov).",
+    ];
+    const open = [
+      "Does a kick charge the seller or the buyer?",
+      "Sold-not-delivered is defined two ways (see \"How many cars are open\" in the data check).",
+      "Is there a bonus rung above 21 cars?",
+      "How much of the last fortnight of buying CFAS funded — no payment is keyed on those yet, so the book cannot say.",
+      `${n.toLocaleString("en-US")} vendor lines worth $${amt.toLocaleString("en-US")} show no payment run — billed and unpaid, or just unkeyed?`,
+    ];
+    return res.json({ success: true, data: { rules, applies, open, sellerFlat: SELLER_FLAT } });
+  } catch (error) {
+    console.error("Failed to build the commission rules", error);
+    return res.status(500).json({ success: false, message: "Failed to build the commission rules" });
+  }
+});
+
+// GET /rules/checks - Darren's data check, as many of his ~40 lines as the book can answer.
+router.get("/checks", async (_req, res) => {
+  try {
+    const book = await loadBook();
+    const lines = (await dataChecks(book)).map(({ ids, ...l }) => ({ ...l, cars: ids ? ids.length : null }));
+    return res.json({ success: true, data: { lines, asOf: new Date().toISOString() } });
+  } catch (error) {
+    console.error("Failed to run the data check", error);
+    return res.status(500).json({ success: false, message: "Failed to run the data check" });
+  }
+});
+
+// GET /rules/fleet-credit?year= - who is credited on Buy Center fleet cars that year.
+router.get("/fleet-credit", async (req, res) => {
+  try {
+    const book = await loadBook();
+    const years = salesYears(book);
+    const year = Number(req.query.year) || years[0] || new Date().getFullYear();
+    const f = fleetCredit(book, year);
+    return res.json({ success: true, data: { years, year, rows: f.rows.map(({ ids, ...r }) => r), fleetSold: f.fleetSold, nobody: f.nobody } });
+  } catch (error) {
+    console.error("Failed to build fleet credit", error);
+    return res.status(500).json({ success: false, message: "Failed to build fleet credit" });
+  }
+});
+
+// GET /rules/lead-sources - where the Buy Center cars came from (fleet account / lead / nothing recorded).
+router.get("/lead-sources", async (_req, res) => {
+  try {
+    const book = await loadBook();
+    const view = leadSourceView(book);
+    const upload = await leadSourceUploadInfo();
+    return res.json({ success: true, data: { ...view, rows: view.rows.map(({ ids, ...r }) => r), upload } });
+  } catch (error) {
+    console.error("Failed to build lead sources", error);
+    return res.status(500).json({ success: false, message: "Failed to build lead sources" });
+  }
+});
+
+// POST /rules/lead-source/import - Darren's LEAD_SOURCE sheet (VIN, STOCK, LEAD SOURCE, CRM PURCHASE DATE,
+// BOOKER, CRM BUYER). Replaces the previous upload. Where it names no source, the CRM feed's source is used.
+router.post("/lead-source/import", leadUpload.single("file"), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ success: false, message: "Choose the LEAD_SOURCE CSV file" });
+    const result = await ingestLeadSourceCsv(req.file.buffer.toString("utf8"), req.user?.email ?? null);
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    console.error("Failed to import LEAD_SOURCE", error);
+    return res.status(400).json({ success: false, message: error instanceof Error ? error.message : "Failed to import LEAD_SOURCE" });
+  }
+});
+
+// GET /rules/cars?set=... - the cars behind any number on the page. Sets:
+//   rule:<key> (cars that miss the rule) · check:<key> · credit:<year>:<person> | credit:<year>:__nobody | credit:<year>:__all
+//   lead:<group key>
+router.get("/cars", async (req, res) => {
+  try {
+    const set = String(req.query.set || "");
+    const [kind, ...restParts] = set.split(":");
+    const rest = restParts.join(":");
+    const book = await loadBook();
+    let ids: string[] | undefined;
+    if (kind === "rule") ids = moneyRules(book).find((r) => r.key === rest)?.missIds;
+    else if (kind === "check") ids = (await dataChecks(book)).find((l) => l.key === rest)?.ids;
+    else if (kind === "credit") {
+      const [y, ...who] = rest.split(":");
+      const f = fleetCredit(book, Number(y));
+      const name = who.join(":");
+      ids = name === "__nobody" ? f.nobodyIds : name === "__all" ? f.fleetSoldIds : f.rows.find((r) => r.key === name)?.ids;
+    } else if (kind === "lead") ids = leadSourceView(book).rows.find((r) => r.key === rest)?.ids;
+    if (!ids) return res.status(404).json({ success: false, message: "Nothing to list for that number" });
+    const cars = carRows(book, ids);
+    return res.json({ success: true, data: { total: cars.length, cars: cars.slice(0, 500) } });
+  } catch (error) {
+    console.error("Failed to list the cars", error);
+    return res.status(500).json({ success: false, message: "Failed to list the cars" });
   }
 });
 

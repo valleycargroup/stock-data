@@ -5,6 +5,7 @@ import { foldName } from "../lib/nameFold";
 import { ensureVehicleChangeTables } from "../lib/schema";
 import { recordChanges, sameValue, type Change } from "../lib/vehicleChanges";
 import { requireRole } from "../middleware/requireAuth";
+import { carMoney } from "../lib/rulesBook";
 import {
   vehicleCreateSchema,
   vehicleListQuerySchema,
@@ -119,8 +120,28 @@ router.get("/", async (req, res) => {
   try {
     const query = db("vehicle");
     if (search) {
+      // Admins: Darren's Vehicle search also took the dealer (SOLD TO), make / model, the buyer, the seller and
+      // FROM, with a 3-character minimum. Make and model aren't in the book, so they come from the CRM's and
+      // Fleet Command's copy of the car (matched on the base VIN). People match any commission line on the car.
+      const wide = search.length >= 3 && req.user!.role !== "wholesale_rep";
+      const like = `%${search}%`;
+      // a feed never pulled yet has no table; leave its make / model out rather than fail the list
+      const reg = wide ? (await db.raw("select to_regclass('crm_vehicle') as crm, to_regclass('fleet_command_vehicle') as fc")).rows[0] : {};
+      const carSources = [
+        reg.crm ? "select base_vin from crm_vehicle where concat_ws(' ', year, make, model, trim) ilike :like" : null,
+        reg.fc ? "select base_vin from fleet_command_vehicle where concat_ws(' ', year, make, model) ilike :like" : null,
+      ].filter(Boolean);
       query.where((builder) => {
-        builder.whereILike("vin", `%${search}%`).orWhereILike("stock_number", `%${search}%`);
+        builder.whereILike("vin", like).orWhereILike("stock_number", like);
+        if (wide) {
+          builder
+            .orWhereILike("sold_to", like)
+            .orWhereILike("auction_buyer", like)
+            .orWhereILike("from_raw", like)
+            .orWhereIn("id", db("vehicle_commission").whereILike("staff_id", like).select("vehicle_id"));
+          if (carSources.length)
+            builder.orWhereRaw(`regexp_replace(upper(trim(vin)), '(BB)+$', '') in (${carSources.join(" union ")})`, { like });
+        }
       });
     }
     if (location) query.where({ location });
@@ -152,6 +173,21 @@ router.get("/", async (req, res) => {
   } catch (error) {
     console.error("Failed to list vehicles", error);
     return res.status(500).json({ success: false, message: "Failed to list vehicles" });
+  }
+});
+
+// GET /:id/money - Darren's money waterfall for one car (gross → seller flat → split → buyer's half → Buy Center
+// commission → what the company keeps), with what each rule says the flat and the buyer's half should be, and the
+// lead / retail / buyback / kicked bands where the book has them. Full admin only: it carries every person's
+// commission and the pack, which a rep never sees (Darren, 8 Sept).
+router.get("/:id/money", requireRole("full_admin"), async (req, res) => {
+  try {
+    const data = await carMoney(req.params.id);
+    if (!data) return res.status(404).json({ success: false, message: "Vehicle not found" });
+    return res.json({ success: true, data });
+  } catch (error) {
+    console.error("Failed to build the car's money", error);
+    return res.status(500).json({ success: false, message: "Failed to build the car's money" });
   }
 });
 

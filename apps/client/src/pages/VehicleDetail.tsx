@@ -10,6 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { vehiclesApi, type VehicleDetail as VehicleDetailType } from "@/lib/api";
 import { packMismatch } from "@/utils/packRule";
 import VehicleStory from "@/components/vehicles/VehicleStory";
+import VehicleMoney from "@/components/vehicles/VehicleMoney";
 
 function formatMoney(value: string | null): string {
   if (value === null) return "—";
@@ -21,13 +22,25 @@ function shortDate(value: string | null): string {
   return value ? value.slice(0, 10) : "—";
 }
 
-function Field({ label, value }: { label: string; value: string }) {
+// Darren's card showed a field the record should have but doesn't in red ("a missing column you can see is a spec").
+function Field({ label, value, missing }: { label: string; value: string; missing?: boolean }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-sm font-medium">{value}</span>
+      <span className={`text-xs ${missing ? "text-destructive" : "text-muted-foreground"}`}>{label}</span>
+      <span className={`text-sm font-medium ${missing ? "text-destructive" : ""}`}>{missing ? "missing" : value}</span>
     </div>
   );
+}
+
+// The book's columns the page reads beyond the shared Vehicle type (the server sends every column to an admin).
+interface MoreFields {
+  from_raw?: string | null;
+  paid_for_at?: string | null;
+  cfas_flag?: boolean;
+  cfas_funded_at?: string | null;
+  sold_to?: string | null;
+  delivered_at?: string | null;
+  dealer_paid_at?: string | null;
 }
 
 const VehicleDetail = () => {
@@ -69,6 +82,12 @@ const VehicleDetail = () => {
   // pack never appears on a rep's numbers (Darren, 8 Sept); the server leaves it out for them too
   const isRep = user?.role === "wholesale_rep";
   const mismatch = !isRep && packMismatch(vehicle);
+  const more = vehicle as VehicleDetailType & MoreFields;
+  const sold = !!vehicle.sale_date;
+  const blank = (v: unknown) => v === null || v === undefined || v === "";
+  const day = (v: string | null | undefined) => (v ? v.slice(0, 10) : "—");
+  // a CFAS car is paid for by the lender, so its own paid-for date isn't missing until it's settled
+  const cfasFunded = !!more.cfas_flag || !!more.cfas_funded_at;
 
   return (
     <div className="flex flex-col gap-6">
@@ -96,10 +115,16 @@ const VehicleDetail = () => {
           <CardTitle className="text-sm font-semibold text-muted-foreground">Purchase</CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-3 gap-4">
-          <Field label="Purchase price" value={formatMoney(vehicle.purchase_price)} />
-          <Field label="Purchase date" value={vehicle.purchase_date ?? "—"} />
-          <Field label="Origin" value={vehicle.origin ?? "—"} />
-          {!isRep && <Field label="Pack amount" value={formatMoney(vehicle.pack_amount)} />}
+          <Field label="Purchase price" value={formatMoney(vehicle.purchase_price)} missing={blank(vehicle.purchase_price)} />
+          <Field label="Purchase date" value={day(vehicle.purchase_date)} missing={blank(vehicle.purchase_date)} />
+          <Field label="Origin" value={vehicle.origin ?? "—"} missing={blank(vehicle.origin)} />
+          <Field label="Bought from" value={more.from_raw ?? "—"} missing={blank(more.from_raw)} />
+          <Field
+            label="Date we paid for the car"
+            value={more.paid_for_at ? day(more.paid_for_at) : cfasFunded ? "owed to CFAS" : "—"}
+            missing={blank(more.paid_for_at) && !cfasFunded}
+          />
+          {!isRep && <Field label="Pack amount" value={formatMoney(vehicle.pack_amount)} missing={blank(vehicle.pack_amount)} />}
           {!isRep && <Field label="Pack override" value={vehicle.pack_override ? "Yes" : "No"} />}
         </CardContent>
       </Card>
@@ -109,9 +134,9 @@ const VehicleDetail = () => {
           <CardTitle className="text-sm font-semibold text-muted-foreground">Location &amp; channel</CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-3 gap-4">
-          <Field label="Location" value={vehicle.location ?? "—"} />
-          <Field label="Channel" value={vehicle.channel ?? "—"} />
-          <Field label="Title status" value={vehicle.title_status ?? "—"} />
+          <Field label="Location" value={vehicle.location ?? "—"} missing={blank(vehicle.location)} />
+          <Field label="Channel" value={vehicle.channel ?? "—"} missing={blank(vehicle.channel)} />
+          <Field label="Title status" value={vehicle.title_status ?? "—"} missing={sold && blank(vehicle.title_status)} />
         </CardContent>
       </Card>
 
@@ -120,8 +145,12 @@ const VehicleDetail = () => {
           <CardTitle className="text-sm font-semibold text-muted-foreground">Sale</CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-3 gap-4">
-          <Field label="Sale price" value={formatMoney(vehicle.sale_price)} />
-          <Field label="Sale date" value={vehicle.sale_date ?? "—"} />
+          <Field label="Sale price" value={formatMoney(vehicle.sale_price)} missing={sold && blank(vehicle.sale_price)} />
+          <Field label="Sale date" value={day(vehicle.sale_date)} missing={!blank(vehicle.sale_price) && !sold} />
+          <Field label="Sold to" value={more.sold_to ?? "—"} missing={sold && blank(more.sold_to)} />
+          {!blank(vehicle.buy_fee) && <Field label="Buy fee" value={formatMoney(vehicle.buy_fee ?? null)} />}
+          <Field label="Delivered" value={day(more.delivered_at)} missing={sold && blank(more.delivered_at)} />
+          <Field label="Date dealer paid us" value={more.dealer_paid_at ? day(more.dealer_paid_at) : "—"} missing={sold && blank(more.dealer_paid_at)} />
         </CardContent>
       </Card>
 
@@ -196,6 +225,10 @@ const VehicleDetail = () => {
           )}
         </CardContent>
       </Card>
+
+      {/* Darren's money waterfall and the lead / retail / buyback / kicked bands (full admin: other people's
+          commission and pack never reach a rep) */}
+      {isAdmin(user?.role) && <VehicleMoney id={vehicle.id} />}
 
       {/* the whole car across the CRM, Fleet Command and the Auction (full admin) */}
       {isAdmin(user?.role) && (

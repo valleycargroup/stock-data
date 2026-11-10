@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { vehicleLookupApi, type VehicleFilterOptions } from "@/lib/api";
+import { isAdmin, vehicleLookupApi, type VehicleFilterOptions } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface VehicleControlsProps {
   search: string;
@@ -42,12 +43,22 @@ const VehicleControls = ({
   onTitleStatusChange,
 }: VehicleControlsProps) => {
   const [options, setOptions] = useState<VehicleFilterOptions>({ locations: [], channels: [], titleStatuses: [] });
+  const { user } = useAuth();
   useEffect(() => {
     vehicleLookupApi.filterOptions().then(setOptions).catch(() => undefined);
   }, []);
+  // Admins search like Darren's Vehicle tab: also the dealer it was sold to, make / model, buyer, seller and FROM
+  // (3 characters or more). A rep's list is his own cars, searched by VIN or stock #.
+  const wide = isAdmin(user?.role);
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <Input placeholder="Search VIN or stock #" value={search} onChange={(e) => onSearchChange(e.target.value)} className="w-64" />
+      <Input
+        placeholder={wide ? "VIN, stock #, dealer, make, model, buyer, seller or FROM" : "Search VIN or stock #"}
+        title={wide ? "Dealer, make, model, buyer, seller and FROM need 3 characters or more" : undefined}
+        value={search}
+        onChange={(e) => onSearchChange(e.target.value)}
+        className={wide ? "w-96" : "w-64"}
+      />
       <Filter id="filter-location" label="Location" value={location} options={options.locations} onChange={onLocationChange} />
       <Filter id="filter-channel" label="Channel" value={channel} options={options.channels} onChange={onChannelChange} />
       <Filter id="filter-title" label="Title status" value={titleStatus} options={options.titleStatuses} onChange={onTitleStatusChange} />
