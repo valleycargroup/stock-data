@@ -32,9 +32,10 @@ router.get("/", async (_req, res) => {
         return { feed: f.feed, label: f.label, page: f.page, configured: f.configured(), minutes: timing.minutes, minutesFrom: timing.from, serverMinutes: envPullMinutes(f.feed), pause };
       }),
     );
-    const [fcCostLines, auctionD2d, crmAutoAdd, costs, d2d, changes] = await Promise.all([
+    const [fcCostLines, auctionD2d, helpTipsEveryone, crmAutoAdd, costs, d2d, changes] = await Promise.all([
       getSetting("fcCostLines"),
       getSetting("auctionD2d"),
+      getSetting("helpTipsEveryone"),
       crmAutoAddState(),
       costLineSummary(),
       db("d2d_deal").first(
@@ -43,7 +44,7 @@ router.get("/", async (_req, res) => {
       ),
       settingChanges(30),
     ]);
-    return res.json({ success: true, data: { feeds, fcCostLines, auctionD2d, crmAutoAdd, costs, d2d, changes } });
+    return res.json({ success: true, data: { feeds, fcCostLines, auctionD2d, helpTipsEveryone, crmAutoAdd, costs, d2d, changes } });
   } catch (error) {
     console.error("Failed to load settings", error);
     return res.status(500).json({ success: false, message: "Failed to load settings" });
@@ -55,6 +56,7 @@ const body = z.discriminatedUnion("setting", [
   z.object({ setting: z.literal("paused"), feed: z.enum(["crm", "fleet_command", "auction"]), paused: z.boolean() }),
   z.object({ setting: z.literal("fcCostLines"), enabled: z.boolean() }),
   z.object({ setting: z.literal("auctionD2d"), enabled: z.boolean() }),
+  z.object({ setting: z.literal("helpTipsEveryone"), enabled: z.boolean() }),
   z.object({ setting: z.literal("crmAutoAdd"), enabled: z.boolean(), fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish() }),
 ]);
 
@@ -77,6 +79,7 @@ router.put("/", async (req, res) => {
         break;
       case "fcCostLines":
       case "auctionD2d":
+      case "helpTipsEveryone":
         await setSetting(b.setting, b.enabled, by);
         break;
       case "crmAutoAdd":

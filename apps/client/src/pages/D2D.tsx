@@ -11,6 +11,7 @@ import { d2dBookApi, money, type D2dBook, type D2dPeriod } from "@/lib/d2dBookAp
 import CsvUploadButton from "@/components/CsvUploadButton";
 import D2dDealsDialog, { D2dDealsTable, type DealsTarget } from "@/components/d2d/D2dDealsDialog";
 import { cn } from "@/lib/utils";
+import { HelpTerm } from "@/components/HelpTerm";
 
 // Dealer to Dealer, as Darren's 17 Sept face had it (source/part4g_d2d.js), plus his 4 Sept grouping fold.
 // Everything is worked out on the server (lib/d2dBook.ts) except the commission rate picker, which only
@@ -47,7 +48,7 @@ function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 function Tile({ label, value, sub, negative, onClick }: { label: string; value: string; sub?: string; negative?: boolean; onClick?: () => void }) {
   const body = (
     <CardContent className="p-4">
-      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground"><HelpTerm text={label} /></div>
       <div className={cn("mt-1 text-2xl font-semibold tabular-nums", negative ? "text-destructive" : "text-foreground")}>{value}</div>
       {sub && <div className="mt-1 text-xs text-muted-foreground">{sub}</div>}
       {onClick && <div className="mt-1 text-xs text-primary">See the deals</div>}

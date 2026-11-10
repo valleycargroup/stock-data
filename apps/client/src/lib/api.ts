@@ -1308,6 +1308,7 @@ export interface StockDataSettings {
   feeds: SettingsFeed[];
   fcCostLines: boolean;
   auctionD2d: boolean;
+  helpTipsEveryone: boolean;
   crmAutoAdd: CrmAutoAdd;
   costs: { lines: number; cars: number; total: number; paid: number; approved_unpaid: number };
   d2d: { from_auction: number; missing_fee: number };
@@ -1318,6 +1319,7 @@ export type SettingUpdate =
   | { setting: "paused"; feed: FeedKey; paused: boolean }
   | { setting: "fcCostLines"; enabled: boolean }
   | { setting: "auctionD2d"; enabled: boolean }
+  | { setting: "helpTipsEveryone"; enabled: boolean }
   | { setting: "crmAutoAdd"; enabled: boolean; fromDate?: string | null };
 export const settingsApi = {
   async get(): Promise<StockDataSettings> {

@@ -24,6 +24,7 @@ import auctionFeedRouter from "./routes/auction-feed.route";
 import feedPingRouter from "./routes/feed-ping.route";
 import connectionsRouter from "./routes/connections.route";
 import settingsRouter from "./routes/settings.route";
+import { getSetting } from "./lib/appSettings";
 import testingRouter from "./routes/testing.route";
 
 const app = express();
@@ -89,6 +90,10 @@ app.use("/api/auction-feed", requireAuth, requireRole("full_admin"), auctionFeed
 app.use("/api/connections", requireAuth, connectionsRouter);
 // Settings are Tech Support's alone (system settings are tech-support only)
 app.use("/api/settings", requireAuth, requireRole("tech_support"), settingsRouter);
+// whether the label explanations are on for everyone (any signed-in user may ask)
+app.get("/api/help-tips", requireAuth, async (_req, res) => {
+  res.json({ success: true, data: { everyone: !!(await getSetting("helpTipsEveryone")) } });
+});
 // The Testing tab: test plan results and test data (Tech Support only - requireRole without full_admin
 // lets nobody else in; creating test data also needs TEST_DATA_ENABLED=true and a non-production server)
 app.use("/api/testing", requireAuth, requireRole("tech_support"), testingRouter);

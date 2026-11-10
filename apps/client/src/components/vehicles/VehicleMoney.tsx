@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { vehicleExtrasApi, type CarMoney, type CommLine } from "@/lib/vehicleExtrasApi";
+import { HelpTerm } from "@/components/HelpTerm";
 
 // Darren's Vehicle card, the parts that need the whole car: "What the company made" (gross → seller flat → split →
 // buyer's half → Buy Center commission → what the company keeps) and the bands he drew only when the car has that
@@ -28,7 +29,7 @@ function Row({ label, amount, sub, total, strong }: { label: string; amount: num
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-xs text-muted-foreground"><HelpTerm text={label} /></span>
       <span className="text-sm font-medium">{children}</span>
     </div>
   );

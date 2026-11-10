@@ -31,6 +31,7 @@ import AuctionFeed from "@/pages/AuctionFeed";
 import Rules from "@/pages/Rules";
 import Settings from "@/pages/Settings";
 import Testing from "@/pages/Testing";
+import { HelpTipsProvider } from "@/components/HelpTerm";
 
 // admin_title/transportation/d2d_admin can't reach /dashboard (VB-830) - the
 // index route lands each role on the first tab its role can actually open,
@@ -44,6 +45,7 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <HelpTipsProvider>
         <Routes>
           <Route path="login" element={<Login />} />
           <Route element={<RouteGuard />}>
@@ -78,6 +80,7 @@ function App() {
             </Route>
           </Route>
         </Routes>
+        </HelpTipsProvider>
         <Toaster />
       </AuthProvider>
     </BrowserRouter>

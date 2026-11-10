@@ -13,6 +13,8 @@ export const SETTINGS = {
   fcCostLines: { key: "fc_cost_lines", default: true },
   // write the Auction's D2D (dealer to dealer) sales into the D2D book (lib/auctionD2d.ts)
   auctionD2d: { key: "auction_d2d", default: true },
+  // hover explanations on labels (GPU, pack …) for everyone; Tech Support always sees them
+  helpTipsEveryone: { key: "help_tips_everyone", default: false },
   // minutes between automatic pulls per feed; 0 = off. No row = the server's .env / 15 minutes.
   crmPullMinutes: { key: "crm_pull_minutes", default: -1 },
   auctionPullMinutes: { key: "auction_pull_minutes", default: -1 },

@@ -7,13 +7,14 @@ import { d2dBookApi, money, type D2dDealRecord } from "@/lib/d2dBookApi";
 import D2dForm from "@/components/d2d/D2dForm";
 import { D2dDealTag } from "@/components/d2d/D2dDealsDialog";
 import { cn } from "@/lib/utils";
+import { HelpTerm } from "@/components/HelpTerm";
 
 // one line of the worked-out deal, with the typed value beside it when there is one and it differs
 function Line({ label, value, typed, negative, strong }: { label: string; value: number; typed?: number | null; negative?: boolean; strong?: boolean }) {
   const differs = typed !== null && typed !== undefined && Math.abs(typed - value) > 0.01;
   return (
     <div className={cn("flex items-baseline justify-between gap-4 py-1 text-sm", strong && "font-semibold")}>
-      <span>{label}</span>
+      <span><HelpTerm text={label} /></span>
       <span className={cn("tabular-nums", negative && "text-destructive")}>
         {money(value)}
         {differs && <span className="ml-2 text-xs font-normal text-amber-700 dark:text-amber-400">typed {money(typed as number)}</span>}

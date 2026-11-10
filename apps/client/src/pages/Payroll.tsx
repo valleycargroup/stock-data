@@ -6,6 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import { payrollApi, type PayrollSummaryEntry } from "@/lib/api";
 import { payrollRunsApi } from "@/lib/payrollRunsApi";
 import PayRun from "@/components/payroll/PayRun";
+import { HelpTerm } from "@/components/HelpTerm";
 
 function money(v: number): string {
   return `$${Math.round(v).toLocaleString()}`;
@@ -63,7 +64,7 @@ const Payroll = () => {
         ).map(([label, value]) => (
           <Card key={label}>
             <CardContent className="p-4">
-              <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
+              <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground"><HelpTerm text={label} /></div>
               <div className="mt-1 text-2xl font-semibold">{money(value)}</div>
             </CardContent>
           </Card>

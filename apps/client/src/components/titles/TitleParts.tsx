@@ -1,12 +1,13 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { HelpTerm } from "@/components/HelpTerm";
 
 // Small pieces shared by the Titles page and its Driveway section.
 
 export function Tile({ label, value, sub, negative, onClick }: { label: string; value: string; sub?: string; negative?: boolean; onClick?: () => void }) {
   const body = (
     <CardContent className="p-4">
-      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground"><HelpTerm text={label} /></div>
       <div className={cn("mt-1 text-2xl font-semibold tabular-nums", negative ? "text-destructive" : "text-foreground")}>{value}</div>
       {sub && <div className="mt-1 text-xs text-muted-foreground">{sub}</div>}
       {onClick && <div className="mt-1 text-xs text-primary">See the cars</div>}

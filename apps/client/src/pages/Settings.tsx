@@ -15,6 +15,7 @@ import PayrollAccessCard from "@/components/settings/PayrollAccessCard";
 const NAMES: Record<string, string> = {
   fc_cost_lines: "Recon and transport costs from Fleet Command",
   auction_d2d: "D2D sales from the Auction",
+  help_tips_everyone: "Explanations on labels for everyone",
   crm_pull_minutes: "CRM pull timing",
   auction_pull_minutes: "Auction pull timing",
   fleet_command_pull_minutes: "Fleet Command pull timing",
@@ -209,6 +210,16 @@ const Settings = () => {
               {data.d2d.missing_fee} still need a sale fee.
             </>
           }
+        />
+      </Section>
+
+      <Section title="Help">
+        <Toggle
+          label="Explanations on labels for everyone"
+          busy={busy}
+          on={data.helpTipsEveryone}
+          onChange={(on) => save({ setting: "helpTipsEveryone", enabled: on }, on ? "Everyone sees the explanations (after reloading the page)" : "Only Tech Support sees the explanations")}
+          help="Labels like GPU, Pack, Fully exposed and Due show a dotted underline; hovering explains them in plain words. Tech Support always sees them. Turn this on to show them to every login."
         />
       </Section>
 

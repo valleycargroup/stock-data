@@ -12,6 +12,7 @@ import { packMismatch } from "@/utils/packRule";
 import VehicleStory from "@/components/vehicles/VehicleStory";
 import VehicleMoney from "@/components/vehicles/VehicleMoney";
 import BcEntryDialog from "@/components/buyCenter/BcEntryDialog";
+import { HelpTerm } from "@/components/HelpTerm";
 
 function formatMoney(value: string | null): string {
   if (value === null) return "—";
@@ -27,7 +28,7 @@ function shortDate(value: string | null): string {
 function Field({ label, value, missing }: { label: string; value: string; missing?: boolean }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className={`text-xs ${missing ? "text-destructive" : "text-muted-foreground"}`}>{label}</span>
+      <span className={`text-xs ${missing ? "text-destructive" : "text-muted-foreground"}`}><HelpTerm text={label} /></span>
       <span className={`text-sm font-medium ${missing ? "text-destructive" : ""}`}>{missing ? "missing" : value}</span>
     </div>
   );

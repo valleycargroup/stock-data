@@ -1,5 +1,6 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { HelpTerm } from "@/components/HelpTerm";
 
 interface StatTileProps {
   label: string;
@@ -13,7 +14,7 @@ interface StatTileProps {
 const StatTile = ({ label, value, sublabel, negative, onClick }: StatTileProps) => {
   const body = (
     <CardContent className="p-4">
-      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground"><HelpTerm text={label} /></div>
       <div className={cn("mt-1 text-2xl font-semibold", negative ? "text-destructive" : "text-foreground")}>{value}</div>
       {sublabel && <div className="mt-1 text-xs text-muted-foreground">{sublabel}</div>}
       {onClick && <div className="mt-1 text-xs text-primary">See the cars</div>}

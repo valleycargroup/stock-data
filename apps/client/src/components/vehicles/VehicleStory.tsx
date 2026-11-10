@@ -4,6 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { vehicleStoryApi, type VehicleStory as Story } from "@/lib/api";
+import { HelpTerm } from "@/components/HelpTerm";
 
 // The whole car across the apps (VB-811): bought in the CRM, worked on in Fleet Command, sold on the
 // Auction, and the money in the book, each with where it came from and a link back into that app.
@@ -18,7 +19,7 @@ const SOURCE: Record<string, string> = { crm: "CRM", fleet_command: "Fleet Comma
 function Item({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-xs text-muted-foreground"><HelpTerm text={label} /></span>
       <span className="text-sm font-medium">{value}</span>
     </div>
   );

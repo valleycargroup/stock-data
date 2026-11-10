@@ -61,7 +61,10 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s("Open Dashboard.", "The newest year's button is picked. Six tiles: Sales, Revenue, Gross, Gross with pack, GPU, GPU with pack."),
       s("Read the Gross with pack tile.", 'Under it: "$… pack", the pack added back. Gross with pack minus Gross equals that figure.'),
-      s("Check GPU against Gross ÷ Sales, and GPU with pack against Gross with pack ÷ Sales.", "Both agree to the dollar."),
+      s(
+        "Check the GPU tile with a calculator: divide the Gross tile by the Sales tile (for example $3,912,229 ÷ 3,727 cars). Then do the same with Gross with pack ÷ Sales.",
+        "The first answer equals the GPU tile (here $1,050) and the second equals the GPU with pack tile, give or take $1 for rounding. GPU is simply gross per car sold.",
+      ),
       s("Click the year before.", "Every tile, the channel mix and GPU by month change to that year. Click the newest year again."),
     ],
   },
