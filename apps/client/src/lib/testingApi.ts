@@ -1,0 +1,81 @@
+import { api } from "@/lib/api";
+import type { ScenarioId } from "@/testing/testPlan";
+
+// The Testing tab's server calls (Tech Support only; apps/server/src/routes/testing.route.ts).
+
+export type SystemId = "stock_data" | "crm" | "fleet_command" | "auction";
+export type FeedId = "crm" | "fleet_command" | "auction";
+export type ResultStatus = "pass" | "fail" | "blocked" | "skipped";
+
+export interface ScenarioStatus {
+  id: ScenarioId;
+  label: string;
+  summary: string;
+  creates: string[];
+  systems: SystemId[];
+  pulls: FeedId[];
+  available: boolean;
+  unavailable: string | null;
+  created: { at: string; by: string | null; dataDate: string | null; counts: Record<string, number>; notes: string[] } | null;
+}
+
+export interface TestingStatus {
+  enabled: boolean;
+  reason: string | null;
+  systems: Record<"crm" | "fleet_command" | "auction", { label: string; connected: boolean; problem: string | null }>;
+  settingsNotedAt: string | null;
+  scenarios: ScenarioStatus[];
+}
+
+export interface ClearResult {
+  cleared: string[];
+  counts: Record<string, number>;
+  problems: string[];
+  settingsPutBack: boolean;
+}
+
+export interface TestRun {
+  id: string;
+  name: string;
+  started_by: string | null;
+  started_at: string;
+  recorded?: number;
+  passed?: number;
+  failed?: number;
+  blocked?: number;
+  skipped?: number;
+}
+
+export interface TestResult {
+  case_id: string;
+  status: ResultStatus;
+  note: string | null;
+  tester_email: string | null;
+  at: string;
+}
+
+type Wrapped<T> = { success: boolean; data: T; message?: string };
+const unwrap = <T>(r: { data: Wrapped<T> }) => {
+  if (!r.data.success) throw new Error(r.data.message || "The request failed");
+  return r.data.data;
+};
+
+// the server's own words when it refuses (switched off, scenario already there, feed paused...)
+export const errorText = (e: unknown): string => {
+  const m = (e as { response?: { data?: { message?: string } } })?.response?.data?.message;
+  return m || (e instanceof Error ? e.message : String(e));
+};
+
+export const testingApi = {
+  status: async () => unwrap<TestingStatus>(await api.get("/api/testing/status")),
+  create: async (id: ScenarioId) =>
+    unwrap<{ scenario: string; label: string; dataDate: string; counts: Record<string, number>; notes: string[]; pulls: FeedId[] }>(await api.post(`/api/testing/scenarios/${id}/create`)),
+  clear: async (id: ScenarioId) => unwrap<ClearResult>(await api.post(`/api/testing/scenarios/${id}/clear`)),
+  clearAll: async () => unwrap<ClearResult>(await api.post("/api/testing/clear-all")),
+  pull: async (feed: FeedId) => unwrap<Record<string, unknown>>(await api.post(`/api/testing/pull/${feed}`)),
+  runs: async () => unwrap<TestRun[]>(await api.get("/api/testing/runs")),
+  startRun: async (name: string) => unwrap<TestRun>(await api.post("/api/testing/runs", { name })),
+  results: async (runId: string) => unwrap<{ run: TestRun; results: TestResult[] }>(await api.get(`/api/testing/runs/${runId}/results`)),
+  record: async (runId: string, caseId: string, status: ResultStatus, note: string | null) =>
+    unwrap<TestResult>(await api.post(`/api/testing/runs/${runId}/results`, { caseId, status, note })),
+};

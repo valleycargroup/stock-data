@@ -15,6 +15,7 @@ import {
   ShoppingCart,
   Gavel,
   Settings,
+  FlaskConical,
 } from "lucide-react";
 import type { Role } from "@/lib/api";
 
@@ -38,6 +39,7 @@ export const NAV_ITEMS: { to: string; label: string; icon: typeof LayoutDashboar
   { to: "/auction-feed", label: "Auction", icon: Gavel, roles: ["full_admin", "tech_support"] },
   { to: "/rules", label: "Rules & Data Check", icon: ShieldCheck, roles: ["full_admin", "tech_support"] },
   { to: "/settings", label: "Settings", icon: Settings, roles: ["tech_support"] },
+  { to: "/testing", label: "Testing", icon: FlaskConical, roles: ["tech_support"] },
 ];
 
 export function firstAccessiblePath(role: Role | undefined): string {

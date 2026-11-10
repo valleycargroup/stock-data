@@ -1,0 +1,122 @@
+import { Router, type Response } from "express";
+import { z } from "zod";
+import {
+  clearAllTestData,
+  clearScenario,
+  createScenario,
+  listRuns,
+  recordResult,
+  RESULT_STATUSES,
+  runResults,
+  startRun,
+  testDataEnabled,
+  testDataStatus,
+  TestDataError,
+} from "../lib/testData";
+import { pullCrm } from "../lib/crmFeed";
+import { pullFleetCommand } from "../lib/fleetCommandFeed";
+import { pullAuction } from "../lib/auctionFeed";
+
+// The Testing tab (Tech Support only: mounted in app.ts with requireRole("tech_support"), which on its own
+// does NOT let a full admin in). Test data itself is switched off unless TEST_DATA_ENABLED=true and the
+// server is not production (lib/testData.ts).
+const router = Router();
+
+const who = (req: { user?: { email?: string } }) => req.user?.email || "tech_support";
+
+function fail(res: Response, error: unknown) {
+  const status = error instanceof TestDataError ? error.status : 500;
+  const message = error instanceof Error ? error.message : String(error);
+  if (status === 500) console.error("[testing]", error);
+  return res.status(status).json({ success: false, message });
+}
+
+router.get("/status", async (_req, res) => {
+  try {
+    return res.json({ success: true, data: await testDataStatus() });
+  } catch (e) {
+    return fail(res, e);
+  }
+});
+
+router.post("/scenarios/:id/create", async (req, res) => {
+  try {
+    return res.json({ success: true, data: await createScenario(req.params.id, who(req)) });
+  } catch (e) {
+    return fail(res, e);
+  }
+});
+
+router.post("/scenarios/:id/clear", async (req, res) => {
+  try {
+    return res.json({ success: true, data: await clearScenario(req.params.id) });
+  } catch (e) {
+    return fail(res, e);
+  }
+});
+
+router.post("/clear-all", async (_req, res) => {
+  try {
+    return res.json({ success: true, data: await clearAllTestData() });
+  } catch (e) {
+    return fail(res, e);
+  }
+});
+
+// "Pull now" for a feed, so a walkthrough can carry on straight after creating cross-app data
+router.post("/pull/:feed", async (req, res) => {
+  try {
+    const s = testDataEnabled();
+    if (!s.enabled) throw new TestDataError(`Test data is switched off on this server. ${s.reason}`, 403);
+    const by = `testing tab (${who(req)})`;
+    const feed = req.params.feed;
+    const data =
+      feed === "crm" ? await pullCrm(by) : feed === "fleet_command" ? await pullFleetCommand(by) : feed === "auction" ? await pullAuction(by) : null;
+    if (!data) throw new TestDataError(`No feed called ${feed}`, 404);
+    return res.json({ success: true, data });
+  } catch (e) {
+    // a paused or unconfigured feed says so in plain words
+    if (!(e instanceof TestDataError) && e instanceof Error) return res.status(409).json({ success: false, message: e.message });
+    return fail(res, e);
+  }
+});
+
+router.get("/runs", async (_req, res) => {
+  try {
+    return res.json({ success: true, data: await listRuns() });
+  } catch (e) {
+    return fail(res, e);
+  }
+});
+
+router.post("/runs", async (req, res) => {
+  const parsed = z.object({ name: z.string().trim().min(1).max(200) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ success: false, message: "Give the run a name" });
+  try {
+    return res.json({ success: true, data: await startRun(parsed.data.name, who(req)) });
+  } catch (e) {
+    return fail(res, e);
+  }
+});
+
+router.get("/runs/:id/results", async (req, res) => {
+  try {
+    return res.json({ success: true, data: await runResults(req.params.id) });
+  } catch (e) {
+    return fail(res, e);
+  }
+});
+
+router.post("/runs/:id/results", async (req, res) => {
+  const parsed = z
+    .object({ caseId: z.string().trim().min(1).max(200), status: z.enum(RESULT_STATUSES), note: z.string().max(4000).nullish() })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ success: false, message: "caseId and a status (pass, fail, blocked, skipped) are needed" });
+  try {
+    return res.json({ success: true, data: await recordResult(req.params.id, parsed.data.caseId, parsed.data.status, parsed.data.note?.trim() || null, who(req)) });
+  } catch (e) {
+    return fail(res, e);
+  }
+});
+
+export default router;

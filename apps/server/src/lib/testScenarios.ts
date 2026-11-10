@@ -1,0 +1,729 @@
+import { randomUUID } from "crypto";
+import type { Knex } from "knex";
+
+// TEST DATA SCENARIOS for the Testing tab (Tech Support only, never in production: lib/testData.ts holds
+// the switch, the recording and the clear). Each scenario creates a small, fixed set of rows, clearly marked
+// as test data, so a test case can say exactly what the tester should see.
+//
+// HOW TEST DATA IS MARKED
+//   - Every VIN starts with TEST, then the scenario's four-letter code, then a 9-digit number:
+//     TEST + OWED + 000000001 = TESTOWED000000001 (17 characters, like a real VIN). A buyback / unwind row
+//     adds BB (TESTPAYR000000007BB). Stock numbers are T + code + 3 digits (TOWED001).
+//   - Stock Data rows also carry created_by = 'test-data:<scenario>' where the table has that column.
+//   - Dealers are named TEST DEALER ..., reps TEST REP A / TEST REP B (rep-cars uses TEST REP C / D, so its numbers never mix with payroll-run's). The wholesale rep login
+//     (casey.wholesale@stockdata.local, "Casey Aragon (dev)", staff id CASEY ARAGON) is used for the rep
+//     cases: rep-cars gives CASEY ARAGON his own TEST cars, so no "sign in as" trickery is needed beyond
+//     the dev picker.
+//   - Every row created is recorded in test_data_row (scenario, system, table, key), so clearing removes
+//     exactly those rows, plus anything the feeds then wrote into Stock Data for those VINs.
+//
+// DATES are relative to the day the scenario is created (the server's date, UTC): d(-45) = 45 days before.
+// Several scenarios put a date of today in the book (owed-exposed's paid car), so the book's "as of" date
+// (Dashboard / Dealers ageing) is today while that data exists; days owed are then exact.
+//
+// MONEY. Pack: $250 Phoenix wholesale, $350 everywhere else, none on D2D. Gross = sale - (purchase + pack +
+// recon + transport) - buy fee. Buy fee is left blank on Stock Data-only cars unless stated.
+
+export type ScenarioId =
+  | "crm-purchase"
+  | "fc-waiting"
+  | "fc-costs"
+  | "auction-own-sale"
+  | "auction-d2d-sale"
+  | "owed-exposed"
+  | "payroll-run"
+  | "rep-cars"
+  | "d2d-unwind"
+  | "titles-driveway";
+
+export type SystemId = "stock_data" | "crm" | "fleet_command" | "auction";
+export type FeedId = "crm" | "fleet_command" | "auction";
+
+export const SYSTEM_LABEL: Record<SystemId, string> = {
+  stock_data: "Stock Data",
+  crm: "CRM",
+  fleet_command: "Fleet Command",
+  auction: "Auction",
+};
+
+// ------------------------------------------------------------------------------------------------
+// names shared by the scenarios (each scenario sells to its OWN dealer, so their numbers never mix)
+
+export const TEST_REP_A = "TEST REP A";
+export const TEST_REP_B = "TEST REP B";
+export const TEST_REP_C = "TEST REP C"; // rep-cars only, so its lines never mix with payroll-run's
+export const TEST_REP_D = "TEST REP D"; // rep-cars only
+export const CASEY = "CASEY ARAGON"; // the dev wholesale rep login's staff id
+
+export const DEALER = {
+  owed1: "TEST DEALER 1", // owed-exposed
+  owed2: "TEST DEALER 2", // owed-exposed
+  fc: "TEST DEALER FC", // fc-costs
+  fcKick: "TEST DEALER KICKED", // fc-costs: the dealer that kicked car B back
+  auction: "TEST DEALER AUCTION", // auction-own-sale (an Auction dealership too)
+  d2dBuyer: "TEST DEALER D2D BUYER", // auction-d2d-sale (Auction dealership)
+  d2dSeller: "TEST DEALER D2D SELLER", // auction-d2d-sale (Auction dealership, not ours)
+  payroll: "TEST DEALER PAYROLL", // payroll-run
+  reps: "TEST DEALER REPS", // rep-cars
+  titles: "TEST DEALER TITLES", // titles-driveway
+  d2dA: "TEST D2D DEALER A", // d2d-unwind
+  d2dB: "TEST D2D DEALER B", // d2d-unwind
+  d2dC: "TEST D2D DEALER C", // d2d-unwind
+} as const;
+
+export const vin = (code: string, n: number, bb = false) => `TEST${code}${String(n).padStart(9, "0")}${bb ? "BB" : ""}`;
+export const stock = (code: string, n: number, bb = false) => `T${code}${String(n).padStart(3, "0")}${bb ? "BB" : ""}`;
+
+// ------------------------------------------------------------------------------------------------
+// what a scenario's create() gets (lib/testData.ts builds it)
+
+export interface ScenarioCtx {
+  scenario: ScenarioId;
+  today: string; // YYYY-MM-DD
+  d(offset: number): string; // today + offset days, YYYY-MM-DD
+  by: string; // the tester's email
+  sd: Knex.Transaction;
+  crm: Knex.Transaction | null;
+  fc: Knex.Transaction | null;
+  auction: Knex.Transaction | null;
+  /** inserts one row and records it for clearing; returns its key */
+  insert(system: SystemId, table: string, row: Record<string, unknown>, keyColumn?: string): Promise<string>;
+  /** a value read from a lookup table (e.g. the CRM's Purchased status) */
+  note(text: string): void;
+}
+
+export interface ScenarioDef {
+  id: ScenarioId;
+  code: string; // the 4 letters in its VINs
+  label: string;
+  summary: string; // plain words: what it creates and what it is for
+  systems: SystemId[]; // the databases it writes to
+  pulls: FeedId[]; // "Pull now" offered after creating it
+  /** the exact values, in plain words, for the test plan (and shown on the page) */
+  creates: string[];
+  create(ctx: ScenarioCtx): Promise<void>;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Stock Data helpers
+
+interface CarSpec {
+  n: number;
+  bb?: boolean;
+  channel: "Wholesale" | "BC regular" | "BC fleet" | "BC driveway" | "Trade";
+  location: "PHOENIX" | "DALLAS";
+  purchase_price: number | null;
+  purchase_date: string | null;
+  pack?: number; // default by the pack rule
+  sale_price?: number | null;
+  sale_date?: string | null;
+  sold_to?: string | null;
+  buy_fee?: number | null;
+  delivered_at?: string | null;
+  dealer_paid_at?: string | null;
+  paid_for_at?: string | null;
+  stock_number?: string | null; // default T<code><n>
+  from_raw?: string | null;
+  origin?: string | null;
+  buyer_rep?: string | null;
+  seller_rep?: string | null;
+  title_status?: string | null;
+  extra?: Record<string, unknown>;
+}
+
+const packFor = (c: CarSpec) => (c.pack !== undefined ? c.pack : c.location === "PHOENIX" && c.channel === "Wholesale" ? 250 : 350);
+
+async function car(ctx: ScenarioCtx, code: string, c: CarSpec): Promise<string> {
+  return ctx.insert("stock_data", "vehicle", {
+    vin: vin(code, c.n, c.bb),
+    stock_number: c.stock_number !== undefined ? c.stock_number : stock(code, c.n, c.bb),
+    location: c.location,
+    channel: c.channel,
+    origin: c.origin ?? (c.location === "PHOENIX" ? "PHOENIX, AZ" : "DALLAS, TX"),
+    purchase_price: c.purchase_price,
+    purchase_date: c.purchase_date,
+    pack_amount: packFor(c),
+    sale_price: c.sale_price ?? null,
+    sale_date: c.sale_date ?? null,
+    sold_to: c.sold_to ?? null,
+    buy_fee: c.buy_fee ?? null,
+    delivered_at: c.delivered_at ?? null,
+    dealer_paid_at: c.dealer_paid_at ?? null,
+    paid_for_at: c.paid_for_at ?? null,
+    from_raw: c.from_raw ?? "TEST SELLER",
+    buyer_rep: c.buyer_rep ?? null,
+    seller_rep: c.seller_rep ?? null,
+    title_status: c.title_status ?? null,
+    created_by: `test-data:${ctx.scenario}`,
+    ...(c.extra || {}),
+  });
+}
+
+type CommType = "booker" | "bc_buyer" | "wholesale_buyer" | "wholesale_seller" | "d2d_rep";
+async function comm(ctx: ScenarioCtx, vehicleId: string, type: CommType, staff: string, amount: number, paidAt: string | null = null) {
+  return ctx.insert("stock_data", "vehicle_commission", {
+    vehicle_id: vehicleId,
+    commission_type: type,
+    staff_id: staff,
+    amount,
+    paid_at: paidAt,
+  });
+}
+
+// ------------------------------------------------------------------------------------------------
+// Fleet Command helpers (the shape of vehicles.recon_data / transport_data, as Fleet Command writes it)
+
+const reconTask = (o: {
+  vendor: string;
+  total: number;
+  ws?: number;
+  retail?: number;
+  status?: string;
+  completed?: string;
+  approved?: boolean;
+  approvedDate?: string;
+  paid?: boolean;
+  paidDate?: string;
+  check?: string;
+}) => ({
+  needed: true,
+  status: o.status ?? "complete",
+  vendors: [{ id: "test1", name: o.vendor, estimate: o.total, selected: true, bidLocked: true, lineItems: [], vendorPhotos: [] }],
+  lockedVendorName: o.vendor,
+  lockedTotal: o.total,
+  lockedWS: o.ws ?? o.total - (o.retail ?? 0),
+  lockedRetail: o.retail ?? 0,
+  dateAssigned: o.completed ?? null,
+  dateCompleted: o.status && o.status !== "complete" ? null : o.completed ?? null,
+  approvedForPayment: !!o.approved,
+  approvedPaymentDate: o.approved ? o.approvedDate ?? o.completed ?? null : null,
+  approvedBy: o.approved ? "TEST APPROVER" : null,
+  paid: !!o.paid,
+  paidDate: o.paid ? o.paidDate ?? null : null,
+  checkNumber: o.paid ? o.check ?? null : null,
+});
+const notNeeded = { needed: false, status: "na" };
+const reconBase = (tasks: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
+  cr: notNeeded,
+  pdr: notNeeded,
+  parts: notNeeded,
+  tires: notNeeded,
+  detail: notNeeded,
+  wheels: notNeeded,
+  auction: notNeeded,
+  touchup: notNeeded,
+  bodyshop: notNeeded,
+  interior: notNeeded,
+  oemdealer: notNeeded,
+  blackwidow: notNeeded,
+  mechanical: notNeeded,
+  windshield: notNeeded,
+  electronics: notNeeded,
+  _kicked: false,
+  _kickedReturn: false,
+  _kickedHistory: [],
+  _noReconNeeded: false,
+  ...tasks,
+  ...extra,
+});
+const leg = (o: { company: string; cost: number; delivered?: string | null; pickedUp?: string | null; destination?: string }) => ({
+  set: true,
+  company: o.company,
+  cost: o.cost,
+  eta: o.delivered ?? o.pickedUp ?? null,
+  pickedUp: !!(o.pickedUp || o.delivered),
+  datePickedUp: o.pickedUp ?? o.delivered ?? null,
+  delivered: !!o.delivered,
+  dateDelivered: o.delivered ?? null,
+  destination: o.destination ?? "PHX",
+  email: "transport@example.test",
+  phone: "000-000-0000",
+});
+
+async function fcCar(ctx: ScenarioCtx, code: string, n: number, row: Record<string, unknown>) {
+  if (!ctx.fc) throw new Error("Fleet Command's database is not connected");
+  return ctx.insert("fleet_command", "vehicles", {
+    vin: vin(code, n),
+    stock_number: stock(code, n),
+    notes: `TEST DATA (${ctx.scenario}) - created by Stock Data's Testing tab`,
+    created_at: ctx.fc.fn.now(),
+    updated_at: ctx.fc.fn.now(),
+    ...row,
+    recon_data: JSON.stringify(row.recon_data ?? reconBase({})),
+    transport_data: JSON.stringify(row.transport_data ?? {}),
+  });
+}
+
+// ------------------------------------------------------------------------------------------------
+// Auction helpers
+
+async function auctionParent(ctx: ScenarioCtx): Promise<{ id: string; name: string }> {
+  const row = await ctx.auction!("system_settings as s").join("dealerships as d", "d.id", "s.parent_dealership_id").first("d.id", "d.name");
+  if (!row) throw new Error("The Auction has no house dealership (system_settings.parent_dealership_id); own-stock sales cannot be made");
+  return row;
+}
+
+async function auctionDealer(ctx: ScenarioCtx, name: string): Promise<string> {
+  return ctx.insert("auction", "dealerships", { name, can_sell: true, can_add: true });
+}
+
+async function auctionUser(ctx: ScenarioCtx, key: string): Promise<string> {
+  return ctx.insert("auction", "users", {
+    username: `test.buyer.${key}`,
+    email: `test.buyer.${key}@example.test`,
+    first_name: "TEST",
+    last_name: `BUYER ${key.toUpperCase()}`,
+    password_hash: `!test-data-no-login-${randomUUID()}`,
+    phone: "0000000000",
+    address: "1 Test Street",
+    city: "Phoenix",
+    state: "AZ",
+    zip_code: "85001",
+    is_active: false,
+    prefers_email: false,
+    prefers_sms: false,
+    prefers_chat_notifications: false,
+    prefers_admin_notifications: false,
+    prefers_admin_po_notifications: false,
+    prefers_admin_auction_notifications: false,
+    prefers_admin_seller_statement_notifications: false,
+    exclude_from_daily_blast: true,
+  });
+}
+
+async function auctionSale(
+  ctx: ScenarioCtx,
+  o: {
+    code: string;
+    n: number;
+    title: string;
+    year: number;
+    make: string;
+    model: string;
+    sellerDealershipId: string;
+    buyerDealershipId: string;
+    buyerUserId: string;
+    finalPrice: number;
+    buyFee: number;
+    transport: number | null; // null = buyer moves it
+    poDate: string;
+  },
+) {
+  const vehicleId = await ctx.insert("auction", "vehicles", {
+    vin: vin(o.code, o.n),
+    stock: stock(o.code, o.n),
+    vehicle_title: o.title,
+    year: o.year,
+    make: o.make,
+    model: o.model,
+    mileage: 45000,
+    price: o.finalPrice,
+    dealership_id: o.sellerDealershipId,
+    created_by_user_id: o.buyerUserId,
+    buyer_id: o.buyerUserId,
+    status: "sold",
+    sold_at: `${o.poDate}T18:00:00Z`,
+    location_state: "AZ",
+    hidden_from_main_page: true,
+    archived: false,
+    buyer_responsible_transport: o.transport === null,
+  });
+  await ctx.insert("auction", "purchase_orders", {
+    title: o.title,
+    stock_number: stock(o.code, o.n),
+    vehicle_id: vehicleId,
+    buyer_id: o.buyerUserId,
+    buyer_dealership_id: o.buyerDealershipId,
+    sale_type: "buy_now",
+    final_price: o.finalPrice,
+    buy_fee_override: o.buyFee,
+    transport_cost_override: o.transport,
+    buyer_responsible_transport: o.transport === null,
+    po_date: o.poDate,
+    status: "completed",
+    created_by_user_id: o.buyerUserId,
+  });
+}
+
+// ------------------------------------------------------------------------------------------------
+// THE SCENARIOS
+
+export const SCENARIOS: ScenarioDef[] = [
+  // ----------------------------------------------------------------------------------------- CRM
+  {
+    id: "crm-purchase",
+    code: "CRMP",
+    label: "CRM purchase",
+    summary: "Two cars marked Purchased in the CRM: one the book does not have, one the book has without a price.",
+    systems: ["crm", "stock_data"],
+    pulls: ["crm"],
+    creates: [
+      "CRM car 1: TESTCRMP000000001, stock TCRMP001, 2021 Toyota Camry SE, Purchased today for $18,500 at the buy center 'DDB Phoenix, AZ', source 'website', seller TEST SELLER in PHOENIX, AZ 85001. Not in the book: after Pull now it is listed on the CRM page under 'Bought in the CRM, not in the book'. If 'Add new purchases' is turned on (from today) and the CRM is pulled again, it is added to the book: channel BC regular, FROM 'DDB PHOENIX, AZ', origin 'PHOENIX, AZ', marked 'crm feed'.",
+      "CRM car 2: TESTCRMP000000002, stock TCRMP002, 2019 Honda Civic LX, Purchased 8 days ago for $21,000.",
+      "Book row for car 2 (Stock Data): TESTCRMP000000002, no stock number, no purchase price, purchase date 10 days ago, BC regular, PHOENIX. After Pull now the CRM fills the purchase price ($21,000) and the stock number (TCRMP002); the purchase date is NOT changed (the CRM only fills a blank date) and the car is listed under 'Purchase date differs' (book 10 days ago, CRM 8 days ago).",
+      "Clearing puts the 'Add new purchases' switch back the way it was before this scenario was created.",
+    ],
+    async create(ctx) {
+      const crm = ctx.crm!;
+      const status = await crm("status").where({ is_purchase_status: true }).orderBy("name").first("status_id", "name");
+      if (!status) throw new Error("The CRM has no purchase status");
+      const bc = await crm("buy_centers").where("name", "ilike", "DDB Phoenix%").first("buy_center_id", "name");
+      const src = await crm("sources").where({ name: "website" }).first("source_id", "name");
+      if (!bc) ctx.note("The CRM has no 'DDB Phoenix, AZ' buy center locally; the cars have no buy center.");
+      const crmCar = async (n: number, o: { year: string; make: string; model: string; trim: string; price: number; date: string }) =>
+        ctx.insert(
+          "crm",
+          "vehicles",
+          {
+            vehicle_id: randomUUID(),
+            vin: vin("CRMP", n),
+            stock_id: stock("CRMP", n),
+            year: o.year,
+            make: o.make,
+            model: o.model,
+            trim: o.trim,
+            title: `${o.year} ${o.make} ${o.model} ${o.trim}`,
+            color: "Silver",
+            mileage: 42000,
+            status_id: status.status_id,
+            purchase_date: `${o.date}T17:00:00Z`,
+            book_value_purchase_price: o.price,
+            buy_center_id: bc?.buy_center_id ?? null,
+            source_id: src?.source_id ?? null,
+            contact_first_name: "TEST",
+            contact_last_name: "SELLER",
+            city: "PHOENIX",
+            state: "AZ",
+            contact_zipcode: "85001",
+            agents: crm.raw("'{}'::uuid[]"),
+            created_at: crm.fn.now(),
+            updated_at: crm.fn.now(),
+          },
+          "vehicle_id",
+        );
+      await crmCar(1, { year: "2021", make: "Toyota", model: "Camry", trim: "SE", price: 18500, date: ctx.today });
+      await crmCar(2, { year: "2019", make: "Honda", model: "Civic", trim: "LX", price: 21000, date: ctx.d(-8) });
+      await car(ctx, "CRMP", { n: 2, channel: "BC regular", location: "PHOENIX", purchase_price: null, purchase_date: ctx.d(-10), stock_number: null, pack: 350 });
+    },
+  },
+
+  // ------------------------------------------------------------------------------- Fleet Command
+  {
+    id: "fc-waiting",
+    code: "FCWT",
+    label: "Fleet Command car not in the book",
+    summary: "A car in Fleet Command that the book does not have yet: 'waiting for purchase details'.",
+    systems: ["fleet_command"],
+    pulls: ["fleet_command"],
+    creates: [
+      "Fleet Command car: TESTFCWT000000001, stock TFCWT001, 2020 Honda Accord EX, source 'TEST AUCTION SOURCE', origin 'PHOENIX, AZ', location PHOENIX, entered and purchased 3 days ago, on the ground since yesterday (inbound transport delivered), status active.",
+      "After Pull now (Fleet Command) it shows on the Vehicles page in the 'waiting for purchase details' card (with a link back to Fleet Command); the Fleet Command page only counts it under 'Not in the book'. The book itself is not changed.",
+    ],
+    async create(ctx) {
+      await fcCar(ctx, "FCWT", 1, {
+        year: 2020,
+        make: "Honda",
+        model: "Accord",
+        trim: "EX",
+        color: "Blue",
+        miles: 51000,
+        location: "PHOENIX",
+        source: "TEST AUCTION SOURCE",
+        origin: "PHOENIX, AZ",
+        buyer: TEST_REP_A,
+        enter_date: ctx.d(-3),
+        purchase_date: ctx.d(-3),
+        grounded_date: ctx.d(-1),
+        status: "active",
+        transport_data: { inbound: leg({ company: "TEST TRANSPORT IN", cost: 0, delivered: ctx.d(-1) }) },
+      });
+    },
+  },
+  {
+    id: "fc-costs",
+    code: "FCCO",
+    label: "Fleet Command costs",
+    summary: "Two sold book cars with Fleet Command recon and transport costs: one plain, one kicked back once and with a PDI line in the sheet already.",
+    systems: ["stock_data", "fleet_command"],
+    pulls: ["fleet_command"],
+    creates: [
+      "Book car A: TESTFCCO000000001, stock TFCCO001, Wholesale PHOENIX, bought 20 days ago for $15,000 (pack $250), sold 5 days ago to TEST DEALER FC for $18,000, not delivered in the book.",
+      "Fleet Command car A (same VIN): Detail by TEST VENDOR DETAIL, complete, $300, approved and PAID 6 days ago with check TEST1001; Mechanical by TEST VENDOR MECH, complete, $500 ($400 wholesale + $100 retail), approved, NOT paid; Bodyshop needed but still in progress (no cost sent); inbound transport TEST TRANSPORT IN $450 (delivered 18 days ago); outbound transport TEST TRANSPORT OUT $275, delivered 3 days ago.",
+      "After Pull now (Fleet Command), car A has 5 cost lines from Fleet Command: PDI Detail $300 (approved, paid, check TEST1001), PDI Mechanical $400 and Retail PDI Mechanical $100 (approved, unpaid), inbound $450, outbound $275 = $1,525; and its delivered date becomes 3 days ago (written by Fleet Command). Gross = 18,000 - (15,000 + 250 + 1,525) = $1,225.",
+      "Book car B: TESTFCCO000000002, stock TFCCO002, Wholesale DALLAS, bought 40 days ago for $12,000 (pack $350), sold 10 days ago to TEST DEALER FC for $14,500, with a PDI line already from the sheet: $200 'TEST sheet PDI'.",
+      "Fleet Command car B: Detail by TEST VENDOR DETAIL, complete, $250, approved, not paid; kicked once: sold to TEST DEALER KICKED 30 days ago, kicked back 25 days ago ('TEST kick: frame damage'), with its old transport kept on the kick (in $300 TEST TRANSPORT KICK IN, out $200 TEST TRANSPORT KICK OUT); current inbound TEST TRANSPORT IN $350 (delivered 22 days ago), outbound TEST TRANSPORT OUT $225 delivered 8 days ago.",
+      "After Pull now, car B keeps the sheet's $200 PDI and Fleet Command's $250 Detail is NOT added (the sheet wins: counted as 'sheet has it'); inbound $350, outbound $225 and two kicked-transport lines ($300 + $200, shown as [KICKED] transport) are added; delivered date becomes 8 days ago. The kick counts on the Dashboard's kicks for this year.",
+    ],
+    async create(ctx) {
+      const a = await car(ctx, "FCCO", { n: 1, channel: "Wholesale", location: "PHOENIX", purchase_price: 15000, purchase_date: ctx.d(-20), sale_price: 18000, sale_date: ctx.d(-5), sold_to: DEALER.fc });
+      const b = await car(ctx, "FCCO", { n: 2, channel: "Wholesale", location: "DALLAS", purchase_price: 12000, purchase_date: ctx.d(-40), sale_price: 14500, sale_date: ctx.d(-10), sold_to: DEALER.fc });
+      void a;
+      await ctx.insert("stock_data", "vehicle_cost_line", { vehicle_id: b, cost_type: "pdi", description: "TEST sheet PDI", amount: 200, vendor: "TEST SHEET VENDOR", line_date: ctx.d(-30) });
+      await fcCar(ctx, "FCCO", 1, {
+        year: 2019, make: "Ford", model: "F-150", trim: "XLT", color: "White", miles: 64000, location: "PHOENIX", source: "TEST AUCTION SOURCE", origin: "PHOENIX, AZ",
+        buyer: TEST_REP_A, sold_to: DEALER.fc, sale_date: ctx.d(-5), enter_date: ctx.d(-20), purchase_date: ctx.d(-20), grounded_date: ctx.d(-18), status: "delivered",
+        recon_data: reconBase({
+          detail: reconTask({ vendor: "TEST VENDOR DETAIL", total: 300, completed: ctx.d(-15), approved: true, approvedDate: ctx.d(-14), paid: true, paidDate: ctx.d(-6), check: "TEST1001" }),
+          mechanical: reconTask({ vendor: "TEST VENDOR MECH", total: 500, ws: 400, retail: 100, completed: ctx.d(-12), approved: true, approvedDate: ctx.d(-11) }),
+          bodyshop: reconTask({ vendor: "TEST VENDOR BODY", total: 900, status: "in_progress" }),
+        }),
+        transport_data: {
+          inbound: leg({ company: "TEST TRANSPORT IN", cost: 450, delivered: ctx.d(-18) }),
+          outbound: { ...leg({ company: "TEST TRANSPORT OUT", cost: 275, delivered: ctx.d(-3) }), isRetail: false, isDriveway: false, buyerPickup: false, dealerHandling: false },
+        },
+      });
+      await fcCar(ctx, "FCCO", 2, {
+        year: 2018, make: "Chevrolet", model: "Silverado", trim: "LT", color: "Black", miles: 88000, location: "DALLAS", source: "TEST AUCTION SOURCE", origin: "DALLAS, TX",
+        buyer: TEST_REP_B, sold_to: DEALER.fc, sale_date: ctx.d(-10), enter_date: ctx.d(-40), purchase_date: ctx.d(-40), grounded_date: ctx.d(-22), status: "delivered", kicked: true,
+        recon_data: reconBase(
+          { detail: reconTask({ vendor: "TEST VENDOR DETAIL", total: 250, completed: ctx.d(-20), approved: true, approvedDate: ctx.d(-19) }) },
+          {
+            _kickedHistory: [
+              {
+                dealer: DEALER.fcKick,
+                soldDate: ctx.d(-30),
+                kickedDate: ctx.d(-25),
+                reason: "TEST kick: frame damage",
+                source: "manual",
+                inbound: leg({ company: "TEST TRANSPORT KICK IN", cost: 300, delivered: ctx.d(-35), destination: "DAL" }),
+                outbound: leg({ company: "TEST TRANSPORT KICK OUT", cost: 200, delivered: ctx.d(-28), destination: "DAL" }),
+              },
+            ],
+          },
+        ),
+        transport_data: {
+          inbound: leg({ company: "TEST TRANSPORT IN", cost: 350, delivered: ctx.d(-22), destination: "DAL" }),
+          outbound: { ...leg({ company: "TEST TRANSPORT OUT", cost: 225, delivered: ctx.d(-8), destination: "DAL" }), isRetail: false, isDriveway: false, buyerPickup: false, dealerHandling: false },
+        },
+      });
+    },
+  },
+
+  // ------------------------------------------------------------------------------------- Auction
+  {
+    id: "auction-own-sale",
+    code: "AOWN",
+    label: "Auction sale of our car",
+    summary: "Two of our cars sold on the Auction: one the book has unsold, one the book already has a typed sale price for.",
+    systems: ["stock_data", "auction"],
+    pulls: ["auction"],
+    creates: [
+      "Auction: a buying dealership TEST DEALER AUCTION and a buyer TEST BUYER OWN (inactive, cannot log in, all notifications off). Both cars are sold by the house dealership (ours), so they count as our own stock.",
+      "Car C: TESTAOWN000000001, stock TAOWN001, 2019 Ford Escape SE. Book: Wholesale PHOENIX, bought 15 days ago for $16,000 (pack $250), unsold. Auction: sold 2 days ago to TEST DEALER AUCTION, completed purchase order: price $20,000, buy fee $350, transport $250 (we move it). After Pull now (Auction): sale price $20,600 (20,000 + 350 + 250), sale date 2 days ago, buy fee $350, sold to TEST DEALER AUCTION, all marked 'from the Auction'. Gross = 20,600 - 16,250 - 350 = $4,000.",
+      "Car D: TESTAOWN000000002, stock TAOWN002, 2020 Nissan Rogue SV. Book: Wholesale PHOENIX, bought 15 days ago for $17,000 (pack $250), sale price $19,000 typed in (as if from the sheet), sale date 2 days ago, sold to TEST DEALER AUCTION, no buy fee. Auction: price $21,000, buy fee $350, transport $250. After Pull now: the buy fee is filled ($350), the sale price stays $19,000 and the car is listed on the Auction page as 'Sale price differs' ($21,600 in the Auction, owned by the sheet upload).",
+    ],
+    async create(ctx) {
+      const parent = await auctionParent(ctx);
+      ctx.note(`Sold by the Auction's house dealership: ${parent.name}`);
+      const dealer = await auctionDealer(ctx, DEALER.auction);
+      const user = await auctionUser(ctx, "own");
+      await car(ctx, "AOWN", { n: 1, channel: "Wholesale", location: "PHOENIX", purchase_price: 16000, purchase_date: ctx.d(-15) });
+      await car(ctx, "AOWN", { n: 2, channel: "Wholesale", location: "PHOENIX", purchase_price: 17000, purchase_date: ctx.d(-15), sale_price: 19000, sale_date: ctx.d(-2), sold_to: DEALER.auction });
+      const common = { code: "AOWN", sellerDealershipId: parent.id, buyerDealershipId: dealer, buyerUserId: user, buyFee: 350, transport: 250, poDate: ctx.d(-2) };
+      await auctionSale(ctx, { ...common, n: 1, title: "2019 Ford Escape SE (TEST)", year: 2019, make: "Ford", model: "Escape", finalPrice: 20000 });
+      await auctionSale(ctx, { ...common, n: 2, title: "2020 Nissan Rogue SV (TEST)", year: 2020, make: "Nissan", model: "Rogue", finalPrice: 21000 });
+    },
+  },
+  {
+    id: "auction-d2d-sale",
+    code: "AD2D",
+    label: "Auction D2D sale",
+    summary: "Another dealer's car sold through the Auction (dealer to dealer): goes to the D2D book, never the main book.",
+    systems: ["auction"],
+    pulls: ["auction"],
+    creates: [
+      "Auction: dealerships TEST DEALER D2D SELLER (not ours) and TEST DEALER D2D BUYER, a buyer TEST BUYER D2D (inactive, notifications off).",
+      "Car: TESTAD2D000000001, stock TAD2D001, 2018 Jeep Wrangler Sport, sold by TEST DEALER D2D SELLER to TEST DEALER D2D BUYER yesterday, completed purchase order: price $15,000, buy fee $300, buyer moves it (no transport).",
+      "After Pull now (Auction), with Settings 'D2D sales from the Auction' on (the default): a new deal in Dealer to Dealer: TESTAD2D000000001, stock TAD2D001, sale date yesterday, from TEST DEALER D2D SELLER, sold to TEST DEALER D2D BUYER, vehicle price $15,000, buy fee $300, NO sale fee (flagged as missing), marked as from the Auction: gross $300 (the buy fee only), commission by rule $30, net $270. It is not added to Vehicles.",
+    ],
+    async create(ctx) {
+      const seller = await auctionDealer(ctx, DEALER.d2dSeller);
+      const buyer = await auctionDealer(ctx, DEALER.d2dBuyer);
+      const user = await auctionUser(ctx, "d2d");
+      await auctionSale(ctx, {
+        code: "AD2D", n: 1, title: "2018 Jeep Wrangler Sport (TEST)", year: 2018, make: "Jeep", model: "Wrangler",
+        sellerDealershipId: seller, buyerDealershipId: buyer, buyerUserId: user, finalPrice: 15000, buyFee: 300, transport: null, poDate: ctx.d(-1),
+      });
+    },
+  },
+
+  // ---------------------------------------------------------------------------- Stock Data only
+  {
+    id: "owed-exposed",
+    code: "OWED",
+    label: "Dealers owing us",
+    summary: "Cars sold to two test dealers: owed over 30 days, fully exposed, paid. Sets the book's as-of date to today.",
+    systems: ["stock_data"],
+    pulls: [],
+    creates: [
+      "O1: TESTOWED000000001, stock TOWED001, Wholesale PHOENIX, bought 60 days ago for $10,000 (pack $250), sold 45 days ago to TEST DEALER 1 for $12,500, not delivered, not paid: owed 45 days (over 30). Chase note 'TEST: promised a check Friday'.",
+      "O2: TESTOWED000000002, stock TOWED002, Wholesale PHOENIX, bought 30 days ago for $11,000 (pack $250), sold 20 days ago to TEST DEALER 1 for $13,000, delivered 15 days ago, title sent 10 days ago (title Clear), not paid: owed 20 days and FULLY EXPOSED.",
+      "O3: TESTOWED000000003, stock TOWED003, Wholesale DALLAS, bought 50 days ago for $9,000 (pack $350), sold 40 days ago to TEST DEALER 1 for $11,000, delivered 35 days ago, dealer PAID TODAY: not owed.",
+      "O4: TESTOWED000000004, stock TOWED004, Wholesale PHOENIX, bought 40 days ago for $8,000 (pack $250), sold 35 days ago to TEST DEALER 2 for $9,800, not delivered, not paid: owed 35 days (over 30).",
+      "So: TEST DEALER 1 bought 3, owes 2 cars $25,500, 1 over 30 days ($12,500), 1 fully exposed ($13,000), oldest 45 days, 1 chase note. TEST DEALER 2 owes 1 car $9,800, over 30 days, oldest 35. Gross: O1 $2,250, O2 $1,750, O3 $1,650, O4 $1,550.",
+    ],
+    async create(ctx) {
+      await car(ctx, "OWED", { n: 1, channel: "Wholesale", location: "PHOENIX", purchase_price: 10000, purchase_date: ctx.d(-60), sale_price: 12500, sale_date: ctx.d(-45), sold_to: DEALER.owed1 });
+      await car(ctx, "OWED", {
+        n: 2, channel: "Wholesale", location: "PHOENIX", purchase_price: 11000, purchase_date: ctx.d(-30), sale_price: 13000, sale_date: ctx.d(-20), sold_to: DEALER.owed1,
+        delivered_at: ctx.d(-15), title_status: "Clear", extra: { title_sent_at: ctx.d(-10) },
+      });
+      await car(ctx, "OWED", { n: 3, channel: "Wholesale", location: "DALLAS", purchase_price: 9000, purchase_date: ctx.d(-50), sale_price: 11000, sale_date: ctx.d(-40), sold_to: DEALER.owed1, delivered_at: ctx.d(-35), dealer_paid_at: ctx.today });
+      await car(ctx, "OWED", { n: 4, channel: "Wholesale", location: "PHOENIX", purchase_price: 8000, purchase_date: ctx.d(-40), sale_price: 9800, sale_date: ctx.d(-35), sold_to: DEALER.owed2 });
+      await ctx.insert("stock_data", "dealer_chase_note", { vin: vin("OWED", 1), note: "TEST: promised a check Friday", sold_to: DEALER.owed1, uploaded_by: ctx.by }, "vin");
+    },
+  },
+  {
+    id: "payroll-run",
+    code: "PAYR",
+    label: "Payroll",
+    summary: "Wholesale and Buy Center commission lines for TEST REP A and TEST REP B: due, waiting, paid, and a buyback for the $100 chargeback suggestion.",
+    systems: ["stock_data"],
+    pulls: [],
+    creates: [
+      "All wholesale cars: Wholesale PHOENIX, pack $250, sold to TEST DEALER PAYROLL. Buy Center cars: BC regular PHOENIX, pack $350.",
+      "P1 TESTPAYR000000001 (TPAYR001): sold 20 days ago $12,000 (bought 30 days ago $10,000), delivered 15 days ago, dealer paid 10 days ago. Buyer TEST REP A $150, seller TEST REP B $100: both DUE (wholesale gate met).",
+      "P2 TESTPAYR000000002 (TPAYR002): sold 5 days ago $13,000 (bought 12 days ago $11,000), not delivered, not paid. Buyer TEST REP A $150, seller TEST REP B $100: both WAITING on 'delivery + dealer payment'.",
+      "P3 TESTPAYR000000003 (TPAYR003): sold 12 days ago $11,500 (bought 20 days ago $9,500), delivered 8 days ago, not paid. Buyer TEST REP A $150: WAITING on 'dealer payment'.",
+      "P4 TESTPAYR000000004 (TPAYR004): sold 60 days ago $14,000 (bought 70 days ago $12,000), delivered 55 days ago, dealer paid 50 days ago. Buyer TEST REP A $150 and seller TEST REP B $100, both PAID 45 days ago.",
+      "P5 TESTPAYR000000005 (TPAYR005): Buy Center car bought 14 days ago for $7,000, we paid for it 12 days ago, unsold. Buy Center buyer TEST REP A $200: DUE (Buy Center gate met).",
+      "P6 TESTPAYR000000006 (TPAYR006): Buy Center car bought 3 days ago for $6,500, not paid for yet. Buy Center buyer TEST REP B $100: WAITING on 'we have not paid for it yet'.",
+      "P7 TESTPAYR000000007 (TPAYR007): sold 50 days ago $12,500 (bought 60 days ago $10,500), delivered 45 days ago, dealer paid 40 days ago; buyer TEST REP A $150 and seller TEST REP B $100 both PAID 35 days ago.",
+      "P7 BUYBACK row: TESTPAYR000000007BB, stock TPAYR007BB, Wholesale PHOENIX, bought back 7 days ago from TEST DEALER PAYROLL for $12,500, unsold. On the wholesale run this raises a SUGGESTED $100 buyback chargeback for TEST REP B: 'Buyback - seller flat paid <35 days ago> on TPAYR007'.",
+      "Totals (summary tiles): TEST REP A earned $950 = paid $300 + due $350 + waiting $300. TEST REP B earned $500 = paid $200 + due $100 + waiting $200.",
+      "Note for testers: closing a pay run stamps every due line in that lane as paid, real local lines included. Clearing payroll-run (or Clear all) undoes the WHOLE run: the run, its sheets and lines are deleted, the paid dates it stamped are blanked again, and bonuses / chargebacks it took go back to open (test ones are deleted).",
+    ],
+    async create(ctx) {
+      const W = { channel: "Wholesale" as const, location: "PHOENIX" as const, sold_to: DEALER.payroll };
+      const BC = { channel: "BC regular" as const, location: "PHOENIX" as const };
+      const p1 = await car(ctx, "PAYR", { n: 1, ...W, purchase_price: 10000, purchase_date: ctx.d(-30), sale_price: 12000, sale_date: ctx.d(-20), delivered_at: ctx.d(-15), dealer_paid_at: ctx.d(-10), buyer_rep: TEST_REP_A, seller_rep: TEST_REP_B });
+      await comm(ctx, p1, "wholesale_buyer", TEST_REP_A, 150);
+      await comm(ctx, p1, "wholesale_seller", TEST_REP_B, 100);
+      const p2 = await car(ctx, "PAYR", { n: 2, ...W, purchase_price: 11000, purchase_date: ctx.d(-12), sale_price: 13000, sale_date: ctx.d(-5), buyer_rep: TEST_REP_A, seller_rep: TEST_REP_B });
+      await comm(ctx, p2, "wholesale_buyer", TEST_REP_A, 150);
+      await comm(ctx, p2, "wholesale_seller", TEST_REP_B, 100);
+      const p3 = await car(ctx, "PAYR", { n: 3, ...W, purchase_price: 9500, purchase_date: ctx.d(-20), sale_price: 11500, sale_date: ctx.d(-12), delivered_at: ctx.d(-8), buyer_rep: TEST_REP_A });
+      await comm(ctx, p3, "wholesale_buyer", TEST_REP_A, 150);
+      const p4 = await car(ctx, "PAYR", { n: 4, ...W, purchase_price: 12000, purchase_date: ctx.d(-70), sale_price: 14000, sale_date: ctx.d(-60), delivered_at: ctx.d(-55), dealer_paid_at: ctx.d(-50), buyer_rep: TEST_REP_A, seller_rep: TEST_REP_B });
+      await comm(ctx, p4, "wholesale_buyer", TEST_REP_A, 150, ctx.d(-45));
+      await comm(ctx, p4, "wholesale_seller", TEST_REP_B, 100, ctx.d(-45));
+      const p5 = await car(ctx, "PAYR", { n: 5, ...BC, purchase_price: 7000, purchase_date: ctx.d(-14), paid_for_at: ctx.d(-12) });
+      await comm(ctx, p5, "bc_buyer", TEST_REP_A, 200);
+      const p6 = await car(ctx, "PAYR", { n: 6, ...BC, purchase_price: 6500, purchase_date: ctx.d(-3) });
+      await comm(ctx, p6, "bc_buyer", TEST_REP_B, 100);
+      const p7 = await car(ctx, "PAYR", { n: 7, ...W, purchase_price: 10500, purchase_date: ctx.d(-60), sale_price: 12500, sale_date: ctx.d(-50), delivered_at: ctx.d(-45), dealer_paid_at: ctx.d(-40), buyer_rep: TEST_REP_A, seller_rep: TEST_REP_B });
+      await comm(ctx, p7, "wholesale_buyer", TEST_REP_A, 150, ctx.d(-35));
+      await comm(ctx, p7, "wholesale_seller", TEST_REP_B, 100, ctx.d(-35));
+      await car(ctx, "PAYR", { n: 7, bb: true, channel: "Wholesale", location: "PHOENIX", purchase_price: 12500, purchase_date: ctx.d(-7), from_raw: DEALER.payroll });
+    },
+  },
+  {
+    id: "rep-cars",
+    code: "REPS",
+    label: "Rep cars",
+    summary: "Cars bought and sold by the dev wholesale rep (CASEY ARAGON) and by TEST REP C, for rep scoping, look-up and no-pack checks.",
+    systems: ["stock_data"],
+    pulls: [],
+    creates: [
+      "All: Wholesale PHOENIX, pack $250, sold this year to TEST DEALER REPS. Commission $150 to the buyer, $100 to the seller.",
+      "R1 TESTREPS000000001 (TREPS001): bought 40 days ago $10,000, sold 30 days ago $12,000, delivered 25 days ago, dealer paid 20 days ago. Buyer CASEY ARAGON, seller TEST REP C. Gross $1,750.",
+      "R2 TESTREPS000000002 (TREPS002): bought 35 days ago $11,000, sold 25 days ago $13,500, delivered 20 days ago, not paid. Buyer CASEY ARAGON, seller TEST REP C. Gross $2,250.",
+      "R3 TESTREPS000000003 (TREPS003): bought 20 days ago $9,000, sold 10 days ago $10,000, not delivered, not paid (an open car). Buyer CASEY ARAGON, seller TEST REP C. Gross $750.",
+      "R4 TESTREPS000000004 (TREPS004): bought 30 days ago $14,000, sold 22 days ago $16,000, delivered 18 days ago, dealer paid 15 days ago. Buyer TEST REP C, seller CASEY ARAGON. Gross $1,750.",
+      "R5 TESTREPS000000005 (TREPS005): bought 28 days ago $12,000, sold 18 days ago $13,000, delivered 14 days ago, dealer paid 12 days ago. Buyer TEST REP C, seller CASEY ARAGON. Gross $750.",
+      "R6 TESTREPS000000006 (TREPS006): bought 25 days ago $8,000, sold 15 days ago $9,500, delivered 10 days ago, dealer paid 8 days ago. Buyer TEST REP D, seller TEST REP C: NOT Casey's (he must not see it in his list, but can look it up by VIN / stock number with restricted fields only).",
+      "R7 TESTREPS000000007 (TREPS007): bought 6 days ago $15,000 by CASEY ARAGON, unsold (buyer commission $150).",
+      "So with these alone: CASEY ARAGON bought 3 and sold 2 of the TEST cars sold this year; TEST REP C bought 2 and sold 4; TEST REP D bought 1. Casey's own commissions on the TEST cars: $800 ($150 x 4 as buyer incl. R7, $100 x 2 as seller).",
+    ],
+    async create(ctx) {
+      const W = { channel: "Wholesale" as const, location: "PHOENIX" as const, sold_to: DEALER.reps };
+      const sold = async (n: number, buyer: string, seller: string, o: Partial<CarSpec> & { purchase_price: number; purchase_date: string; sale_price: number; sale_date: string }) => {
+        const id = await car(ctx, "REPS", { n, ...W, ...o, buyer_rep: buyer, seller_rep: seller });
+        await comm(ctx, id, "wholesale_buyer", buyer, 150);
+        await comm(ctx, id, "wholesale_seller", seller, 100);
+      };
+      await sold(1, CASEY, TEST_REP_C, { purchase_price: 10000, purchase_date: ctx.d(-40), sale_price: 12000, sale_date: ctx.d(-30), delivered_at: ctx.d(-25), dealer_paid_at: ctx.d(-20) });
+      await sold(2, CASEY, TEST_REP_C, { purchase_price: 11000, purchase_date: ctx.d(-35), sale_price: 13500, sale_date: ctx.d(-25), delivered_at: ctx.d(-20) });
+      await sold(3, CASEY, TEST_REP_C, { purchase_price: 9000, purchase_date: ctx.d(-20), sale_price: 10000, sale_date: ctx.d(-10) });
+      await sold(4, TEST_REP_C, CASEY, { purchase_price: 14000, purchase_date: ctx.d(-30), sale_price: 16000, sale_date: ctx.d(-22), delivered_at: ctx.d(-18), dealer_paid_at: ctx.d(-15) });
+      await sold(5, TEST_REP_C, CASEY, { purchase_price: 12000, purchase_date: ctx.d(-28), sale_price: 13000, sale_date: ctx.d(-18), delivered_at: ctx.d(-14), dealer_paid_at: ctx.d(-12) });
+      await sold(6, TEST_REP_D, TEST_REP_C, { purchase_price: 8000, purchase_date: ctx.d(-25), sale_price: 9500, sale_date: ctx.d(-15), delivered_at: ctx.d(-10), dealer_paid_at: ctx.d(-8) });
+      const r7 = await car(ctx, "REPS", { n: 7, channel: "Wholesale", location: "PHOENIX", purchase_price: 15000, purchase_date: ctx.d(-6), buyer_rep: CASEY });
+      await comm(ctx, r7, "wholesale_buyer", CASEY, 150);
+    },
+  },
+  {
+    id: "d2d-unwind",
+    code: "D2DU",
+    label: "D2D deals and an unwind",
+    summary: "Dealer to Dealer deals in the D2D book: a normal one, a losing one, and an original with its BB unwind.",
+    systems: ["stock_data"],
+    pulls: [],
+    creates: [
+      "All: no pack. Commission by rule (none typed): 10% of the sale fee to the rep who brought the car in (TEST REP A), 10% of the buy fee to the rep who sold it (TEST REP B).",
+      "D1 normal: TESTD2DU000000001, stock TD2DU001, 2020 Chevrolet Malibu LT, sold 10 days ago, from TEST D2D DEALER A to TEST D2D DEALER B, vehicle price $18,000, sale fee $300, buy fee $400, goodwill $0, collected 5 days ago. Gross $700, commission $30 + $40, net $630.",
+      "D2 losing: TESTD2DU000000002, stock TD2DU002, 2017 BMW 328i, sold 8 days ago, from TEST D2D DEALER A to TEST D2D DEALER C, vehicle price $22,000, sale fee $200, buy fee $250, goodwill $600, NOT collected. Gross -$150, commission $20 + $25, net -$195.",
+      "D3 original: TESTD2DU000000003, stock TD2DU003, 2016 Toyota Tacoma SR5, sold 20 days ago, from TEST D2D DEALER A to TEST D2D DEALER B, vehicle price $16,000, sale fee $300, buy fee $300, collected 15 days ago. Gross $600, commission $30 + $30, net $540.",
+      "D4 unwind of D3: TESTD2DU000000003BB, stock TD2DU003BB, 6 days ago, the dealers swapped (from TEST D2D DEALER B to TEST D2D DEALER A), vehicle price $16,000, no fees. Shown as an unwind of TD2DU003 and held out of every total.",
+      "So live TEST deals: 3, gross $1,150, net $975, value moved $56,000; 1 losing (-$150); 1 not collected; 1 unwind.",
+    ],
+    async create(ctx) {
+      const deal = (n: number, o: Record<string, unknown>, bb = false) =>
+        ctx.insert("stock_data", "d2d_deal", {
+          vin: vin("D2DU", n, bb),
+          stock_number: stock("D2DU", n, bb),
+          enter_date: o.sale_date,
+          buyer_rep: TEST_REP_A,
+          seller_rep: TEST_REP_B,
+          created_by: `test-data:${ctx.scenario}`,
+          updated_at: ctx.sd.fn.now(),
+          ...o,
+        });
+      await deal(1, { year: "2020", make: "Chevrolet", model: "Malibu LT", sale_date: ctx.d(-10), from_dealer: DEALER.d2dA, sold_to: DEALER.d2dB, vehicle_price: 18000, sale_fee: 300, buy_fee: 400, goodwill: 0, sale_paid_at: ctx.d(-5) });
+      await deal(2, { year: "2017", make: "BMW", model: "328i", sale_date: ctx.d(-8), from_dealer: DEALER.d2dA, sold_to: DEALER.d2dC, vehicle_price: 22000, sale_fee: 200, buy_fee: 250, goodwill: 600 });
+      await deal(3, { year: "2016", make: "Toyota", model: "Tacoma SR5", sale_date: ctx.d(-20), from_dealer: DEALER.d2dA, sold_to: DEALER.d2dB, vehicle_price: 16000, sale_fee: 300, buy_fee: 300, goodwill: 0, sale_paid_at: ctx.d(-15) });
+      await deal(3, { year: "2016", make: "Toyota", model: "Tacoma SR5", sale_date: ctx.d(-6), from_dealer: DEALER.d2dB, sold_to: DEALER.d2dA, vehicle_price: 16000, sale_fee: 0, buy_fee: 0, goodwill: 0 }, true);
+    },
+  },
+  {
+    id: "titles-driveway",
+    code: "TITL",
+    label: "Titles and driveway",
+    summary: "Title cases (paid for with no title, in the post, at the auction, title sent) and driveway register rows (standing, gone not ticked, not in the book).",
+    systems: ["stock_data"],
+    pulls: [],
+    creates: [
+      "T1 TESTTITL000000001 (TTITL001): BC regular PHOENIX, bought 40 days ago $9,000, PAID FOR 38 days ago, no title, unsold: under 'Paid for, no title' (unsold), 38 days since paid (over 30).",
+      "T2 TESTTITL000000002 (TTITL002): Wholesale PHOENIX, bought 25 days ago $12,000, paid for 24 days ago, sold 10 days ago to TEST DEALER TITLES for $14,000, not paid by the dealer; title SHIPPED to us 9 days ago by TEST AUCTION, tracking 1ZTEST0000000002: 'In the post', 9 days (stale, over 7), sold and owed.",
+      "T3 TESTTITL000000003 (TTITL003): Wholesale PHOENIX, bought 30 days ago $13,000, paid for 29 days ago, sold 20 days ago to TEST DEALER TITLES for $15,000, delivered 18 days ago, dealer paid 5 days ago; title Clear, number A123450003 (AZ), title SENT to the dealer 15 days ago: held, settled, not on any chase list.",
+      "T4 TESTTITL000000004 (TTITL004): BC fleet DALLAS, bought 5 days ago $11,000, paid for 4 days ago; title PRESENT at TEST AUCTION 3 days ago (not shipped): 'At the auction', unsold.",
+      "DW1 TESTTITL000000005 (TTITL005): BC driveway PHOENIX, bought 12 days ago $8,000, paid for 11 days ago, sold 10 days ago to TEST DEALER TITLES for $9,000, not delivered. Driveway register: 2018 Nissan Altima, sold 10 days ago, AZ, seller TEST REP A, not ticked: STILL STANDING, 10 days.",
+      "DW2 TESTTITL000000006 (TTITL006): BC driveway PHOENIX, bought 22 days ago $7,500, paid for 21 days ago, sold 20 days ago to TEST DEALER TITLES for $8,500, delivered 14 days ago in the book. Register: 2017 Ford Fusion, sold 20 days ago, AZ, seller TEST REP A, not ticked: GONE, NOT TICKED (closed by the book).",
+      "DW3 register only: TESTTITL000000007, 2015 Kia Optima, sold 9 days ago, AZ, seller TEST REP B, not in the book: listed under 'not in the book', and (not ticked) also counted as still standing, 9 days. So the TEST rows give: 3 on the register, 2 matched, 2 still standing (DW1 10 days, DW3 9 days), 1 gone not ticked (DW2).",
+    ],
+    async create(ctx) {
+      const W = { location: "PHOENIX" as const };
+      await car(ctx, "TITL", { n: 1, ...W, channel: "BC regular", purchase_price: 9000, purchase_date: ctx.d(-40), paid_for_at: ctx.d(-38) });
+      await car(ctx, "TITL", {
+        n: 2, ...W, channel: "Wholesale", purchase_price: 12000, purchase_date: ctx.d(-25), paid_for_at: ctx.d(-24), sale_price: 14000, sale_date: ctx.d(-10), sold_to: DEALER.titles,
+        extra: { title_shipped_at: ctx.d(-9), title_ship_source: "TEST AUCTION", title_ship_tracking: "1ZTEST0000000002", title_ship_to: "PHOENIX" },
+      });
+      await car(ctx, "TITL", {
+        n: 3, ...W, channel: "Wholesale", purchase_price: 13000, purchase_date: ctx.d(-30), paid_for_at: ctx.d(-29), sale_price: 15000, sale_date: ctx.d(-20), sold_to: DEALER.titles,
+        delivered_at: ctx.d(-18), dealer_paid_at: ctx.d(-5), title_status: "Clear", extra: { title_number: "A123450003", title_state: "AZ", title_sent_at: ctx.d(-15) },
+      });
+      await car(ctx, "TITL", {
+        n: 4, location: "DALLAS", channel: "BC fleet", purchase_price: 11000, purchase_date: ctx.d(-5), paid_for_at: ctx.d(-4),
+        extra: { title_present_at: ctx.d(-3), title_present_source: "TEST AUCTION", title_present_held_at: "TEST AUCTION DALLAS" },
+      });
+      await car(ctx, "TITL", { n: 5, ...W, channel: "BC driveway", purchase_price: 8000, purchase_date: ctx.d(-12), paid_for_at: ctx.d(-11), sale_price: 9000, sale_date: ctx.d(-10), sold_to: DEALER.titles });
+      await car(ctx, "TITL", { n: 6, ...W, channel: "BC driveway", purchase_price: 7500, purchase_date: ctx.d(-22), paid_for_at: ctx.d(-21), sale_price: 8500, sale_date: ctx.d(-20), sold_to: DEALER.titles, delivered_at: ctx.d(-14) });
+      const reg = (n: number, o: Record<string, unknown>) => ctx.insert("stock_data", "driveway_register", { vin: vin("TITL", n), state: "AZ", marked_delivered: false, note: "TEST DATA", ...o });
+      await reg(5, { sold_date: ctx.d(-10), year: "2018", make: "Nissan", model: "Altima", seller: TEST_REP_A });
+      await reg(6, { sold_date: ctx.d(-20), year: "2017", make: "Ford", model: "Fusion", seller: TEST_REP_A });
+      await reg(7, { sold_date: ctx.d(-9), year: "2015", make: "Kia", model: "Optima", seller: TEST_REP_B });
+    },
+  },
+];
+
+export const scenarioById = (id: string): ScenarioDef | undefined => SCENARIOS.find((s) => s.id === id);

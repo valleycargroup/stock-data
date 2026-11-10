@@ -1,0 +1,587 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/hooks/use-toast";
+import { TEST_PLAN, type ScenarioId, type TestCase } from "@/testing/testPlan";
+import {
+  errorText,
+  testingApi,
+  type ClearResult,
+  type FeedId,
+  type ResultStatus,
+  type ScenarioStatus,
+  type TestResult,
+  type TestRun,
+  type TestingStatus,
+} from "@/lib/testingApi";
+
+// The Testing tab (Tech Support only): the test plan with its walkthroughs, the test data each case needs
+// (create / clear, in Stock Data and the other apps' local databases), and a record of each run's results.
+
+const GUIDE_URL = "https://claude.ai/artifact/Qk2zHuq5QkfvJHcMhhdLLh";
+
+// a case's `tab` -> the page it tests and that tab's section of the tab guide
+const TAB_INFO: Record<string, { page?: string; anchor: string }> = {
+  Dashboard: { page: "/dashboard", anchor: "tab-dashboard" },
+  Vehicles: { page: "/vehicles", anchor: "tab-vehicles" },
+  "Buyers & Sellers": { page: "/reps", anchor: "tab-buyers" },
+  "Buy Center": { page: "/buy-center", anchor: "tab-buycenter" },
+  Payroll: { page: "/payroll", anchor: "tab-payroll" },
+  Recon: { page: "/recon", anchor: "tab-recon" },
+  Transport: { page: "/transport", anchor: "tab-transport" },
+  Dealers: { page: "/dealers", anchor: "tab-dealers" },
+  "Dealer to Dealer": { page: "/d2d", anchor: "tab-d2d" },
+  Titles: { page: "/titles", anchor: "tab-titles" },
+  Accounts: { page: "/accounts", anchor: "tab-accounts" },
+  "Fleet Command": { page: "/fleet-command", anchor: "tab-fleet" },
+  CRM: { page: "/crm-feed", anchor: "tab-crm" },
+  Auction: { page: "/auction-feed", anchor: "tab-auction" },
+  "Rules & Data Check": { page: "/rules", anchor: "tab-rules" },
+  Settings: { page: "/settings", anchor: "tab-config" },
+  "Cross-app": { anchor: "data-in" },
+  Roles: { anchor: "overview" },
+};
+
+const FEED_LABEL: Record<FeedId, string> = { crm: "CRM", fleet_command: "Fleet Command", auction: "Auction" };
+const STATUS_LABEL: Record<ResultStatus, string> = { pass: "Pass", fail: "Fail", blocked: "Blocked", skipped: "Skipped" };
+const STATUS_STYLE: Record<ResultStatus | "none", string> = {
+  pass: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300",
+  fail: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300",
+  blocked: "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-300",
+  skipped: "bg-muted text-muted-foreground",
+  none: "border text-muted-foreground",
+};
+
+const store = {
+  get(k: string): string | null {
+    try {
+      return localStorage.getItem(`testing.${k}`);
+    } catch {
+      return null;
+    }
+  },
+  set(k: string, v: string) {
+    try {
+      localStorage.setItem(`testing.${k}`, v);
+    } catch {
+      /* not kept; fine */
+    }
+  },
+};
+
+const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const countText = (c: Record<string, number>) =>
+  Object.entries(c)
+    .map(([k, n]) => `${k}: ${n}`)
+    .join(", ") || "nothing";
+
+function Badge({ status }: { status: ResultStatus | null }) {
+  return (
+    <span className={`inline-flex shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold ${STATUS_STYLE[status ?? "none"]}`}>
+      {status ? STATUS_LABEL[status] : "Not run"}
+    </span>
+  );
+}
+
+function ScenarioBox({
+  s,
+  busy,
+  onCreate,
+  onClear,
+  onPull,
+}: {
+  s: ScenarioStatus;
+  busy: string | null;
+  onCreate: (id: ScenarioId) => void;
+  onClear: (id: ScenarioId) => void;
+  onPull: (feed: FeedId) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="rounded-md border p-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="font-medium">
+            {s.label} <span className="text-xs font-normal text-muted-foreground">({s.id})</span>
+          </div>
+          <div className="text-sm text-muted-foreground">{s.summary}</div>
+          <div className="mt-1 text-sm">
+            {s.created ? (
+              <span className="text-green-700 dark:text-green-400">
+                Created {when(s.created.at)}
+                {s.created.by ? ` by ${s.created.by}` : ""} (dates count from {s.created.dataDate})
+              </span>
+            ) : (
+              <span className="text-muted-foreground">Not created</span>
+            )}
+          </div>
+          {s.created?.notes.map((n) => (
+            <div key={n} className="text-xs text-muted-foreground">
+              {n}
+            </div>
+          ))}
+          {!s.available && !s.created && s.unavailable && <div className="mt-1 text-xs text-amber-700 dark:text-amber-400">{s.unavailable}</div>}
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          {!s.created ? (
+            <Button size="sm" disabled={!s.available || !!busy} onClick={() => onCreate(s.id)}>
+              {busy === `create:${s.id}` ? "Creating..." : "Create"}
+            </Button>
+          ) : (
+            <>
+              {s.pulls.map((f) => (
+                <Button key={f} size="sm" variant="secondary" disabled={!!busy} onClick={() => onPull(f)}>
+                  {busy === `pull:${f}` ? "Pulling..." : `Pull now: ${FEED_LABEL[f]}`}
+                </Button>
+              ))}
+              <Button size="sm" variant="outline" disabled={!!busy} onClick={() => onClear(s.id)}>
+                {busy === `clear:${s.id}` ? "Clearing..." : "Clear"}
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+      <button type="button" className="mt-2 text-xs text-primary underline" onClick={() => setOpen((o) => !o)}>
+        {open ? "Hide" : "Show"} exactly what it creates
+      </button>
+      {open && (
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+          {s.creates.map((c) => (
+            <li key={c}>{c}</li>
+          ))}
+          {s.created && <li className="text-muted-foreground">Rows created: {countText(s.created.counts)}</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export default function Testing() {
+  const { toast } = useToast();
+  const [status, setStatus] = useState<TestingStatus | null>(null);
+  const [runs, setRuns] = useState<TestRun[]>([]);
+  const [runId, setRunId] = useState<string | null>(store.get("run"));
+  const [results, setResults] = useState<Map<string, TestResult>>(new Map());
+  const [caseId, setCaseId] = useState<string>(store.get("case") || TEST_PLAN[0]?.id || "");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [newRunName, setNewRunName] = useState("");
+  const [note, setNote] = useState("");
+  const [lastClear, setLastClear] = useState<ClearResult | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const loadStatus = useCallback(async () => {
+    try {
+      setStatus(await testingApi.status());
+      setLoadError(null);
+    } catch (e) {
+      setLoadError(errorText(e));
+    }
+  }, []);
+
+  const loadRuns = useCallback(async () => {
+    try {
+      const list = await testingApi.runs();
+      setRuns(list);
+      setRunId((cur) => (cur && list.some((r) => r.id === cur) ? cur : list[0]?.id ?? null));
+    } catch (e) {
+      setLoadError(errorText(e));
+    }
+  }, []);
+
+  const loadResults = useCallback(async (id: string | null) => {
+    if (!id) return setResults(new Map());
+    try {
+      const r = await testingApi.results(id);
+      setResults(new Map(r.results.map((x) => [x.case_id, x])));
+    } catch (e) {
+      setLoadError(errorText(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadStatus();
+    void loadRuns();
+  }, [loadStatus, loadRuns]);
+  useEffect(() => {
+    if (runId) store.set("run", runId);
+    void loadResults(runId);
+  }, [runId, loadResults]);
+  useEffect(() => {
+    store.set("case", caseId);
+    setNote(results.get(caseId)?.note ?? "");
+  }, [caseId, results]);
+
+  const byTab = useMemo(() => {
+    const m = new Map<string, TestCase[]>();
+    for (const c of TEST_PLAN) m.set(c.tab, [...(m.get(c.tab) || []), c]);
+    return Array.from(m.entries());
+  }, []);
+  const current = TEST_PLAN.find((c) => c.id === caseId) ?? TEST_PLAN[0];
+  const scenarioById = useMemo(() => new Map((status?.scenarios || []).map((s) => [s.id, s])), [status]);
+  const run = runs.find((r) => r.id === runId) ?? null;
+
+  const tally = useMemo(() => {
+    const t = { pass: 0, fail: 0, blocked: 0, skipped: 0, none: 0 };
+    for (const c of TEST_PLAN) {
+      const r = results.get(c.id);
+      t[r ? r.status : "none"] += 1;
+    }
+    return t;
+  }, [results]);
+
+  const act = async (key: string, fn: () => Promise<void>) => {
+    setBusy(key);
+    try {
+      await fn();
+    } catch (e) {
+      toast({ title: "Not done", description: errorText(e), variant: "destructive" });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const create = (id: ScenarioId) =>
+    act(`create:${id}`, async () => {
+      const r = await testingApi.create(id);
+      toast({ title: `${r.label}: test data created`, description: `${countText(r.counts)}${r.pulls.length ? ". Press Pull now to bring it into Stock Data." : ""}` });
+      await loadStatus();
+    });
+  const clearReport = (r: ClearResult, what: string) => {
+    setLastClear(r);
+    toast({
+      title: r.problems.length ? `${what}: partly cleared` : `${what}: cleared`,
+      description: `${countText(r.counts)}${r.settingsPutBack ? ". Settings put back as they were before the first test data." : ""}${r.problems.length ? `. ${r.problems.join(" ")}` : ""}`,
+      variant: r.problems.length ? "destructive" : undefined,
+    });
+  };
+  const clear = (id: ScenarioId) =>
+    act(`clear:${id}`, async () => {
+      clearReport(await testingApi.clear(id), scenarioById.get(id)?.label ?? id);
+      await loadStatus();
+    });
+  const clearAll = () => {
+    if (!window.confirm("Clear ALL test data in Stock Data and the other apps' local databases, and put the settings back as they were before the first test data? Pay runs that hold a test line are undone too.")) return;
+    void act("clear-all", async () => {
+      clearReport(await testingApi.clearAll(), "All test data");
+      await loadStatus();
+    });
+  };
+  const pull = (feed: FeedId) =>
+    act(`pull:${feed}`, async () => {
+      const r = await testingApi.pull(feed);
+      const bits = Object.entries(r)
+        .filter(([, v]) => typeof v === "number")
+        .map(([k, v]) => `${k} ${v}`)
+        .join(", ");
+      toast({ title: `Pulled from ${FEED_LABEL[feed]}`, description: bits });
+    });
+  const startRun = () =>
+    act("run", async () => {
+      const r = await testingApi.startRun(newRunName.trim());
+      setNewRunName("");
+      await loadRuns();
+      setRunId(r.id);
+      toast({ title: `Run "${r.name}" started` });
+    });
+  const record = (st: ResultStatus) =>
+    act(`result:${st}`, async () => {
+      if (!runId) throw new Error("Start a run first (top of the page): every result belongs to a run.");
+      const r = await testingApi.record(runId, current.id, st, note.trim() || null);
+      setResults((m) => new Map(m).set(current.id, r));
+      void loadRuns();
+      // on to the next case not yet marked in this run
+      const i = TEST_PLAN.findIndex((c) => c.id === current.id);
+      const next = TEST_PLAN.slice(i + 1).find((c) => !results.has(c.id));
+      if (next) setCaseId(next.id);
+    });
+  const copyResults = async () => {
+    if (!run) return;
+    const lines = [
+      `Stock Data test run: ${run.name}`,
+      `Started ${when(run.started_at)}${run.started_by ? ` by ${run.started_by}` : ""}. Copied ${when(new Date().toISOString())}.`,
+      `Passed ${tally.pass}, failed ${tally.fail}, blocked ${tally.blocked}, skipped ${tally.skipped}, not run ${tally.none} (of ${TEST_PLAN.length}).`,
+      "",
+    ];
+    for (const [tab, cases] of byTab) {
+      lines.push(`${tab}`);
+      for (const c of cases) {
+        const r = results.get(c.id);
+        lines.push(`  ${r ? STATUS_LABEL[r.status].toUpperCase() : "NOT RUN"}  ${c.title} [${c.id}]${r?.note ? ` - ${r.note}` : ""}${r?.tester_email ? ` (${r.tester_email})` : ""}`);
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      toast({ title: "Run results copied" });
+    } catch {
+      toast({ title: "Could not copy", description: "The browser did not allow it.", variant: "destructive" });
+    }
+  };
+
+  if (loadError && !status) {
+    return (
+      <Card>
+        <CardContent className="p-6 text-sm">Could not load the Testing page: {loadError}</CardContent>
+      </Card>
+    );
+  }
+  if (!status) return <Skeleton className="h-96 w-full" />;
+
+  const info = TAB_INFO[current?.tab] ?? { anchor: "overview" };
+  const createdCount = status.scenarios.filter((s) => s.created).length;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">Testing</h1>
+          <p className="text-sm text-muted-foreground">
+            The test plan, step by step, with the test data each case needs. Tech Support only.
+          </p>
+        </div>
+        <a href={GUIDE_URL} target="_blank" rel="noreferrer" className="text-sm font-medium text-primary underline">
+          Tab guide (opens in a new tab)
+        </a>
+      </div>
+
+      {!status.enabled && (
+        <Card className="border-amber-500">
+          <CardContent className="p-4 text-sm">
+            <strong>Test data is switched off on this server.</strong> {status.reason} You can still read the plan and record results, but test data cannot be
+            created, cleared or pulled here. (It only ever works on a local server with TEST_DATA_ENABLED=true.)
+          </CardContent>
+        </Card>
+      )}
+
+      {/* run and summary bar */}
+      <Card>
+        <CardContent className="flex flex-col gap-3 p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="text-sm font-medium" htmlFor="run">
+              Run
+            </label>
+            <select
+              id="run"
+              className="h-9 min-w-[14rem] rounded-md border bg-background px-2 text-sm"
+              value={runId ?? ""}
+              onChange={(e) => setRunId(e.target.value || null)}
+            >
+              {!runs.length && <option value="">No runs yet</option>}
+              {runs.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name} ({when(r.started_at)})
+                </option>
+              ))}
+            </select>
+            <Input className="h-9 w-56" placeholder="New run name, e.g. 10 Nov full pass" value={newRunName} onChange={(e) => setNewRunName(e.target.value)} />
+            <Button size="sm" disabled={!newRunName.trim() || !!busy} onClick={startRun}>
+              Start a new run
+            </Button>
+            <Button size="sm" variant="outline" disabled={!run} onClick={copyResults}>
+              Copy run results as text
+            </Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <Badge status="pass" /> {tally.pass}
+            <Badge status="fail" /> {tally.fail}
+            <Badge status="blocked" /> {tally.blocked}
+            <Badge status="skipped" /> {tally.skipped}
+            <Badge status={null} /> {tally.none}
+            <span className="text-muted-foreground">of {TEST_PLAN.length} cases{run ? ` in "${run.name}"` : " (start a run to record results)"}</span>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* test data overview */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-medium text-muted-foreground">Test data</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3 text-sm">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+            <span>Stock Data: this server</span>
+            {Object.values(status.systems).map((s) => (
+              <span key={s.label} className={s.connected ? "" : "text-amber-700 dark:text-amber-400"} title={s.problem ?? ""}>
+                {s.label}: {s.connected ? "connected (local)" : "not connected"}
+              </span>
+            ))}
+          </div>
+          <div className="text-muted-foreground">
+            {createdCount} of {status.scenarios.length} scenarios created. Every test car's VIN starts with TEST; dealers and reps are named TEST ...
+            Clearing removes exactly what was created, plus what the feeds wrote for those cars. When the last test data is cleared, Settings, the
+            feed pauses and the CRM "add new purchases" switch go back to how they were before the first test data
+            {status.settingsNotedAt ? ` (noted ${when(status.settingsNotedAt)})` : ""}.
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => setShowAll((v) => !v)}>
+              {showAll ? "Hide all scenarios" : "Show all scenarios"}
+            </Button>
+            <Button size="sm" variant="destructive" disabled={!status.enabled || !!busy} onClick={clearAll}>
+              {busy === "clear-all" ? "Clearing..." : "Clear all test data"}
+            </Button>
+          </div>
+          {lastClear && (
+            <div className="rounded-md border bg-muted/40 p-2 text-xs">
+              Last clear: {countText(lastClear.counts)}
+              {lastClear.settingsPutBack ? ". Settings put back." : ""}
+              {lastClear.problems.map((p) => (
+                <div key={p} className="text-red-700 dark:text-red-400">
+                  {p}
+                </div>
+              ))}
+            </div>
+          )}
+          {showAll && (
+            <div className="flex flex-col gap-2">
+              {status.scenarios.map((s) => (
+                <ScenarioBox key={s.id} s={s} busy={busy} onCreate={create} onClear={clear} onPull={pull} />
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(16rem,22rem)_1fr]">
+        {/* the plan, by tab */}
+        <Card className="lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto">
+          <CardContent className="flex flex-col gap-3 p-3">
+            {byTab.map(([tab, cases]) => (
+              <div key={tab}>
+                <div className="px-1 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {tab} <span className="font-normal">({cases.filter((c) => results.get(c.id)?.status === "pass").length}/{cases.length})</span>
+                </div>
+                <div className="flex flex-col">
+                  {cases.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setCaseId(c.id)}
+                      className={`flex items-start justify-between gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted ${c.id === current?.id ? "bg-muted font-medium" : ""}`}
+                    >
+                      <span className="min-w-0">{c.title}</span>
+                      <Badge status={results.get(c.id)?.status ?? null} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        {/* the selected case */}
+        {current && (
+          <div className="flex min-w-0 flex-col gap-4">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  {current.tab} <span className="font-normal">· {current.id}</span>
+                </CardTitle>
+                <div className="text-lg font-semibold">{current.title}</div>
+                <div className="flex flex-wrap gap-4 text-sm">
+                  {info.page && (
+                    <Link to={info.page} className="text-primary underline">
+                      Go to the {current.tab} page
+                    </Link>
+                  )}
+                  <a href={`${GUIDE_URL}#${info.anchor}`} target="_blank" rel="noreferrer" className="text-primary underline">
+                    What this tab does
+                  </a>
+                </div>
+                {current.roles?.length ? (
+                  <p className="text-sm">
+                    Sign in as: <strong>{current.roles.join(", ")}</strong> (sidebar "Local dev: sign in as"; come back as Tech Support to record the result).
+                  </p>
+                ) : null}
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                {current.tab === "Payroll" && (
+                  <div className="rounded-md border border-amber-500 bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-200">
+                    Closing a run stamps every due line in the lane; Clear payroll-run undoes the whole run.
+                  </div>
+                )}
+                {current.scenarios.length ? (
+                  <div className="flex flex-col gap-2">
+                    <div className="text-sm font-medium">Test data for this case</div>
+                    {current.scenarios.map((id) => {
+                      const s = scenarioById.get(id);
+                      return s ? (
+                        <ScenarioBox key={id} s={s} busy={busy} onCreate={create} onClear={clear} onPull={pull} />
+                      ) : (
+                        <div key={id} className="text-sm text-red-700">
+                          Unknown scenario {id}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="text-sm text-muted-foreground">No test data needed: this case uses the book as it is.</div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">Walkthrough</CardTitle>
+              </CardHeader>
+              <CardContent className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-8">#</TableHead>
+                      <TableHead>Do this</TableHead>
+                      <TableHead>You should see</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {current.steps.map((st, i) => (
+                      <TableRow key={i}>
+                        <TableCell className="align-top text-muted-foreground">{i + 1}</TableCell>
+                        <TableCell className="align-top">{st.do}</TableCell>
+                        <TableCell className="align-top">{st.expect}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">Result</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                {results.get(current.id) && (
+                  <div className="text-sm">
+                    Recorded: <Badge status={results.get(current.id)!.status} /> {when(results.get(current.id)!.at)}
+                    {results.get(current.id)!.tester_email ? ` by ${results.get(current.id)!.tester_email}` : ""}
+                  </div>
+                )}
+                <Textarea placeholder="Note (what you saw, if anything was off)" value={note} onChange={(e) => setNote(e.target.value)} rows={3} />
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" className="bg-green-700 text-white hover:bg-green-800" disabled={!!busy || !runId} onClick={() => record("pass")}>
+                    Pass
+                  </Button>
+                  <Button size="sm" variant="destructive" disabled={!!busy || !runId} onClick={() => record("fail")}>
+                    Fail
+                  </Button>
+                  <Button size="sm" variant="secondary" disabled={!!busy || !runId} onClick={() => record("blocked")}>
+                    Blocked
+                  </Button>
+                  <Button size="sm" variant="outline" disabled={!!busy || !runId} onClick={() => record("skipped")}>
+                    Skip
+                  </Button>
+                  {!runId && <span className="self-center text-sm text-muted-foreground">Start a run at the top to record results.</span>}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
