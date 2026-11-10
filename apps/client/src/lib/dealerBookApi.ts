@@ -44,6 +44,23 @@ export interface DealerInfo {
   billingContact: string | null;
   billingEmail: string | null;
   pulledAt: string | null;
+  auction: AuctionActivity | null; // null: a local dealer, or an Auction that did not send the numbers
+}
+
+// The Auction's own numbers for a dealership
+export interface AuctionActivity {
+  purchases: number; // completed purchases (the vehicle's current PO only)
+  purchasesAll: number; // every purchase order, any status
+  lastPurchaseAt: string | null;
+  vehiclesSold: number; // cars this dealership sold through the Auction (D2D)
+}
+
+// A dealer's cars in Stock Data's own book
+export interface BookCounts {
+  cars: number;
+  sold: number;
+  owedN: number;
+  owedAmt: number;
 }
 
 export interface DealerSuggestion {
@@ -53,6 +70,10 @@ export interface DealerSuggestion {
   state: string | null;
   score: number;
   auctionCars: number;
+  sameName: boolean;
+  active: boolean;
+  auction: AuctionActivity | null;
+  book: BookCounts;
 }
 
 export interface UnmatchedDealerName {
@@ -61,6 +82,7 @@ export interface UnmatchedDealerName {
   cars: number;
   owedN: number;
   owedAmt: number;
+  sharedBy: number; // 2+: that many Auction dealers have exactly this name, so it is never linked by itself
   suggestions: DealerSuggestion[];
   skipped: { by: string | null; at: string } | null;
 }
@@ -75,14 +97,63 @@ export interface DealerAlias {
   createdBy: string | null;
   createdAt: string;
   cars: number;
+  owedN: number;
+  owedAmt: number;
+  sharedBy: number; // 2+: needs a check, two Auction dealers share this linked name
+  archived: { at: string; by: string | null; reason: string | null; carsWaiting: number } | null;
 }
 
 export interface DealerMatching {
-  dealers: { auction: number; local: number; active: number; lastPulledAt: string | null };
+  dealers: { auction: number; local: number; active: number; lastPulledAt: string | null; sharedNames: number; needsCheck: number };
   cars: { byAuction: number; byAlias: number; unlinked: number };
   unmatched: UnmatchedDealerName[];
   aliases: DealerAlias[];
-  recent: { at: string; by: string | null; action: string; dealerName: string | null; alias: string | null; detail: string | null }[];
+  recent: { at: string; by: string | null; action: string; dealerName: string | null; alias: string | null; detail: string | null; reason: string | null }[];
+}
+
+export interface AliasImpact {
+  aliasId: string;
+  alias: string;
+  dealerId: string;
+  dealerName: string;
+  dealerSource: "auction" | "local";
+  cars: number;
+  owedN: number;
+  owedAmt: number;
+  removesLocalDealer: boolean;
+}
+
+export interface ReportDealer {
+  dealerId: string;
+  auctionId: string | null;
+  name: string;
+  city: string | null;
+  state: string | null;
+  source: "auction" | "local";
+  active: boolean;
+  email: string | null;
+  billingEmail: string | null;
+  auction: AuctionActivity | null;
+  book: BookCounts;
+  auctionUrl: string | null;
+}
+
+export interface DuplicateGroup {
+  sameName: boolean;
+  score: number;
+  withSales: number;
+  members: ReportDealer[];
+  needsCheck: { alias: string; dealerName: string; cars: number }[];
+}
+
+export interface DealerReports {
+  duplicateScore: number;
+  duplicates: DuplicateGroup[];
+  noBillingEmail: {
+    owing: ReportDealer[];
+    all: ReportDealer[];
+    unlinkedOwing: { names: number; cars: number; amount: number };
+  };
 }
 
 export interface DealerChoice {
@@ -202,9 +273,24 @@ export const dealerBookApi = {
     const r = await api.post<ApiResponse<unknown>>("/api/dealers/names/skip", { name, skipped });
     if (!r.data.success) throw new Error(r.data.message ?? "Failed to skip the name");
   },
-  async unlink(aliasId: string): Promise<void> {
-    const r = await api.delete<ApiResponse<unknown>>(`/api/dealers/names/aliases/${encodeURIComponent(aliasId)}`);
+  async aliasImpact(aliasId: string): Promise<AliasImpact> {
+    const r = await api.get<ApiResponse<AliasImpact>>(`/api/dealers/names/aliases/${encodeURIComponent(aliasId)}/impact`);
+    if (!r.data.success) throw new Error(r.data.message ?? "Failed to work out what unlinking would do");
+    return r.data.data;
+  },
+  // the server refuses (409) unless confirm is the exact name and reason has 5+ characters
+  async unlink(aliasId: string, confirm: string, reason: string): Promise<void> {
+    const r = await api.post<ApiResponse<unknown>>(`/api/dealers/names/aliases/${encodeURIComponent(aliasId)}/unlink`, { confirm, reason });
     if (!r.data.success) throw new Error(r.data.message ?? "Failed to unlink the name");
+  },
+  async restore(aliasId: string): Promise<void> {
+    const r = await api.post<ApiResponse<unknown>>(`/api/dealers/names/aliases/${encodeURIComponent(aliasId)}/restore`);
+    if (!r.data.success) throw new Error(r.data.message ?? "Failed to restore the name");
+  },
+  async reports(): Promise<DealerReports> {
+    const r = await api.get<ApiResponse<DealerReports>>("/api/dealers/names/reports");
+    if (!r.data.success) throw new Error(r.data.message ?? "Failed to build the dealer reports");
+    return r.data.data;
   },
 };
 

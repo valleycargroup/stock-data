@@ -4,12 +4,16 @@ import { z } from "zod";
 import { ensureVehiclePayrollColumns, ensureVehicleSoldToColumn, ensureVehicleTitleColumns } from "../lib/schema";
 import { dealerCarsBehind, dealerDetail, dealersSummary, ingestCheckStatusCsv, loadDealerCars } from "../lib/dealerStatements";
 import {
+  DealerConfirmNeeded,
   DealerMatchError,
+  aliasImpact,
   dealerChoices,
   dealerCount,
   dealerMatching,
+  dealerReports,
   keepAsLocalDealer,
   linkName,
+  restoreAlias,
   setNameSkipped,
   unlinkAlias,
 } from "../lib/dealerBook";
@@ -98,6 +102,17 @@ router.get("/names/matching", async (_req, res) => {
   }
 });
 
+// Dealer reports: possible duplicate dealers on the Auction, and dealers with no billing email
+router.get("/names/reports", async (_req, res) => {
+  try {
+    await ensureColumns();
+    const { cars } = await loadDealerCars();
+    return res.json({ success: true, data: await dealerReports(cars) });
+  } catch (error) {
+    return matchError(res, error, "build the dealer reports");
+  }
+});
+
 router.get("/names/choices", async (_req, res) => {
   try {
     return res.json({ success: true, data: await dealerChoices() });
@@ -143,13 +158,44 @@ router.post("/names/skip", async (req, res) => {
   }
 });
 
-router.delete("/names/aliases/:id", async (req, res) => {
+// What unlinking a name would do (cars and money), shown before the person confirms
+router.get("/names/aliases/:id/impact", async (req, res) => {
   if (!z.string().uuid().safeParse(req.params.id).success) return res.status(400).json({ success: false, message: "Not a name link" });
   try {
-    await unlinkAlias(req.params.id, who(req));
-    return res.json({ success: true });
+    await ensureColumns();
+    const { cars } = await loadDealerCars();
+    return res.json({ success: true, data: await aliasImpact(req.params.id, cars) });
   } catch (error) {
+    return matchError(res, error, "work out what unlinking would do");
+  }
+});
+
+// Unlinking moves cars, so it is never done on a bare request: the body must carry `confirm` (the exact
+// name) and a `reason` (5+ characters), or the answer is 409 with the impact. The link is archived, not
+// deleted (Restore below brings it back), and the reason goes into the change log.
+const unlinkSchema = z.object({ confirm: z.string().max(300).optional(), reason: z.string().max(1000).optional() });
+async function unlinkHandler(req: Request, res: Response) {
+  if (!z.string().uuid().safeParse(req.params.id).success) return res.status(400).json({ success: false, message: "Not a name link" });
+  const body = unlinkSchema.safeParse(req.body ?? {});
+  try {
+    await ensureColumns();
+    const { cars } = await loadDealerCars();
+    const impact = await unlinkAlias(req.params.id, who(req), body.success ? body.data.confirm : undefined, body.success ? body.data.reason : undefined, cars);
+    return res.json({ success: true, data: impact });
+  } catch (error) {
+    if (error instanceof DealerConfirmNeeded) return res.status(409).json({ success: false, message: error.message, impact: error.impact });
     return matchError(res, error, "unlink the name");
+  }
+}
+router.post("/names/aliases/:id/unlink", unlinkHandler);
+router.delete("/names/aliases/:id", unlinkHandler); // same rules; kept for anything still calling it
+
+router.post("/names/aliases/:id/restore", async (req, res) => {
+  if (!z.string().uuid().safeParse(req.params.id).success) return res.status(400).json({ success: false, message: "Not a name link" });
+  try {
+    return res.json({ success: true, data: await restoreAlias(req.params.id, who(req)) });
+  } catch (error) {
+    return matchError(res, error, "restore the name");
   }
 });
 

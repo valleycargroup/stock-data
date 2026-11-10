@@ -150,7 +150,24 @@ const DealerDetail = () => {
                 <InfoLine label="City" value={[info.city, info.state].filter(Boolean).join(", ")} />
                 <InfoLine label="Phone" value={info.phone} />
                 <InfoLine label="Billing contact" value={info.billingContact} />
-                <InfoLine label="Billing email" value={info.billingEmail} />
+                <InfoLine label="Billing email" value={info.billingEmail || "none on the Auction"} />
+                <InfoLine
+                  label="Auction purchases"
+                  value={
+                    info.auction
+                      ? `${info.auction.purchases.toLocaleString()}${info.auction.purchasesAll !== info.auction.purchases ? ` (of ${info.auction.purchasesAll.toLocaleString()} purchase orders)` : ""}`
+                      : "not sent by the Auction yet"
+                  }
+                />
+                <InfoLine
+                  label="Last purchase"
+                  value={info.auction?.lastPurchaseAt ? new Date(info.auction.lastPurchaseAt).toLocaleDateString(undefined, { timeZone: "UTC" }) : info.auction ? "none" : null}
+                />
+                {info.auction && info.auction.vehiclesSold > 0 && <InfoLine label="Sold on the Auction" value={info.auction.vehiclesSold.toLocaleString()} />}
+                <InfoLine
+                  label="In the book"
+                  value={`${pos.all.length.toLocaleString()} car${pos.all.length === 1 ? "" : "s"}${pos.owedN ? `, ${money(pos.owedAmt)} owed on ${pos.owedN}` : ""}`}
+                />
               </>
             ) : (
               <p className="text-muted-foreground sm:col-span-2 lg:col-span-4">
@@ -347,11 +364,13 @@ const DealerDetail = () => {
             <div className="flex flex-col gap-2 rounded-md border p-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="text-sm">
-                  {email.to && (
+                  {email.to ? (
                     <div>
                       <span className="text-muted-foreground">To: </span>
                       {email.to}
                     </div>
+                  ) : (
+                    <div className="text-amber-700 dark:text-amber-400">No billing email on the Auction</div>
                   )}
                   <span className="text-muted-foreground">Subject: </span>
                   {email.subject}

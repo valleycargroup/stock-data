@@ -7,12 +7,17 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import FindCarBox, { matchesFind, useFind } from "@/components/FindCarBox";
+import DangerConfirm from "@/components/DangerConfirm";
+import { HelpTerm } from "@/components/HelpTerm";
+import DealerReportsCard from "@/components/dealers/DealerReportsCard";
 import {
   dealerBookApi,
   errorText,
+  type AliasImpact,
   type DealerAlias,
   type DealerChoice,
   type DealerMatching,
+  type DealerSuggestion,
   type UnmatchedDealerName,
 } from "@/lib/dealerBookApi";
 
@@ -30,6 +35,20 @@ const HOW: Record<DealerAlias["source"], string> = {
 };
 
 const place = (c: { city: string | null; state: string | null }) => [c.city, c.state].filter(Boolean).join(", ");
+
+// The numbers that tell look-alike dealers apart (Michael: "check if one has sales or not")
+function DealerNumbers({ s }: { s: DealerSuggestion }) {
+  const a = s.auction;
+  return (
+    <div className="text-[11px] text-muted-foreground">
+      <HelpTerm text="Auction purchases" />: {a ? a.purchases.toLocaleString() : "not sent"}
+      {a?.lastPurchaseAt ? ` (last ${new Date(a.lastPurchaseAt).toLocaleDateString(undefined, { timeZone: "UTC" })})` : ""} · <HelpTerm text="In the book" />:{" "}
+      {s.book.cars.toLocaleString()} car{s.book.cars === 1 ? "" : "s"}
+      {s.book.owedN ? `, ${money(s.book.owedAmt)} owed` : ""}
+      {!s.active ? " · no longer on the Auction" : ""}
+    </div>
+  );
+}
 
 // Search every dealer in Stock Data and link the name to one of them
 function LinkPicker({ choices, onPick, busy }: { choices: DealerChoice[]; onPick: (d: DealerChoice) => void; busy: boolean }) {
@@ -69,6 +88,8 @@ const DealerNames = () => {
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState<string | null>(null);
   const [showSkipped, setShowSkipped] = useState(false);
+  const [confirm, setConfirm] = useState<AliasImpact | null>(null);
+  const [reportsKey, setReportsKey] = useState(0);
   const names = useFind();
   const aliasFind = useFind();
 
@@ -87,6 +108,18 @@ const DealerNames = () => {
     refresh();
   }, [refresh]);
 
+  // Unlinking moves cars: read what it would do first, then the slow confirmation (type the name, give a reason)
+  async function askUnlink(a: DealerAlias) {
+    setBusy(true);
+    try {
+      setConfirm(await dealerBookApi.aliasImpact(a.id));
+    } catch (error) {
+      toast({ variant: "destructive", title: "Could not check what unlinking would do", description: errorText(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function act(what: () => Promise<void>, done: string) {
     setBusy(true);
     try {
@@ -94,6 +127,7 @@ const DealerNames = () => {
       toast({ title: done });
       setPicking(null);
       await refresh();
+      setReportsKey((k) => k + 1);
     } catch (error) {
       toast({ variant: "destructive", title: "Not done", description: errorText(error) });
     } finally {
@@ -121,6 +155,11 @@ const DealerNames = () => {
     <TableCell className="align-top font-medium">
       {u.name}
       {u.spellings.length > 1 && <div className="text-xs font-normal text-muted-foreground">written as {u.spellings.join(" / ")}</div>}
+      {u.sharedBy > 1 && (
+        <div className="mt-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800">
+          Two (or more) Auction dealers share this name
+        </div>
+      )}
       {u.skipped && (
         <div className="text-xs font-normal text-muted-foreground">
           skipped{u.skipped.by ? ` by ${u.skipped.by}` : ""} {new Date(u.skipped.at).toLocaleDateString()}
@@ -144,6 +183,15 @@ const DealerNames = () => {
           {data.unmatched.length.toLocaleString()} names on {unmatchedCars.toLocaleString()} cars are not linked yet; those cars show on
           the Dealers tab under the name, as before.
         </p>
+        <p className="text-sm text-muted-foreground">
+          Names that are close but not exactly the same are never linked by themselves — pick the right dealer here.
+        </p>
+        {data.dealers.needsCheck > 0 && (
+          <p className="mt-1 rounded bg-amber-50 px-2 py-1 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            {data.dealers.needsCheck} linked name{data.dealers.needsCheck === 1 ? "" : "s"} <HelpTerm text="Needs a check" />: two Auction
+            dealers share the name. The links and their cars were kept; they are at the top of Linked names.
+          </p>
+        )}
       </div>
 
       <Card>
@@ -162,7 +210,8 @@ const DealerNames = () => {
         <CardContent>
           <p className="mb-3 text-xs text-muted-foreground">
             Biggest amount owed first. The suggestions are the closest Auction names; a dealer the Auction itself sold some of these
-            cars to comes first. Nothing is linked until you press Link.
+            cars to comes first. Nothing is linked until you press Link. A name two or more Auction dealers share lists every one of
+            them first, with their purchases and cars, so you can see which one is really used.
           </p>
           <Table>
             <TableHeader>
@@ -200,8 +249,11 @@ const DealerNames = () => {
                               {place(s) ? ` · ${place(s)}` : ""}
                               {s.auctionCars
                                 ? ` · the Auction sold ${s.auctionCars} of these cars to this dealer`
-                                : ` · ${Math.round(s.score * 100)}% alike`}
+                                : s.sameName
+                                  ? " · exactly this name"
+                                  : ` · ${Math.round(s.score * 100)}% alike`}
                             </span>
+                            <DealerNumbers s={s} />
                           </span>
                           <Button
                             size="sm"
@@ -266,8 +318,9 @@ const DealerNames = () => {
         </CardHeader>
         <CardContent>
           <p className="mb-3 text-xs text-muted-foreground">
-            Names a person linked come first. A dealer's own name on the Auction comes back with every pull, so it cannot be unlinked
-            here; change the name on the Auction instead.
+            Names that need a check come first, then the ones a person linked. A dealer's own name on the Auction comes back with every
+            pull, so it cannot be unlinked here; change the name on the Auction instead. Unlinking asks you to type the name and give a
+            reason; nothing is deleted, and an unlinked name stays here (archived) with a Restore button.
           </p>
           <Table>
             <TableHeader>
@@ -276,20 +329,36 @@ const DealerNames = () => {
                 <TableHead>Dealer</TableHead>
                 <TableHead>How</TableHead>
                 <TableHead className="text-right">Cars</TableHead>
+                <TableHead className="text-right">Owed</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
             <TableBody>
               {aliases.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center text-muted-foreground">
+                  <TableCell colSpan={6} className="text-center text-muted-foreground">
                     {aliasFind.find ? "No name matches that." : "No names are linked yet."}
                   </TableCell>
                 </TableRow>
               )}
               {aliases.slice(0, SHOW).map((a) => (
-                <TableRow key={a.id}>
-                  <TableCell className="font-medium">{a.alias}</TableCell>
+                <TableRow key={a.id} className={a.archived ? "opacity-60" : undefined}>
+                  <TableCell className="font-medium">
+                    {a.alias}
+                    {a.sharedBy > 1 && (
+                      <div className="mt-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800">
+                        <HelpTerm text="Needs a check" />: two Auction dealers share this name
+                      </div>
+                    )}
+                    {a.archived && (
+                      <div className="text-xs font-normal text-muted-foreground">
+                        <HelpTerm text="Archived" /> {new Date(a.archived.at).toLocaleDateString()}
+                        {a.archived.by ? ` by ${a.archived.by}` : ""}
+                        {a.archived.reason ? `: “${a.archived.reason}”` : ""}
+                        {a.archived.carsWaiting ? ` · ${a.archived.carsWaiting} cars would link again` : ""}
+                      </div>
+                    )}
+                  </TableCell>
                   <TableCell>
                     <Link to={`/dealers/${encodeURIComponent(`dealer:${a.dealerId}`)}`} className="text-primary hover:underline">
                       {a.dealerName}
@@ -301,16 +370,23 @@ const DealerNames = () => {
                     {a.source !== "auction" && a.createdBy ? ` (${a.createdBy}, ${new Date(a.createdAt).toLocaleDateString()})` : ""}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{a.cars ? a.cars.toLocaleString() : "—"}</TableCell>
+                  <TableCell className="text-right tabular-nums">{a.owedN ? `${money(a.owedAmt)} on ${a.owedN}` : "—"}</TableCell>
                   <TableCell className="text-right">
-                    {a.source !== "auction" && (
+                    {a.archived ? (
                       <Button
                         size="sm"
-                        variant="ghost"
+                        variant="outline"
                         disabled={busy}
-                        onClick={() => act(() => dealerBookApi.unlink(a.id), `${a.alias} unlinked`)}
+                        onClick={() => act(() => dealerBookApi.restore(a.id), `${a.alias} restored to ${a.dealerName}`)}
                       >
-                        Unlink
+                        Restore
                       </Button>
+                    ) : (
+                      a.source !== "auction" && (
+                        <Button size="sm" variant="ghost" className="text-destructive" disabled={busy} onClick={() => askUnlink(a)}>
+                          Unlink…
+                        </Button>
+                      )
                     )}
                   </TableCell>
                 </TableRow>
@@ -322,6 +398,8 @@ const DealerNames = () => {
           )}
         </CardContent>
       </Card>
+
+      <DealerReportsCard refreshKey={reportsKey} />
 
       <Card>
         <CardHeader>
@@ -349,6 +427,7 @@ const DealerNames = () => {
                       {r.alias ? ` ${r.alias}` : ""}
                       {r.dealerName && r.dealerName !== r.alias ? ` → ${r.dealerName}` : ""}
                       {r.detail ? ` · ${r.detail}` : ""}
+                      {r.reason ? <span className="text-muted-foreground"> · why: “{r.reason}”</span> : null}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -357,6 +436,31 @@ const DealerNames = () => {
           )}
         </CardContent>
       </Card>
+
+      <DangerConfirm
+        open={!!confirm}
+        title={confirm ? `Unlink "${confirm.alias}" from ${confirm.dealerName}` : ""}
+        action="Unlink"
+        confirmWord={confirm?.alias ?? ""}
+        impact={{
+          cars: confirm?.cars ?? 0,
+          owed: confirm?.owedAmt ?? 0,
+          lines: confirm
+            ? [
+                `Those cars leave ${confirm.dealerName} and go back to the unmatched names (on the Dealers tab under the sheet name).`,
+                ...(confirm.removesLocalDealer ? [`${confirm.dealerName} is a local dealer with no other name, so it is archived too.`] : []),
+                "Nothing is deleted: the link stays in Linked names as archived, and Restore brings the same cars back.",
+              ]
+            : [],
+        }}
+        busy={busy}
+        onCancel={() => setConfirm(null)}
+        onConfirm={(reason) => {
+          const c = confirm;
+          if (!c) return;
+          act(() => dealerBookApi.unlink(c.aliasId, c.alias, reason), `${c.alias} unlinked (archived)`).then(() => setConfirm(null));
+        }}
+      />
     </div>
   );
 };
