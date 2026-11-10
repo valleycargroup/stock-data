@@ -1,3 +1,4 @@
+import { isAdmin } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { connectionsApi, type Connection } from "@/lib/api";
@@ -52,7 +53,7 @@ const ConnectionsStrip = () => {
   }, []);
 
   if (!feeds) return null;
-  const admin = user?.role === "full_admin";
+  const admin = isAdmin(user?.role);
   const allOk = feeds.every((f) => f.state === "ok" || f.state === "off");
 
   return (

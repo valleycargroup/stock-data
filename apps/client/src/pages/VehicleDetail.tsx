@@ -1,3 +1,4 @@
+import { isAdmin } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -76,7 +77,7 @@ const VehicleDetail = () => {
           <h1 className="text-2xl font-semibold">{vehicle.vin}</h1>
           <p className="text-sm text-muted-foreground">Stock #{vehicle.stock_number ?? "—"}</p>
         </div>
-        {user?.role === "full_admin" && (
+        {isAdmin(user?.role) && (
           <Button asChild>
             <Link to={`/vehicles/${vehicle.id}/edit`}>Edit</Link>
           </Button>
@@ -197,7 +198,7 @@ const VehicleDetail = () => {
       </Card>
 
       {/* the whole car across the CRM, Fleet Command and the Auction (full admin) */}
-      {user?.role === "full_admin" && (
+      {isAdmin(user?.role) && (
         <VehicleStory id={vehicle.id} purchasePrice={vehicle.purchase_price} salePrice={vehicle.sale_price} pack={vehicle.pack_amount} buyFee={vehicle.buy_fee} />
       )}
     </div>

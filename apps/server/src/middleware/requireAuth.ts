@@ -30,9 +30,11 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
 // see the company as a whole. No company totals, no other reps, no channel
 // or market roll-ups." See VB-829. admin_title/transportation/d2d_admin
 // scoping on their own relevant routes is still open.
+// Tech Support always has every access a full admin has (and Settings, which is theirs alone).
 export function requireRole(...roles: Role[]) {
+  const allowed = roles.includes("full_admin") && !roles.includes("tech_support") ? [...roles, "tech_support" as Role] : roles;
   return (req: Request, res: Response, next: NextFunction) => {
-    if (!req.user || !roles.includes(req.user.role)) {
+    if (!req.user || !allowed.includes(req.user.role)) {
       return res.status(403).json({ success: false, message: "Not permitted" });
     }
     return next();

@@ -14,7 +14,9 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-export type Role = "full_admin" | "wholesale_rep" | "admin_title" | "transportation" | "d2d_admin";
+export type Role = "full_admin" | "tech_support" | "wholesale_rep" | "admin_title" | "transportation" | "d2d_admin";
+// Tech Support has every access a full admin has
+export const isAdmin = (role: Role | undefined | null): boolean => role === "full_admin" || role === "tech_support";
 
 export interface AuthUser {
   id: string;

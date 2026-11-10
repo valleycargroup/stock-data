@@ -1,3 +1,4 @@
+import { isAdmin } from "@/lib/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import WaitingForPurchase from "@/components/vehicles/WaitingForPurchase";
 import RepCarLookup from "@/components/vehicles/RepCarLookup";
@@ -16,7 +17,7 @@ const DEBOUNCE_MS = 400;
 const VehiclesList = () => {
   const { toast } = useToast();
   const { user } = useAuth();
-  const canWrite = user?.role === "full_admin";
+  const canWrite = isAdmin(user?.role);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [meta, setMeta] = useState<VehicleListMeta>({ page: 1, pageSize: 25, total: 0, totalPages: 1 });
   const [isLoading, setIsLoading] = useState(true);

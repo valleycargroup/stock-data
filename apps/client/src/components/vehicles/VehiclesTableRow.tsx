@@ -1,3 +1,4 @@
+import { isAdmin } from "@/lib/api";
 import { Link } from "react-router-dom";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -40,7 +41,7 @@ const VehiclesTableRow = ({ vehicle, showPack = true }: { vehicle: Vehicle; show
       )}
       <TableCell>{vehicle.title_status ?? "—"}</TableCell>
       <TableCell className="text-right">
-        {user?.role === "full_admin" && (
+        {isAdmin(user?.role) && (
           <Button variant="outline" size="sm" asChild>
             <Link to={`/vehicles/${vehicle.id}/edit`}>Edit</Link>
           </Button>

@@ -120,12 +120,17 @@ export async function ensureUserTable() {
       password_hash text NOT NULL,
       full_name text,
       role text NOT NULL CHECK (role IN (
-        'full_admin', 'wholesale_rep', 'admin_title', 'transportation', 'd2d_admin'
+        'full_admin', 'tech_support', 'wholesale_rep', 'admin_title', 'transportation', 'd2d_admin'
       )),
       staff_id text,
       active boolean NOT NULL DEFAULT true,
       created_at timestamptz NOT NULL DEFAULT now()
     );
+    -- tech_support (2026-11-10): everything a full admin has, plus Settings
+    ALTER TABLE app_user DROP CONSTRAINT IF EXISTS app_user_role_check;
+    ALTER TABLE app_user ADD CONSTRAINT app_user_role_check CHECK (role IN (
+      'full_admin', 'tech_support', 'wholesale_rep', 'admin_title', 'transportation', 'd2d_admin'
+    ));
   `);
   userTableEnsured = true;
 }

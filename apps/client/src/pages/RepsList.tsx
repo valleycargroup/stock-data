@@ -1,3 +1,4 @@
+import { isAdmin } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,7 +45,7 @@ const RepsList = () => {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Buyers &amp; Sellers</h1>
-        {user?.role === "full_admin" && (
+        {isAdmin(user?.role) && (
           <CsvUploadButton
             label="Import STOCK_DATA CSV (commissions)"
             onUpload={repsApi.import}

@@ -6,7 +6,7 @@ if (!JWT_SECRET) {
   throw new Error("JWT_SECRET is not set");
 }
 
-export type Role = "full_admin" | "wholesale_rep" | "admin_title" | "transportation" | "d2d_admin";
+export type Role = "full_admin" | "tech_support" | "wholesale_rep" | "admin_title" | "transportation" | "d2d_admin";
 
 export interface AuthTokenPayload {
   sub: string;

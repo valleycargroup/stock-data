@@ -86,7 +86,8 @@ app.use("/api/crm-feed", requireAuth, requireRole("full_admin"), crmFeedRouter);
 app.use("/api/auction-feed", requireAuth, requireRole("full_admin"), auctionFeedRouter);
 // how each app's feed is doing, for the Connections strip on every page (any signed-in user; health only)
 app.use("/api/connections", requireAuth, connectionsRouter);
-app.use("/api/settings", requireAuth, requireRole("full_admin"), settingsRouter);
+// Settings are Tech Support's alone (system settings are tech-support only)
+app.use("/api/settings", requireAuth, requireRole("tech_support"), settingsRouter);
 
 // TODO: /api/cost-lines, /api/commissions, /api/payments, /api/events (the
 // CRM-in / Fleet-Command-out webhook endpoints, gated by their own

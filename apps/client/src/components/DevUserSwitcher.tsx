@@ -7,6 +7,7 @@ import { firstAccessiblePath } from "@/lib/nav";
 
 const ROLE_LABELS: Record<string, string> = {
   full_admin: "Full admin",
+  tech_support: "Tech Support",
   wholesale_rep: "Wholesale rep",
   admin_title: "Title admin",
   transportation: "Transportation",
