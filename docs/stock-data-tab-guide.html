@@ -604,7 +604,9 @@ footer { font-size: 13px; color: var(--muted); }
         <li>Pick a case on the left. If it needs test data, press <b>Create</b> on its scenario; for cases across apps, press <b>Pull now</b> when offered.</li>
         <li>Follow the walkthrough: "Do this" and "You should see". <b>Go to the page</b> opens the tab; <b>What this tab does</b> opens this guide.</li>
         <li>For steps that say "up by", read the <b>Before and now</b> box: it saved the headline figures when the test data was created and shows the change. Press Refresh after a Pull now.</li>
-        <li>Mark it Pass, Fail, Blocked or Skip, with a note.</li>
+        <li>Each step has a chip saying where it sits (Before Create, Create test data, After Create, Pull now, After Pull now). Tick ✓ or ✗ on each step as you go; ticks are saved, so a half-done case can be finished later.</li>
+        <li>Mark the case Pass, Fail, Blocked or Skip, with a note, and add screenshots (paste, drop or Add screenshot). A case that failed and was fixed later gets <b>Resolved</b>; its history shows both.</li>
+        <li>After a result the page offers to clear that case's test data, unless a case not run yet still needs it.</li>
         <li>Press <b>Clear</b> on a scenario, or <b>Clear all test data</b>, before a test that needs a clean book. <b>Copy run results as text</b> to share.</li>
       </ol></div>
       <p><span class="st new">New</span> Test data is always marked: car VINs start with TEST, dealers and reps are named TEST. It is written into Stock Data and, where a case crosses apps, straight into the CRM, Fleet Command or Auction <b>local</b> databases, so nothing in those apps sends a message. Clearing removes exactly what was created (plus what the feeds wrote for those cars), undoes any pay run that held a test line, and puts settings back. It only works on a test server with test data switched on, never on a live one.</p>
@@ -655,6 +657,11 @@ footer { font-size: 13px; color: var(--muted); }
       <div class="tablewrap"><table>
         <thead><tr><th>Date</th><th>Tab</th><th>Change</th></tr></thead>
         <tbody>
+          <tr><td>10 Nov 2026</td><td>All</td><td><b>"Find a car" box</b> on every list of cars or deals that opens from a tile or count, and a filter on the feed pages' difference tables. Lists open almost full width.</td></tr>
+          <tr><td>10 Nov 2026</td><td>Titles, Vehicles, Dealer to Dealer</td><td>Emptying a date box now really removes the date. The vehicle edit form shows its saved dates.</td></tr>
+          <tr><td>10 Nov 2026</td><td>All</td><td>Refusals and wrong passwords show a plain message ("Not permitted", "Invalid email or password") instead of "Request failed with status code …".</td></tr>
+          <tr><td>10 Nov 2026</td><td>Dashboard</td><td>The owed / over 30 days / fully exposed car lists show Delivered, Title sent and Dealer paid; "Days Waiting" explained.</td></tr>
+          <tr><td>10 Nov 2026</td><td>Testing</td><td>Every step rewritten for a non-technical tester; step chips; ✓ / ✗ ticks per step; Resolved result with history; screenshots on results; offer to clear test data after a result; Clear all also removes hand-typed TEST cars and D2D deals.</td></tr>
           <tr><td>10 Nov 2026</td><td>Testing</td><td><b>Before and now box</b>: figures saved when test data is created, with the change, so nothing needs writing down.</td></tr>
           <tr><td>10 Nov 2026</td><td>All</td><td><b>Hover explanations on labels</b> (GPU, pack, gross, fully exposed, due …): always for Tech Support; for everyone when switched on in Settings.</td></tr>
           <tr><td>10 Nov 2026</td><td>Testing</td><td><b>Testing tab</b> (Tech Support only): 95-case test plan with walkthroughs, ten test-data scenarios across Stock Data, CRM, Fleet Command and Auction (local only), create / clear, run results.</td></tr>
