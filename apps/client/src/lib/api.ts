@@ -1400,8 +1400,8 @@ export const dashboardPanelsApi = {
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the dashboard panels");
     return response.data.data;
   },
-  async cars(set: string, year: number): Promise<{ total: number; cars: DashCar[] }> {
-    const response = await api.get<ApiResponse<{ total: number; cars: DashCar[] }>>("/api/dashboard/cars", { params: { set, year } });
+  async cars(set: string, year: number, q?: string): Promise<{ total: number; cars: DashCar[] }> {
+    const response = await api.get<ApiResponse<{ total: number; cars: DashCar[] }>>("/api/dashboard/cars", { params: { set, year, q: q || undefined } });
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to list the cars");
     return response.data.data;
   },

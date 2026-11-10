@@ -190,7 +190,7 @@ export async function dashboardPanels(year: number) {
 
 // The cars behind a number. `set` names the tile: sold | unsold | owed | owed30 | exposed |
 // channel:<name> | market:<name> | month:<yyyy-mm> | age:<location>:<0-30|31-60|60+> | buyfee:<amount>
-export async function carsBehind(set: string, year: number): Promise<BookCar[]> {
+export async function carsBehind(set: string, year: number, q = ""): Promise<BookCar[]> {
   const cars = await loadBookCars();
   const sold = cars.filter((c) => c.gross !== null && inYear(c.sale_date, year));
   const [kind, a, b] = set.split(":");
@@ -208,5 +208,7 @@ export async function carsBehind(set: string, year: number): Promise<BookCar[]> 
     case "buyfee": out = sold.filter((c) => c.buy_fee === Number(a)); break;
     default: out = [];
   }
+  const find = q.trim().toUpperCase();
+  if (find) out = out.filter((c) => c.vin.toUpperCase().includes(find) || (c.stock_number || "").toUpperCase().includes(find) || (c.sold_to || "").toUpperCase().includes(find));
   return out.sort((x, y) => (y.days ?? 0) - (x.days ?? 0) || String(y.sale_date).localeCompare(String(x.sale_date)));
 }

@@ -76,7 +76,7 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s("Press Create for owed-exposed (if it already exists, Clear it first so the Before figures are fresh).", "Created: 4 TEST cars sold this year (TOWED001–TOWED004). A \"Before and now\" box appears below the test data."),
       s("In the \"Before and now\" box, read the Change column for Dashboard Sales, Revenue, Gross and Gross with pack (then open Dashboard to see the same tiles).", "Sales up by 4; Revenue up by $46,300 (12,500 + 13,000 + 11,000 + 9,800); Gross up by $7,200 (2,250 + 1,750 + 1,650 + 1,550); Gross with pack up by $8,300 (the $1,100 of pack added back)."),
-      s("Click See the cars on Sales and find the four TOWED cars.", "Each shows its Sale and Gross: TOWED001 $12,500 / $2,250, TOWED002 $13,000 / $1,750, TOWED003 $11,000 / $1,650, TOWED004 $9,800 / $1,550."),
+      s('Open Dashboard. On the Sales tile (top left), click the blue words "See the cars". A list of cars opens; type TOWED in its "Find a car" box.', "Each shows its Sale and Gross: TOWED001 $12,500 / $2,250, TOWED002 $13,000 / $1,750, TOWED003 $11,000 / $1,650, TOWED004 $9,800 / $1,550."),
     ],
   },
   {

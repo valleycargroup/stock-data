@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
 import { dashboardPanelsApi, type DashCar } from "@/lib/api";
 
 // The cars behind a number on the Dashboard (Darren's Main tab: every tile opened its list of cars).
@@ -16,13 +17,20 @@ const money = (n: number | null) => (n === null ? "—" : `$${Math.round(n).toLo
 const CarsBehindDialog = ({ target, year, onClose }: { target: CarsTarget | null; year: number; onClose: () => void }) => {
   const [data, setData] = useState<{ total: number; cars: DashCar[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [find, setFind] = useState("");
 
+  useEffect(() => setQ(""), [target]);
+  useEffect(() => {
+    const t = setTimeout(() => setFind(q), 300);
+    return () => clearTimeout(t);
+  }, [q]);
   useEffect(() => {
     if (!target) return;
     setData(null);
     setError(null);
-    dashboardPanelsApi.cars(target.set, year).then(setData).catch((e) => setError(e instanceof Error ? e.message : "Failed to list the cars"));
-  }, [target, year]);
+    dashboardPanelsApi.cars(target.set, year, find).then(setData).catch((e) => setError(e instanceof Error ? e.message : "Failed to list the cars"));
+  }, [target, year, find]);
 
   return (
     <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
@@ -31,6 +39,13 @@ const CarsBehindDialog = ({ target, year, onClose }: { target: CarsTarget | null
           <DialogTitle>{target?.title}</DialogTitle>
           <DialogDescription>{data ? `${data.total.toLocaleString()} cars${data.total > data.cars.length ? `, first ${data.cars.length} shown` : ""}. Click a VIN to open the car.` : "Loading…"}</DialogDescription>
         </DialogHeader>
+        <Input
+          id="cars-behind-search"
+          placeholder="Find a car: VIN, stock # or dealer"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          className="w-80"
+        />
         {error && <p className="text-sm text-destructive">{error}</p>}
         {!data && !error && <Skeleton className="h-40 w-full" />}
         {data && (

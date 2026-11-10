@@ -138,7 +138,7 @@ router.get("/cars", async (req, res) => {
   try {
     const year = Number(req.query.year) || new Date().getFullYear();
     const set = String(req.query.set || "");
-    const cars = await carsBehind(set, year);
+    const cars = await carsBehind(set, year, String(req.query.q || ""));
     return res.json({ success: true, data: { total: cars.length, cars: cars.slice(0, 1000) } });
   } catch (error) {
     console.error("Failed to list the cars behind a dashboard number", error);
