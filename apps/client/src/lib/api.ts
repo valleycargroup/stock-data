@@ -1393,6 +1393,7 @@ export interface DashCar {
   id: string; vin: string; stock_number: string | null; location: string; channel: string;
   purchase_date: string | null; sale_date: string | null; sale_price: number | null; sold_to: string | null;
   buy_fee: number; cost: number; gross: number | null; owed: boolean; exposed: boolean; days: number | null;
+  delivered_at?: string | null; title_sent_at?: string | null; dealer_paid_at?: string | null;
 }
 export const dashboardPanelsApi = {
   async panels(year: number): Promise<DashboardPanels> {

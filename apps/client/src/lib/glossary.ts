@@ -103,6 +103,7 @@ const G: Record<string, string> = {
   // titles and CFAS
   "title status": "In Transit, In House or Clear (Darren's three).",
   "paid for, no title": "We paid for the car but don't hold its title yet.",
+  "title sent": "The day the title was sent to the buying dealer (Darren's DATE TITLE SENT). With the car delivered and the dealer not paid, the car is fully exposed.",
   "title shipped": "The day the title was shipped to us (in the post).",
   "cfas funded": "Money CFAS (the flooring company) lent against this car.",
   "cfas paid off": "When this car's CFAS loan was paid back.",

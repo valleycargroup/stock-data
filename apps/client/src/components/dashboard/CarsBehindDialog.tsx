@@ -18,6 +18,8 @@ const CarsBehindDialog = ({ target, year, onClose }: { target: CarsTarget | null
   const [data, setData] = useState<{ total: number; cars: DashCar[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  // lists about money owed show when the car was delivered, the title sent and the dealer paid
+  const owedList = !!target && ["owed", "owed30", "exposed"].includes(target.set);
   const [find, setFind] = useState("");
 
   useEffect(() => setQ(""), [target]);
@@ -59,6 +61,9 @@ const CarsBehindDialog = ({ target, year, onClose }: { target: CarsTarget | null
                 <TableHead>Bought</TableHead>
                 <TableHead>Sold</TableHead>
                 <TableHead>Sold to</TableHead>
+                {owedList && <TableHead>Delivered</TableHead>}
+                {owedList && <TableHead>Title sent</TableHead>}
+                {owedList && <TableHead>Dealer paid</TableHead>}
                 <TableHead className="text-right">Cost</TableHead>
                 <TableHead className="text-right">Sale</TableHead>
                 <TableHead className="text-right">Gross</TableHead>
@@ -79,6 +84,9 @@ const CarsBehindDialog = ({ target, year, onClose }: { target: CarsTarget | null
                   <TableCell className="whitespace-nowrap">{c.purchase_date || "—"}</TableCell>
                   <TableCell className="whitespace-nowrap">{c.sale_date || "—"}</TableCell>
                   <TableCell>{c.sold_to || "—"}</TableCell>
+                  {owedList && <TableCell className="whitespace-nowrap">{c.delivered_at || "not yet"}</TableCell>}
+                  {owedList && <TableCell className="whitespace-nowrap">{c.title_sent_at || "not yet"}</TableCell>}
+                  {owedList && <TableCell className="whitespace-nowrap">{c.dealer_paid_at || "not paid"}</TableCell>}
                   <TableCell className="text-right tabular-nums">{money(c.cost)}</TableCell>
                   <TableCell className="text-right tabular-nums">{money(c.sale_price)}</TableCell>
                   <TableCell className={`text-right tabular-nums ${c.gross !== null && c.gross < 0 ? "text-destructive" : ""}`}>{money(c.gross)}</TableCell>

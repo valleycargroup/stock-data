@@ -32,6 +32,9 @@ export interface BookCar {
   gross: number | null;
   owed: boolean;
   exposed: boolean;
+  delivered_at: string | null;
+  title_sent_at: string | null;
+  dealer_paid_at: string | null;
   days: number | null; // owed: days since sale; unsold: days since purchase
   buyback: boolean;
 }
@@ -76,6 +79,9 @@ export async function loadBookCars(): Promise<BookCar[]> {
       gross: sold ? (sale as number) - cost - Number(v.buy_fee || 0) : null,
       owed,
       exposed: owed && !!v.delivered_at && titleGone,
+      delivered_at: iso(v.delivered_at),
+      title_sent_at: iso(v.title_sent_at),
+      dealer_paid_at: iso(v.dealer_paid_at),
       days: from ? Math.floor((now - new Date(from).getTime()) / DAY) : null,
       buyback: /BB$/i.test(String(v.vin || "").trim()),
     };
