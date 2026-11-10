@@ -163,6 +163,9 @@ export async function ensureTestDataTables() {
       at timestamptz NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS idx_test_result_run_case ON test_result(run_id, case_id, at DESC);
+    -- "resolved": failed (or was blocked) earlier, fixed since (Michael, 2026-11-10)
+    ALTER TABLE test_result DROP CONSTRAINT IF EXISTS test_result_status_check;
+    ALTER TABLE test_result ADD CONSTRAINT test_result_status_check CHECK (status IN ('pass', 'fail', 'blocked', 'skipped', 'resolved'));
   `);
   ensured = true;
 }
@@ -659,7 +662,7 @@ export async function clearAllTestData(): Promise<ClearResult> {
 // ------------------------------------------------------------------------------------------------
 // test runs and results
 
-export const RESULT_STATUSES = ["pass", "fail", "blocked", "skipped"] as const;
+export const RESULT_STATUSES = ["pass", "fail", "blocked", "skipped", "resolved"] as const;
 export type ResultStatus = (typeof RESULT_STATUSES)[number];
 
 export async function listRuns() {
@@ -682,6 +685,7 @@ export async function listRuns() {
       db.raw("count(*) filter (where latest.status = 'fail')::int as failed"),
       db.raw("count(*) filter (where latest.status = 'blocked')::int as blocked"),
       db.raw("count(*) filter (where latest.status = 'skipped')::int as skipped"),
+      db.raw("count(*) filter (where latest.status = 'resolved')::int as resolved"),
     );
 }
 
@@ -724,4 +728,10 @@ export async function scenarioFigures(id: string): Promise<{ createdAt: string |
     createdAt: row?.created_at ? new Date(row.created_at).toISOString() : null,
     rows: now.map((x) => ({ group: x.group, label: x.label, money: x.money, before: b.has(`${x.group}|${x.label}`) ? (b.get(`${x.group}|${x.label}`) as number) : null, now: x.value })),
   };
+}
+
+// Every result recorded for one case in a run, oldest first (e.g. Fail, then Resolved)
+export async function caseHistory(runId: string, caseId: string) {
+  await ensureTestDataTables();
+  return db("test_result").where({ run_id: runId, case_id: caseId }).orderBy("at").select("status", "note", "tester_email", "at");
 }

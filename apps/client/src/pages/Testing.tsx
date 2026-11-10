@@ -1,4 +1,5 @@
 import ScreenshotsBox from "@/components/testing/ScreenshotsBox";
+import CaseHistory from "@/components/testing/CaseHistory";
 import FiguresCard from "@/components/testing/FiguresCard";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -50,12 +51,13 @@ const TAB_INFO: Record<string, { page?: string; anchor: string }> = {
 };
 
 const FEED_LABEL: Record<FeedId, string> = { crm: "CRM", fleet_command: "Fleet Command", auction: "Auction" };
-const STATUS_LABEL: Record<ResultStatus, string> = { pass: "Pass", fail: "Fail", blocked: "Blocked", skipped: "Skipped" };
+const STATUS_LABEL: Record<ResultStatus, string> = { pass: "Pass", fail: "Fail", blocked: "Blocked", skipped: "Skipped", resolved: "Resolved" };
 const STATUS_STYLE: Record<ResultStatus | "none", string> = {
   pass: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300",
   fail: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300",
   blocked: "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-300",
   skipped: "bg-muted text-muted-foreground",
+  resolved: "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300",
   none: "border text-muted-foreground",
 };
 
@@ -229,7 +231,7 @@ export default function Testing() {
   const run = runs.find((r) => r.id === runId) ?? null;
 
   const tally = useMemo(() => {
-    const t = { pass: 0, fail: 0, blocked: 0, skipped: 0, none: 0 };
+    const t = { pass: 0, fail: 0, blocked: 0, skipped: 0, resolved: 0, none: 0 };
     for (const c of TEST_PLAN) {
       const r = results.get(c.id);
       t[r ? r.status : "none"] += 1;
@@ -307,7 +309,7 @@ export default function Testing() {
     const lines = [
       `Stock Data test run: ${run.name}`,
       `Started ${when(run.started_at)}${run.started_by ? ` by ${run.started_by}` : ""}. Copied ${when(new Date().toISOString())}.`,
-      `Passed ${tally.pass}, failed ${tally.fail}, blocked ${tally.blocked}, skipped ${tally.skipped}, not run ${tally.none} (of ${TEST_PLAN.length}).`,
+      `Passed ${tally.pass}, failed ${tally.fail}, blocked ${tally.blocked}, skipped ${tally.skipped}, resolved ${tally.resolved}, not run ${tally.none} (of ${TEST_PLAN.length}).`,
       "",
     ];
     for (const [tab, cases] of byTab) {
@@ -393,6 +395,7 @@ export default function Testing() {
             <Badge status="fail" /> {tally.fail}
             <Badge status="blocked" /> {tally.blocked}
             <Badge status="skipped" /> {tally.skipped}
+            <Badge status="resolved" /> {tally.resolved}
             <Badge status={null} /> {tally.none}
             <span className="text-muted-foreground">of {TEST_PLAN.length} cases{run ? ` in "${run.name}"` : " (start a run to record results)"}</span>
           </div>
@@ -583,8 +586,18 @@ export default function Testing() {
                   <Button size="sm" variant="outline" disabled={!!busy || !runId} onClick={() => record("skipped")}>
                     Skip
                   </Button>
+                  <Button
+                    size="sm"
+                    className="bg-blue-700 text-white hover:bg-blue-800"
+                    disabled={!!busy || !runId || !["fail", "blocked"].includes(results.get(current.id)?.status ?? "")}
+                    title="For a case that failed or was blocked and has since been fixed. Say what was fixed in the note."
+                    onClick={() => record("resolved")}
+                  >
+                    Resolved
+                  </Button>
                   {!runId && <span className="self-center text-sm text-muted-foreground">Start a run at the top to record results.</span>}
                 </div>
+                {runId && <CaseHistory key={`${runId}|${current.id}|${results.get(current.id)?.at ?? ""}`} runId={runId} caseId={current.id} />}
                 {runId && <ScreenshotsBox key={`${runId}|${current.id}`} runId={runId} caseId={current.id} />}
               </CardContent>
             </Card>

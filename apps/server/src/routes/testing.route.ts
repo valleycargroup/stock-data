@@ -8,6 +8,7 @@ import {
   recordResult,
   RESULT_STATUSES,
   runResults,
+  caseHistory,
   scenarioFigures,
   startRun,
   testDataEnabled,
@@ -120,11 +121,19 @@ router.get("/runs/:id/results", async (req, res) => {
   }
 });
 
+router.get("/runs/:id/history", async (req, res) => {
+  try {
+    return res.json({ success: true, data: await caseHistory(req.params.id, String(req.query.caseId || "")) });
+  } catch (e) {
+    return fail(res, e);
+  }
+});
+
 router.post("/runs/:id/results", async (req, res) => {
   const parsed = z
     .object({ caseId: z.string().trim().min(1).max(200), status: z.enum(RESULT_STATUSES), note: z.string().max(4000).nullish() })
     .safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ success: false, message: "caseId and a status (pass, fail, blocked, skipped) are needed" });
+  if (!parsed.success) return res.status(400).json({ success: false, message: "caseId and a status (pass, fail, blocked, skipped, resolved) are needed" });
   try {
     return res.json({ success: true, data: await recordResult(req.params.id, parsed.data.caseId, parsed.data.status, parsed.data.note?.trim() || null, who(req)) });
   } catch (e) {

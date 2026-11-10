@@ -5,7 +5,7 @@ import type { ScenarioId } from "@/testing/testPlan";
 
 export type SystemId = "stock_data" | "crm" | "fleet_command" | "auction";
 export type FeedId = "crm" | "fleet_command" | "auction";
-export type ResultStatus = "pass" | "fail" | "blocked" | "skipped";
+export type ResultStatus = "pass" | "fail" | "blocked" | "skipped" | "resolved";
 
 export interface ScenarioStatus {
   id: ScenarioId;
@@ -44,6 +44,7 @@ export interface TestRun {
   failed?: number;
   blocked?: number;
   skipped?: number;
+  resolved?: number;
 }
 
 export interface TestResult {
@@ -84,4 +85,10 @@ export const testingApi = {
 export interface FigureRow { group: string; label: string; money: boolean; before: number | null; now: number }
 export const testingFiguresApi = {
   get: async (id: ScenarioId) => unwrap<{ createdAt: string | null; rows: FigureRow[] }>(await api.get(`/api/testing/scenarios/${id}/figures`)),
+};
+
+// every result recorded for one case in a run, oldest first
+export const testingHistoryApi = {
+  get: async (runId: string, caseId: string) =>
+    unwrap<{ status: ResultStatus; note: string | null; tester_email: string | null; at: string }[]>(await api.get(`/api/testing/runs/${runId}/history`, { params: { caseId } })),
 };
