@@ -1,3 +1,4 @@
+import { needsCreateFirst, PhaseChip, stepPhases } from "@/components/testing/stepPhases";
 import ScreenshotsBox from "@/components/testing/ScreenshotsBox";
 import CaseHistory from "@/components/testing/CaseHistory";
 import FiguresCard from "@/components/testing/FiguresCard";
@@ -578,6 +579,11 @@ export default function Testing() {
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground">Walkthrough</CardTitle>
+                {needsCreateFirst(current) && (
+                  <p className="text-sm">
+                    <PhaseChip phase="create" /> Before step 1: press "Create" on the test data above (if it doesn't already say Created).
+                  </p>
+                )}
               </CardHeader>
               <CardContent className="overflow-x-auto">
                 <Table>
@@ -592,7 +598,13 @@ export default function Testing() {
                     {current.steps.map((st, i) => (
                       <TableRow key={i}>
                         <TableCell className="align-top text-muted-foreground">{i + 1}</TableCell>
-                        <TableCell className="whitespace-pre-line align-top">{st.do}</TableCell>
+                        <TableCell className="whitespace-pre-line align-top">
+                          {/* where the step sits: before / Create / after Create / Pull now / after Pull */}
+                          <div className="mb-1">
+                            <PhaseChip phase={stepPhases(current)[i]} />
+                          </div>
+                          {st.do}
+                        </TableCell>
                         <TableCell className="whitespace-pre-line align-top">{st.expect}</TableCell>
                       </TableRow>
                     ))}
