@@ -36,7 +36,7 @@ const CarsBehindDialog = ({ target, year, onClose }: { target: CarsTarget | null
 
   return (
     <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[85vh] max-w-7xl overflow-y-auto">
+      <DialogContent className="max-h-[85vh] w-[95vw] max-w-[95vw] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{target?.title}</DialogTitle>
           <DialogDescription>{data ? `${data.total.toLocaleString()} cars${data.total > data.cars.length ? `, first ${data.cars.length} shown` : ""}. Click a VIN to open the car.` : "Loading…"}</DialogDescription>
@@ -60,7 +60,7 @@ const CarsBehindDialog = ({ target, year, onClose }: { target: CarsTarget | null
                 <TableHead>Channel</TableHead>
                 <TableHead>Bought</TableHead>
                 <TableHead>Sold</TableHead>
-                <TableHead>Sold to</TableHead>
+                <TableHead className="min-w-[12rem]">Sold to</TableHead>
                 {owedList && <TableHead>Delivered</TableHead>}
                 {owedList && <TableHead>Title sent</TableHead>}
                 {owedList && <TableHead>Dealer paid</TableHead>}
@@ -83,7 +83,7 @@ const CarsBehindDialog = ({ target, year, onClose }: { target: CarsTarget | null
                   <TableCell>{c.channel}</TableCell>
                   <TableCell className="whitespace-nowrap">{c.purchase_date || "—"}</TableCell>
                   <TableCell className="whitespace-nowrap">{c.sale_date || "—"}</TableCell>
-                  <TableCell>{c.sold_to || "—"}</TableCell>
+                  <TableCell className="min-w-[12rem]">{c.sold_to || "—"}</TableCell>
                   {owedList && <TableCell className="whitespace-nowrap">{c.delivered_at || "not yet"}</TableCell>}
                   {owedList && <TableCell className="whitespace-nowrap">{c.title_sent_at || "not yet"}</TableCell>}
                   {owedList && <TableCell className="whitespace-nowrap">{c.dealer_paid_at || "not paid"}</TableCell>}
