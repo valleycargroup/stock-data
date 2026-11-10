@@ -1,5 +1,6 @@
 import { Router } from "express";
 import db from "../lib/db";
+import { carsBehind, dashboardPanels } from "../lib/dashboardPanels";
 
 const router = Router();
 
@@ -118,6 +119,30 @@ router.get("/summary", async (req, res) => {
   } catch (error) {
     console.error("Failed to build dashboard summary", error);
     return res.status(500).json({ success: false, message: "Failed to build dashboard summary" });
+  }
+});
+
+// The rest of Darren's Main tab (lib/dashboardPanels.ts)
+router.get("/panels", async (req, res) => {
+  try {
+    const year = Number(req.query.year) || new Date().getFullYear();
+    return res.json({ success: true, data: await dashboardPanels(year) });
+  } catch (error) {
+    console.error("Failed to build dashboard panels", error);
+    return res.status(500).json({ success: false, message: "Failed to build dashboard panels" });
+  }
+});
+
+// The cars behind a number on the Dashboard
+router.get("/cars", async (req, res) => {
+  try {
+    const year = Number(req.query.year) || new Date().getFullYear();
+    const set = String(req.query.set || "");
+    const cars = await carsBehind(set, year);
+    return res.json({ success: true, data: { total: cars.length, cars: cars.slice(0, 1000) } });
+  } catch (error) {
+    console.error("Failed to list the cars behind a dashboard number", error);
+    return res.status(500).json({ success: false, message: "Failed to list the cars" });
   }
 });
 
