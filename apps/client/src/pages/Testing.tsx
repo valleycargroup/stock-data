@@ -552,8 +552,8 @@ export default function Testing() {
                     {current.steps.map((st, i) => (
                       <TableRow key={i}>
                         <TableCell className="align-top text-muted-foreground">{i + 1}</TableCell>
-                        <TableCell className="align-top">{st.do}</TableCell>
-                        <TableCell className="align-top">{st.expect}</TableCell>
+                        <TableCell className="whitespace-pre-line align-top">{st.do}</TableCell>
+                        <TableCell className="whitespace-pre-line align-top">{st.expect}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
