@@ -34,7 +34,7 @@ const CarsBehindDialog = ({ target, year, onClose }: { target: CarsTarget | null
 
   return (
     <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[85vh] max-w-5xl overflow-y-auto">
+      <DialogContent className="max-h-[85vh] max-w-7xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{target?.title}</DialogTitle>
           <DialogDescription>{data ? `${data.total.toLocaleString()} cars${data.total > data.cars.length ? `, first ${data.cars.length} shown` : ""}. Click a VIN to open the car.` : "Loading…"}</DialogDescription>
@@ -62,13 +62,13 @@ const CarsBehindDialog = ({ target, year, onClose }: { target: CarsTarget | null
                 <TableHead className="text-right">Cost</TableHead>
                 <TableHead className="text-right">Sale</TableHead>
                 <TableHead className="text-right">Gross</TableHead>
-                <TableHead className="text-right">Days</TableHead>
+                <TableHead className="text-right">Days waiting</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {data.cars.map((c) => (
                 <TableRow key={c.id}>
-                  <TableCell className="font-medium">
+                  <TableCell className="whitespace-nowrap font-medium">
                     <Link to={`/vehicles/${c.id}`} className="hover:underline" onClick={onClose}>
                       {c.vin}
                     </Link>
@@ -76,8 +76,8 @@ const CarsBehindDialog = ({ target, year, onClose }: { target: CarsTarget | null
                   <TableCell>{c.stock_number || "—"}</TableCell>
                   <TableCell>{c.location}</TableCell>
                   <TableCell>{c.channel}</TableCell>
-                  <TableCell>{c.purchase_date || "—"}</TableCell>
-                  <TableCell>{c.sale_date || "—"}</TableCell>
+                  <TableCell className="whitespace-nowrap">{c.purchase_date || "—"}</TableCell>
+                  <TableCell className="whitespace-nowrap">{c.sale_date || "—"}</TableCell>
                   <TableCell>{c.sold_to || "—"}</TableCell>
                   <TableCell className="text-right tabular-nums">{money(c.cost)}</TableCell>
                   <TableCell className="text-right tabular-nums">{money(c.sale_price)}</TableCell>

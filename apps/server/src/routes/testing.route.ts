@@ -14,6 +14,8 @@ import {
   testDataStatus,
   TestDataError,
 } from "../lib/testData";
+import multer from "multer";
+import { addScreenshot, deleteScreenshot, getScreenshot, listScreenshots, MAX_SCREENSHOT_BYTES } from "../lib/testAttachments";
 import { pullCrm } from "../lib/crmFeed";
 import { pullFleetCommand } from "../lib/fleetCommandFeed";
 import { pullAuction } from "../lib/auctionFeed";
@@ -125,6 +127,44 @@ router.post("/runs/:id/results", async (req, res) => {
   if (!parsed.success) return res.status(400).json({ success: false, message: "caseId and a status (pass, fail, blocked, skipped) are needed" });
   try {
     return res.json({ success: true, data: await recordResult(req.params.id, parsed.data.caseId, parsed.data.status, parsed.data.note?.trim() || null, who(req)) });
+  } catch (e) {
+    return fail(res, e);
+  }
+});
+
+
+// Screenshots on a result (kept with the run; Clear test data never removes them)
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_SCREENSHOT_BYTES } });
+router.get("/runs/:id/screenshots", async (req, res) => {
+  try {
+    return res.json({ success: true, data: await listScreenshots(req.params.id, typeof req.query.caseId === "string" ? req.query.caseId : undefined) });
+  } catch (e) {
+    return fail(res, e);
+  }
+});
+router.post("/runs/:id/screenshots", upload.single("file"), async (req, res) => {
+  const caseId = typeof req.body?.caseId === "string" ? req.body.caseId.trim() : "";
+  if (!req.file || !caseId) return res.status(400).json({ success: false, message: "A picture and the case are needed" });
+  try {
+    return res.json({ success: true, data: await addScreenshot(req.params.id, caseId, req.file, who(req)) });
+  } catch (e) {
+    return fail(res, e);
+  }
+});
+router.get("/screenshots/:id", async (req, res) => {
+  try {
+    const shot = await getScreenshot(req.params.id);
+    res.setHeader("Content-Type", shot.mime);
+    res.setHeader("Content-Disposition", `inline; filename="${shot.filename.replace(/"/g, "")}"`);
+    return res.send(shot.data);
+  } catch (e) {
+    return fail(res, e);
+  }
+});
+router.delete("/screenshots/:id", async (req, res) => {
+  try {
+    await deleteScreenshot(req.params.id);
+    return res.json({ success: true });
   } catch (e) {
     return fail(res, e);
   }

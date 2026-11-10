@@ -1,3 +1,4 @@
+import ScreenshotsBox from "@/components/testing/ScreenshotsBox";
 import FiguresCard from "@/components/testing/FiguresCard";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -584,6 +585,7 @@ export default function Testing() {
                   </Button>
                   {!runId && <span className="self-center text-sm text-muted-foreground">Start a run at the top to record results.</span>}
                 </div>
+                {runId && <ScreenshotsBox key={`${runId}|${current.id}`} runId={runId} caseId={current.id} />}
               </CardContent>
             </Card>
           </div>

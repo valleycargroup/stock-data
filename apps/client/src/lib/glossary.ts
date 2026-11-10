@@ -47,6 +47,8 @@ const G: Record<string, string> = {
   "money on the street": "Money tied up outside the bank: cars we still own, and cars sold but not paid for.",
   "unsold — we own it": "Cars bought and not sold yet, and what we are in them.",
   unsold: "Bought, not sold yet.",
+  "days waiting": "For a car still owed: days since it was sold. For a car not sold yet: days since we bought it. Blank when the car is sold and paid. Counted to the newest date in the book.",
+  days: "For a car still owed: days since it was sold. For a car not sold yet: days since we bought it. Blank when the car is sold and paid.",
   oldest: "The longest any car here has been waiting, in days.",
   "dealer paid": "The day the dealer paid us for the car. A payroll gate for wholesale commission.",
   "date dealer paid us": "The day the dealer paid us for the car.",
