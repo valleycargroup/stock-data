@@ -2,12 +2,21 @@
 // what each role must and must not see. Shown on the Testing tab (Tech Support only), one case at a time: create
 // the case's test data, follow the steps, mark it Pass / Fail / Blocked / Skip.
 //
+// Written for a non-technical tester: every step says where (sidebar tab, card or tile by its on-screen title)
+// and what to click, type or move the mouse over, in the page's own words; every expectation says what should be
+// on screen, with real example values (no placeholders). Several cars in one expectation go one per line
+// ("\n• "), each value named by its column.
+//
 // The values the steps expect (VINs, stock numbers, dealers, reps, amounts, days) are the ones the scenarios in
 // apps/server/src/lib/testScenarios.ts create. Change one and change the other.
 //
 // Reading the values: every test VIN is TEST + a 4-letter scenario code + 9 digits (TESTOWED000000001), its stock
-// number T + code + 3 digits (TOWED001); a buyback / unwind adds BB. "20 days ago" means 20 days before the day the
-// scenario was created. Where a step says "up by", read the Change column in the "Before and now" box on the Testing page (saved when the test data was created).
+// number T + code + 3 digits (TOWED001); a buyback / unwind adds BB. Test data is dated from the "test date": the
+// book's own as-of date (the newest date in the book, never after today), shown on each scenario's box as
+// "dates count from …" (2026-09-30 on the local copy of Darren's book). "20 days before the test date" means 20 days
+// before that date. Where a step says "+4" or "up by", read the Change column in the "Before and now" box on the
+// Testing page (saved when the test data was created; press its Refresh button after a Pull now). For a figure that
+// box does not cover, the step says to write it down before pressing Create.
 
 export type ScenarioId =
   | "crm-purchase" // a car marked Purchased in the CRM (CRM local DB), not in the book
@@ -36,20 +45,37 @@ export interface TestCase {
 
 const s = (d: string, e: string): TestStep => ({ do: d, expect: e });
 
-// Signing in as another role: the sidebar box "Local dev: sign in as" lists every local user as "<role> — <name>".
-// Picking one signs you in as them and jumps to the first tab that role can open.
+// Where the test date is shown, said once in the first dated step of a case.
+const TD =
+  'the test date (shown on the scenario\'s box on this Testing page after "dates count from"; on the local copy of the book it is 2026-09-30, so "15 days before" is 2026-09-15)';
+
+// Signing in as another role: the box "Local dev: sign in as" at the bottom of the left sidebar lists every local
+// user as "<role> — <name>" (DevUserSwitcher.tsx). Picking one signs you in as them and jumps to the first tab that
+// role can open.
 const SIGN_IN = (who: string, lands: string) =>
-  s(`In the sidebar box "Local dev: sign in as", pick "${who}".`, `You are signed in as them and land on ${lands}.`);
+  s(
+    `At the bottom of the left sidebar, find the box "Local dev: sign in as". Click its drop-down and pick "${who}".`,
+    `The page jumps to ${lands}; you are now signed in as that user (their email shows under the box, above "Log out").`,
+  );
 const BACK_TO_SUPPORT = s(
-  'In "Local dev: sign in as", pick "Tech Support — Dev Tech Support".',
-  "You are Tech Support again: Settings and Testing are back in the sidebar.",
+  'At the bottom of the left sidebar, in "Local dev: sign in as", pick "Tech Support — Dev Tech Support". Then click Testing in the sidebar to come back to this case.',
+  "You are Tech Support again: Settings and Testing are back at the end of the sidebar list, and you can record the result.",
 );
 const ADMIN = "Full admin — Dev Admin";
 const REP = "Wholesale rep — Casey Aragon (dev)";
 const TITLE = "Title admin — Dev Title Admin";
 const TRANSPORT = "Transportation — Dev Transportation";
 const D2D = "D2D admin — Dev D2D Admin";
-const ONLY = (ids: string) => s(`On the Testing page make sure ${ids} the only scenario(s) created (Clear the others).`, "Other test data can't change this case's numbers.");
+const ONLY = (name: string) =>
+  s(
+    `Before you start: near the top of this Testing page, in the "Test data" box, press "Show all scenarios". Every scenario except ${name} must say "Not created"; press "Clear" on any other one that says Created.`,
+    `Only ${name} says Created, so no other test data can change this case's numbers.`,
+  );
+// Typing a page address: the tester changes the end of the address, after the site name.
+const ADDR = (path: string) =>
+  `click the browser's address bar at the very top of the window, change the end of the address (everything after the site name, e.g. after "localhost:5173") to ${path} and press Enter`;
+const CREATE = (label: string) =>
+  `On this Testing page, under "Test data for this case", press "Create" on ${label}. If it already says Created, press "Clear" first and then "Create", so the Before figures are fresh.`;
 
 export const TEST_PLAN: TestCase[] = [
   // ───────────────────────────── Dashboard ─────────────────────────────
@@ -59,13 +85,22 @@ export const TEST_PLAN: TestCase[] = [
     title: "Year buttons and the six headline tiles",
     scenarios: [],
     steps: [
-      s("Open Dashboard.", "The newest year's button is picked. Six tiles: Sales, Revenue, Gross, Gross with pack, GPU, GPU with pack."),
-      s("Read the Gross with pack tile.", 'Under it: "$… pack", the pack added back. Gross with pack minus Gross equals that figure.'),
+      s(
+        "Click Dashboard in the left sidebar.",
+        "At the top right, one button per year (e.g. 2024, 2025, 2026), the newest filled in dark (picked). Under the heading, a row of six tiles: SALES, REVENUE, GROSS, GROSS WITH PACK, GPU, GPU WITH PACK. (GPU = gross per unit: gross per car sold.)",
+      ),
+      s(
+        "Read the GROSS WITH PACK tile (the fourth tile from the left).",
+        'Under its big number a small line, e.g. "$1,304,450 pack". Pack is the company\'s fixed charge per car ($250 or $350), added back here. GROSS WITH PACK minus the GROSS tile equals that amount.',
+      ),
       s(
         "Check the GPU tile with a calculator: divide the Gross tile by the Sales tile (for example $3,912,229 ÷ 3,727 cars). Then do the same with Gross with pack ÷ Sales.",
         "The first answer equals the GPU tile (here $1,050) and the second equals the GPU with pack tile, give or take $1 for rounding. GPU is simply gross per car sold.",
       ),
-      s("Click the year before.", "Every tile, the channel mix and GPU by month change to that year. Click the newest year again."),
+      s(
+        "Click the year button just left of the picked one (top right), e.g. 2025.",
+        "That button turns dark and every tile, the Channel mix bar and the GPU by month chart change to that year's figures. Click the newest year again before moving on.",
+      ),
     ],
   },
   {
@@ -74,9 +109,18 @@ export const TEST_PLAN: TestCase[] = [
     title: "New sales move the headline tiles by exactly their figures",
     scenarios: ["owed-exposed"],
     steps: [
-      s("Press Create for owed-exposed (if it already exists, Clear it first so the Before figures are fresh).", "Created: 4 TEST cars sold this year (TOWED001–TOWED004). A \"Before and now\" box appears below the test data."),
-      s("In the \"Before and now\" box, read the Change column for Dashboard Sales, Revenue, Gross and Gross with pack (then open Dashboard to see the same tiles).", "Sales up by 4; Revenue up by $46,300 (12,500 + 13,000 + 11,000 + 9,800); Gross up by $7,200 (2,250 + 1,750 + 1,650 + 1,550); Gross with pack up by $8,300 (the $1,100 of pack added back)."),
-      s('Open Dashboard. On the Sales tile (top left), click the blue words "See the cars". A list of cars opens; type TOWED in its "Find a car" box.', "Each shows its Sale and Gross: TOWED001 $12,500 / $2,250, TOWED002 $13,000 / $1,750, TOWED003 $11,000 / $1,650, TOWED004 $9,800 / $1,550."),
+      s(
+        CREATE("Dealers owing us (owed-exposed)"),
+        'A toast in the corner: "Dealers owing us: test data created". The scenario\'s box now says e.g. "Created Nov 10, 2:15 PM by support@stockdata.local (dates count from 2026-09-30)", and a box "Before and now: Dealers owing us" appears below it. The test data is 4 TEST cars sold to TEST DEALER 1 and 2 (stock numbers TOWED001 to TOWED004).',
+      ),
+      s(
+        'In the "Before and now: Dealers owing us" box, read the Change column (right) on the rows Dashboard 2026 · Sales, Revenue, Gross and Gross with pack. Then open Dashboard: its tiles show the Now figures.',
+        "Change column:\n• Sales +4\n• Revenue +$46,300 (12,500 + 13,000 + 11,000 + 9,800)\n• Gross +$7,200 (2,250 + 1,750 + 1,650 + 1,550)\n• Gross with pack +$8,300 (the four cars' pack, $250 + $250 + $350 + $250 = $1,100, added back)",
+      ),
+      s(
+        'Open Dashboard. On the Sales tile (top left), click the blue words "See the cars". A list of cars opens; type TOWED in its "Find a car" box.',
+        'Four rows (read the "Stock #", "Sale" and "Gross" columns):\n• TOWED001: Sale $12,500, Gross $2,250\n• TOWED002: Sale $13,000, Gross $1,750\n• TOWED003: Sale $11,000, Gross $1,650\n• TOWED004: Sale $9,800, Gross $1,550',
+      ),
     ],
   },
   {
@@ -85,9 +129,12 @@ export const TEST_PLAN: TestCase[] = [
     title: "Clicking a tile lists the cars behind it",
     scenarios: [],
     steps: [
-      s('On the Sales tile, click "See the cars".', 'A list "Sales in <year>": "<n> cars … Click a VIN to open the car." The count equals the Sales tile.'),
-      s("Check the columns.", "VIN, Stock #, Market, Channel, Bought, Sold, Sold to, Cost, Sale, Gross, Days."),
-      s("Click any VIN.", "The car's own page opens."),
+      s(
+        'Open Dashboard. On the SALES tile (top left), click the blue words "See the cars".',
+        'A list opens over the page, titled e.g. "Sales in 2026". Under the title the number of cars, e.g. "3,727 cars … Click a VIN to open the car." That number equals the SALES tile.',
+      ),
+      s("Read the list's column headings.", "VIN, Stock #, Market, Channel, Bought, Sold, Sold to, Cost, Sale, Gross, Days Waiting, each heading on one line."),
+      s("Click any VIN in the first column (e.g. 1FTFW1E50MFA12345).", "The list closes and that car's own page opens, with the VIN as its heading."),
     ],
   },
   {
@@ -96,9 +143,18 @@ export const TEST_PLAN: TestCase[] = [
     title: "Channel mix bar and GPU by month",
     scenarios: [],
     steps: [
-      s("Look at Channel mix.", 'One bar split into Wholesale, BC regular, BC fleet, BC driveway (and any other channel in the book). Hovering a part shows "<channel>: <n> units (<pct>%)".'),
-      s("Hover a month bar in GPU by month.", "It shows that month's GPU and number of cars."),
-      s("Pick a year with no sales, if there is one.", '"No sales in this year yet." in both panels instead of a broken chart.'),
+      s(
+        'Open Dashboard and find the card "Channel mix" (below the six tiles). Move your mouse over the blue part of the coloured bar.',
+        'The bar is split into coloured parts: blue = Wholesale, orange = BC regular, green = BC fleet, yellow = BC driveway, grey = Trade. Under the bar each one is listed with its number of cars. With the mouse on the blue part, a small box appears, for example "Wholesale: 2,764 units (74.1%)": the channel, how many cars sold, and its share of the year.',
+      ),
+      s(
+        'In the "GPU by month" card below it, move your mouse over one month\'s blue bar (the month names run along the bottom: Jan, Feb, Mar …).',
+        'A small box above the bar, e.g. "Mar", "$1,050 GPU", "312 units": that month\'s gross per car and how many cars sold.',
+      ),
+      s(
+        "If one of the year buttons (top right) is a year with no sales, click it. (If every year has sales, skip this step.)",
+        'Both cards say "No sales in this year yet." instead of an empty or broken chart.',
+      ),
     ],
   },
   {
@@ -107,11 +163,26 @@ export const TEST_PLAN: TestCase[] = [
     title: "Money on the street: owed, over 30 days and fully exposed",
     scenarios: ["owed-exposed"],
     steps: [
-      s("Open Dashboard and find Money on the street.", 'Four tiles: "Unsold — we own it", "Owed to us", "Owed over 30 days", "Fully exposed". The note: "Today, whatever year is picked."'),
-      s('Click "Owed to us".', "The list includes TOWED001 (TEST DEALER 1, $12,500), TOWED002 (TEST DEALER 1, $13,000) and TOWED004 (TEST DEALER 2, $9,800); TOWED003 (paid today) is not in it."),
-      s('Click "Owed over 30 days".', "It includes TOWED001 (45 days) and TOWED004 (35 days); not TOWED002 (20 days)."),
-      s('Click "Fully exposed".', "It includes TOWED002 only of the test cars: delivered 15 days ago, title sent to the dealer 10 days ago, not paid."),
-      s("Click TOWED001's VIN.", "Its page: Sold to TEST DEALER 1; Delivered and Date dealer paid us read \"missing\" in red."),
+      s(
+        'Open Dashboard and scroll to the card "Money on the street".',
+        'Four tiles: "Unsold — we own it", "Owed to us", "Owed over 30 days", "Fully exposed". Each has the blue words "See the cars".',
+      ),
+      s(
+        'Click the "Owed to us" tile. In the list that opens, type TOWED in the "Find a car" box.',
+        'Three test cars, one row each (read the "Stock #", "Sold to" and "Sale" columns):\n• TOWED001: Sold to TEST DEALER 1, Sale $12,500\n• TOWED002: Sold to TEST DEALER 1, Sale $13,000\n• TOWED004: Sold to TEST DEALER 2, Sale $9,800\nTOWED003 is NOT there, because its dealer has paid. The "Dealer paid" column reads "not paid" for all three. Close the list with the X (top right).',
+      ),
+      s(
+        'Click the "Owed over 30 days" tile and type TOWED in "Find a car".',
+        'Two test cars: TOWED001 (Days Waiting 45) and TOWED004 (Days Waiting 35). TOWED002 is NOT there: it has only been waiting 20 days. Close the list.',
+      ),
+      s(
+        'Click the "Fully exposed" tile and type TOWED in "Find a car". ("Fully exposed" means the dealer has the car and its title but hasn\'t paid.)',
+        'Only TOWED002. Its row shows Delivered 15 days before the book\'s latest date and Title sent 10 days before it (on the local copy of the book: Delivered 2026-09-15, Title sent 2026-09-20), Dealer paid "not paid", Days Waiting 20. The other TOWED cars are not here because they were not delivered or their title was not sent.',
+      ),
+      s(
+        'Close the list. Click the "Owed to us" tile again, type TOWED001, and click its VIN (the first column).',
+        'The car\'s own page opens (TESTOWED000000001, Stock #TOWED001). In the "Sale" card: Sale price $12,500, Sold to TEST DEALER 1, and Delivered and Date dealer paid us both show "missing" in red, because this car hasn\'t been delivered or paid for. Two more fields are red too, and that is expected: "Date we paid for the car" (Purchase card) and "Title status" (Location & channel card), because the test car was made without them. Red "missing" just means the book has no value for that field yet.',
+      ),
     ],
   },
   {
@@ -120,8 +191,18 @@ export const TEST_PLAN: TestCase[] = [
     title: "Unsold stock and its cost, before and after an Auction sale",
     scenarios: ["auction-own-sale"],
     steps: [
-      s('Before pulling the Auction, click "Unsold — we own it".', "The list includes TESTAOWN000000001 (TAOWN001) at a cost of $16,250 ($16,000 + $250 pack); TAOWN002 is not in it (the book already has it sold)."),
-      s("Open Auction, press Pull now, then come back to Dashboard.", "TAOWN001 is now sold, so it has left Unsold and the tile's cost has dropped by $16,250."),
+      s(
+        `${CREATE("Auction sale of our car (auction-own-sale)")} Do not press any Pull now yet.`,
+        'In the "Before and now: Auction sale of our car" box, Change column:\n• Money on the street · Unsold cars +1\n• Money on the street · Unsold at cost +$16,250 (TAOWN001: $16,000 bought + $250 pack)\n• Dashboard 2026 · Sales +1 (TAOWN002 is already sold in the book)',
+      ),
+      s(
+        'Open Dashboard. In "Money on the street" click the "Unsold — we own it" tile and type TAOWN in the list\'s "Find a car" box.',
+        'One car: TESTAOWN000000001 (Stock # TAOWN001), Cost $16,250, Days Waiting 15 (days since it was bought). TAOWN002 is not listed: the book already has it sold.',
+      ),
+      s(
+        'Come back to this Testing page. On the scenario\'s box press "Pull now: Auction", then press "Refresh" in the "Before and now" box. Open Dashboard again and repeat the Unsold search.',
+        'Toast "Pulled from Auction". In the box, the Unsold cars and Unsold at cost rows have gone (no change any more; "Show every figure" shows them at $0 / 0): TAOWN001 is now sold. On Dashboard the Unsold list finds no TAOWN car.',
+      ),
     ],
   },
   {
@@ -130,10 +211,19 @@ export const TEST_PLAN: TestCase[] = [
     title: "By channel, by market and month by month",
     scenarios: [],
     steps: [
-      s("Find By channel and By market.", "For each channel and market: Units, Revenue, Gross, GPU. The units add up to the Sales tile."),
-      s("Click a channel's number.", 'A list "<channel> sales in <year>" opens with that many cars.'),
-      s("In Month by month, click a month.", "A breakdown by Channel and by Market for that month; its units equal the month's Units."),
-      s("Click a count in the breakdown.", 'A list "Sales in <month> <year>" opens.'),
+      s(
+        'Open Dashboard and scroll past "Money on the street" to the two cards side by side, "By channel" (left) and "By market" (right).',
+        "Each has a row per channel (Wholesale, BC regular …) or market (PHOENIX, DALLAS …) with the columns Units, Revenue, Gross, GPU. In each card the Units add up to the SALES tile.",
+      ),
+      s(
+        'On the Dashboard, find the card "By channel". Click the blue word "Wholesale" in its first column.',
+        'A list titled "Wholesale sales in 2026" opens. The number of cars at the top of the list equals the Units shown for Wholesale in the "By channel" card.',
+      ),
+      s(
+        'Close the list (X, top right). In the "Month by month" card below, click a month\'s blue name, e.g. March.',
+        'A box opens under the table headed "March 2026" with blue words such as "See the 312 cars" (its own count) and two small tables, by Channel and by Market. Their Units add up to March\'s Units in the table above.',
+      ),
+      s('Click the blue words "See the … cars" in that box. (The numbers inside the two small tables are not clickable.)', 'A list "Sales in March 2026" opens with that many cars.'),
     ],
   },
   {
@@ -142,9 +232,12 @@ export const TEST_PLAN: TestCase[] = [
     title: "Pipeline: unsold cars by market and age",
     scenarios: ["auction-own-sale"],
     steps: [
-      s("Before pulling the Auction, find Pipeline.", "One row per market: Unsold, 0–30 days, 31–60 days, Over 60 days, Cost. The note says age counts from the purchase date."),
-      s("Click PHOENIX's 0–30 days number.", 'A list "PHOENIX: unsold 0-30 days" that includes TAOWN001 at 15 days.'),
-      s("Click a number in Over 60 days.", "Every car in that list has Days over 60."),
+      s(
+        'Create Auction sale of our car on this Testing page but do not pull the Auction yet (if it was already pulled, press "Clear" and "Create" again). Open Dashboard and scroll to the card "Pipeline".',
+        "One row per market (PHOENIX, DALLAS …) with the columns Unsold, 0–30 days, 31–60 days, Over 60 days, Cost. The grey note under the title says age counts from the purchase date.",
+      ),
+      s('In the PHOENIX row, click the number under "0–30 days". Type TAOWN in the list\'s "Find a car" box.', 'A list "PHOENIX: unsold 0-30 days" that includes TAOWN001 with Days Waiting 15.'),
+      s('Close it and click any red number under "Over 60 days".', "Every car in that list has Days Waiting over 60."),
     ],
   },
   {
@@ -153,8 +246,15 @@ export const TEST_PLAN: TestCase[] = [
     title: "Buy fees: charged, collected, owed and tiers",
     scenarios: ["auction-own-sale"],
     steps: [
-      s("Press Pull now for the Auction here (or on the Auction page), then Refresh the \"Before and now\" box.", "Buy fees charged has gone up by $700 (TAOWN001 and TAOWN002, $350 each). Both are unpaid, so Owed has gone up by $700 and Collected is unchanged. Charged = Collected + Owed."),
-      s("Click the $350 tier.", 'A list "<year> sales with a $350 buy fee" that includes TAOWN001 and TAOWN002.'),
+      s(
+        `${CREATE("Auction sale of our car")} Then press "Pull now: Auction" on its box, and press "Refresh" in the "Before and now: Auction sale of our car" box.`,
+        'Change column:\n• Dashboard 2026 · Buy fees charged +$700 (TAOWN001 and TAOWN002, $350 each; the buy fee is what the buying dealer pays us on top of the price)\n• Dashboard 2026 · Buy fees owed +$700, because neither dealer has paid\nBuy fees collected does not change (press "Show every figure" to see it).',
+      ),
+      s('Open Dashboard and find the "Buy fees" card (bottom row, left).', "Three figures side by side: Charged, Collected, Owed. Charged = Collected + Owed."),
+      s(
+        'Under "Tiers" in that card, click the round chip that starts "$350 ×" (e.g. "$350 × 1,204"). Type TAOWN in the list\'s "Find a car" box.',
+        'A list "2026 sales with a $350 buy fee" that includes TAOWN001 and TAOWN002.',
+      ),
     ],
   },
   {
@@ -163,9 +263,19 @@ export const TEST_PLAN: TestCase[] = [
     title: "Kicks and buybacks, and the Dealer to dealer fold",
     scenarios: ["fc-costs", "d2d-unwind"],
     steps: [
-      s("Press Pull now for Fleet Command, then Refresh the \"Before and now\" box.", 'Kicks has gone up by 1 (TFCCO002, kicked back by TEST DEALER KICKED). The note "Who kicked and who bought back waits on VB-859."'),
-      s("Find Dealer to dealer.", "Deals, Sale fees, Buy fees, Goodwill for the year. With d2d-unwind: 3 more deals, Sale fees +$800, Buy fees +$950, Goodwill +$600; the BB unwind (TD2DU003BB) is not counted."),
-      s("Compare Deals with the Deals tile on Dealer to Dealer (Year to date).", "They match."),
+      s(
+        'On this Testing page create Fleet Command costs first. Then, before pressing Create on D2D deals and an unwind, open Dashboard, find the "Dealer to dealer" card (bottom row, right) and write down its Goodwill (the Before and now box does not track it). Then come back and create D2D deals and an unwind.',
+        "Both scenarios say Created, each with its own Before and now box.",
+      ),
+      s(
+        'Press "Pull now: Fleet Command" on the Fleet Command costs box, then "Refresh" in "Before and now: Fleet Command costs".',
+        'Dashboard 2026 · Kicks +1: TFCCO002 was kicked back (a kick = the buying dealer sent the car back before paying) by TEST DEALER KICKED. On Dashboard, the "Kicks and buybacks" card shows the same Kicks and the note "Who kicked and who bought back waits on VB-859."',
+      ),
+      s(
+        'Read "Before and now: D2D deals and an unwind" (created last, so it shows only its own change). Then look at the Dashboard\'s "Dealer to dealer" card.',
+        "Box, Change column:\n• Dealer to Dealer (all deals) · Deals +3\n• Sale fees +$800\n• Buy fees +$950\n• Unwound +1\nThe Dashboard card's Deals, Sale fees and Buy fees are up by the same 3 / $800 / $950, and Goodwill is $600 more than you wrote down. The unwind TD2DU003BB (a reversed deal) is not counted as a deal.",
+      ),
+      s('Click Dealer to Dealer in the sidebar and press the "Year to date" pill (top left, under the heading). Compare its DEALS tile with Deals on the Dashboard\'s Dealer to dealer card.', "They match."),
     ],
   },
   {
@@ -174,8 +284,14 @@ export const TEST_PLAN: TestCase[] = [
     title: "Gross takes off the buy fee",
     scenarios: ["auction-own-sale"],
     steps: [
-      s("Open Auction and press Pull now. Open Vehicles, search TESTAOWN000000001 and open it.", "Sale price $20,600, Buy fee $350, Sold to TEST DEALER AUCTION."),
-      s('Read "What the company made".', "Sale price $20,600; less total cost −$16,250; less buy fee −$350; Gross on the car $4,000."),
+      s(
+        'Create Auction sale of our car if needed. Click Auction in the sidebar and press "Pull now" (top right). Then click Vehicles, type TESTAOWN000000001 in the search box and click the VIN.',
+        "The car's Sale card: Sale price $20,600, Buy fee $350, Sold to TEST DEALER AUCTION.",
+      ),
+      s(
+        'Scroll to the card "What the company made".',
+        "Rows, top to bottom:\n• Sale price $20,600.00\n• less total cost −$16,250.00 ($16,000 + $250 pack)\n• less buy fee −$350.00\n• Gross on the car $4,000.00\nNobody has a commission on this car, so The company keeps $4,000.00 (19% of the sale).",
+      ),
     ],
   },
 
@@ -186,11 +302,17 @@ export const TEST_PLAN: TestCase[] = [
     title: "Search by VIN, stock #, dealer, buyer or seller",
     scenarios: ["owed-exposed", "rep-cars"],
     steps: [
-      s("Open Vehicles and type TEST in the search box.", "Only test cars: the TOWED and TREPS cars."),
-      s("Type TOWED003.", "Just TESTOWED000000003."),
-      s("Type TEST DEALER 2.", "Just TOWED004 (searching the dealer works for admins)."),
-      s("Type TEST REP D.", "TREPS006 (TEST REP D bought it)."),
-      s("Type TE (two letters).", 'The hint "Dealer, make, model, buyer, seller and FROM need 3 characters or more"; only VIN / stock matches are listed.'),
+      s(
+        'Create Dealers owing us and Rep cars on this Testing page. Click Vehicles in the sidebar and type TEST in the search box at the top (its grey hint reads "VIN, stock #, dealer, make, model, buyer, seller or FROM").',
+        'Only test cars (VIN starting TEST). With just these two scenarios: the 4 TOWED and 7 TREPS cars, and the bottom of the list reads "Showing 1-11 of 11". Other created scenarios add their own cars, and TESTADDV000000001 shows if the Add Vehicle case was run.',
+      ),
+      s("Replace the search with TOWED003.", "Just TESTOWED000000003."),
+      s("Replace it with TEST DEALER 2.", "Just TESTOWED000000004 (Stock # TOWED004). Searching by dealer works for admins."),
+      s("Replace it with TEST REP D.", "Just TESTREPS000000006 (Stock # TREPS006): TEST REP D bought it."),
+      s(
+        "Replace it with just TE (two letters), then move your mouse over the search box and keep it still for a second.",
+        'A tip appears: "Dealer, make, model, buyer, seller and FROM need 3 characters or more". The list only shows cars whose VIN or stock # contains TE.',
+      ),
     ],
   },
   {
@@ -199,10 +321,10 @@ export const TEST_PLAN: TestCase[] = [
     title: "Location, channel and title status pick-lists",
     scenarios: [],
     steps: [
-      s("Open the Location list.", "It lists only locations that are in the book. Pick one: every row shows that location."),
-      s("Open the Channel list and pick BC fleet.", "Every row's Channel is BC fleet; the total drops."),
-      s("Open Title status and pick In House.", "Every row's Title is In House. Clear the three filters."),
-      s("Change Rows per page at the bottom and go to page 2.", "The list pages correctly; the total does not change."),
+      s('Open Vehicles. Click the drop-down "Location: all" just right of the search box.', "It lists only locations that are in the book (e.g. DALLAS, PHOENIX). Pick PHOENIX: every row's Location column shows PHOENIX."),
+      s('Click "Channel: all" and pick BC fleet (BC = Buy Center).', 'Every row\'s Channel is BC fleet; the total at the bottom ("Showing 1-25 of …") drops.'),
+      s('Click "Title status: all" and pick In House.', 'Every row\'s Title is In House. Then set all three drop-downs back to "Location: all", "Channel: all" and "Title status: all".'),
+      s('At the bottom of the list, next to "Rows per page:", pick 50; then click the page button "2".', 'The bottom reads "Showing 51-100 of …" with the same total as before.'),
     ],
   },
   {
@@ -211,10 +333,19 @@ export const TEST_PLAN: TestCase[] = [
     title: "The car's page: cards and missing fields in red",
     scenarios: ["owed-exposed"],
     steps: [
-      s("Search TOWED001 and click its VIN.", "Cards: Purchase, Location & channel, Sale, Cost lines, Commissions. Purchase price $10,000, Pack amount $250, PHOENIX, Wholesale."),
-      s("Read the Sale card.", 'Sale price $12,500, Sold to TEST DEALER 1; Delivered and Date dealer paid us read "missing" in red, because the car is sold.'),
-      s("Open TOWED003.", "Delivered and Date dealer paid us (today) show dates; nothing on the Sale card is red."),
-      s("Read the Purchase card of TOWED003.", 'Date we paid for the car is red "missing" (the scenario sets no paid-for date and the car is not CFAS-funded).'),
+      s(
+        "Create Dealers owing us if needed. Open Vehicles, type TOWED001 in the search box and click its VIN.",
+        'Cards from the top: Purchase, Location & channel, Sale, Cost lines, Commissions (then "What the company made" and "Across the apps"). Purchase price $10,000, Pack amount $250 (pack = the company\'s fixed charge per car), Location PHOENIX, Channel Wholesale.',
+      ),
+      s(
+        "Read the Sale card.",
+        'Sale price $12,500, Sold to TEST DEALER 1; "Delivered" and "Date dealer paid us" read "missing" in red, because the car is sold. (Title status on the Location & channel card is red "missing" too: a sold car with no title status.)',
+      ),
+      s(`Go back to Vehicles, search TOWED003 and open it. Dates count back from ${TD}.`, "Delivered is 35 days before the test date (2026-08-26 locally) and Date dealer paid us is the test date itself (2026-09-30); nothing on the Sale card is red."),
+      s(
+        "Read TOWED003's Purchase card.",
+        '"Date we paid for the car" is red "missing": the scenario sets no paid-for date and the car is not CFAS-funded (CFAS is the lender that pays for some cars).',
+      ),
     ],
   },
   {
@@ -223,9 +354,15 @@ export const TEST_PLAN: TestCase[] = [
     title: "The money waterfall, with a rule broken",
     scenarios: ["payroll-run"],
     steps: [
-      s("Search TPAYR001 and open it.", 'Below Commissions: "What the company made · gross, less the flat, then split with the buyer".'),
-      s("Read the steps.", "Sale price $12,000; less total cost −$10,250; less buy fee $0; Gross on the car $1,750; less seller flat −$100 (TEST REP B); to split $1,650; less the buyer's half −$150 (TEST REP A); The company keeps $1,500 (13% of the sale)."),
-      s("Read the red box under it.", '"Buyer commission is $150; the rule gives $825 (half of gross less the flat)." The test line deliberately breaks the rule.'),
+      s("Create Payroll (payroll-run) if needed. Open Vehicles, search TPAYR001 and click its VIN.", 'Below the Commissions card: a card "What the company made · gross, less the flat, then split with the buyer".'),
+      s(
+        "Read its rows from top to bottom.",
+        'Rows ("Seller flat" is the seller\'s fixed $100; "not run" means not paid on a pay run yet):\n• Sale price $12,000.00\n• less total cost −$10,250.00 ($10,000 + $250 pack)\n• less buy fee $0.00\n• Gross on the car $1,750.00\n• less seller flat −$100.00, with "TEST REP B · not run"\n• to split $1,650.00\n• less the buyer\'s half −$150.00, with "TEST REP A · not run"\n• The company keeps $1,500.00, with "13% of the sale"',
+      ),
+      s(
+        "Read the red box under the table.",
+        '"Buyer commission is $150.00; the rule gives $825.00 (half of gross less the flat)." The test line breaks the rule on purpose.',
+      ),
     ],
   },
   {
@@ -234,10 +371,16 @@ export const TEST_PLAN: TestCase[] = [
     title: "Editing a figure saves and is logged",
     scenarios: ["owed-exposed"],
     steps: [
-      s("Open TOWED003 and press Edit.", "The Edit Vehicle form with its values (Sale price 11000)."),
-      s("Change Sale price to 11100 and press Save changes.", 'Toast "Vehicle updated"; the page shows $11,100.'),
-      s("Scroll to Across the apps → History.", "The change: Sale price, From $11,000, To $11,100, Source edited here, with your name."),
-      s("Press Edit again, clear the VIN and press Save changes.", '"VIN is required"; nothing saved. Set the price back to 11000.'),
+      s(
+        'Create Dealers owing us if needed. Open TOWED003 (Vehicles, search, click the VIN) and press the dark "Edit" button at the top right.',
+        'Page "Edit Vehicle" with the car\'s values; Sale price 11000. The VIN box is greyed out: a VIN can\'t be changed once the car exists.',
+      ),
+      s('Change Sale price to 11100 and press "Save changes" (bottom left).', 'Toast "Vehicle updated"; the car page shows Sale price $11,100.'),
+      s(
+        'Scroll to the bottom of the car page, to the "History" card under "Across the apps".',
+        'A row for the change: What "sale price", From 11000.00, To 11100, Source "edited here · support@stockdata.local" (your email).',
+      ),
+      s('Press "Edit" again, set Sale price back to 11000 and press "Save changes". (The "VIN is required" check is in the Add Vehicle case, since the VIN can\'t be blanked here.)', "Sale price $11,000 again, and a second History row for it."),
     ],
   },
   {
@@ -246,9 +389,19 @@ export const TEST_PLAN: TestCase[] = [
     title: "Add Vehicle with Bought from and channel",
     scenarios: [],
     steps: [
-      s("Open Vehicles and press Add Vehicle.", "Add Vehicle: VIN, Stock #, Title status, Location, Channel, Origin, Bought from, Purchase price / date, Sale price / date, Pack amount, Pack override."),
-      s("Enter VIN TESTADDV000000001, Stock # TADDV001, Location PHOENIX, Channel Wholesale, Bought from TEST AUCTION, Purchase price 10000, today's Purchase date, Pack amount 250. Press Create vehicle.", 'Toast "Vehicle created"; the new car\'s page opens with those values.'),
-      s("Go back to Vehicles and search TESTADDV.", "The car is listed. Clear all test data on the Testing page removes it (its VIN starts TEST)."),
+      s(
+        'Open Vehicles and press "Add Vehicle" (dark button, top right).',
+        'Page "Add Vehicle" with boxes VIN, Stock #, Title status, Location, Channel, Origin, Bought from, Purchase price, Purchase date, Sale price, Sale date, Pack amount, a "Pack override" tick box, and the buttons "Create vehicle" and "Cancel".',
+      ),
+      s('Leave every box empty and press "Create vehicle".', 'A red toast "Check the form" with "VIN is required". Nothing is saved.'),
+      s(
+        'Type VIN TESTADDV000000001, Stock # TADDV001, Location PHOENIX, Channel Wholesale (pick it from the suggestions), Bought from TEST AUCTION, Purchase price 10000, Purchase date today, Pack amount 250. Press "Create vehicle".',
+        'Under Pack amount it says "Expected: $250" while you type. Then toast "Vehicle created" and the new car\'s page opens with those values.',
+      ),
+      s(
+        "Go back to Vehicles and search TESTADDV.",
+        'The car is listed. Note: "Clear all test data" does NOT remove this car (it only clears the ten scenarios\' VINs) and Stock Data has no delete button, so it stays in the local book and shows in later TEST searches.',
+      ),
     ],
   },
   {
@@ -257,10 +410,14 @@ export const TEST_PLAN: TestCase[] = [
     title: "The pack-rule check",
     scenarios: ["owed-exposed"],
     steps: [
-      s("Open TOWED001 (PHOENIX, Wholesale), press Edit, set Pack amount to 999 and save.", '"Pack amount doesn\'t match the location/channel rule (Phoenix wholesale $250, $350 everywhere else, $0 on D2D)." in red.'),
-      s("Go back to Vehicles and search TOWED.", 'TOWED001\'s Pack column says "Pack mismatch"; the others say OK.'),
-      s("Edit it, tick Pack override, save.", "The banner is gone: an override may differ."),
-      s("Untick Pack override, set Pack amount back to 250, save.", "No banner; the list says OK."),
+      s(
+        'Create Dealers owing us if needed. Open TOWED001 (a PHOENIX Wholesale car), press "Edit" and change Pack amount to 999.',
+        'While you type, a red box appears under the boxes: "Pack amount doesn\'t match the location/channel rule (Phoenix wholesale $250, $350 everywhere else, $0 on D2D). Check the value or set "Pack override" if this is intentional." Under the Pack amount box: "Expected: $250".',
+      ),
+      s('Press "Save changes".', 'The car page has a red banner at the top: "Pack amount doesn\'t match the location/channel rule (Phoenix wholesale $250, $350 everywhere else, $0 on D2D)." Pack amount $999.'),
+      s("Go back to Vehicles and search TOWED.", 'In the Pack column, TOWED001 says "Pack mismatch" in red; the other TOWED cars say OK.'),
+      s('Press "Edit" at the right end of TOWED001\'s row, tick "Pack override" and press "Save changes".', 'No red banner (an override may differ from the rule); the Purchase card shows Pack override "Yes".'),
+      s('Press "Edit" again, untick "Pack override", set Pack amount back to 250 and save.', 'No banner, Pack override "No"; the Vehicles list says OK for TOWED001.'),
     ],
   },
   {
@@ -269,12 +426,18 @@ export const TEST_PLAN: TestCase[] = [
     title: "Cars in Fleet Command waiting for purchase details",
     scenarios: ["fc-waiting"],
     steps: [
-      s("Open Fleet Command and press Pull now.", 'Toast "Pulled from Fleet Command". Not in the book counts TESTFCWT000000001.'),
-      s("Open Vehicles.", 'An amber card "<n> cars in Fleet Command waiting for purchase details" with Show.'),
-      s("Press Show.", "Row: Car 2020 Honda Accord EX, VIN TESTFCWT000000001, Stock # TFCWT001, Bought from TEST AUCTION SOURCE · PHOENIX, AZ, Date 3 days ago, Fleet Command status active, and Add."),
-      s("Press Add.", "Add Vehicle is filled in: VIN TESTFCWT000000001, Stock # TFCWT001, Origin PHOENIX, AZ, Bought from TEST AUCTION SOURCE, Purchase date 3 days ago, Channel Wholesale."),
-      s("Enter Purchase price 8500, Location PHOENIX and press Create vehicle.", 'Toast "Vehicle created"; the car page opens.'),
-      s("Go back to Vehicles.", "TESTFCWT000000001 has left the waiting card (the card is gone if it was the only one)."),
+      s(
+        'Create Fleet Command car not in the book (fc-waiting). Click Fleet Command in the sidebar, write down the number on the NOT IN THE BOOK tile (third tile), then press "Pull now" (top right).',
+        'Toast "Pulled from Fleet Command", e.g. "412 vehicles read; 0 delivered dates written." NOT IN THE BOOK is now 1 higher (TESTFCWT000000001).',
+      ),
+      s("Click Vehicles in the sidebar.", 'An amber-edged card above the list, e.g. "1 car in Fleet Command waiting for purchase details", with a "Show" button at its right.'),
+      s(
+        `Press "Show". Dates count back from ${TD}.`,
+        'A row with these columns:\n• Car: 2020 Honda Accord\n• VIN: TESTFCWT000000001\n• Stock #: TFCWT001\n• Bought from: TEST AUCTION SOURCE · PHOENIX, AZ\n• Date: 3 days before the test date (2026-09-27 locally)\n• Fleet Command status: active\nand an "Add" button.',
+      ),
+      s('Press "Add".', "Add Vehicle opens already filled in: VIN TESTFCWT000000001, Stock # TFCWT001, Origin PHOENIX, AZ, Bought from TEST AUCTION SOURCE, Purchase date 3 days before the test date, Channel Wholesale. Location is empty."),
+      s('Type Purchase price 8500 and Location PHOENIX, then press "Create vehicle".', 'Toast "Vehicle created"; the car\'s page opens.'),
+      s("Click Vehicles in the sidebar again.", "TESTFCWT000000001 has left the amber card (the card is gone if it was the only car)."),
     ],
   },
   {
@@ -283,9 +446,15 @@ export const TEST_PLAN: TestCase[] = [
     title: "Add a Buy Center commission from the car",
     scenarios: ["payroll-run"],
     steps: [
-      s("Open TPAYR005 (BC regular) and press Add Buy Center commission on its Commissions card.", 'Dialog "Add a Buy Center commission" with the car already found (BC regular).'),
-      s("Leave Person blank and press Save commission.", '"Enter the person\'s name." Nothing saved.'),
-      s("Enter Person TEST REP B, Amount 75, press Save commission.", 'Toast "Commission saved: $75 for TEST REP B on TPAYR005"; the Commissions card now has bc_buyer TEST REP A $200 and bc_buyer TEST REP B $75.'),
+      s(
+        'Create Payroll if needed. Open TPAYR005 (a BC regular car). On the Commissions card, press "Add Buy Center commission" (right end of the card\'s title).',
+        'A box "Add a Buy Center commission" opens with the car already found: under "Car: VIN, stock # or last six" it reads e.g. "TESTPAYR000000005 · stock TPAYR005 · BC regular · bought 2026-09-16".',
+      ),
+      s('Leave Person empty and press "Save commission".', 'Red text "Enter the person\'s name." Nothing is saved.'),
+      s(
+        'Type Person TEST REP B, Amount 75 and press "Save commission".',
+        'Toast "Commission saved" with "$75 for TEST REP B on TPAYR005."; the box closes and the Commissions card lists (columns Type, Staff, Amount):\n• bc_buyer, TEST REP A, $200\n• bc_buyer, TEST REP B, $75',
+      ),
     ],
   },
   {
@@ -294,11 +463,20 @@ export const TEST_PLAN: TestCase[] = [
     title: "Across the apps: the car in Fleet Command and the Auction",
     scenarios: ["fc-costs", "auction-own-sale"],
     steps: [
-      s("Press Pull now on Fleet Command and on Auction.", "Both pulls finish without an error toast."),
-      s("Open TFCCO001 and scroll to Across the apps.", '"2. Recon and transport — Fleet Command": Status, On the ground, Delivered to dealer (yes, 3 days ago), and the cost lines TEST VENDOR DETAIL $300 (paid, check TEST1001), TEST VENDOR MECH $400 + $100 (approved, not paid), TEST TRANSPORT IN $450, TEST TRANSPORT OUT $275.'),
-      s("Read 4. Money in the book.", "Recon and transport $1,525; Costs came from Fleet Command $1,525; Pack $250; Sale price $18,000; Gross $1,225."),
-      s("Open TAOWN001 and scroll to Across the apps.", '"3. Sold — Auction": Buyer TEST DEALER AUCTION, Final price $20,000, Buy fee $350, Transport $250, PO status completed. "1. Bought" says "Not in the CRM: bought at auction or traded in".'),
-      s("Read History.", "Sale price, Sale date, Buy fee and Sold to written with Source Auction."),
+      s(
+        'Create both scenarios. Open Fleet Command (sidebar) and press "Pull now"; then open Auction and press "Pull now".',
+        'Two toasts, "Pulled from Fleet Command" and "Pulled from the Auction"; no red "Pull failed".',
+      ),
+      s(
+        `Open TFCCO001 (Vehicles, search, click the VIN) and scroll to "Across the apps". Dates count back from ${TD}.`,
+        'Card "2. Recon and transport  from Fleet Command" (recon = reconditioning work): Status delivered, On the ground "yes, 2026-09-12" (18 days before), Delivered to dealer "yes, 2026-09-27" (3 days before). Its cost table (columns Cost, Vendor, Amount, Paid):\n• Detail, TEST VENDOR DETAIL, $300, "paid 2026-09-24, check #TEST1001"\n• Mechanical, TEST VENDOR MECH, $400, "approved, not paid yet"\n• Mechanical (retail), TEST VENDOR MECH, $100, "approved, not paid yet"\n• Inbound transport, TEST TRANSPORT IN, $450\n• Outbound transport, TEST TRANSPORT OUT, $275',
+      ),
+      s('Read the card "4. Money in the book".', 'Recon and transport $1,525; Costs came from "Fleet Command $1,525"; Pack $250; Sale price $18,000; Gross $1,225.'),
+      s(
+        'Open TAOWN001 and scroll to "Across the apps".',
+        '"3. Sold  from Auction": Buyer TEST DEALER AUCTION, Final price $20,000, Buy fee $350, Transport $250, PO status completed (PO = purchase order), Stands yes. "1. Bought" says "Not in the CRM: bought at auction or traded in (entered here or from the sheet)."',
+      ),
+      s('Read the "History" card at the bottom.', 'Rows for sale price, sale date, buy fee and sold to, each with Source "Auction".'),
     ],
   },
   {
@@ -307,8 +485,14 @@ export const TEST_PLAN: TestCase[] = [
     title: "Kicked and buyback bands on the car",
     scenarios: ["fc-costs", "payroll-run"],
     steps: [
-      s("Pull Fleet Command, then open TFCCO002.", 'A "Kicked — the deal came apart — what it cost" band: Kicked by TEST DEALER KICKED, Date kicked 25 days ago, reason "TEST kick: frame damage", Return transport.'),
-      s("Open TPAYR007BB.", 'A "Buyback — the car came back to us" band: The line this undid TPAYR007 (a link), Sold to originally TEST DEALER PAYROLL, Seller on that line TEST REP B, Seller flat paid "$100 on <35 days ago>".'),
+      s(
+        `Create both scenarios, open Fleet Command and press "Pull now". Then open TFCCO002 (Vehicles, search). Dates count back from ${TD}.`,
+        'A card "Kicked · the deal came apart — what it cost" (a kick = the dealer sent the car back before paying):\n• Date kicked: "not on the sheet"\n• Kicked by: TEST DEALER FC (the book\'s Sold to)\n• Return transport: $500 in red (the two loads from before the kick)\nUnder "Fleet Command": "Kicked 2026-09-05 by TEST DEALER KICKED — TEST kick: frame damage" (25 days before the test date).',
+      ),
+      s(
+        "Open TPAYR007BB (a buyback: we took the car back after the dealer had paid; its row ends BB).",
+        'A card "Buyback · the car came back to us — and so does the commission":\n• The line this undid: TPAYR007 (a blue link)\n• Sold to originally: TEST DEALER PAYROLL\n• Seller on that line: TEST REP B\n• Seller flat paid: "$100.00 on 2026-08-26" (35 days before)\n• Buyer commission on the original: "$150.00 — not charged back, no rule set"',
+      ),
     ],
   },
   {
@@ -317,8 +501,11 @@ export const TEST_PLAN: TestCase[] = [
     title: "STOCK_DATA upload is there for admins",
     scenarios: [],
     steps: [
-      s("Open Vehicles.", "Import STOCK_DATA CSV and Add Vehicle at the top right."),
-      s("(Optional, only with a real export) press Import STOCK_DATA CSV and pick the file.", 'Toast "Import complete: <n> vehicles processed from <rows> rows." A car already in the book is updated, never added twice.'),
+      s("Open Vehicles.", 'Two buttons at the top right: "Import STOCK_DATA CSV" (white, with an upload arrow) and "Add Vehicle" (dark).'),
+      s(
+        '(Optional, only with a real STOCK_DATA export file from Darren.) Press "Import STOCK_DATA CSV" and pick the file.',
+        'Toast "Import complete", e.g. "3,912 vehicles processed from 3,950 rows." A car already in the book is updated, never added twice. Skip this step if you have no export.',
+      ),
     ],
   },
 
@@ -329,10 +516,19 @@ export const TEST_PLAN: TestCase[] = [
     title: "The board: bought, sold, GPU",
     scenarios: ["rep-cars"],
     steps: [
-      s("Open Buyers & Sellers on this year.", "The board: Rep, Bought, GPU on buys, with pack, Sold, GPU on sales, with pack, Pack on his buys, Open cars."),
-      s("Find TEST REP C.", "Bought 2, GPU on buys $1,250 (with pack $1,500), Sold 4, GPU on sales $1,500 (with pack $1,750), Pack on his buys $500 (6 sides, so on the board)."),
-      s("Click TEST REP C's Bought number.", 'A list "TEST REP C: bought" with exactly TREPS004 and TREPS005.'),
-      s("Find CASEY ARAGON.", "His Bought is 3 higher and Sold 2 higher than without the scenario (TREPS001–003 bought, TREPS004–005 sold)."),
+      s(
+        'Before pressing Create on Rep cars: click Buyers & Sellers in the sidebar and write down CASEY ARAGON\'s Bought and Sold on "The board" (or note he is not on it). Then create Rep cars on this Testing page.',
+        "The board's columns: Rep, Bought, GPU on buys, with pack, Sold, GPU on sales, with pack, Pack on his buys, Open cars.",
+      ),
+      s(
+        "Open Buyers & Sellers (the newest year is picked at the top right) and find TEST REP C on The board.",
+        'His row (GPU is greyed when fewer than 5 cars are behind it):\n• Bought: 2\n• GPU on buys: "$1,250 (2 cars)" in grey; with pack $1,500\n• Sold: 4\n• GPU on sales: "$1,500 (4 cars)" in grey; with pack $1,750\n• Pack on his buys: $500\n• Open cars: 1\nHe is on the board because he has a commission on 6 cars (5 or more needed).',
+      ),
+      s(
+        'The board\'s Bought number is not clickable: click the name TEST REP C instead, then on his page click "See the cars" on the BOUGHT tile (first tile).',
+        'A list "TEST REP C: bought" with exactly TREPS004 and TREPS005.',
+      ),
+      s("Go back to Buyers & Sellers and find CASEY ARAGON.", "His Bought is 3 higher and his Sold 2 higher than what you wrote down (he bought TREPS001 to TREPS003 and sold TREPS004 and TREPS005)."),
     ],
   },
   {
@@ -341,9 +537,18 @@ export const TEST_PLAN: TestCase[] = [
     title: "Not on the board, and Phoenix against Dallas",
     scenarios: ["rep-cars"],
     steps: [
-      s('Open "Not on the board".', "TEST REP D is listed with 1 car (TREPS006) and why: fewer than 5 sides."),
-      s("Find Phoenix against Dallas.", "Per market on the wholesale channel only: Bought / Sold, GPU, with pack; Where the gap comes from; The same buyer in both markets."),
-      s("Click PHOENIX's Bought number.", 'A list "Phoenix (AZ): bought, wholesale" that includes the TREPS cars.'),
+      s(
+        'Create Rep cars if needed. On Buyers & Sellers, click the heading "▸ Not on the board" to open it (it is only there if somebody is listed).',
+        "TEST REP D is NOT listed, and he is not on The board either: this list only names people on 5 or more cars sold this year with no commission on any of them, and TEST REP D has 1 car with a commission.",
+      ),
+      s(
+        'Find the card "Phoenix against Dallas" (open by default).',
+        'Wholesale channel only. A table per market with the columns Market, Bought, GPU, with pack, Pack, Sold, GPU, with pack; then "Where the gap comes from" and, if anyone buys in both markets, "The same buyer in both markets".',
+      ),
+      s(
+        'Click the blue Bought number in the "Phoenix (AZ)" row. In the list press Ctrl+F (the browser\'s find box opens at the top right) and type TREPS.',
+        'A list "Phoenix (AZ): bought, wholesale" that includes TREPS001 to TREPS005 (bought by people on the board). Not TREPS006: its buyer TEST REP D is not on the board.',
+      ),
     ],
   },
   {
@@ -352,10 +557,22 @@ export const TEST_PLAN: TestCase[] = [
     title: "A rep's page",
     scenarios: ["rep-cars"],
     steps: [
-      s("Click TEST REP C on the board.", "Tiles: Bought 2, Sold 4, Gross on buys $2,500, Gross on sales $6,000, Open cars."),
-      s("Read Still coming in.", "Sold, not paid for: TREPS002 and TREPS003. Sold, not delivered: TREPS003."),
-      s("Read His commission.", "Paid to date, On the next run, Waiting on the gate. On the next run includes TREPS001 and TREPS006 as seller ($100 each); Waiting includes TREPS002 and TREPS003."),
-      s("Read GPU on buys by market, By month, and the commission lines.", "PHOENIX: Bought 2, Gross $2,500, GPU $1,250. Commission lines as buyer: TREPS004, TREPS005 ($150 each); as seller: TREPS001, 002, 003, 006 ($100 each)."),
+      s(
+        "Create Rep cars if needed. On Buyers & Sellers click the name TEST REP C on The board.",
+        'Page "TEST REP C · 2026". Tiles:\n• BOUGHT 2\n• SOLD 4\n• GROSS ON BUYS $2,500\n• GROSS ON SALES $6,000\n• OPEN CARS 1 (TREPS003: sold, but not delivered and not paid)',
+      ),
+      s(
+        'Read the row "Still coming in". Each tile\'s blue "See the cars" lists its cars.',
+        "Tiles:\n• SOLD, NOT PAID FOR: 2, $23,500 (TREPS002 and TREPS003)\n• SOLD, NOT DELIVERED: 1, $10,000 (TREPS003)\n• OWED, TITLE NOT SENT: 2, $23,500",
+      ),
+      s(
+        'Read the row "His commission" (the gate = the car delivered and the dealer paid).',
+        'Tiles:\n• PAID TO DATE: $0\n• ON THE NEXT RUN: $500, "4 sides past the gate" (as seller TREPS001 and TREPS006, $100 each; as buyer TREPS004 and TREPS005, $150 each)\n• WAITING ON THE GATE: $200, "2 sides" (TREPS002 and TREPS003 as seller)',
+      ),
+      s(
+        'Scroll down: "By month", then the two "Commission lines" cards.',
+        'There is no "GPU on buys by market" card: he only bought in Phoenix (it shows with 2 or more markets). "By month" lists his buys by the month they sold (Sep locally).\n• "Commission lines as buyer (2)": TREPS004 and TREPS005, Commission $150 each\n• "Commission lines as seller (4)": TREPS001, TREPS002, TREPS003 and TREPS006, Commission $100 each',
+      ),
     ],
   },
   {
@@ -364,8 +581,11 @@ export const TEST_PLAN: TestCase[] = [
     title: "Commission upload button (admins)",
     scenarios: [],
     steps: [
-      s("Open Buyers & Sellers.", "Import STOCK_DATA CSV (commissions) at the top."),
-      s("(Optional, with a real export) import it.", 'Toast "<n> new, <n> updated (<n> rows had no matching vehicle)". Negative buyer commissions (losses charged back) are loaded too.'),
+      s("Open Buyers & Sellers.", 'A button "Import STOCK_DATA CSV (commissions)" at the top right, next to the year buttons.'),
+      s(
+        "(Optional, only with a real STOCK_DATA export.) Press it and pick the file.",
+        'Toast "Import complete", e.g. "120 new, 3,400 updated (12 rows had no matching vehicle)." Negative buyer commissions (losses charged back) are loaded too.',
+      ),
     ],
   },
 
@@ -376,10 +596,16 @@ export const TEST_PLAN: TestCase[] = [
     title: "Buy Center board by person",
     scenarios: [],
     steps: [
-      s("Open Buy Center.", "By person: Person, Cars, GPU, GPU with pack, Pack, Regular, Fleet, Driveway, Commission. A coverage line: named on X of Y BC cars."),
-      s("Read the held-off line.", '"<n> held off, <cars> cars" (fewer than 3 cars) or "nobody held off".'),
-      s("Click a person's Cars number.", 'A list "<name>: cars" opens.'),
-      s("Check James Onken.", "He is left off the board (named in the note) but his lines still count in Payroll."),
+      s(
+        "Click Buy Center in the sidebar.",
+        'A grey box starting "Where these numbers come from." and a card "By person" with the columns Person, Cars, GPU, GPU with pack, Pack, Regular, Fleet, Driveway, Commission. Under the table a line like "Named on 1,850 of 2,010 BC cars (92%)."',
+      ),
+      s("Read the end of the grey box.", 'It says who is held off the board (fewer than 3 cars), e.g. "(4 held off, 7 cars)", or "(nobody held off)".'),
+      s("Click a blue number in the Cars column.", 'A list named after that person, e.g. "MARIA LOPEZ: cars", opens.'),
+      s(
+        "Look for James Onken.",
+        'He is not in By person; the grey box names him ("left off: a manager on almost every Buy Center car, not a buyer"). His lines still count on Payroll (his name is in Payroll\'s By person).',
+      ),
     ],
   },
   {
@@ -388,9 +614,18 @@ export const TEST_PLAN: TestCase[] = [
     title: "A Buy Center person's page",
     scenarios: ["payroll-run"],
     steps: [
-      s("Click any person on the Buy Center board.", "Tiles: Cars, Gross, GPU, GPU with pack, Commission, and <month> month to date (book's last sale)."),
-      s("Read By month and Bonus ladder (reference only).", "Month rows with Cars, Gross, GPU; the ladder with Ladder-eligible cars and Ladder pays (15 cars $500, 21 cars $1,500)."),
-      s("Type /buy-center/TEST%20REP%20A in the address bar.", "Its commission lines list TPAYR005: Commission $200, Sale date blank (unsold), not paid. TEST REP A is not on the board: the board counts BC cars sold this year."),
+      s(
+        "Click any person's name on the Buy Center board.",
+        'Tiles: CARS, GROSS, GPU, GPU WITH PACK, COMMISSION and a month-to-date tile such as "SEP MONTH TO DATE" (its small text ends e.g. "book\'s last sale 2026-09-30").',
+      ),
+      s(
+        'Read the cards "By month (month the car sold)" and "Bonus ladder (reference only)".',
+        'By month has the columns Month, Cars, Gross, GPU. The ladder has Month, Ladder-eligible cars, Ladder pays; the note says "15 cars = $500, 21 = $1,500, in a calendar month, fleet excluded."',
+      ),
+      s(
+        `Create Payroll if needed. Then ${ADDR("/buy-center/TEST REP A")}.`,
+        'Page "TEST REP A · 2026" with the note "Fewer than 3 Buy Center cars sold in 2026, so not on the board." In "Commission lines, every year", one line:\n• Stock # TPAYR005, Sale date —, Commission $200, Paid "due" (we have paid for the car, the line is not paid yet), Entered "upload"',
+      ),
     ],
   },
   {
@@ -399,13 +634,19 @@ export const TEST_PLAN: TestCase[] = [
     title: "Typing a Buy Center commission in and removing it",
     scenarios: ["payroll-run"],
     steps: [
-      s("On Buy Center press Add a commission.", 'Dialog "Add a Buy Center commission": "Car: VIN, stock # or last six".'),
-      s("Type TPAYR001 and press Enter.", '"not a Buy Center channel car" (it is Wholesale).'),
-      s("Type xxxxxx and press Enter.", '"No car in the book matches that."'),
-      s("Type TPAYR006, pick it, Person TEST REP B, Amount 0, Save commission.", '"Enter an amount other than zero."'),
-      s('Amount 50, Note "test", Save commission.', 'Toast "Commission saved: $50 for TEST REP B on TPAYR006".'),
-      s("Open /buy-center/TEST%20REP%20B.", "Two lines on TPAYR006: $100 (from the scenario) and $50 marked Entered, with the note."),
-      s("Remove the $50 line.", '"Remove this commission line? Only lines typed in by hand can be removed." → OK → "Commission line removed". The $100 line has no remove.'),
+      s('Create Payroll if needed. On Buy Center press "Add a commission" (top right).', 'A box "Add a Buy Center commission" with the boxes "Car: VIN, stock # or last six", Person, Amount, "Paid on (leave blank if not paid yet)", "Note (optional)".'),
+      s("Type TPAYR001 in the Car box and press Enter.", 'A grey line under it, e.g. "TESTPAYR000000001 · stock TPAYR001 · Wholesale · bought 2026-08-31 · not a Buy Center channel car".'),
+      s("Replace it with xxxxxx and press Enter.", 'Red text "No car in the book matches that."'),
+      s('Replace it with TPAYR006 and press Enter (the car is picked). Type Person TEST REP B, Amount 0 and press "Save commission".', 'Red text "Enter an amount other than zero."'),
+      s('Change Amount to 50, type Note test and press "Save commission".', 'Toast "Commission saved" with "$50 for TEST REP B on TPAYR006."'),
+      s(
+        `Now ${ADDR("/buy-center/TEST REP B")}.`,
+        'Under "Commission lines, every year", two lines for TPAYR006:\n• Commission $100, Paid "waiting", Entered "upload"\n• Commission $50, Entered e.g. "by hand: support@stockdata.local, 2026-11-10 · test", with a red "Remove" button at the right',
+      ),
+      s(
+        'Press "Remove" on the $50 line and press OK in the browser box.',
+        'The browser box asks "Remove this commission line? Only lines typed in by hand can be removed." After OK: toast "Commission line removed". The $100 line has no Remove button.',
+      ),
     ],
   },
 
@@ -416,9 +657,12 @@ export const TEST_PLAN: TestCase[] = [
     title: "Earned, paid, due and waiting per person",
     scenarios: ["payroll-run"],
     steps: [
-      ONLY("payroll-run is"),
-      s("Open Payroll.", "Tiles Earned, Paid, Due, Waiting; By person with the same four columns."),
-      s("Find TEST REP A.", "Earned $950, Paid $300, Due $350, Waiting $300."),
+      ONLY("Payroll (payroll-run)"),
+      s(
+        "Click Payroll in the sidebar.",
+        'Tiles EARNED, PAID, DUE, WAITING and a "By person" table with the columns Person, Earned, Paid, Due, Waiting. (Earned = all commission; Paid = already paid; Due = its gate is met, not paid yet; Waiting = gate not met yet.)',
+      ),
+      s("Find TEST REP A in By person.", "Earned $950, Paid $300, Due $350, Waiting $300."),
       s("Find TEST REP B.", "Earned $500, Paid $200, Due $100, Waiting $200."),
     ],
   },
@@ -428,10 +672,19 @@ export const TEST_PLAN: TestCase[] = [
     title: "Wholesale lane: delivered and the dealer paid",
     scenarios: ["payroll-run"],
     steps: [
-      s("In Pay run pick Wholesale and Everything outstanding.", 'Gate: "delivered AND the buying dealer paid". Cycle: "Semi-monthly, the 1st and the 15th".'),
-      s("Find the TEST REP A and TEST REP B pay sheets.", "TEST REP A: TPAYR001 buyer $150. TEST REP B: TPAYR001 seller $100. Sold to TEST DEALER PAYROLL, Delivered 15 days ago, Collected 10 days ago."),
-      s('Open "Waiting — earned, gate not met" with Show.', 'TPAYR002 TEST REP A $150 and TEST REP B $100 waiting on "delivery + dealer payment"; TPAYR003 TEST REP A $150 waiting on "dealer payment".'),
-      s("Look for TPAYR004 and TPAYR007.", "On no sheet and not waiting: already paid."),
+      s(
+        'Create Payroll if needed. On Payroll scroll down to "Pay run", click the round "Wholesale" pill and, under Include, "Everything outstanding".',
+        'Right of the pills in grey: "Gate: delivered AND the buying dealer paid" (the gate is what must have happened before a commission is paid). Under Cycle: "Semi-monthly, the 1st and the 15th · this run covers …".',
+      ),
+      s(
+        `Find the pay sheet cards titled TEST REP A and TEST REP B (press Ctrl+F and type TEST REP). Dates show as month/day/year and count back from ${TD}.`,
+        "Lines (columns Stock, Role, Sold to, Delivered, Collected, Commission):\n• TEST REP A's sheet: TPAYR001, buyer, TEST DEALER PAYROLL, Delivered 9/15/26, Collected 9/20/26, $150.00\n• TEST REP B's sheet: TPAYR001, seller, TEST DEALER PAYROLL, Delivered 9/15/26, Collected 9/20/26, $100.00",
+      ),
+      s(
+        'In the card "Waiting — earned, gate not met · …" press "Show" (right end of its title).',
+        'Lines (columns Stock, Person, Role, Waiting on, Commission):\n• TPAYR002, TEST REP A, buyer, "delivery + dealer payment", $150.00\n• TPAYR002, TEST REP B, seller, "delivery + dealer payment", $100.00\n• TPAYR003, TEST REP A, buyer, "dealer payment", $150.00',
+      ),
+      s("Press Ctrl+F and look for TPAYR004 and TPAYR007.", "Neither is on a pay sheet or in Waiting: both were already paid."),
     ],
   },
   {
@@ -440,10 +693,13 @@ export const TEST_PLAN: TestCase[] = [
     title: "Buy Center lane: we paid for the car",
     scenarios: ["payroll-run"],
     steps: [
-      s("In Pay run pick Buy Center.", 'Gate: "we paid for the vehicle". Cycle: "Biweekly, Wednesday to Tuesday, paid the Friday".'),
-      s("Find TEST REP A's sheet.", "TPAYR005, buy center, $200 (we paid for it 12 days ago; it doesn't need to be sold)."),
-      s("Open Waiting with Show.", 'TPAYR006 TEST REP B $100 waiting on "we have not paid for it yet".'),
-      s("Pick Retail.", "A note that the book has no retail data yet; no sheets."),
+      s('Create Payroll if needed. In "Pay run" click the round "Buy Center" pill.', 'Gate: "we paid for the vehicle". Cycle: "Biweekly, Wednesday to Tuesday, paid the Friday".'),
+      s(
+        "Find TEST REP A's pay sheet (Ctrl+F TEST REP A).",
+        'One line (the columns here read Stock, Role, Bought from, We paid, Commission):\n• TPAYR005, buy center, TEST SELLER, 9/18/26 (12 days before the test date), $200.00\nThe car does not need to be sold.',
+      ),
+      s('In "Waiting — earned, gate not met" press "Show".', 'One line:\n• TPAYR006, TEST REP B, buy center, Waiting on "we have not paid for it yet", $100.00'),
+      s('Click the "Retail" pill.', 'A grey note: "The book has no retail sales or retail commission yet (no RETAIL GROSS or funded date has been loaded), so there is nothing to pay in this lane." No pay sheets.'),
     ],
   },
   {
@@ -452,10 +708,19 @@ export const TEST_PLAN: TestCase[] = [
     title: "Pay date, this period only, weekend paydays",
     scenarios: ["payroll-run"],
     steps: [
-      s("Under Pay date click one of the suggested dates.", 'The run reloads: "this run covers <start> to <end>".'),
-      s("Pick This period only.", "Only lines whose gate cleared inside that window stay; Everything outstanding brings the rest back."),
-      s("In Wholesale, type a 1st or 15th that falls on a Saturday or Sunday.", '"scheduled Sat …, paid Mon …": a weekend payday moves to the Monday after (Working assumption).'),
-      s("Type a date that is not a payday.", '"<date> is not a scheduled payday (window of …)".'),
+      s(
+        'In "Pay run" click "Wholesale". Under "Pay date", click one of the small blue dates under the date box (e.g. 11/16/26).',
+        'The run reloads and the Cycle line ends with that run\'s window, e.g. "this run covers 11/1/26 to 11/14/26".',
+      ),
+      s(
+        'Under Include, click "This period only"; then click "Everything outstanding".',
+        'This period only keeps just the lines whose gate cleared inside that window (or says "Nothing eligible."); Everything outstanding brings the rest back.',
+      ),
+      s(
+        "In the Pay date box type a 1st or 15th that falls on a weekend: 11/15/2026 (a Sunday).",
+        'The Cycle line adds "· scheduled Sun 11/15/26, paid Mon 11/16/26": a weekend payday moves to the Monday after (marked "Working assumption" in the note under it).',
+      ),
+      s("Type a date that is not a payday: 11/10/2026.", 'The Cycle line adds "11/10/26 is not a scheduled payday (window of …)".'),
     ],
   },
   {
@@ -464,12 +729,18 @@ export const TEST_PLAN: TestCase[] = [
     title: "Bonus and chargeback on a pay sheet",
     scenarios: ["payroll-run"],
     steps: [
-      s("On TEST REP A's wholesale sheet ($150), enter Bonus 200 with no reason and add it.", '"Say what the bonus is for — it prints on the sheet". Not added.'),
-      s('Add it with the reason "test bonus".', 'The sheet shows bonus $200.00 and totals $350.00; Run total goes up $200 and says "includes bonus".'),
-      s("Add a Chargeback: stock TPAYR004, amount 50, no reason.", '"Say why — it is required and prints on the sheet."'),
-      s('Add it with the reason "test chargeback".', "The sheet shows chargeback −$50.00 (TPAYR004 was paid 45 days ago) and totals $300.00."),
-      s("Try a chargeback on TPAYR002.", "Refused: he has not been paid on that car yet, so it can't be charged back."),
-      s("Remove the bonus and the chargeback.", "TEST REP A's sheet is back to $150.00."),
+      s(
+        'Create Payroll if needed. In "Pay run" pick Wholesale and Everything outstanding. On TEST REP A\'s sheet ("Pays this period · $150.00" at its bottom right), in the Bonus row type 200 in the small box (grey hint "500.00"), leave "What the bonus is for" empty and press "+ Add bonus".',
+        'A red toast "Say what the bonus is for — it prints on the sheet". Nothing is added.',
+      ),
+      s('Type "test bonus" in the reason box and press "+ Add bonus" again.', 'A green "bonus" line "test bonus" $200.00 on the sheet; "Pays this period · $350.00". The RUN TOTAL tile goes up $200 and says "includes bonus".'),
+      s(
+        'In the Chargeback row (money taken back for a car he was already paid on) type TPAYR004 in "Stock # or VIN", 50 in Amount, leave "Why (required)" empty and press "+ Charge it back".',
+        'Red text under it: "Say why — it is required and prints on the sheet."',
+      ),
+      s('Type "test chargeback" in Why and press "+ Charge it back".', 'A red "chargeback" line "test chargeback" -$50.00 (TPAYR004 was paid 8/16/26, 45 days before the test date); "Pays this period · $300.00".'),
+      s('Try a chargeback on TPAYR002 (amount 50, why "test").', 'Red text: "TEST REP A has never been paid on that car, so it can\'t be charged back. If the commission hasn\'t gone out, pull it instead."'),
+      s('Click the small blue "remove" on the bonus line and on the chargeback line.', 'TEST REP A\'s sheet is back to "Pays this period · $150.00".'),
     ],
   },
   {
@@ -478,11 +749,17 @@ export const TEST_PLAN: TestCase[] = [
     title: "$100 buyback chargeback suggestion: take it or waive",
     scenarios: ["payroll-run"],
     steps: [
-      s('In the Wholesale run find "$100 buyback chargebacks — suggested, pending VB-859".', "A row: Seller TEST REP B, Buyback TPAYR007BB, Original TPAYR007 \"flat paid <35 days ago>\", Bought back 7 days ago, Resold \"not resold yet\", Amount −$100.00, Take it / Waive."),
-      s("Press Take it.", '"on the sheet" with undo; TEST REP B\'s sheet shows "Buyback chargeback" −$100.00 and totals $0.00.'),
-      s("Press undo.", "Back to Take it / Waive; the sheet is $100.00 again."),
-      s('Press Waive, reason "test waive".', '"waived" (hover shows the reason) with undo; nothing comes off the sheet.'),
-      s("Press undo.", "Suggested again."),
+      s(
+        `Create Payroll if needed. In "Pay run" pick Wholesale and find the card "$100 buyback chargebacks — suggested, pending VB-859" (a buyback = we took a car back after the dealer paid, so the seller's $100 flat comes back off his pay). Dates count back from ${TD}.`,
+        'One row:\n• Seller: TEST REP B\n• Buyback: TPAYR007BB\n• Original: TPAYR007 "flat paid 8/26/26"\n• Back from: TEST DEALER PAYROLL\n• Bought back: 9/23/26 (7 days before)\n• Resold: "not resold yet"\n• Amount: -$100.00\nand the blue words "Take it" / "Waive".',
+      ),
+      s('Click "Take it".', 'The row says "on the sheet" with "undo". TEST REP B\'s sheet has a red "buyback" line -$100.00 and "Pays this period · $0.00".'),
+      s('Click "undo".', "Back to Take it / Waive; TEST REP B's sheet is $100.00 again."),
+      s(
+        'Click "Waive". In the browser box type "test waive" and press OK.',
+        'The box asks "Waive the -$100.00 buyback chargeback on TPAYR007BB for TEST REP B? Say why (optional):". After OK the row says "waived" (moving your mouse over it shows the reason) with "undo"; nothing comes off the sheet.',
+      ),
+      s('Click "undo".', "Take it / Waive again: it is only suggested."),
     ],
   },
   {
@@ -491,13 +768,22 @@ export const TEST_PLAN: TestCase[] = [
     title: "Payment details, print / CSV / copy, and Close the run",
     scenarios: ["payroll-run"],
     steps: [
-      s("Read first: closing a run stamps EVERY due line in that lane paid, real local lines included, and clearing the scenario does not undo stamps on real lines. Use the Buy Center lane with This period only and a pay date whose window holds only TPAYR005 (paid for 12 days ago), or mark this case Skipped.", "The run shows only TEST REP A's sheet with TPAYR005 $200."),
-      s("Leave How they're paid on — pick — and press Close the run.", 'Toast "The run can\'t close yet: 1 pay sheet is missing payment details", with what is missing in red.'),
-      s("Pick Check; enter a check number, a date and From which account.", '"1099: a check gets written." and no "Missing before the run can close".'),
-      s("Press Print / save all sheets, then Export CSV, then Copy as text.", 'A print window with TEST REP A\'s sheet; toasts "Copied: The run is on the clipboard as CSV" and "… as text".'),
-      s("Press Close the run, then Close the run in the dialog.", 'Toast "Run closed: 1 pay sheets, $200.00. 1 commission lines stamped paid <pay date>."'),
-      s("Reload Payroll.", "TEST REP A: Paid $500, Due $150. TPAYR005 has left the Buy Center run."),
-      s("Open Runs already paid and pick the run.", '"closed here", Buy Center $200.00 by you, the check details and the TPAYR005 line; "Copy this run as text" copies it.'),
+      s(
+        `Read first: closing a run marks EVERY due line in that lane as paid, real local lines included. So: in "Pay run" pick "Buy Center" and "This period only", then type pay dates (Fridays) in the Pay date box until the Cycle line "this run covers … to …" includes the day 12 days before ${TD} (2026-09-18 locally: when we paid for TPAYR005). If any sheet other than TEST REP A appears, mark this case Skipped.`,
+        "The run shows only TEST REP A's sheet, with one line: TPAYR005, $200.00.",
+      ),
+      s('Leave "How they\'re paid" (grey row at the bottom of the sheet) on "— pick —" and press "Close the run" (dark button in the card under the sheets).', 'A red toast "The run can\'t close yet" with "1 pay sheet is missing payment details."; a red line "TEST REP A: how they\'re paid".'),
+      s(
+        'Set "How they\'re paid" to Check; type a Check number (e.g. 30412), a "Date written", and pick an account in "From which account" (the list comes from the Accounts tab; if it is empty, mark this case Blocked).',
+        'The text under the sheet reads "1099: a check gets written." and no longer says "Missing before the run can close".',
+      ),
+      s('Press "Print / save all sheets", then "Export CSV", then "Copy as text".', 'A print window with TEST REP A\'s sheet; toasts "Copied" with "The run is on the clipboard as CSV." and then "The run is on the clipboard as text."'),
+      s('Press "Close the run", then "Close the run" again in the box that opens.', 'Toast "Run closed", e.g. "1 pay sheets, $200.00. 1 commission lines stamped paid 9/25/26."'),
+      s("Reload the page (F5).", "By person: TEST REP A Paid $500, Due $150. TPAYR005 is no longer on the Buy Center run."),
+      s(
+        'In the card "Runs already paid", open the drop-down "Look back at a run already paid…" and pick the pay date you closed (it ends "· closed here").',
+        'TEST REP A\'s sheet with the TPAYR005 line and e.g. "Check 30412 · 9/25/26 · Operating ****1234"; the note starts "Car lines come from the commission paid dates; bonuses, chargebacks and payment details come from the run closed in Stock Data." "Copy this run as text" gives a toast "Copied".',
+      ),
     ],
   },
   {
@@ -506,8 +792,8 @@ export const TEST_PLAN: TestCase[] = [
     title: "Runs already paid: lookback",
     scenarios: [],
     steps: [
-      s('Open "Look back at a run already paid…".', "Paid dates with Lines and Paid out; How far back: Last 24 paid dates / Last 60 / All."),
-      s("Pick an older run.", "People and car lines rebuilt from the commission paid dates, with the note that bonuses paid outside Stock Data are not in the book. Back to the list returns."),
+      s('On Payroll scroll to the card "Runs already paid".', 'A table with the columns Paid, Lines, Paid out, Closed in Stock Data; at the top right the drop-downs "Look back at a run already paid…" and "Last 24 paid dates" (also "Last 60" and "All").'),
+      s("Click an older date in the table (blue, e.g. 9/1/26).", 'Its people and car lines, rebuilt from the commission paid dates, with the note that bonuses and chargebacks paid outside Stock Data are not in the book. "Back to the list" returns to the table.'),
     ],
   },
 
@@ -518,9 +804,12 @@ export const TEST_PLAN: TestCase[] = [
     title: "Recon tiles and the market picker",
     scenarios: [],
     steps: [
-      s("Open Recon.", "Tiles Spent, Wholesale, Retail, Cars touched ($ a car); When the vendors were paid; Recon by month; What the money went on; Who was paid; Heaviest cars; Every recon line."),
-      s("Pick Phoenix, then Dallas, then Other, then All.", "Every number changes with the market; All is the sum of the three."),
-      s("Click Cars touched.", '"Cars with a recon line": most recon first, with Recon, Total cost and Gross.'),
+      s(
+        "Click Recon in the sidebar (recon = reconditioning work on a car before it is sold).",
+        'Tiles SPENT, WHOLESALE, RETAIL, CARS TOUCHED (e.g. "$410 a car"). Then sections: "When the vendors were paid", "Recon by month" (both open), "What the money went on", "Who was paid", "Heaviest cars" (closed: click a heading to open it), and "Every recon line".',
+      ),
+      s('Click the market buttons at the top right one by one: Phoenix, Dallas, Other, then "All markets".', "The picked button turns dark and every number changes with the market; SPENT for All markets equals Phoenix + Dallas + Other."),
+      s("Click the CARS TOUCHED tile.", 'A list "Cars with a recon line", most recon first, with the columns Recon, Total cost and Gross.'),
     ],
   },
   {
@@ -529,9 +818,15 @@ export const TEST_PLAN: TestCase[] = [
     title: "Clicking a month, vendor, kind of work or run narrows the lines",
     scenarios: [],
     steps: [
-      s("Click a month in Recon by month.", "Every recon line shows only that month; a chip names the filter."),
-      s("Also click a vendor in Who was paid.", "Both filters apply. Clear <filter> removes one; Clear filters removes all."),
-      s("Use the Book, Paid and Source pickers above the lines.", "Wholesale PDI / Retail PDI, Vendor paid / Not paid, Sheet only / Fleet Command only each narrow the table; 100 lines a page."),
+      s('In "Recon by month", click a month\'s row (e.g. 2026-09).', 'The page scrolls to "Every recon line", which now shows only that month, with a grey chip "Month: 2026-09" above the table.'),
+      s(
+        'Scroll up, click the heading "Who was paid" to open it and click a vendor\'s row.',
+        'The chip now reads e.g. "Vendor: ABC DETAIL": a click elsewhere on the page replaces the earlier filter (it does not add to it). The small x on a chip clears it; "Clear filters" clears everything.',
+      ),
+      s(
+        'Use the three drop-downs above the lines: "Wholesale and retail" (pick Wholesale PDI or Retail PDI), "Paid and not paid" (Vendor paid / Not paid) and "Sheet and Fleet Command" (Sheet only / Fleet Command only).',
+        'Each narrows the table and they combine with each other and with a chip. The count line reads e.g. "1,204 lines on 830 cars, $492,310"; 100 lines a page with Previous / Next.',
+      ),
     ],
   },
   {
@@ -540,11 +835,14 @@ export const TEST_PLAN: TestCase[] = [
     title: "Fleet Command recon jobs, with approved / paid / check number",
     scenarios: ["fc-costs"],
     steps: [
-      s("Open Fleet Command and press Pull now.", "The pull finishes."),
-      s("Open Recon; in Who was paid click TEST VENDOR DETAIL.", "One line: TFCCO001, $300, marked FC, Check TEST1001, Vendor paid 6 days ago. (TFCCO002's $250 Detail is NOT there: the sheet already has a PDI line for that car.)"),
-      s("Clear filters and click TEST VENDOR MECH.", 'Two lines on TFCCO001: Wholesale PDI $400 and Retail PDI $100 (retail), both "not paid".'),
-      s("Set Source = Sheet only and click TEST SHEET VENDOR.", "TFCCO002's $200 \"TEST sheet PDI\" line."),
-      s("Click Cars touched and find TFCCO001.", "Recon $800, Gross $1,225."),
+      s('Create Fleet Command costs. Open Fleet Command and press "Pull now".', 'Toast "Pulled from Fleet Command".'),
+      s(
+        `Open Recon. In "Every recon line" type TEST VENDOR DETAIL in the search box (grey hint "Stock #, VIN, vendor, check, invoice…"). ("Who was paid" only lists the top vendors by spend, so use the search.) Dates count back from ${TD}.`,
+        'One line: Stock TFCCO001 tagged FC, Amount $300, Check TEST1001, Vendor paid 2026-09-24 (6 days before). TFCCO002\'s $250 Detail is NOT there: the sheet already has a recon (PDI) line for that car, and the sheet wins.',
+      ),
+      s("Replace the search with TEST VENDOR MECH.", 'Two lines on TFCCO001:\n• Amount $400, Vendor paid "not paid" in red\n• Amount $100, tagged RETAIL, Vendor paid "not paid" in red'),
+      s('Set the third drop-down to "Sheet only" and search TEST SHEET VENDOR.', 'One line: Stock TFCCO002, Amount $200, Vendor paid "not paid".'),
+      s('Press "Clear filters" and search TFCCO001. (The Cars touched list has no search box, so check the car here.)', 'The count line reads "3 lines on 1 cars, $800".'),
     ],
   },
 
@@ -555,10 +853,16 @@ export const TEST_PLAN: TestCase[] = [
     title: "Inbound, outbound and kicked kept apart",
     scenarios: [],
     steps: [
-      s("Open Transport.", "Tiles Inbound, Outbound, Kicked, All transport (loads and $ each); When the haulers were paid; Each leg, month by month; Haulers; Lanes; Kicked transport: what the unwinds cost; Every load."),
-      s("Pick Phoenix, Dallas, Other, All.", "Every number follows the market."),
-      s("Click a month, then a hauler, then a lane.", "Every load narrows each time; Clear filters brings everything back."),
-      s("Click See the loads on Kicked.", "Only kicked-leg loads."),
+      s(
+        "Click Transport in the sidebar.",
+        'Tiles INBOUND, OUTBOUND, KICKED, ALL TRANSPORT, each like "2,310 loads · $420 each", split by market, with blue "See the loads". Then "When the haulers were paid", "Each leg, month by month", "Haulers", "Lanes", "Kicked transport: what the unwinds cost" (only when there are kicked loads), and "Every load".',
+      ),
+      s("Click the market buttons at the top right: Phoenix, Dallas, Other, All markets.", "Every number follows the market."),
+      s(
+        'Click a month row in "Each leg, month by month". Then click the heading "Haulers" to open it and click a hauler; then open "Lanes" and click a lane.',
+        '"Every load" narrows each time, with a grey chip (Month, then Vendor, then What; each click replaces the last). "Clear filters" brings everything back.',
+      ),
+      s('Click "See the loads" on the KICKED tile.', 'Every load shows only kicked loads (Leg column "Kicked" in red, Leg drop-down on "Kicked").'),
     ],
   },
   {
@@ -567,10 +871,16 @@ export const TEST_PLAN: TestCase[] = [
     title: "Fleet Command transport, and the transport kept from before a kick",
     scenarios: ["fc-costs"],
     steps: [
-      s("Pull Fleet Command, open Transport and click hauler TEST TRANSPORT IN.", "Two inbound loads, FC: TFCCO001 $450 and TFCCO002 $350."),
-      s("Clear filters, click TEST TRANSPORT OUT.", "Two outbound loads: TFCCO001 $275 and TFCCO002 $225."),
-      s("Clear filters, set Leg = Kicked.", "TFCCO002's transport from before its kick: TEST TRANSPORT KICK IN $300 and TEST TRANSPORT KICK OUT $200."),
-      s("Read Kicked transport: what the unwinds cost.", "It includes those two loads ($500)."),
+      s(
+        'Create Fleet Command costs, open Fleet Command and press "Pull now". Open Transport and in "Every load" type TEST TRANSPORT IN in the search box.',
+        "Two Inbound loads tagged FC (columns Stock, Amount):\n• TFCCO001, $450\n• TFCCO002, $350",
+      ),
+      s("Replace the search with TEST TRANSPORT OUT.", "Two Outbound loads:\n• TFCCO001, $275\n• TFCCO002, $225"),
+      s(
+        'Replace the search with TFCCO002 and set the Leg drop-down ("Every leg") to Kicked.',
+        "TFCCO002's transport from before its kick (columns Hauler, Amount):\n• TEST TRANSPORT KICK IN, $300\n• TEST TRANSPORT KICK OUT, $200",
+      ),
+      s('Click the heading "Kicked transport: what the unwinds cost" to open it and type TFCCO002 in its own search box.', "The same two loads, $500 together."),
     ],
   },
 
@@ -581,11 +891,20 @@ export const TEST_PLAN: TestCase[] = [
     title: "Dealers owing, fully exposed, over 30 days",
     scenarios: ["owed-exposed"],
     steps: [
-      s("Create owed-exposed (Clear it first if it exists), then read the Dealers rows in the \"Before and now\" box.", "Dealers owing up by $35,300 on 3 vehicles; Fully exposed up by 1 vehicle ($13,000); Over 30 days up by 2 vehicles ($22,300); Dealers in the book up by 2."),
-      s("Find TEST DEALER 1 in By dealer.", "Bought 3, Owes on 2, Owed $25,500, Exposed $13,000, Oldest 45d, Chase notes 1."),
-      s("Find TEST DEALER 2.", "Bought 1, Owes on 1, Owed $9,800, Oldest 35d."),
-      s('Click "Over 30 days".', "Includes TOWED001 (45 days, TEST DEALER 1) and TOWED004 (35 days, TEST DEALER 2)."),
-      s('Click "Fully exposed".', "Includes TOWED002 (delivered, title gone), not TOWED001."),
+      s(
+        `${CREATE("Dealers owing us")} Then read the Dealers rows of the "Before and now: Dealers owing us" box.`,
+        "Change column:\n• Dealers owing amount +$35,300\n• Dealers owing vehicles +3\n• Fully exposed vehicles +1\n• Fully exposed amount +$13,000\n• Over 30 days vehicles +2\n• Over 30 days amount +$22,300\n• Dealers in the book +2",
+      ),
+      s(
+        'Click Dealers in the sidebar and find TEST DEALER 1 in the "By dealer" table.',
+        "Its row: Bought 3, Owes on 2, Owed $25,500, Exposed $13,000, Oldest 45d, Chase notes 1 (a chase note is Michelle's note on chasing the payment).",
+      ),
+      s("Find TEST DEALER 2.", "Its row: Bought 1, Owes on 1, Owed $9,800, Exposed —, Oldest 35d."),
+      s(
+        'Click the OVER 30 DAYS tile. The list "Owed more than 30 days" has no search box: press Ctrl+F (the browser\'s find box opens at the top right) and type TOWED.',
+        "Two cars (columns Stock #, Dealer, Days):\n• TOWED001, TEST DEALER 1, 45\n• TOWED004, TEST DEALER 2, 35",
+      ),
+      s('Close it, click the FULLY EXPOSED tile ("Car and title gone, still not paid") and Ctrl+F TOWED.', "Only TOWED002 (delivered, title gone), its row shaded pink. Not TOWED001."),
     ],
   },
   {
@@ -594,10 +913,19 @@ export const TEST_PLAN: TestCase[] = [
     title: "Find a dealer and the dealer's page",
     scenarios: ["owed-exposed"],
     steps: [
-      s("Type TEST DEALER in Find a dealer.", 'TEST DEALER 1 and TEST DEALER 2. Type ZZZZ: "No dealer in the book matches that."'),
-      s("Open TEST DEALER 1.", "Owes on 2 ($25,500), Over 30 days 1 ($12,500), Car and title gone 1 ($13,000 · no leverage left), Oldest 45d, All time $36,500 revenue."),
-      s("Read the table.", 'TOWED001 (45 days, $12,500, not delivered, chase note "TEST: promised a check Friday") and TOWED002 (20 days, $13,000, delivered, shaded: car and title gone). Total $25,500. TOWED003 is not listed.'),
-      s("Press Back to Dealers.", "Back on Dealers."),
+      s(
+        'Create Dealers owing us if needed. On Dealers type TEST DEALER in the "Find a dealer" box (right end of the "By dealer" title). Then replace it with ZZZZ.',
+        'TEST DEALER 1 and TEST DEALER 2 (plus any other TEST DEALER from other created scenarios). With ZZZZ: "No dealer in the book matches that."',
+      ),
+      s(
+        "Clear the box and click the blue name TEST DEALER 1.",
+        'Heading TEST DEALER 1, and under it "3 bought · GPU $1,883 · days owed counted to 2026-09-30" (the test date). Tiles:\n• OWES ON 2, $25,500\n• OVER 30 DAYS 1, $12,500\n• CAR AND TITLE GONE 1, "$13,000 · no leverage left"\n• OLDEST 45d\n• ALL TIME 3, "$36,500 revenue"',
+      ),
+      s(
+        'Read the table "Owed (2)".',
+        'Two cars (columns Stock #, Days, Owed, Car delivered, Title):\n• TOWED001: Days 45, Owed $12,500, Car delivered "not delivered"; under it a row "CHASE TEST: promised a check Friday"\n• TOWED002: Days 20, Owed $13,000, Car delivered 2026-09-15 in red, Title Clear; row shaded\nTotal row: "2 vehicles", "45d oldest", $25,500, "1 of them, $13,000, car and title both gone". TOWED003 (paid) is not listed.',
+      ),
+      s('Click "← Dealers" at the top left.', "Back on Dealers."),
     ],
   },
   {
@@ -606,9 +934,15 @@ export const TEST_PLAN: TestCase[] = [
     title: "Send a statement under three billing rules",
     scenarios: ["owed-exposed"],
     steps: [
-      s("On TEST DEALER 1 find Send a statement.", "Three rules: Delivered and title sent (1 vehicle, $13,000), Delivered (1, $13,000), Everything sold (2, $25,500)."),
-      s("Pick Delivered and title sent and press Copy as text.", 'Toast "Statement copied". Pasted, it lists TOWED002 only, total $13,000.'),
-      s("Pick Everything sold and press Email text.", 'A box: "Subject: Outstanding balance — TEST DEALER 1 — $25,500.00 (everything sold)" with TOWED001 and TOWED002 and the chase note; "Stock Data does not send it."'),
+      s(
+        'Create Dealers owing us if needed. Open TEST DEALER 1 (Dealers, click the name) and scroll to "Send a statement".',
+        'Three rows under "What to bill for" (columns Vehicles, Total), each with "Email text" and "Copy as text":\n• Delivered and title sent: 1, $13,000\n• Delivered: 1, $13,000\n• Everything sold: 2, $25,500',
+      ),
+      s('Press "Copy as text" on Delivered and title sent, and paste into Notepad.', 'Toast "Statement copied" with "Delivered and title sent: paste it anywhere. It includes the chase notes." The pasted text lists TOWED002 only, total $13,000.'),
+      s(
+        'Press "Email text" on Everything sold.',
+        'A box: "Subject: Outstanding balance — TEST DEALER 1 — $25,500.00 (everything sold)", with TOWED001 and TOWED002 in the text. The chase note is NOT in it (Email text leaves chase notes out). Under it: "Paste this into your own email to the dealer. Stock Data does not send it."',
+      ),
     ],
   },
   {
@@ -617,9 +951,15 @@ export const TEST_PLAN: TestCase[] = [
     title: "Michelle's chase notes (CHECK_STATUS)",
     scenarios: ["owed-exposed"],
     steps: [
-      s("Find TEST DEALER 1 in By dealer.", "Chase notes 1."),
-      s("Scroll to Michelle's chase notes (CHECK_STATUS).", 'The last upload (by whom, when) or "No CHECK_STATUS file has been uploaded."'),
-      s("(Optional, with a real CHECK_STATUS file) press Import CHECK_STATUS.", 'Toast "<n> chase notes loaded from <rows> rows (… match a car …), replacing the … from the last upload."'),
+      s("Create Dealers owing us if needed. On Dealers find TEST DEALER 1 in By dealer.", "Its Chase notes column says 1."),
+      s(
+        'Scroll to the card "Michelle\'s chase notes (CHECK_STATUS)".',
+        'Either a line like "1 notes from the upload of 11/10/2026, 2:15 PM by support@stockdata.local. …" or "No CHECK_STATUS file has been uploaded. Use Import CHECK_STATUS above; each upload replaces the last."',
+      ),
+      s(
+        '(Optional, only with a real CHECK_STATUS file.) Press "Import CHECK_STATUS" (top right) and pick it.',
+        'Toast "Import complete", e.g. "212 chase notes loaded from 230 rows (205 match a car in the book, 160 on cars still owed), replacing the 1 from the last upload."',
+      ),
     ],
   },
 
@@ -630,10 +970,16 @@ export const TEST_PLAN: TestCase[] = [
     title: "D2D tiles and where the money comes from",
     scenarios: ["d2d-unwind"],
     steps: [
-      s("Create d2d-unwind (Clear it first if it exists), then read the Dealer to Dealer rows in the \"Before and now\" box.", "Deals +3 and \"unwound as well\" +1; Gross +$1,150; Net +$975; Value moved +$56,000; Sale fees +$800; Buy fees +$950; Losing deals +1."),
-      s("Click See the deals on Deals.", "TD2DU001, TD2DU002, TD2DU003 listed; TD2DU003BB is not."),
-      s("Click Losing deals.", "TD2DU002: Gross −$150 (fees $450 − goodwill $600), Net −$195."),
-      s("Read Where the money comes from.", "Sale fees + Buy fees + Transport margin − Goodwill = Gross."),
+      s(
+        `${CREATE("D2D deals and an unwind (d2d-unwind)")} Then read the Dealer to Dealer rows of its "Before and now" box. (D2D = we move one dealer's car to another dealer and earn fees; an unwind = a deal reversed.)`,
+        "Change column:\n• Deals +3\n• Unwound +1\n• Gross +$1,150\n• Net +$975\n• Value moved +$56,000\n• Sale fees +$800\n• Buy fees +$950\n• Losing deals +1",
+      ),
+      s(
+        'Click Dealer to Dealer in the sidebar (the "All deals" pill is picked). On the DEALS tile click "See the deals"; press Ctrl+F and type TD2DU.',
+        'A list "Every dealer-to-dealer deal" with TD2DU001, TD2DU002 and TD2DU003 (TD2DU003 tagged UNWOUND). TD2DU003BB is not in it.',
+      ),
+      s("Close it and click the LOSING DEALS tile.", 'A list "Losing deals" with one deal:\n• TD2DU002: Gross -$150 (fees $200 + $250, less goodwill $600), Net -$195'),
+      s('Read the card "Where the money comes from".', "Lines Sale fees, Buy fees, Transport margin, Goodwill and Pack ($0). Sale fees + Buy fees + Transport margin − Goodwill = the GROSS tile."),
     ],
   },
   {
@@ -642,10 +988,22 @@ export const TEST_PLAN: TestCase[] = [
     title: "All / year to date / month to date, grouping, the % picker",
     scenarios: ["d2d-unwind"],
     steps: [
-      s("Switch All deals, Year to date, Month to date.", "Every tile follows the period (the TEST deals are within the last 20 days)."),
-      s("Group By month, Buying dealer, Selling dealer.", 'The Grouped table regroups (Deals, Value moved, Fees, Gross, Net, Not collected); "Unwinds are left out here". Selling dealer: TEST D2D DEALER A has 3 deals.'),
-      s("Read the per-rep table at 10%.", "TEST REP A brought in 3 deals, sale fees $800, commission $80; TEST REP B sold 3, buy fees $950, commission $95; all Not yet run."),
-      s("Change Commission rate on a fee to 15.", "Those become $120 and $142.50 (or $143). Reload the page: back to 10% (nothing saved)."),
+      s(
+        `Create D2D deals and an unwind if needed. Click the round pills "All deals", "Year to date", "Month to date" (under the heading) in turn. Dates count back from ${TD}.`,
+        'Every tile follows the period; the grey line beside the pills ends "(as of 2026-09-30, by sale date)". Year to date includes all three test deals (sold 8 to 20 days before the test date); Month to date includes only those sold in the test date\'s month.',
+      ),
+      s(
+        'Click "All deals". In the card "Grouped", click the pills By month, Buying dealer and Selling dealer.',
+        'The table regroups (columns Deals, Value moved, Fees, Gross, Net, Not collected); under it "Unwinds are left out here, as in every figure above." With Selling dealer: TEST D2D DEALER A has 3 deals.',
+      ),
+      s(
+        'In "Who gets paid, and on what" read the rep table (the rate is 10% by default).',
+        "Two rows:\n• TEST REP A: Brought in 3, Fees earned on $800, Commission $80, At 10% $80, Not yet run $80\n• TEST REP B: Sold 3, Fees earned on $950, Commission $95, At 10% $95, Not yet run $95",
+      ),
+      s(
+        'Click the "15%" pill under "Commission rate on a fee". Then reload the page (F5).',
+        'The "At 15%" column shows:\n• TEST REP A: $120 (+$40)\n• TEST REP B: $143 (+$48)\nAfter the reload it is back to 10%: nothing is saved.',
+      ),
     ],
   },
   {
@@ -654,10 +1012,16 @@ export const TEST_PLAN: TestCase[] = [
     title: "By dealer with loss ratio, and an unwind matched to its deal",
     scenarios: ["d2d-unwind"],
     steps: [
-      s("Find the test dealers in By dealer.", "TEST D2D DEALER C: sold to 1, Goodwill $600, Losing deals 1, Loss ratio 100%. TEST D2D DEALER B: sold to 2, Loss ratio 0%."),
-      s("Find TD2DU003BB.", '"reversal, not a loss", BB, reversing TD2DU003.'),
-      s("Open TD2DU003.", "Unwound by TD2DU003BB. Worked out (Darren's rule): Sale fee $300, Buy fee $300, Gross $600, commission $30 + $30 (10% by rule), Net $540, Collected 15 days ago."),
-      s("Open TD2DU003BB.", '"an unwind: a reversal, not a loss, and left out of the D2D totals" and "Reverses TD2DU003".'),
+      s(
+        'Create D2D deals and an unwind if needed. Scroll to "By dealer, and the loss ratio" and press Ctrl+F, TEST D2D (loss ratio = the share of a dealer\'s deals that lost money).',
+        'Rows:\n• TEST D2D DEALER C: Sold to 1, Goodwill -$600, Losing deals 1, Loss ratio 100%\n• TEST D2D DEALER B: Sold to 2, Loss ratio "clean" (green)',
+      ),
+      s('Scroll to the card "Unwinds" (its title ends with the number of unwinds, e.g. "Unwinds · 1").', 'Its text explains an unwind is a "reversal, not a loss"; the table lists TD2DU003BB tagged UNWIND.'),
+      s(
+        `In the "Every deal" card (Ctrl+F TD2DU003) click TD2DU003 (tagged UNWOUND). Dates count back from ${TD}.`,
+        'The deal page, card "Worked out (Darren\'s rule)":\n• Sale fee $300\n• Buy fee $300\n• Transport margin (the dealer collected) $0\n• Goodwill $0\n• Gross $600\n• "Commission, brought in (TEST REP A), 10% of the sale fee" -$30\n• "Commission, sold by (TEST REP B), 10% of the buy fee" -$30\n• Net $540\nUnder it: "Value moved $16,000 … Collected 2026-09-15. Unwound by TD2DU003BB."',
+      ),
+      s('Go back and click TD2DU003BB in the Unwinds card.', 'Under its heading: "· an unwind: a reversal, not a loss, and left out of the D2D totals"; below the figures "Reverses TD2DU003."'),
     ],
   },
   {
@@ -666,10 +1030,20 @@ export const TEST_PLAN: TestCase[] = [
     title: "Add a deal and edit it",
     scenarios: [],
     steps: [
-      s("Press Add Deal.", "New D2D Deal: VIN, Stock #, Year, Make, Model, Vehicle price, From, Sold to, Brought in by, Sold by, dates, fees, transport, goodwill, commissions, gross / net as typed."),
-      s("Leave VIN blank and press Create deal.", '"VIN is required".'),
-      s("Enter VIN TESTD2DA000000001, Stock # TD2DA001, From TEST D2D DEALER X, Sold to TEST D2D DEALER Y, Sale fee 300, Buy fee 400, today's Sale date. Create deal.", 'Toast "Deal created"; the deal page: Gross $700, commissions $30 and $40 "10% of the … fee", Net $630.'),
-      s("Edit it: Goodwill 100, Save changes.", 'Toast "Deal updated"; Gross $600, Net $530. Saving again unchanged says "Nothing changed". Clear all test data removes the deal (its VIN starts TEST).'),
+      s(
+        'On Dealer to Dealer press "Add Deal" (dark button, top right).',
+        'Page "New D2D Deal" with boxes VIN, Stock #, Year, Make, Model, Vehicle price, From (dealer we took it from), Sold to (dealer we sold it to), Brought in by, Sold by, Enter date, Sale date, Sale fee, Buy fee, Transport charged, Transport margin, Goodwill, Collected (sale paid date), the commissions and their paid dates, Gross as typed, Net as typed.',
+      ),
+      s('Leave VIN empty and press "Create deal" (bottom).', 'Red text "VIN is required" under the VIN box.'),
+      s(
+        'Type VIN TESTD2DA000000001, Stock # TD2DA001, From TEST D2D DEALER X, Sold to TEST D2D DEALER Y, Sale fee 300, Buy fee 400, Sale date today. Press "Create deal".',
+        'Toast "Deal created"; the deal page shows Gross $700, the two commission lines -$30 ("…10% of the sale fee") and -$40 ("…10% of the buy fee"), Net $630.',
+      ),
+      s('On the deal page type 100 in Goodwill and press "Save changes".', 'Toast "Deal updated"; the page reloads with Gross $600 and Net $530.'),
+      s(
+        'Press "Save changes" again without changing anything.',
+        'Toast "Nothing changed". Note: "Clear all test data" does not remove this deal (TESTD2DA is not one of the scenarios\' VINs) and there is no delete button, so it stays in the local D2D book.',
+      ),
     ],
   },
   {
@@ -678,8 +1052,11 @@ export const TEST_PLAN: TestCase[] = [
     title: "D2D's own data check",
     scenarios: ["d2d-unwind"],
     steps: [
-      s('Scroll to "Data check: the D2D book against itself".', "Gross = sale fee + buy fee + transport margin − goodwill; Net = gross − both commissions; Commission is 10% of its own fee; Deals with no sale fee; Deals with no dealer we took the car from; Unwinds that do not match a deal; No pack on any of them."),
-      s("Read Unwinds that do not match a deal.", "TD2DU003BB is matched, so it is not listed."),
+      s(
+        'Create D2D deals and an unwind if needed. Scroll to the bottom card "Data check: the D2D book against itself".',
+        "Lines, each with a green or amber count badge on the left: Gross = sale fee + buy fee + transport margin − goodwill; Net = gross − both commissions; Commission is 10% of its own fee; Deals with no sale fee; Deals with no dealer we took the car from; Unwinds that do not match a deal; No pack on any of them.",
+      ),
+      s('Read "Unwinds that do not match a deal".', 'TD2DU003BB is not named there: it matches TD2DU003. (With no other unmatched unwind it says "Every unwind finds the deal it reverses, with the dealers swapped.")'),
     ],
   },
 
@@ -690,10 +1067,16 @@ export const TEST_PLAN: TestCase[] = [
     title: "Paid for with no title, sold and owed, unsold, inbound",
     scenarios: ["titles-driveway"],
     steps: [
-      s("Open Titles.", "Tiles: Paid for, no title (at cost), Sold and still owed (owed to us), Unsold (at cost), Inbound (at the auction · in the post); then In house."),
-      s("Click Paid for, no title.", "Includes TTITL001 (unsold, $9,000, paid 38 days ago) and TTITL002; not TTITL003 (title Clear, sent)."),
-      s("Click Unsold.", "Includes TTITL001 and TTITL004."),
-      s("Click Inbound.", "Includes TTITL002 (in the post) and TTITL004 (at the auction)."),
+      s(
+        "Create Titles and driveway (titles-driveway). Click Titles in the sidebar.",
+        'Tiles PAID FOR, NO TITLE (e.g. "$1,204,500 at cost"), SOLD AND STILL OWED (e.g. "$310,000 owed to us"), UNSOLD (e.g. "$890,000 at cost"), INBOUND (e.g. "4 at the auction · 9 in the post"); then a box "Three states, and only a person can declare the last one."',
+      ),
+      s(
+        `Click the PAID FOR, NO TITLE tile. The list "Paid for and no title in house" has no search box: press Ctrl+F and type TTITL. Dates count back from ${TD}.`,
+        'It includes:\n• TTITL001: Status unsold, At stake $9,000, We paid 2026-08-23 (38 days before), Title "no notice" in red\n• TTITL002\nNot TTITL003 (title Clear, in house).',
+      ),
+      s("Close it and click the UNSOLD tile (Ctrl+F TTITL).", "Includes TTITL001 and TTITL004."),
+      s('Close it and click INBOUND ("Title inbound: somebody has told us it is coming").', 'Includes (Title column):\n• TTITL002: "in the post 2026-09-21"\n• TTITL004: "at the auction 2026-09-27"'),
     ],
   },
   {
@@ -702,9 +1085,12 @@ export const TEST_PLAN: TestCase[] = [
     title: "In the post, at the auction, certificates held",
     scenarios: ["titles-driveway"],
     steps: [
-      s("Find In the post.", "TTITL002: Shipped 9 days ago, Days 9 (counted in the over-7 stale number), From TEST AUCTION, Addressed to PHOENIX, Tracking 1ZTEST0000000002, Sold to TEST DEALER TITLES, Owed $14,000."),
-      s("Find Sitting at the auction.", "TTITL004 since 3 days ago, Who has it TEST AUCTION DALLAS, unsold."),
-      s("Find Certificates of title held.", "On file includes TTITL003 (A123450003, AZ); it is not on any chase list (sold, paid, title sent)."),
+      s(
+        `Create Titles and driveway if needed. On Titles find the card starting "In the post ·". Dates count back from ${TD}.`,
+        'TTITL002, its row pink (over 7 days):\n• Shipped: 2026-09-21 (9 days before)\n• Days: 9\n• From: TEST AUCTION\n• Addressed to: PHOENIX\n• Tracking: 1ZTEST0000000002\n• Status: "sold · owed"\n• Sold to: TEST DEALER TITLES\n• Owed: $14,000',
+      ),
+      s('In the card starting "Inbound ·" above it, find the table "Sitting at the auction".', 'TTITL004: Since 2026-09-27 (3 days before), Days 3, Who has it "TEST AUCTION  TEST AUCTION DALLAS", Status unsold.'),
+      s('In the card "Certificates of title held", click the ON FILE tile and press Ctrl+F TTITL003.', 'TTITL003 with Title "in house · A123450003" and Status "sold · paid". It is on no chase list: sold, paid and title sent.'),
     ],
   },
   {
@@ -713,10 +1099,22 @@ export const TEST_PLAN: TestCase[] = [
     title: "Find a vehicle and set its title",
     scenarios: ["titles-driveway"],
     steps: [
-      s("In Find a vehicle type TTITL001 and press Search.", 'TESTTITL000000001 listed. A nonsense search: "No matches."'),
-      s("Click it.", "Title information: Title status, Title number, Title state, Title sent to the dealer (mark sent), Title shipped to us (in the post), Title in house (mark received), Title notes."),
-      s("Set Title status In House, Title number TEST123, Title state AZ, today's Title in house date, a note; Save changes.", 'Toast "Title info saved".'),
-      s("Go back to Titles and click Paid for, no title.", "TTITL001 has left it."),
+      s(
+        'Create Titles and driveway if needed. In the card "Find a vehicle" type TTITL001 in the box "VIN or stock #" and press "Search". Then try ZZZZZZ.',
+        'TESTTITL000000001 is listed. ZZZZZZ gives "No matches."',
+      ),
+      s(
+        "Search TTITL001 again and click its VIN.",
+        'A page with the card "Title information": Title status, Title number, Title state, Title sent to the dealer (mark sent), Title shipped to us (in the post), Title in house (mark received), Title notes; buttons "Save changes" and "Back".',
+      ),
+      s(
+        'Set Title status to In House, Title number TEST123, Title state "AZ — Arizona", "Title in house (mark received)" to the test date, type a note, and press "Save changes".',
+        'Toast "Title info saved".',
+      ),
+      s(
+        "Go back to Titles, click PAID FOR, NO TITLE and Ctrl+F TTITL001.",
+        'TTITL001 has left that list. (It now also shows under "Title numbers that will not look up" in Certificates, because TEST123 is not an Arizona number: A plus nine digits. That is expected.)',
+      ),
     ],
   },
   {
@@ -725,10 +1123,16 @@ export const TEST_PLAN: TestCase[] = [
     title: "The title-sent date decides fully exposed",
     scenarios: ["owed-exposed"],
     steps: [
-      s("Open Dealers.", "TEST DEALER 1: Exposed $13,000 (TOWED002)."),
-      s("On Titles, Find a vehicle TOWED002, open it, clear Title sent to the dealer and Save changes.", 'Toast "Title info saved".'),
-      s("Open Dealers again.", "Fully exposed has dropped by 1 vehicle and $13,000; TEST DEALER 1's Exposed is empty."),
-      s("Set Title sent to the dealer back (10 days ago) and save.", "Fully exposed is back up by TOWED002."),
+      s(
+        "Create Dealers owing us if needed. Open Dealers and write down the FULLY EXPOSED tile (its amount and, in its small text, the number of vehicles).",
+        "TEST DEALER 1's Exposed column is $13,000 (TOWED002: delivered, title sent, not paid).",
+      ),
+      s(
+        'Open Titles, type TOWED002 in "Find a vehicle", press Search and click the VIN. Empty the box "Title sent to the dealer (mark sent)" (click into it and delete the month, day and year) and press "Save changes".',
+        'Toast "Title info saved" and the box stays empty. (Known gap, 10 Nov: the title page cannot blank a date yet; an emptied box is ignored on save. If the date comes back, mark this case Fail with that note.)',
+      ),
+      s("Open Dealers again.", "FULLY EXPOSED has dropped by 1 vehicle and $13,000; TEST DEALER 1's Exposed shows —."),
+      s(`Open TOWED002's title page again, set "Title sent to the dealer" back to 10 days before ${TD} (2026-09-20 locally) and save.`, "On Dealers, FULLY EXPOSED is back up by TOWED002."),
     ],
   },
   {
@@ -737,11 +1141,20 @@ export const TEST_PLAN: TestCase[] = [
     title: "The driveway register",
     scenarios: ["titles-driveway"],
     steps: [
-      s('Scroll to "Driveway: the register, and what the book says about it".', "Tiles: On the register, Still standing, Gone register not ticked, Paid for and still here, Tagged in the book, Ticked no delivery date."),
-      s("Click Still standing.", "TTITL005 (2018 Nissan Altima, seller TEST REP A): not ticked, no delivery, 10d standing."),
-      s("Click Gone, register not ticked.", "TTITL006 (2017 Ford Fusion): the book has it delivered 14 days ago."),
-      s("Read On the register, no such VIN in the book.", "The 2015 Kia Optima (TESTTITL000000007) is named."),
-      s("Read who sells driveway.", "TEST REP A: 2 deals, 1 still standing; TEST REP B: 1 deal. Gross column shown (full admin)."),
+      s(
+        'Create Titles and driveway if needed. On Titles scroll to "Driveway: the register, and what the book says about it". (Driveway deals are Buy Center cars the dealer collects from the seller\'s driveway; the register is the sheet that tracks them.)',
+        "Tiles ON THE REGISTER, STILL STANDING, GONE, REGISTER NOT TICKED, PAID FOR AND STILL HERE, TAGGED IN THE BOOK, TICKED, NO DELIVERY DATE.",
+      ),
+      s(
+        `Read the table "Not picked up" in that card (Ctrl+F TTITL). Dates count back from ${TD}.`,
+        'Two rows:\n• TTITL005: Vehicle 2018 Nissan Altima, To TEST DEALER TITLES, State AZ, Seller TEST REP A, Sale $9,000, Dealer paid "not yet", Standing 10d\n• a row whose Stock # reads "not in the book" in red: Vehicle 2015 Kia Optima, Seller TEST REP B, Standing 9d',
+      ),
+      s('Read "Gone, but still open on the register".', "TTITL006: Vehicle 2017 Ford Fusion, Book delivery 2026-09-16 (14 days before the test date)."),
+      s('In the next card, "The register against the book (joined on VIN)", read "On the register, no such VIN in the book".', "It names the 2015 Kia Optima."),
+      s(
+        'Read "Who sells driveway, and how fast they move".',
+        "Rows (columns Seller, Deals, Still standing):\n• TEST REP A: 2, 1\n• TEST REP B: 1, 1\nA Gross column is shown (full admins and Tech Support only).",
+      ),
     ],
   },
   {
@@ -750,8 +1163,11 @@ export const TEST_PLAN: TestCase[] = [
     title: "Title and driveway uploads are there",
     scenarios: [],
     steps: [
-      s("Open Titles.", "Import TITLES_SHIPPED, Import TITLE_PRESENT, Import TITLES_IN_HOUSE, Import DRIVEWAY."),
-      s("(Optional, with real files) import each.", "A toast with the rows matched; TITLES_SHIPPED keeps From, Addressed to and Tracking."),
+      s("Open Titles.", 'Four buttons at the top right: "Import TITLES_SHIPPED", "Import TITLE_PRESENT", "Import TITLES_IN_HOUSE", "Import DRIVEWAY".'),
+      s(
+        "(Optional, only with real files.) Import each one.",
+        'Toast "Import complete", e.g. "310 of 320 rows matched a vehicle (325 raw rows)." TITLES_SHIPPED fills From, Addressed to and Tracking in "In the post".',
+      ),
     ],
   },
 
@@ -762,9 +1178,12 @@ export const TEST_PLAN: TestCase[] = [
     title: "Cash on hand, landing today, overdrawn, the daily grid",
     scenarios: [],
     steps: [
-      s("Open Accounts.", "Cash on hand (CFAS cash in bank included), Landing today (deposit lines, not yet a balance), Days of balances, Overdrawn."),
-      s("Read Latest balances and Bank accounts.", "Account, Balance, As of; Entity, Bank, Account, Purpose, Last 4, Active."),
-      s("Scroll the daily balances grid, press Show all.", "Last 14 days first, then all; below-zero in red; a dash means no figure that day."),
+      s(
+        "Click Accounts in the sidebar.",
+        'Tiles CASH ON HAND, CFAS CASH IN BANK ("included in cash on hand"; CFAS is the lender that funds car purchases), LANDING TODAY (only when there are deposit lines: "not yet a balance"), DAYS OF BALANCES, OVERDRAWN.',
+      ),
+      s('Read the cards "Latest balances" (near the top) and "Bank accounts" (at the bottom).', "Latest balances has the columns Account, Balance, As of. Bank accounts has Entity, Bank, Account, Purpose, Last 4, Active."),
+      s('In the card "Daily balances" (e.g. "Daily balances (62 days, newest first)") press "Show all" at its top right (e.g. "Show all 62").', 'First the last 14 days, then every day; below-zero balances in red; "—" means no figure that day (not zero).'),
     ],
   },
   {
@@ -773,10 +1192,13 @@ export const TEST_PLAN: TestCase[] = [
     title: "CFAS interest and the cash-moved check",
     scenarios: [],
     steps: [
-      s("Scroll to CFAS interest.", "Interest for the current month (days of days), In the facility today, Out in cars, CFAS cash; By month with Days, Average in facility, Opened, Closed, Peak, Cars funded, Interest."),
-      s("Find September 2026 in By month (Darren's 30 Sept files loaded).", "Interest $6,114.23."),
-      s('Read "Cash moved and the cars do not explain it".', 'Gaps with Cash moved, Paid back, Money put in, Unexplained, Cars funded in between; or "Every cash movement is explained."'),
-      s("Check the import buttons.", "Import CFAS_FUNDED, CFAS_SETTLED, CFAS_CAPITAL, BANK_ACCOUNTS, CFAS_BALANCES."),
+      s(
+        'On Accounts scroll to "CFAS interest".',
+        'Tiles e.g. "INTEREST, SEP 2026" ("30 of 30 days"), IN THE FACILITY TODAY, OUT IN CARS, CFAS CASH; a "By month" table with the columns Month, Days, Average in facility, Opened, Closed, Peak, Cars funded, Interest.',
+      ),
+      s("Find Sep 2026 in By month (needs Darren's 30 Sept files loaded).", "Its Interest column: $6,114.23."),
+      s('Read the card "Cash moved and the cars do not explain it".', 'Rows with the columns Between, Cash moved, Paid back, Money put in, Unexplained, Cars funded in between; or "Every cash movement is explained."'),
+      s("Check the buttons at the top right of the page.", "Import CFAS_FUNDED, Import CFAS_SETTLED, Import CFAS_CAPITAL, Import BANK_ACCOUNTS, Import CFAS_BALANCES."),
     ],
   },
 
@@ -787,9 +1209,15 @@ export const TEST_PLAN: TestCase[] = [
     title: "Pull now, the tiles and what the pull wrote",
     scenarios: ["fc-waiting", "fc-costs"],
     steps: [
-      s("Open Fleet Command and press Pull now.", 'Toast "Pulled from Fleet Command: <n> vehicles read; <n> delivered dates written".'),
-      s("Read the tiles.", "Last good pull today; In Fleet Command (… found in the book); Not in the book includes TESTFCWT000000001; Came back."),
-      s('Read "Written by the Fleet Command feed (latest 50)".', "Delivered for TESTFCCO000000001 (3 days ago) and TESTFCCO000000002 (8 days ago), Was blank."),
+      s('Create both scenarios. Click Fleet Command in the sidebar and press "Pull now" (top right).', 'Toast "Pulled from Fleet Command", e.g. "414 vehicles read; 2 delivered dates written."'),
+      s(
+        "Read the four tiles.",
+        'Tiles:\n• LAST GOOD PULL: today\'s date (small text e.g. "2 delivered dates written")\n• IN FLEET COMMAND: e.g. 414 ("380 found in the book")\n• NOT IN THE BOOK: "in Fleet Command only"; TESTFCWT000000001 is counted here (and listed on the Vehicles page)\n• CAME BACK: "kicked or bought back"',
+      ),
+      s(
+        `Scroll to the bottom card "Written by the Fleet Command feed (latest 50)". Dates count back from ${TD}.`,
+        'Rows (columns VIN, Field, Was, Now):\n• TESTFCCO000000001, Delivered, "blank", 2026-09-27 (3 days before)\n• TESTFCCO000000002, Delivered, "blank", 2026-09-22 (8 days before)',
+      ),
     ],
   },
   {
@@ -798,8 +1226,14 @@ export const TEST_PLAN: TestCase[] = [
     title: "Came back: kick or buyback",
     scenarios: ["fc-costs"],
     steps: [
-      s("After Pull now, read Came back.", "TESTFCCO000000002 (TFCCO002) is listed with Sold to, Sold, Kicked, Dealer paid \"not paid\", Price $14,500."),
-      s("Read Where it stands.", 'The dealer had not paid, so it is a kick: "Kick: nothing to create", no Create buyback record button.'),
+      s(
+        'Create Fleet Command costs, press "Pull now" on Fleet Command and read the card "Came back" (Ctrl+F TFCCO002).',
+        'A row for TESTFCCO000000002 (stock TFCCO002 in grey) with the columns Sold to, Sold, Kicked, Dealer paid "not paid", Price $14,500.',
+      ),
+      s(
+        'Read its "Where it stands" column.',
+        'The dealer had not paid, so it is a kick (not a buyback): "Kick: nothing to create", and no "Create buyback record" button.',
+      ),
     ],
   },
   {
@@ -808,8 +1242,14 @@ export const TEST_PLAN: TestCase[] = [
     title: "Delivered and sold disagreements",
     scenarios: ["fc-costs"],
     steps: [
-      s("Read Delivered in Fleet Command, no delivered date in the book.", "TFCCO001 and TFCCO002 are NOT here: the pull wrote both dates."),
-      s("Read Delivered date differs, Delivered in the book not in Fleet Command, Sold in the book not in Fleet Command, Sold in Fleet Command not in the book.", 'Each shows VIN, Stock #, The book says, Fleet Command says, Book value is; or "None."'),
+      s(
+        'After a Pull now on Fleet Command, read "Delivered in Fleet Command, no delivered date in the book" (Ctrl+F TFCCO).',
+        "TFCCO001 and TFCCO002 are NOT in it: the pull wrote both dates. (Each of these tables shows only its first 25 rows.)",
+      ),
+      s(
+        'Read "Delivered date differs", "Delivered in the book, not in Fleet Command", "Sold in the book, not in Fleet Command" and "Sold in Fleet Command, not in the book".',
+        'Each has the columns VIN, Stock #, The book says, Fleet Command says (Delivered date differs also has "Book value is"); or it says "None."',
+      ),
     ],
   },
   {
@@ -818,9 +1258,15 @@ export const TEST_PLAN: TestCase[] = [
     title: "Pause sync and resume",
     scenarios: [],
     steps: [
-      s("Press Pause sync.", '"Pause the Fleet Command sync? Nothing from Fleet Command will reach the book until you resume it." → OK → toast "Fleet Command sync paused".'),
-      s("Look at the page and the Connections strip.", '"The Fleet Command sync is paused (by you, …)"; Pull now is greyed out; the strip shows Fleet Command red "paused" and "Needs attention".'),
-      s("Press Resume sync.", 'Toast "Fleet Command sync resumed"; Pull now works; the strip is green again.'),
+      s(
+        'On Fleet Command press "Pause sync" (top right, left of Pull now) and press OK in the browser box.',
+        'The box asks "Pause the Fleet Command sync? Nothing from Fleet Command will reach the book until you resume it." After OK: toast "Fleet Command sync paused".',
+      ),
+      s(
+        'Look at the page, and at the "Connections" strip at the very top.',
+        'Red text e.g. "The Fleet Command sync is paused (by support@stockdata.local, 11/10/2026, 2:15 PM). Nothing from Fleet Command reaches the book …"; "Pull now" is greyed out. In the strip Fleet Command has a red dot and "paused"; the right end says "Needs attention".',
+      ),
+      s('Press "Resume sync".', 'Toast "Fleet Command sync resumed"; Pull now works again; the strip\'s dot is green (e.g. "updated just now").'),
     ],
   },
 
@@ -831,12 +1277,21 @@ export const TEST_PLAN: TestCase[] = [
     title: "CRM purchases not in the book, and the blanks it fills",
     scenarios: ["crm-purchase"],
     steps: [
-      s("Open Vehicles and search TCRMP / TESTCRMP.", "Only TESTCRMP000000002: no stock number, no purchase price (red missing), purchase date 10 days ago."),
-      s("Open CRM and press Pull now.", 'Toast "Pulled from the CRM: <n> purchased cars read; … values written …".'),
-      s("Read the tiles.", "Last good pull, Bought in the CRM (… found in the book), Not in the book, Disagree."),
-      s('Read "Bought in the CRM, not in the book".', "TESTCRMP000000001: 2021 Toyota Camry SE, Bought today, Price $18,500, Buy center DDB Phoenix, AZ, Source website."),
-      s("Open TESTCRMP000000002 again.", "Purchase price $21,000 and Stock # TCRMP002 filled in by the CRM; purchase date still 10 days ago."),
-      s("Read Purchase date differs.", "TESTCRMP000000002: The book says 10 days ago, The CRM says 8 days ago (the CRM only fills a blank date)."),
+      s(
+        `Create CRM purchase (crm-purchase). Open Vehicles and search TESTCRMP. Dates count back from ${TD}.`,
+        'Only TESTCRMP000000002, with Stock # "—" and Purchase "—". On its page Purchase price is red "missing" and Purchase date is 2026-09-20 (10 days before the test date).',
+      ),
+      s('Click CRM in the sidebar and press "Pull now" (top right).', 'Toast "Pulled from the CRM", e.g. "1,950 purchased cars read; 2 values written to 1 cars."'),
+      s("Read the four tiles.", 'LAST GOOD PULL, BOUGHT IN THE CRM (e.g. "1,900 found in the book"), NOT IN THE BOOK, DISAGREE ("price, date or stock #").'),
+      s(
+        'Read the card "Bought in the CRM, not in the book" (Ctrl+F TESTCRMP).',
+        "One row:\n• VIN TESTCRMP000000001 (stock TCRMP001), Car 2021 Toyota Camry SE, Bought 2026-09-30 (the test date), Price $18,500, Buy center DDB Phoenix, AZ, Source website",
+      ),
+      s("Open TESTCRMP000000002 again (Vehicles, search).", "Purchase price $21,000 and Stock # TCRMP002, filled in by the CRM; the purchase date is still 2026-09-20."),
+      s(
+        'Back on CRM, read "Purchase date differs".',
+        'One row:\n• TESTCRMP000000002, Car 2019 Honda Civic LX, The book says 2026-09-20, The CRM says 2026-09-22 (8 days before), Book value is "from the sheet upload"\n(The CRM only fills a blank date.)',
+      ),
     ],
   },
   {
@@ -845,11 +1300,20 @@ export const TEST_PLAN: TestCase[] = [
     title: "Add new purchases from the CRM",
     scenarios: ["crm-purchase"],
     steps: [
-      s("On CRM find Add new purchases from the CRM.", '"Off: cars the CRM buys are only updated in the book, not added." with a date box and Turn on.'),
-      s("Leave the date blank (today) and press Turn on.", 'Toast "New CRM purchases from <today> are added to the book"; the card says "On since <today>".'),
-      s("Press Pull now.", "The toast says a car was added; Added lists TESTCRMP000000001, Stock # TCRMP001, $18,500, Bought today, Channel BC regular, Buy center DDB PHOENIX, AZ."),
-      s("Open it from the Added table.", "The car page: Purchase price $18,500, Bought from DDB PHOENIX, AZ, Origin PHOENIX, AZ, Channel BC regular."),
-      s("Press Turn off.", '"New CRM purchases are no longer added". (Clearing the scenario also restores the switch to how it was.)'),
+      s(
+        'Create CRM purchase if needed. On CRM find the card "Add new purchases from the CRM" (under the page description).',
+        'It reads "Off: cars the CRM buys are only updated in the book, not added. …", with a date box and a dark "Turn on" button at its top right.',
+      ),
+      s(
+        `Type ${TD} in the date box (not blank: blank means today, and the CRM car is dated the test date, which can be earlier). Press "Turn on".`,
+        'Toast "New CRM purchases from 2026-09-30 are added to the book"; the card says "On since 2026-09-30: …".',
+      ),
+      s(
+        'Press "Pull now".',
+        'The toast ends "; 1 new cars added." A table under the card, one row:\n• VIN TESTCRMP000000001, Stock # TCRMP001, Price $18,500, Bought 2026-09-30, Channel BC regular, Buy center DDB PHOENIX, AZ',
+      ),
+      s("Click the VIN in that table.", "The car page: Purchase price $18,500, Bought from DDB PHOENIX, AZ, Origin PHOENIX, AZ, Channel BC regular."),
+      s('Go back to CRM and press "Turn off".', 'Toast "New CRM purchases are no longer added". (Clearing the scenario also puts the switch back how it was.)'),
     ],
   },
   {
@@ -858,10 +1322,16 @@ export const TEST_PLAN: TestCase[] = [
     title: "Purchase price differs: a hand edit is never overwritten",
     scenarios: ["crm-purchase"],
     steps: [
-      s("Pull the CRM once, open TESTCRMP000000002, press Edit, set Purchase price 21500, save.", "Saved: $21,500."),
-      s("Back on CRM press Pull now.", "The book keeps $21,500."),
-      s("Read Purchase price differs.", "TESTCRMP000000002: The book says $21,500, The CRM says $21,000, Book value is edited here."),
-      s("Read Stock number differs, Purchased in the CRM without a price or date, Purchased more than once in the CRM.", 'Each lists its cars or "None."'),
+      s(
+        'Create CRM purchase and press "Pull now" on CRM once. Open TESTCRMP000000002 (Vehicles, search), press "Edit", set Purchase price to 21500 and press "Save changes".',
+        'Toast "Vehicle updated"; Purchase price $21,500.',
+      ),
+      s('Back on CRM press "Pull now", then open the car again.', "The book keeps $21,500."),
+      s('On CRM read "Purchase price differs".', 'One row:\n• TESTCRMP000000002: The book says $21,500, The CRM says $21,000, Book value is "edited by hand"'),
+      s(
+        'Read "Stock number differs", "Purchased in the CRM without a price or date" and "Purchased more than once in the CRM".',
+        'Each lists its cars or says "None."; the TESTCRMP cars are in none of them.',
+      ),
     ],
   },
   {
@@ -870,9 +1340,15 @@ export const TEST_PLAN: TestCase[] = [
     title: "Pause the CRM sync",
     scenarios: ["crm-purchase"],
     steps: [
-      s("Press Pause sync on CRM and confirm.", "Paused banner; Pull now greyed out; the strip shows CRM paused."),
-      s("Turn on Add new purchases (today) and wait past the next pull time.", "TESTCRMP000000001 is not added while paused."),
-      s("Press Resume sync, then Pull now.", "The pull runs and TESTCRMP000000001 is added. Turn Add new purchases off again."),
+      s(
+        'Create CRM purchase if needed. On CRM press "Pause sync" and OK in the browser box.',
+        'Red text e.g. "The CRM sync is paused (by support@stockdata.local, 11/10/2026, 2:15 PM). …"; "Pull now" greyed out; in the Connections strip at the top CRM has a red dot and "paused".',
+      ),
+      s(
+        `Turn on "Add new purchases" with ${TD} in the date box. Then wait longer than the CRM's automatic pull time (Settings > Connections shows e.g. "Pulls every 15 minutes").`,
+        "TESTCRMP000000001 is not added while paused: the table under the card stays empty and a Vehicles search for TESTCRMP000000001 finds nothing.",
+      ),
+      s('Press "Resume sync", then "Pull now".', 'The pull runs and adds TESTCRMP000000001 (the toast ends "1 new cars added"). Then press "Turn off" on Add new purchases.'),
     ],
   },
 
@@ -883,10 +1359,16 @@ export const TEST_PLAN: TestCase[] = [
     title: "An Auction sale is written onto our car",
     scenarios: ["auction-own-sale"],
     steps: [
-      s("Open TESTAOWN000000001 first.", "Bought 15 days ago for $16,000; no sale price, no sale date."),
-      s("Open Auction and press Pull now.", 'Toast "Pulled from the Auction: <n> sales read; <n> values written to <n> cars".'),
-      s("Open TESTAOWN000000001 again.", "Sale price $20,600 (20,000 + 350 buy fee + 250 transport), Sale date 2 days ago, Buy fee $350, Sold to TEST DEALER AUCTION."),
-      s("Scroll to Across the apps → History.", "Each value written with Source Auction."),
+      s(
+        `Create Auction sale of our car (do not pull yet). Open Vehicles, search TESTAOWN000000001 and open it. Dates count back from ${TD}.`,
+        'Purchase price $16,000, Purchase date 2026-09-15 (15 days before); Sale price "—", Sale date "—".',
+      ),
+      s('Click Auction in the sidebar and press "Pull now" (top right).', 'Toast "Pulled from the Auction", e.g. "2,310 sales read; 5 values written to 2 cars."'),
+      s(
+        "Open TESTAOWN000000001 again.",
+        "Sale card:\n• Sale price $20,600 (20,000 + 350 buy fee + 250 transport)\n• Sale date 2026-09-28 (2 days before)\n• Buy fee $350\n• Sold to TEST DEALER AUCTION",
+      ),
+      s('Scroll to the "History" card at the bottom.', 'Rows for sale price, sale date, buy fee and sold to, each with Source "Auction".'),
     ],
   },
   {
@@ -895,10 +1377,13 @@ export const TEST_PLAN: TestCase[] = [
     title: "Sale price differs: the sheet's price is kept",
     scenarios: ["auction-own-sale"],
     steps: [
-      s("After Pull now, read the tiles.", "Last good pull, Our cars sold (… found in the book), Not in the book (sold in the Auction only), Dealer to dealer."),
-      s("Open TESTAOWN000000002.", "Sale price still $19,000 (as typed in); Buy fee $350 filled in by the Auction."),
-      s("Read Sale price differs.", "TESTAOWN000000002: The book says $19,000, The Auction says $21,600, Book value is from the sheet upload."),
-      s("Read Sale date differs, Buy fee differs, Sale undone in the Auction.", 'TAOWN001 and TAOWN002 are in none of them; each lists other cars or "None."'),
+      s('Create Auction sale of our car, press "Pull now" on Auction and read the tiles.', 'LAST GOOD PULL, OUR CARS SOLD (e.g. "2,100 found in the book"), NOT IN THE BOOK ("sold in the Auction only"), DEALER TO DEALER.'),
+      s("Open TESTAOWN000000002 (Vehicles, search).", "Sale price still $19,000 (as typed in); Buy fee $350, filled in by the Auction."),
+      s(
+        'On Auction read "Sale price differs" (Ctrl+F TESTAOWN; the table shows only its first 25 rows).',
+        'One row:\n• TESTAOWN000000002: The book says $19,000, The Auction says $21,600 (with how it is built), Book value is "from the sheet upload"',
+      ),
+      s('Read "Sale undone in the Auction", "Sale date differs" and "Buy fee differs" (Ctrl+F TESTAOWN).', 'TAOWN001 and TAOWN002 are in none of them; each lists other cars or says "None."'),
     ],
   },
 
@@ -909,9 +1394,15 @@ export const TEST_PLAN: TestCase[] = [
     title: "The money rules re-checked against the book",
     scenarios: ["payroll-run"],
     steps: [
-      s("Open Rules & Data Check.", '"The money — re-checked against the book": Rule, Matched, Hit rate, Cars that miss. Every rule near 100%.'),
-      s("Find the buyer-commission rule and click its Cars that miss.", 'A list "<rule> — cars that miss" that includes TPAYR001 (buyer $150 where the rule gives $825).'),
-      s("Read What the build applies and Open — not ruled.", "Both are listed."),
+      s(
+        "Create Payroll if needed. Click Rules & Data Check in the sidebar.",
+        'Card "The money — re-checked against the book" with the columns Rule, Matched (e.g. "3,701 / 3,727" in a coloured badge), Hit rate, Cars that miss. Most rules are near 100% (below 90% shows in red).',
+      ),
+      s(
+        'In the "Buyer commission" row (formula "50% × (gross − seller flat)"), click its blue number under "Cars that miss". In the list press Ctrl+F TPAYR001.',
+        'A list "Buyer commission — cars that miss" that includes TPAYR001 (buyer $150 where the rule gives $825).',
+      ),
+      s('Under the table click "What the build applies" and then "Open — not ruled" to open them.', "Each opens a list of points."),
     ],
   },
   {
@@ -920,9 +1411,12 @@ export const TEST_PLAN: TestCase[] = [
     title: "The 43 data checks",
     scenarios: ["owed-exposed"],
     steps: [
-      s("Scroll to Data check.", "Groups: Money, Buybacks and kicks, Delivery and driveway, Costs and vendors, Titles, Dates, Lead source, Accounts, Keys; each check with a count."),
-      s('Click "Delivered and still unpaid".', "The list includes TOWED002."),
-      s("Find the checks left out.", "Named: those needing PAYROLL, BC_PAID, CHG_COLLECTED, ADJ_RULES or retail data."),
+      s(
+        'Create Dealers owing us if needed. Scroll to the card "Data check".',
+        "Group headings MONEY, BUYBACKS AND KICKS, DELIVERY AND DRIVEWAY, COSTS AND VENDORS, TITLES, DATES, LEAD SOURCE, ACCOUNTS, KEYS; each check has a green, amber or red count badge on its left.",
+      ),
+      s('Under MONEY find "Delivered and still unpaid" and click the blue "… cars" at the right end of its line (e.g. "41 cars"). Press Ctrl+F TOWED002.', "The list includes TOWED002 (delivered, not paid)."),
+      s("Read the grey note under the checks.", "It names the checks left out because they need a sheet not loaded: PAYROLL, BC_PAID, CHG_COLLECTED, ADJ_RULES, TOTAL GROSS against its retail parts, and others."),
     ],
   },
   {
@@ -931,9 +1425,15 @@ export const TEST_PLAN: TestCase[] = [
     title: "Fleet credit and where the Buy Center cars came from",
     scenarios: [],
     steps: [
-      s("Find the fleet credit table.", 'Person, Fleet cars, Gross, GPU, Commission for BC fleet cars; clicking a count lists them, including "BC fleet cars that name nobody".'),
-      s("Find Where the Buy Center cars came from.", 'Came from, Cars, Share, Sold, Bought for, Gross, GPU; or "No LEAD_SOURCE sheet loaded yet." with Import LEAD_SOURCE CSV.'),
-      s("Find All FLEET BC values.", "Value, Count, Ruled as."),
+      s(
+        'On Rules & Data Check find "Who is credited on Buy Center fleet cars · 2026".',
+        'Columns Person, Fleet cars, Gross, GPU, Commission; clicking a blue count lists its cars. The line under it, e.g. "12 of 240 name nobody.": its first number opens "BC fleet cars 2026 that name nobody".',
+      ),
+      s(
+        'Find the card starting "Where the Buy Center cars came from".',
+        'Columns Came from, Cars, Share, Sold, Bought for, Gross, GPU, and an "Import LEAD_SOURCE CSV" button; the note under it says "No LEAD_SOURCE sheet loaded yet." if none is loaded.',
+      ),
+      s('Scroll to "All FLEET BC values" at the bottom.', "Columns Value, Count, Ruled as."),
     ],
   },
 
@@ -944,10 +1444,22 @@ export const TEST_PLAN: TestCase[] = [
     title: "Pull timing per app",
     scenarios: [],
     steps: [
-      s("Open Settings.", "Connections: CRM, Fleet Command, Auction with Now, Pull every, Pause / Resume."),
-      s("Set CRM to 3 and press Save.", 'Toast "Saved: CRM: every 5 minutes" (at least 5). Now: "Pulls every 5 minutes"; under the box "set here · use the server\'s (…)".'),
-      s("Set CRM to 0 and Save.", 'Now: "Automatic pulls off (pulls on request and when the app pings)". Hovering CRM on the Connections strip: "updates when the CRM pings".'),
-      s('Press "use the server\'s (…)".', "Back to the server's setting. The Change log lists each change with When, Setting, From, To, By."),
+      s(
+        "Click Settings in the sidebar.",
+        'Card "Connections": a row each for CRM, Fleet Command, Auction with Now, a "Pull every" box ("min", Save) and a Pause / Resume button.',
+      ),
+      s(
+        'In the CRM row type 3 in the "Pull every" box and press "Save".',
+        'Toast "Saved" with "CRM: every 5 minutes" (5 is the minimum). Now: "Pulls every 5 minutes"; under the box e.g. "set here · use the server\'s (15 min)".',
+      ),
+      s(
+        'Type 0 and press "Save". Then move your mouse over the word CRM in the Connections strip at the top of the page.',
+        'Toast "Saved" with "CRM: automatic pulls off". Now: "Automatic pulls off (pulls on request and when the app pings)". The strip\'s tip, e.g. "CRM: updates when the CRM pings. Last update 11/10/2026, 2:15 PM."',
+      ),
+      s(
+        'Click the underlined words "use the server\'s (…)" under the box. Scroll to "Change log" at the bottom.',
+        'Toast "Saved" with e.g. "CRM: back to the server\'s 15". The Change log lists each change with the columns When, Setting ("CRM pull timing"), From, To, By.',
+      ),
     ],
   },
   {
@@ -956,8 +1468,11 @@ export const TEST_PLAN: TestCase[] = [
     title: "Pause and resume from Settings",
     scenarios: [],
     steps: [
-      s("Press Pause on the Auction row.", 'Toast "Saved: Auction paused"; Now: Paused, by you. The Auction page shows the paused banner.'),
-      s("Press Resume.", "Back to Pulls every … minutes."),
+      s(
+        'On Settings press "Pause" on the Auction row. Then open the Auction page from the sidebar.',
+        'Toast "Saved" with "Auction paused"; Now: "Paused", "by support@stockdata.local". The Auction page shows the red paused text and a greyed "Pull now".',
+      ),
+      s('Back on Settings press "Resume" on the Auction row.', 'Toast "Saved" with "Auction resumed"; Now: e.g. "Pulls every 15 minutes".'),
     ],
   },
   {
@@ -966,8 +1481,11 @@ export const TEST_PLAN: TestCase[] = [
     title: "Add new purchases from the CRM (from Settings)",
     scenarios: [],
     steps: [
-      s("In Adding cars to the book, pick a From date and press Turn on.", 'Toast "Saved: New CRM purchases will be added"; On, "Cars purchased from <date>". The CRM page shows the same.'),
-      s("Press Turn off.", '"CRM purchases are no longer added". Both changes are in the Change log.'),
+      s(
+        'On Settings, in the card "Adding cars to the book", pick a date in the "From" box under "Add new purchases from the CRM" (e.g. 11/10/2026) and press "Turn on".',
+        'Toast "Saved" with "New CRM purchases will be added"; it shows On and "Cars purchased from 2026-11-10". The CRM page\'s card says "On since 2026-11-10".',
+      ),
+      s('Press "Turn off".', 'Toast "Saved" with "CRM purchases are no longer added"; Off. Both changes are in the Change log at the bottom.'),
     ],
   },
   {
@@ -976,9 +1494,12 @@ export const TEST_PLAN: TestCase[] = [
     title: "Fleet Command costs on / off",
     scenarios: ["fc-costs"],
     steps: [
-      s("Pull Fleet Command, then read Recon and transport costs from Fleet Command.", 'On, "Now: <n> lines on <n> cars, $…; <n> paid, <n> approved and not paid yet" (the TEST lines included).'),
-      s("Press Turn off, then Pull now on Fleet Command.", 'Toast "Fleet Command costs off (lines already written stay)". TFCCO001 still has its five Fleet Command lines.'),
-      s("Press Turn on.", '"Fleet Command costs on".'),
+      s(
+        'Create Fleet Command costs and press "Pull now" on Fleet Command. On Settings, in "Money from the other apps", read "Recon and transport costs from Fleet Command".',
+        'On, with a line like "Now: 1,420 lines on 610 cars, $512,300; 1,100 paid, 210 approved and not paid yet." (the TEST lines included).',
+      ),
+      s('Press "Turn off", then press "Pull now" on the Fleet Command page. Open TFCCO001.', 'Toast "Saved" with "Fleet Command costs off (lines already written stay)". TFCCO001 still has its five Fleet Command cost lines.'),
+      s('Back on Settings press "Turn on".', 'Toast "Saved" with "Fleet Command costs on".'),
     ],
   },
   {
@@ -987,8 +1508,14 @@ export const TEST_PLAN: TestCase[] = [
     title: "D2D sales from the Auction on / off",
     scenarios: ["auction-d2d-sale"],
     steps: [
-      s("Turn D2D sales from the Auction off, then Pull now on Auction.", "TESTAD2D000000001 does not appear in Dealer to Dealer."),
-      s("Turn it on and Pull now again.", 'TAD2D001 appears in Dealer to Dealer marked Auction; Settings: "<n> deals from the Auction, <n> still need a sale fee", each 1 higher.'),
+      s(
+        'Create Auction D2D sale (auction-d2d-sale). On Settings write down the two numbers in "D2D sales from the Auction", e.g. "Now: 48 deals from the Auction, 5 still need a sale fee". Press "Turn off", then "Pull now" on the Auction page, then open Dealer to Dealer and Ctrl+F TAD2D001.',
+        'Toast "Saved" with "D2D from the Auction off (deals already written stay)". TAD2D001 does not appear on Dealer to Dealer.',
+      ),
+      s(
+        'Back on Settings press "Turn on", "Pull now" on Auction again, then look at Dealer to Dealer and Settings.',
+        'TAD2D001 is in "Every deal" with an "Auction" tag. Settings: both numbers are 1 higher than you wrote down (e.g. 49 and 6).',
+      ),
     ],
   },
   {
@@ -997,12 +1524,21 @@ export const TEST_PLAN: TestCase[] = [
     title: "Payroll access per full admin",
     scenarios: [],
     steps: [
-      s("Find Payroll access.", 'Person, Role, Payroll. Tech Support: "always on"; Dev Admin (Full admin): Turn on / Turn off.'),
-      s("Turn Dev Admin's payroll Off.", 'Toast "Saved: Dev Admin: payroll off".'),
+      s(
+        'On Settings find the card "Payroll access".',
+        'Columns Person, Role, Payroll. Rows:\n• Dev Tech Support: Tech Support, On, "always on"\n• Dev Admin: Full admin, On or Off, with a "Turn on" / "Turn off" button',
+      ),
+      s('Press "Turn off" on Dev Admin (if it says Off already, skip this step).', 'Toast "Saved" with "Dev Admin: payroll off"; Payroll Off.'),
       SIGN_IN(ADMIN, "Dashboard"),
-      s("Open Payroll.", '"Pay runs need payroll access on top of full admin. Ask Tech Support to switch it on for you." No Pay run.'),
+      s(
+        "Click Payroll in the sidebar.",
+        'The tiles and By person show, then a grey box: "Pay runs need payroll access on top of full admin. Ask Tech Support to switch it on for you." No "Pay run" section.',
+      ),
       BACK_TO_SUPPORT,
-      s("Turn Dev Admin's payroll On, sign in as Dev Admin and open Payroll.", "The Pay run is there. Sign back in as Tech Support."),
+      s(
+        'On Settings press "Turn on" for Dev Admin. Sign in as "Full admin — Dev Admin" again (sidebar box) and open Payroll.',
+        'The "Pay run" section is there. Then sign back in as "Tech Support — Dev Tech Support" and click Testing.',
+      ),
     ],
   },
 
@@ -1013,10 +1549,19 @@ export const TEST_PLAN: TestCase[] = [
     title: "CRM purchase → book",
     scenarios: ["crm-purchase"],
     steps: [
-      s("Open CRM, press Pull now.", "TESTCRMP000000001 under Bought in the CRM, not in the book."),
-      s("Turn on Add new purchases from today and press Pull now.", "Added: TESTCRMP000000001, then on Vehicles."),
-      s("Open it and scroll to Across the apps.", '"1. Bought — CRM": Car 2021 Toyota Camry SE, Purchase price (CRM) $18,500, Purchased (CRM) today, Buy center DDB Phoenix, AZ, Lead source website. 4. Money in the book: Purchase price (CRM).'),
-      s("Clear the crm-purchase scenario on the Testing page.", "Both CRMP cars are gone from the book and the CRM; Add new purchases is back to how it was before the scenario."),
+      s('Create CRM purchase. Click CRM in the sidebar and press "Pull now".', 'TESTCRMP000000001 is in "Bought in the CRM, not in the book".'),
+      s(
+        `In "Add new purchases from the CRM" type ${TD} in the date box, press "Turn on", then "Pull now".`,
+        "TESTCRMP000000001 is in the table under that card, and a Vehicles search finds it.",
+      ),
+      s(
+        'Open it and scroll to "Across the apps".',
+        '"1. Bought  from CRM":\n• Car: 2021 Toyota Camry SE\n• Purchase price (CRM): $18,500\n• Purchased (CRM): 2026-09-30\n• Buy center: DDB Phoenix, AZ\n• Lead source: website\nIn "4. Money in the book" the price is labelled "Purchase price (CRM)".',
+      ),
+      s(
+        'On this Testing page press "Clear" on CRM purchase. Then search Vehicles for TESTCRMP and press "Pull now" on CRM.',
+        'Toast "CRM purchase: cleared". Neither CRMP car is in Vehicles or on the CRM page; "Add new purchases" is back to how it was before (Off if it was off).',
+      ),
     ],
   },
   {
@@ -1025,10 +1570,19 @@ export const TEST_PLAN: TestCase[] = [
     title: "Fleet Command costs → book, and the sheet wins",
     scenarios: ["fc-costs"],
     steps: [
-      s("Before pulling, open TFCCO001 and TFCCO002.", "TFCCO001: no cost lines. TFCCO002: one line, pdi $200 TEST sheet PDI."),
-      s("Pull Fleet Command; open TFCCO001.", "Five cost lines from Fleet Command: PDI Detail $300 (paid, check TEST1001), PDI Mechanical $400, Retail PDI Mechanical $100, inbound $450, outbound $275 = $1,525. Gross $1,225. The Bodyshop job (in progress) is not there."),
-      s("Open TFCCO002.", "The sheet's $200 PDI stays and Fleet Command's $250 Detail is NOT added (the sheet wins); inbound $350, outbound $225 and the two [KICKED] transport lines $300 + $200 are added."),
-      s("Pull again.", "Nothing is added twice."),
+      s(
+        "Create Fleet Command costs but do not pull yet. Open TFCCO001 and TFCCO002 (Vehicles, search).",
+        'TFCCO001: Cost lines card says "No cost lines yet." TFCCO002: one line, Type pdi, Description "TEST sheet PDI", Vendor TEST SHEET VENDOR, Amount $200.',
+      ),
+      s(
+        'Open Fleet Command, press "Pull now", then open TFCCO001 and look at "Across the apps".',
+        'Five Fleet Command lines:\n• Detail $300 (paid, check #TEST1001)\n• Mechanical $400\n• Mechanical $100 (retail)\n• Inbound transport $450\n• Outbound transport $275\n"4. Money in the book": Recon and transport $1,525, Gross $1,225. The Bodyshop job (still in progress in Fleet Command) is not there.',
+      ),
+      s(
+        "Open TFCCO002.",
+        "The sheet's $200 PDI line stays and Fleet Command's $250 Detail is NOT added (the sheet wins). Added:\n• Inbound transport $350\n• Outbound transport $225\n• Kicked transport $300 and $200 (from before the kick)",
+      ),
+      s('Press "Pull now" on Fleet Command again and reopen both cars.', "Same number of cost lines: nothing is added twice."),
     ],
   },
   {
@@ -1037,9 +1591,15 @@ export const TEST_PLAN: TestCase[] = [
     title: "Fleet Command delivered date → book (a commission gate)",
     scenarios: ["fc-costs"],
     steps: [
-      s("Before pulling, open TFCCO001.", 'Delivered reads "missing" in red.'),
-      s("Pull Fleet Command and open TFCCO001 again.", "Delivered = 3 days ago; History shows Delivered written by Fleet Command."),
-      s('Open Rules & Data Check and find "Delivered dates written by Fleet Command".', "Its count has gone up by 2 (TFCCO001 and TFCCO002)."),
+      s(
+        'Create Fleet Command costs but do not pull yet. Open TFCCO001. Then open Rules & Data Check and, under DELIVERY AND DRIVEWAY, write down the badge number of "Delivered dates written by Fleet Command" (e.g. 214).',
+        'TFCCO001\'s Sale card: "Delivered" reads "missing" in red.',
+      ),
+      s(
+        `Open Fleet Command, press "Pull now" and open TFCCO001 again. Dates count back from ${TD}.`,
+        'Delivered = 2026-09-27 (3 days before); the History card has a "delivered at" row with Source "Fleet Command". (The delivered date is one of the gates for paying wholesale commission.)',
+      ),
+      s('Reopen Rules & Data Check and read "Delivered dates written by Fleet Command".', "Its badge is 2 higher than you wrote down (e.g. 216): TFCCO001 and TFCCO002."),
     ],
   },
   {
@@ -1048,9 +1608,15 @@ export const TEST_PLAN: TestCase[] = [
     title: "Auction sale → book → Dealers",
     scenarios: ["auction-own-sale"],
     steps: [
-      s("Pull Auction and open TESTAOWN000000001.", "Sale price $20,600, Sale date 2 days ago, Buy fee $350, Sold to TEST DEALER AUCTION."),
-      s("Open Dealers and find TEST DEALER AUCTION.", "Owes on 2, Owed $39,600 (TAOWN001 $20,600 + TAOWN002 $19,000)."),
-      s("Clear the auction-own-sale scenario.", "Both cars, the Auction vehicles, purchase orders, buyer and dealership are removed; TEST DEALER AUCTION is gone from Dealers."),
+      s(
+        'Create Auction sale of our car. Open Auction, press "Pull now", then open TESTAOWN000000001 (Vehicles, search).',
+        "Sale card: Sale price $20,600, Sale date 2026-09-28 (2 days before the test date), Buy fee $350, Sold to TEST DEALER AUCTION.",
+      ),
+      s('Open Dealers and type TEST DEALER AUCTION in "Find a dealer".', "Its row: Owes on 2, Owed $39,600 (TAOWN001 $20,600 + TAOWN002 $19,000)."),
+      s(
+        'On this Testing page press "Clear" on Auction sale of our car. Then search Dealers for TEST DEALER AUCTION again.',
+        'Toast "Auction sale of our car: cleared" with counts for Stock Data and the Auction (vehicles, purchase orders, buyer, dealership). Dealers says "No dealer in the book matches that."',
+      ),
     ],
   },
   {
@@ -1059,11 +1625,20 @@ export const TEST_PLAN: TestCase[] = [
     title: "Auction D2D sale → D2D book, never the main book",
     scenarios: ["auction-d2d-sale"],
     steps: [
-      s("With Settings → D2D sales from the Auction On, press Pull now on Auction.", "The pull finishes."),
-      s("Open Dealer to Dealer, See the deals.", "TAD2D001 marked Auction: sale date yesterday, From TEST DEALER D2D SELLER, To TEST DEALER D2D BUYER, Buy fee $300, no sale fee, commission \"by the rule\"."),
-      s("Read Deals with no sale fee in the data check.", "TAD2D001 is listed."),
-      s("Open the deal, type Sale fee 250, Save changes.", '"Deal updated"; it leaves Deals with no sale fee. Pull Auction again: the typed fee is kept.'),
-      s("Search Vehicles for TESTAD2D.", "Nothing: a D2D car is never our stock."),
+      s(
+        'Create Auction D2D sale. Check Settings > "D2D sales from the Auction" says On (it does by default). On Dealer to Dealer write down the badge on "Deals with no sale fee" (bottom card, e.g. 5). Then open Auction and press "Pull now".',
+        'Toast "Pulled from the Auction".',
+      ),
+      s(
+        `Open Dealer to Dealer; in "Every deal" press Ctrl+F TAD2D001. Dates count back from ${TD}.`,
+        'TAD2D001 tagged "Auction":\n• Sold: 2026-09-29 (1 day before)\n• From: TEST DEALER D2D SELLER\n• To: TEST DEALER D2D BUYER\n• Sale fee: —\n• Buy fee: $300\n• Transport: "they collected"\n• Commission: $30, "by the rule"\n• Net: $270\nAn amber line near the top, e.g. "6 deals from the Auction still need a sale fee."',
+      ),
+      s('Read "Deals with no sale fee" in the bottom "Data check" card.', "Its badge is 1 higher than you wrote down (it counts deals; it does not list them)."),
+      s(
+        'Click TAD2D001, type 250 in Sale fee and press "Save changes". Then press "Pull now" on Auction again and reopen the deal.',
+        'Toast "Deal updated"; Gross $550; the "Deals with no sale fee" badge is back down by 1. After the pull the typed $250 is kept.',
+      ),
+      s("Search Vehicles for TESTAD2D.", '"No vehicles found.": a D2D car is never our stock.'),
     ],
   },
   {
@@ -1072,9 +1647,18 @@ export const TEST_PLAN: TestCase[] = [
     title: "An app pinging Stock Data starts a pull",
     scenarios: ["fc-waiting"],
     steps: [
-      s('Note "Last told …" on the Fleet Command page.', 'A time and reason, or "Not told anything since this server started."'),
-      s("In the local Fleet Command app, change something on TESTFCWT000000001 (e.g. its notes). Do not touch real cars.", 'Within about 30 seconds the page says "Last told <time>" and Last good pull updates by itself.'),
-      s("Pause Fleet Command and change the test car again.", "The ping is recorded but nothing is pulled until you resume."),
+      s(
+        "Create Fleet Command car not in the book. Open Fleet Command and read the small grey line under the page's description.",
+        'e.g. "Fleet Command tells Stock Data when a car changes, and Stock Data pulls about 30 seconds later. Last told 11/10/2026, 2:15 PM (vehicle updated)." or "… Not told anything since this server started." (If it says "cannot tell Stock Data when a car changes yet (no key set up on this server)", mark this case Blocked.)',
+      ),
+      s(
+        "In the local Fleet Command app (the separate Fleet Command site), open the test car TFCWT001 (VIN TESTFCWT000000001), change its notes and save. Do not touch real cars. Wait a minute, then reload Stock Data's Fleet Command page (F5).",
+        'The grey line says "Last told" with the time you saved, and the LAST GOOD PULL tile has updated by itself.',
+      ),
+      s(
+        'Press "Pause sync", change the test car again in Fleet Command, wait a minute and reload. Then press "Resume sync".',
+        "While paused, Last told updates but Last good pull does not; nothing is pulled until you resume.",
+      ),
     ],
   },
   {
@@ -1083,10 +1667,13 @@ export const TEST_PLAN: TestCase[] = [
     title: "The Connections strip on every page",
     scenarios: [],
     steps: [
-      s("Open any tab.", 'Connections at the top: CRM, Fleet Command, Auction each with a dot and "updated <n> min ago"; Automatic on the right.'),
-      s("Hover a feed.", '"<app>: updates by itself (when the <app> pings, and every <n> min). Last update <time>."'),
-      s("Pause one feed.", 'Its dot turns red, "paused"; the right side says Needs attention. Resume it.'),
-      s("Click a feed name.", "Its feed page opens."),
+      s(
+        "Open any tab and look at the thin strip at the very top of the page.",
+        '"Connections", then CRM, Fleet Command and Auction, each with a coloured dot (green = fine) and e.g. "updated 3 min ago"; at the right end "Automatic" (or "Needs attention").',
+      ),
+      s("Move your mouse over one of the three names and keep it still for a second.", 'A tip, e.g. "Fleet Command: updates by itself (when the Fleet Command pings, and every 15 min). Last update 11/10/2026, 2:15 PM."'),
+      s('Pause one feed (its page, "Pause sync"), then look at the strip. Resume it afterwards.', 'Its dot turns red with "paused"; the right end says "Needs attention".'),
+      s("Click one of the names in the strip.", "That feed's page opens."),
     ],
   },
   {
@@ -1095,10 +1682,16 @@ export const TEST_PLAN: TestCase[] = [
     title: "Clear all test data",
     scenarios: [],
     steps: [
-      s("Create every scenario on the Testing page, pull all three feeds, then press Clear all test data.", "A count per system and table of what was removed."),
-      s("Search Vehicles for TEST; open Dealers, Dealer to Dealer, Titles, Payroll, Buy Center.", "No TEST car, TEST DEALER, TEST REP or test deal is left anywhere."),
-      s("Pull CRM, Fleet Command and Auction.", "Nothing TEST comes back: the rows in the other apps are gone too."),
-      s("Open Settings.", "Every switch a scenario changed (e.g. Add new purchases) is back to its earlier value."),
+      s(
+        'On this Testing page press "Show all scenarios", press "Create" on every one, and press each "Pull now: …" button that appears. Then press the red "Clear all test data" and OK in the browser box.',
+        'The box asks "Clear ALL test data in Stock Data and the other apps\' local databases, …". Then toast "All test data: cleared" with a count per system and table, and a grey "Last clear: …" line on the page.',
+      ),
+      s(
+        'Search Vehicles for TEST; type TEST in "Find a dealer" on Dealers; Ctrl+F TEST on Dealer to Dealer, Titles, Payroll and Buy Center.',
+        "No scenario car, TEST DEALER, TEST REP or test deal is left. The only exceptions are the two typed in by hand in other cases (TESTADDV000000001 and TD2DA001), which Clear all does not remove.",
+      ),
+      s('Press "Pull now" on the CRM, Fleet Command and Auction pages.', "Nothing TEST comes back: the test rows in the other apps are gone too."),
+      s("Open Settings.", 'Every switch a scenario changed (e.g. Add new purchases, pauses, pull timing) is back to its earlier value; the clear toast said "Settings put back as they were before the first test data."'),
     ],
   },
 
@@ -1114,8 +1707,11 @@ export const TEST_PLAN: TestCase[] = [
       SIGN_IN(TITLE, "Titles"),
       SIGN_IN(TRANSPORT, "Transport"),
       SIGN_IN(D2D, "Dealer to Dealer"),
-      s("Press Log out at the bottom of the sidebar.", 'The sign-in page (Email, Password, Sign in). A wrong password: "Login failed".'),
-      s("Sign in as support@stockdata.local with its local password.", "Dashboard, with Settings and Testing in the sidebar."),
+      s(
+        'Press "Log out" at the bottom of the sidebar. On the sign-in page type Email support@stockdata.local, a wrong password, and press "Sign in".',
+        'The sign-in page "Stock Data" with Email, Password and "Sign in". After the wrong password a red message appears under the boxes and you stay there (today it reads "Request failed with status code 401"; the server\'s own words are "Invalid email or password").',
+      ),
+      s('Type the right local password (dev-support-change-me unless it was changed) and press "Sign in".', "Dashboard, with Settings and Testing in the sidebar."),
     ],
   },
   {
@@ -1124,8 +1720,8 @@ export const TEST_PLAN: TestCase[] = [
     title: "Tech Support sees everything, plus Settings and Testing",
     scenarios: [],
     steps: [
-      s("Signed in as Tech Support, read the sidebar.", "Every tab, Settings and Testing."),
-      s("Open Payroll.", "The Pay run is there (Tech Support always has payroll access)."),
+      s("Signed in as Tech Support, read the left sidebar.", "All 17 tabs: Dashboard through Rules & Data Check, then Settings and Testing."),
+      s("Click Payroll.", 'The "Pay run" section is there (Tech Support always has payroll access).'),
     ],
   },
   {
@@ -1136,9 +1732,12 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: [],
     steps: [
       SIGN_IN(ADMIN, "Dashboard"),
-      s("Read the sidebar.", "Dashboard to Rules & Data Check; no Settings and no Testing."),
-      s("Type /settings in the address bar.", 'Refused: toast "Failed to load settings", nothing to change.'),
-      s("Type the Testing page address in the address bar.", "Refused: the server answers 403; no scenario can be created or cleared, no result saved."),
+      s("Read the left sidebar.", "Dashboard through Rules & Data Check (15 tabs); no Settings and no Testing."),
+      s(
+        `Now ${ADDR("/settings")}.`,
+        'Refused: a red toast "Failed to load settings" with "Request failed with status code 403" under it (403 is the browser\'s code for "not permitted"); the page stays an empty grey placeholder with nothing to change.',
+      ),
+      s(`Now ${ADDR("/testing")}.`, 'Refused: the page says "Could not load the Testing page: Not permitted". No scenario can be created or cleared, no result saved.'),
       BACK_TO_SUPPORT,
     ],
   },
@@ -1149,13 +1748,29 @@ export const TEST_PLAN: TestCase[] = [
     roles: ["wholesale_rep"],
     scenarios: ["rep-cars"],
     steps: [
+      s(
+        "Create Rep cars. Still as Tech Support, open TREPS006 (Vehicles, search, click the VIN), click the browser's address bar and copy the address (it ends /vehicles/ followed by a long code). Paste it into Notepad.",
+        "You have TREPS006's page address saved for a later step.",
+      ),
       SIGN_IN(REP, "Vehicles"),
-      s("Read the sidebar.", "Only Vehicles, Buyers & Sellers, Payroll."),
-      s("Read Vehicles and search TREPS.", '"Look up any car", then "My cars": TREPS001, 002, 003, 004, 005 and 007 — not TREPS006. No Pack column, no Import STOCK_DATA CSV, no Add Vehicle, no Edit.'),
-      s("Open TREPS001.", "No Pack amount, no Pack override, no money waterfall, no Across the apps; Commissions shows only CASEY ARAGON wholesale_buyer $150 (not TEST REP C's $100)."),
-      s("In Look up any car, enter TREPS006.", "One row: Car, We are in it $8,000 (no pack), Buyer TEST REP D, Seller TEST REP C, Status Sold TEST DEALER REPS, Location PHOENIX, Channel Wholesale."),
-      s("Look it up by full VIN TESTREPS000000006, then by its last six (000006, with only rep-cars created).", 'Same car. Nonsense: "No car with that VIN, stock number or last six."'),
-      s("Note TREPS006's address as Tech Support beforehand (/vehicles/<id>) and type it in.", '"Vehicle not found.": a rep can\'t open another rep\'s car.'),
+      s("Read the left sidebar.", "Only Vehicles, Buyers & Sellers, Payroll."),
+      s(
+        'Read the Vehicles page and type TREPS in the search box under "My cars" (grey hint "Search VIN or stock #").',
+        'A card "Look up any car", then the heading "My cars": TREPS001, TREPS002, TREPS003, TREPS004, TREPS005 and TREPS007, not TREPS006. No Pack column, no "Import STOCK_DATA CSV", no "Add Vehicle", no "Edit" buttons.',
+      ),
+      s(
+        "Click TREPS001's VIN.",
+        'No Pack amount or Pack override on the Purchase card, no "Add Buy Center commission", no "What the company made", no "Across the apps". Commissions shows one line only: Type wholesale_buyer, Staff CASEY ARAGON, Amount $150 (not TEST REP C\'s $100).',
+      ),
+      s(
+        'Go back to Vehicles. In "Look up any car" type TREPS006 and press "Look up".',
+        'One result headed e.g. "Car · TESTREPS000000006 · stock TREPS006":\n• We are in it: $8,000 (no pack)\n• Buyer: TEST REP D\n• Seller: TEST REP C\n• Status: "Sold to TEST DEALER REPS"\n• Location: PHOENIX\n• Channel: Wholesale',
+      ),
+      s(
+        "Look it up again by its full VIN TESTREPS000000006, then by its last six digits 000006 (with only Rep cars created). Then try ZZZZZZ.",
+        'The same car each time. ZZZZZZ: "No car with that VIN, stock number or last six."',
+      ),
+      s("Paste TREPS006's address from Notepad into the browser's address bar and press Enter.", 'The page says "Vehicle not found." (with a red "Failed to load vehicle" toast): a rep can\'t open another rep\'s car.'),
       BACK_TO_SUPPORT,
     ],
   },
@@ -1166,10 +1781,20 @@ export const TEST_PLAN: TestCase[] = [
     roles: ["wholesale_rep"],
     scenarios: ["rep-cars"],
     steps: [
+      s(
+        "Before pressing Create on Rep cars: as Tech Support open Payroll and write down CASEY ARAGON's row in By person (or note there is none). Then create Rep cars on this Testing page.",
+        "Rep cars says Created.",
+      ),
       SIGN_IN(REP, "Vehicles"),
-      s("Open Buyers & Sellers.", 'Straight to Casey\'s own page (/reps/me): no board, no other rep; Open cars "at cost (no pack)" and "At cost leaves out pack."'),
-      s("Type /reps/TEST%20REP%20C in the address bar.", "Still Casey's own figures, not TEST REP C's."),
-      s("Open Payroll.", "Only CASEY ARAGON's row (his TEST lines included: $150 on each of TREPS001–003 as buyer, $100 on TREPS004–005 as seller); no Pay run."),
+      s(
+        "Click Buyers & Sellers in the sidebar.",
+        'Straight to Casey\'s own page (the address ends /reps/me): no board, no other rep. The OPEN CARS tile\'s small text ends "at cost (no pack)", and the note under "His cars" ends "At cost leaves out pack."',
+      ),
+      s(`Now ${ADDR("/reps/TEST REP C")}.`, "Still Casey's own figures, not TEST REP C's."),
+      s(
+        "Click Payroll in the sidebar.",
+        'Only CASEY ARAGON\'s row; no "Pay run". Against what you wrote down:\n• Earned +$800\n• Due +$350\n• Waiting +$450\n(his TEST lines: $150 as buyer on TREPS001, TREPS002, TREPS003 and TREPS007; $100 as seller on TREPS004 and TREPS005)',
+      ),
       BACK_TO_SUPPORT,
     ],
   },
@@ -1181,10 +1806,16 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: ["titles-driveway"],
     steps: [
       SIGN_IN(TITLE, "Titles"),
-      s("Read the sidebar.", "Only Titles."),
-      s("Read the Titles page.", "Sale prices and money at stake are shown (TTITL002 Owed $14,000); the driveway seller table has no Gross."),
-      s("Open TTITL004's title, add a note, Save changes.", '"Title info saved".'),
-      s("Type /vehicles and then /dashboard in the address bar.", 'Refused: "Failed to load vehicles", then "Failed to load dashboard".'),
+      s("Read the left sidebar.", "Only Titles."),
+      s(
+        "Read the Titles page.",
+        'Sale prices and money at stake are shown (e.g. TTITL002\'s Owed column $14,000 in "In the post"); the driveway table "Who sells driveway, and how fast they move" has no Gross column.',
+      ),
+      s('In "Find a vehicle" search TTITL004, click its VIN, type a note in Title notes and press "Save changes".', 'Toast "Title info saved".'),
+      s(
+        `Now ${ADDR("/vehicles")}; then do the same with /dashboard.`,
+        'Refused both times: a red toast "Failed to load vehicles", then "Failed to load dashboard" (each with "Request failed with status code 403", i.e. not permitted); no car or figure is shown.',
+      ),
       BACK_TO_SUPPORT,
     ],
   },
@@ -1195,10 +1826,17 @@ export const TEST_PLAN: TestCase[] = [
     roles: ["transportation"],
     scenarios: ["fc-costs"],
     steps: [
+      s('As Tech Support, create Fleet Command costs and press "Pull now: Fleet Command" on its box on this Testing page.', 'Toast "Pulled from Fleet Command".'),
       SIGN_IN(TRANSPORT, "Transport"),
-      s("Read the sidebar.", "Only Transport."),
-      s("Read the page (after a Fleet Command pull as Tech Support).", "All three legs, haulers, lanes and loads, including TEST TRANSPORT IN / OUT / KICK; nothing to edit a transport cost by hand."),
-      s("Type /recon and then /vehicles in the address bar.", 'Refused: "Failed to load the recon report", then "Failed to load vehicles".'),
+      s("Read the left sidebar.", "Only Transport."),
+      s(
+        'Read the Transport page and search "TEST TRANSPORT" in "Every load".',
+        "All three legs, haulers, lanes and loads, including TEST TRANSPORT IN, TEST TRANSPORT OUT, TEST TRANSPORT KICK IN and TEST TRANSPORT KICK OUT. Nothing on the page edits a transport cost by hand.",
+      ),
+      s(
+        `Now ${ADDR("/recon")}; then do the same with /vehicles.`,
+        'Refused both times: a red toast "Failed to load the recon report", then "Failed to load vehicles" (each with "Request failed with status code 403", i.e. not permitted).',
+      ),
       BACK_TO_SUPPORT,
     ],
   },
@@ -1210,9 +1848,12 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: ["d2d-unwind"],
     steps: [
       SIGN_IN(D2D, "Dealer to Dealer"),
-      s("Read the sidebar.", "Only Dealer to Dealer."),
-      s("Use the page: tiles, grouping, the % picker, open TD2DU001.", "All work; Add Deal is there."),
-      s("Type /dealers and then /payroll in the address bar.", 'Refused: "Failed to load dealers", then "Failed to load payroll summary".'),
+      s("Read the left sidebar.", "Only Dealer to Dealer."),
+      s('Use the page: click the period pills and the Grouped pills, the "15%" pill, and open TD2DU001 from "Every deal".', 'Everything works; the "Add Deal" button is there.'),
+      s(
+        `Now ${ADDR("/dealers")}; then do the same with /payroll.`,
+        'Refused both times: a red toast "Failed to load dealers", then "Failed to load payroll summary" (each with "Request failed with status code 403", i.e. not permitted).',
+      ),
       BACK_TO_SUPPORT,
     ],
   },
