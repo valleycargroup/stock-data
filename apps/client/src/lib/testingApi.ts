@@ -79,3 +79,9 @@ export const testingApi = {
   record: async (runId: string, caseId: string, status: ResultStatus, note: string | null) =>
     unwrap<TestResult>(await api.post(`/api/testing/runs/${runId}/results`, { caseId, status, note })),
 };
+
+// The headline figures when a scenario was created ("before") and now, for before / after checks
+export interface FigureRow { group: string; label: string; money: boolean; before: number | null; now: number }
+export const testingFiguresApi = {
+  get: async (id: ScenarioId) => unwrap<{ createdAt: string | null; rows: FigureRow[] }>(await api.get(`/api/testing/scenarios/${id}/figures`)),
+};

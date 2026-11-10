@@ -8,6 +8,7 @@ import {
   recordResult,
   RESULT_STATUSES,
   runResults,
+  scenarioFigures,
   startRun,
   testDataEnabled,
   testDataStatus,
@@ -36,6 +37,16 @@ router.get("/status", async (_req, res) => {
     return res.json({ success: true, data: await testDataStatus() });
   } catch (e) {
     return fail(res, e);
+  }
+});
+
+// the headline figures when this scenario was created, and now (read only)
+router.get("/scenarios/:id/figures", async (req, res) => {
+  try {
+    return res.json({ success: true, data: await scenarioFigures(req.params.id) });
+  } catch (error) {
+    console.error("Failed to load test figures", error);
+    return res.status(500).json({ success: false, message: "Failed to load the figures" });
   }
 });
 

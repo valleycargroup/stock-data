@@ -7,7 +7,7 @@
 //
 // Reading the values: every test VIN is TEST + a 4-letter scenario code + 9 digits (TESTOWED000000001), its stock
 // number T + code + 3 digits (TOWED001); a buyback / unwind adds BB. "20 days ago" means 20 days before the day the
-// scenario was created. Where a step says "goes up by", note the figure before pressing Create on the Testing page.
+// scenario was created. Where a step says "up by", read the Change column in the "Before and now" box on the Testing page (saved when the test data was created).
 
 export type ScenarioId =
   | "crm-purchase" // a car marked Purchased in the CRM (CRM local DB), not in the book
@@ -74,8 +74,8 @@ export const TEST_PLAN: TestCase[] = [
     title: "New sales move the headline tiles by exactly their figures",
     scenarios: ["owed-exposed"],
     steps: [
-      s("Before creating owed-exposed (Clear it first if it exists), note Sales, Revenue, Gross and Gross with pack for this year. Then press Create for owed-exposed.", "Created: 4 TEST cars sold this year (TOWED001–TOWED004)."),
-      s("Reload Dashboard.", "Sales up by 4; Revenue up by $46,300 (12,500 + 13,000 + 11,000 + 9,800); Gross up by $7,200 (2,250 + 1,750 + 1,650 + 1,550); Gross with pack up by $8,300 (the $1,100 of pack added back)."),
+      s("Press Create for owed-exposed (if it already exists, Clear it first so the Before figures are fresh).", "Created: 4 TEST cars sold this year (TOWED001–TOWED004). A \"Before and now\" box appears below the test data."),
+      s("In the \"Before and now\" box, read the Change column for Dashboard Sales, Revenue, Gross and Gross with pack (then open Dashboard to see the same tiles).", "Sales up by 4; Revenue up by $46,300 (12,500 + 13,000 + 11,000 + 9,800); Gross up by $7,200 (2,250 + 1,750 + 1,650 + 1,550); Gross with pack up by $8,300 (the $1,100 of pack added back)."),
       s("Click See the cars on Sales and find the four TOWED cars.", "Each shows its Sale and Gross: TOWED001 $12,500 / $2,250, TOWED002 $13,000 / $1,750, TOWED003 $11,000 / $1,650, TOWED004 $9,800 / $1,550."),
     ],
   },
@@ -153,7 +153,7 @@ export const TEST_PLAN: TestCase[] = [
     title: "Buy fees: charged, collected, owed and tiers",
     scenarios: ["auction-own-sale"],
     steps: [
-      s("Note Buy fees, then open Auction and press Pull now; come back.", "Charged has gone up by $700 (TAOWN001 and TAOWN002, $350 each). Both are unpaid, so Owed has gone up by $700 and Collected is unchanged. Charged = Collected + Owed."),
+      s("Press Pull now for the Auction here (or on the Auction page), then Refresh the \"Before and now\" box.", "Buy fees charged has gone up by $700 (TAOWN001 and TAOWN002, $350 each). Both are unpaid, so Owed has gone up by $700 and Collected is unchanged. Charged = Collected + Owed."),
       s("Click the $350 tier.", 'A list "<year> sales with a $350 buy fee" that includes TAOWN001 and TAOWN002.'),
     ],
   },
@@ -163,7 +163,7 @@ export const TEST_PLAN: TestCase[] = [
     title: "Kicks and buybacks, and the Dealer to dealer fold",
     scenarios: ["fc-costs", "d2d-unwind"],
     steps: [
-      s("Note Kicks. Open Fleet Command, press Pull now, come back.", 'Kicks has gone up by 1 (TFCCO002, kicked back by TEST DEALER KICKED). The note "Who kicked and who bought back waits on VB-859."'),
+      s("Press Pull now for Fleet Command, then Refresh the \"Before and now\" box.", 'Kicks has gone up by 1 (TFCCO002, kicked back by TEST DEALER KICKED). The note "Who kicked and who bought back waits on VB-859."'),
       s("Find Dealer to dealer.", "Deals, Sale fees, Buy fees, Goodwill for the year. With d2d-unwind: 3 more deals, Sale fees +$800, Buy fees +$950, Goodwill +$600; the BB unwind (TD2DU003BB) is not counted."),
       s("Compare Deals with the Deals tile on Dealer to Dealer (Year to date).", "They match."),
     ],
@@ -581,7 +581,7 @@ export const TEST_PLAN: TestCase[] = [
     title: "Dealers owing, fully exposed, over 30 days",
     scenarios: ["owed-exposed"],
     steps: [
-      s("Note the four tiles before creating owed-exposed, create it, reload Dealers.", "Dealers owing up by $35,300 on 3 vehicles; Fully exposed up by 1 vehicle ($13,000); Over 30 days up by 2 vehicles ($22,300); Dealers in the book up by 2."),
+      s("Create owed-exposed (Clear it first if it exists), then read the Dealers rows in the \"Before and now\" box.", "Dealers owing up by $35,300 on 3 vehicles; Fully exposed up by 1 vehicle ($13,000); Over 30 days up by 2 vehicles ($22,300); Dealers in the book up by 2."),
       s("Find TEST DEALER 1 in By dealer.", "Bought 3, Owes on 2, Owed $25,500, Exposed $13,000, Oldest 45d, Chase notes 1."),
       s("Find TEST DEALER 2.", "Bought 1, Owes on 1, Owed $9,800, Oldest 35d."),
       s('Click "Over 30 days".', "Includes TOWED001 (45 days, TEST DEALER 1) and TOWED004 (35 days, TEST DEALER 2)."),
@@ -630,7 +630,7 @@ export const TEST_PLAN: TestCase[] = [
     title: "D2D tiles and where the money comes from",
     scenarios: ["d2d-unwind"],
     steps: [
-      s("Note the tiles before creating d2d-unwind, create it, reload Dealer to Dealer (All deals).", "Deals +3 and \"unwound as well\" +1; Gross +$1,150; Net +$975; Value moved +$56,000; Sale fees +$800; Buy fees +$950; Losing deals +1."),
+      s("Create d2d-unwind (Clear it first if it exists), then read the Dealer to Dealer rows in the \"Before and now\" box.", "Deals +3 and \"unwound as well\" +1; Gross +$1,150; Net +$975; Value moved +$56,000; Sale fees +$800; Buy fees +$950; Losing deals +1."),
       s("Click See the deals on Deals.", "TD2DU001, TD2DU002, TD2DU003 listed; TD2DU003BB is not."),
       s("Click Losing deals.", "TD2DU002: Gross −$150 (fees $450 − goodwill $600), Net −$195."),
       s("Read Where the money comes from.", "Sale fees + Buy fees + Transport margin − Goodwill = Gross."),

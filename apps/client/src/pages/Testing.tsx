@@ -1,3 +1,4 @@
+import FiguresCard from "@/components/testing/FiguresCard";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -523,6 +524,12 @@ export default function Testing() {
                 )}
               </CardContent>
             </Card>
+
+            {/* before / now for each created scenario, so "up by" steps need no figures written down */}
+            {current.scenarios.map((id) => {
+              const s = scenarioById.get(id);
+              return s?.created ? <FiguresCard key={`${id}|${s.created.at}`} scenario={id} label={s.label} version={0} /> : null;
+            })}
 
             <Card>
               <CardHeader className="pb-2">

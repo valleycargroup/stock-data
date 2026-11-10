@@ -13,13 +13,14 @@ import {
 import { ensureRepColumns } from "./reps";
 import { ensureDrivewayRegisterColumns, ensureTitleFeedColumns } from "./titleBook";
 import { ensureD2dBookColumns } from "./d2dBook";
-import { ensureDealerChaseNotes } from "./dealerStatements";
+import { bookAsOf, ensureDealerChaseNotes } from "./dealerStatements";
 import { ensurePayrollRunTables } from "./payrollRuns";
 import { foldName } from "./nameFold";
 import { crmAutoAddState } from "./crmAutoAdd";
 import { clearSetting, ensureAppSettingTables, setSetting, SETTINGS, type SettingName } from "./appSettings";
 import { setFeedPaused, type PausableFeed } from "./feedPause";
 import { SCENARIOS, SYSTEM_LABEL, scenarioById, type ScenarioCtx, type ScenarioDef, type ScenarioId, type SystemId } from "./testScenarios";
+import { bookFigures, type Figure } from "./testFigures";
 
 // THE TESTING TAB'S TEST DATA (Tech Support only; routes/testing.route.ts).
 //
@@ -126,6 +127,8 @@ export async function ensureTestDataTables() {
       notes jsonb NOT NULL DEFAULT '[]',
       settings_before jsonb
     );
+    -- the headline figures just before the scenario was created (lib/testFigures.ts), for before / after checks
+    ALTER TABLE test_data_scenario ADD COLUMN IF NOT EXISTS figures_before jsonb;
     CREATE TABLE IF NOT EXISTS test_data_row (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       scenario text NOT NULL,
@@ -278,6 +281,9 @@ export async function createScenario(id: string, by: string) {
     throw new TestDataError(`"${def.label}" test data already exists. Clear it first to make it again.`, 409);
   }
 
+  // the headline figures before anything is created, so the tester can compare without noting them down
+  const figuresBefore = await bookFigures().catch(() => null);
+
   // the databases it needs, connected
   const ext: Partial<Record<External, Knex>> = {};
   for (const sys of def.systems) {
@@ -305,8 +311,10 @@ export async function createScenario(id: string, by: string) {
     throw new TestDataError(`Cars with ${prefix.replace("%", "...")} VINs are already there (${leftovers.join(", ")}). Clear this scenario (or Clear all test data) first.`, 409);
   }
 
-  const now = new Date();
-  const today = isoDay(now);
+  // Test data is dated from the book's own "today" (Darren's as-of date: the newest date in the book, never after
+  // today). On a current book that is today; on an older copy (e.g. a local copy of Darren's export) the test cars
+  // fit that book's dates instead of moving its as-of date and re-ageing every real car.
+  const today = await bookAsOf();
   const d = (offset: number) => {
     const x = new Date(`${today}T00:00:00Z`);
     x.setUTCDate(x.getUTCDate() + offset);
@@ -358,6 +366,7 @@ export async function createScenario(id: string, by: string) {
       counts: JSON.stringify(counts),
       notes: JSON.stringify(notes),
       settings_before: settingsBefore ? JSON.stringify(settingsBefore) : null,
+      figures_before: figuresBefore ? JSON.stringify(figuresBefore) : null,
     });
 
     // the other apps first: if one of them fails, Stock Data's record of it is rolled back too
@@ -702,4 +711,17 @@ export async function recordResult(runId: string, caseId: string, status: Result
     .insert({ run_id: runId, case_id: caseId.slice(0, 200), status, note: note ? note.slice(0, 4000) : null, tester_email: by })
     .returning(["case_id", "status", "note", "tester_email", "at"]);
   return row;
+}
+
+// Before (when the scenario was created) and now, for every headline figure (Testing tab).
+export async function scenarioFigures(id: string): Promise<{ createdAt: string | null; rows: { group: string; label: string; money: boolean; before: number | null; now: number }[] }> {
+  await ensureTestDataTables();
+  const row = await db("test_data_scenario").where({ scenario: id }).first("created_at", "figures_before");
+  const now = await bookFigures();
+  const before: Figure[] = Array.isArray(row?.figures_before) ? row.figures_before : [];
+  const b = new Map(before.map((x) => [`${x.group}|${x.label}`, x.value]));
+  return {
+    createdAt: row?.created_at ? new Date(row.created_at).toISOString() : null,
+    rows: now.map((x) => ({ group: x.group, label: x.label, money: x.money, before: b.has(`${x.group}|${x.label}`) ? (b.get(`${x.group}|${x.label}`) as number) : null, now: x.value })),
+  };
 }
