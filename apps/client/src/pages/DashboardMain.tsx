@@ -7,6 +7,8 @@ import { dashboardApi, type DashboardSummary } from "@/lib/api";
 import StatTile from "@/components/dashboard/StatTile";
 import ChannelMixBar from "@/components/dashboard/ChannelMixBar";
 import GpuByMonthChart from "@/components/dashboard/GpuByMonthChart";
+import DashboardPanels from "@/components/dashboard/DashboardPanels";
+import CarsBehindDialog, { type CarsTarget } from "@/components/dashboard/CarsBehindDialog";
 
 function money(n: number): string {
   return `$${Math.round(n).toLocaleString()}`;
@@ -17,6 +19,7 @@ const DashboardMain = () => {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [year, setYear] = useState<number | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(true);
+  const [carsTarget, setCarsTarget] = useState<CarsTarget | null>(null);
 
   const fetchSummary = useCallback(async () => {
     setIsLoading(true);
@@ -77,7 +80,7 @@ const DashboardMain = () => {
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
-        <StatTile label="Sales" value={summary.units.toLocaleString()} sublabel="units" />
+        <StatTile label="Sales" value={summary.units.toLocaleString()} sublabel="units" onClick={() => setCarsTarget({ set: "sold", title: `Sales in ${year}` })} />
         <StatTile label="Revenue" value={money(summary.revenue)} />
         <StatTile label="Gross" value={money(summary.gross)} negative={summary.gross < 0} />
         <StatTile
@@ -108,18 +111,8 @@ const DashboardMain = () => {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm font-semibold text-muted-foreground">Unsold inventory</CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-4 md:grid-cols-3">
-          <StatTile
-            label="Unsold — we own it"
-            value={summary.unsoldCount.toLocaleString()}
-            sublabel={`${money(summary.unsoldCost)} at cost`}
-          />
-        </CardContent>
-      </Card>
+      {year && <DashboardPanels year={year} show={setCarsTarget} />}
+      {year && <CarsBehindDialog target={carsTarget} year={year} onClose={() => setCarsTarget(null)} />}
 
       <p className="text-xs text-muted-foreground">
         TOTAL COST includes purchase, pack, recon, and transport (in/out/kicked). GROSS is sale price − total cost − buy

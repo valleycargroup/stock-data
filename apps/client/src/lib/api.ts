@@ -1369,3 +1369,37 @@ export const vehicleLookupApi = {
     return response.data.data;
   },
 };
+
+// The rest of Darren's Main tab (GET /api/dashboard/panels) and the cars behind any number (GET /api/dashboard/cars)
+export interface DashRoll { key: string; units: number; revenue: number; gross: number; gpu: number }
+export interface DashMonth { month: string; units: number; gross: number; buyFees: number; byChannel: DashRoll[]; byMarket: DashRoll[] }
+export interface DashAmount { units: number; amount: number }
+export interface DashboardPanels {
+  year: number;
+  byChannel: DashRoll[];
+  byMarket: DashRoll[];
+  months: DashMonth[];
+  street: { unsold: DashAmount; owed: DashAmount; owed30: DashAmount; exposed: DashAmount };
+  pipeline: { location: string; units: number; cost: number; "0-30": number; "31-60": number; "60+": number }[];
+  buyFees: { charged: number; carsWithFee: number; collected: number; owed: number; tiers: { fee: number; count: number }[] };
+  kicks: number;
+  buybacks: number;
+  d2d: { deals: number; saleFees: number; buyFees: number; goodwill: number };
+}
+export interface DashCar {
+  id: string; vin: string; stock_number: string | null; location: string; channel: string;
+  purchase_date: string | null; sale_date: string | null; sale_price: number | null; sold_to: string | null;
+  buy_fee: number; cost: number; gross: number | null; owed: boolean; exposed: boolean; days: number | null;
+}
+export const dashboardPanelsApi = {
+  async panels(year: number): Promise<DashboardPanels> {
+    const response = await api.get<ApiResponse<DashboardPanels>>("/api/dashboard/panels", { params: { year } });
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the dashboard panels");
+    return response.data.data;
+  },
+  async cars(set: string, year: number): Promise<{ total: number; cars: DashCar[] }> {
+    const response = await api.get<ApiResponse<{ total: number; cars: DashCar[] }>>("/api/dashboard/cars", { params: { set, year } });
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to list the cars");
+    return response.data.data;
+  },
+};

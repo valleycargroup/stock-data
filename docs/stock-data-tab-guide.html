@@ -15,24 +15,11 @@
   --body: var(--display);
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #121212; --surface: #1a1a1a; --ink: #fafafa; --muted: #a6a6a6; --line: #333333; --soft: #262626;
-    --accent: #1a6fe6; --accent-ink: #ffffff; --accent-soft: #14284a; --orange: #ff9d2e;
-    --kept: #4ade80; --kept-soft: #14301f; --changed: #7fb0ff; --changed-soft: #14284a;
-    --notyet: #fbbf24; --notyet-soft: #33270d; --removed: #f87171; --removed-soft: #3a1515; --then-soft: #1f1f1f;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #121212; --surface: #1a1a1a; --ink: #fafafa; --muted: #a6a6a6; --line: #333333; --soft: #262626;
-  --accent: #1a6fe6; --accent-ink: #ffffff; --accent-soft: #14284a; --orange: #ff9d2e;
-  --kept: #4ade80; --kept-soft: #14301f; --changed: #7fb0ff; --changed-soft: #14284a;
-  --notyet: #fbbf24; --notyet-soft: #33270d; --removed: #f87171; --removed-soft: #3a1515; --then-soft: #1f1f1f;
-  color-scheme: dark;
-}
+/* One look only, the app's own light look, whatever theme the viewer uses */
+:root { color-scheme: light; }
 * { box-sizing: border-box; }
-body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.55; }
+html, body { background: var(--bg); }
+body { color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.55; }
 a { color: var(--accent); }
 a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .wrap { display: grid; grid-template-columns: 224px minmax(0, 1fr); }
@@ -241,22 +228,22 @@ footer { font-size: 13px; color: var(--muted); }
           <tr><td>Year buttons</td><td><span class="st kept">Kept</span></td><td></td></tr>
           <tr><td>Tiles: sales, revenue, gross, gross with pack, GPU, GPU with pack</td><td><span class="st kept">Kept</span></td><td>Gross now takes off the buy fee, as his did (fixed 10 Nov).</td></tr>
           <tr><td>Channel mix bar</td><td><span class="st kept">Kept</span></td><td></td></tr>
-          <tr><td>Month by month with a GPU chart</td><td><span class="st changed">Changed</span></td><td>The chart is there; clicking a month for its channel / market / buy fee breakdown isn't.</td></tr>
-          <tr><td>Clicking any tile to see the cars behind it</td><td><span class="st notyet">Not built yet</span></td><td>e.g. clicking "Unsold — we own it: 212" listed those 212 cars.</td></tr>
+          <tr><td>Month by month with a GPU chart</td><td><span class="st kept">Kept</span></td><td>Chart plus a month table; click a month for its breakdown by channel and market (built 10 Nov).</td></tr>
+          <tr><td>Clicking any tile to see the cars behind it</td><td><span class="st kept">Kept</span></td><td>Built 10 Nov: Sales, the money-on-the-street tiles, channels, markets, months, pipeline ages and buy-fee tiers each open their list of cars.</td></tr>
           <tr><td>CFAS strips (owed to CFAS, cash in bank, lent to the company)</td><td><span class="st changed">Changed</span></td><td>Moved to Accounts.</td></tr>
           <tr><td>CFAS interest ledger</td><td><span class="st changed">Changed</span></td><td>Moved to Accounts; matches his September figure to the cent.</td></tr>
-          <tr><td>Channel and market fold</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
-          <tr><td>Money on the street (unsold, owed, over 30 days, exposure)</td><td><span class="st notyet">Not built yet</span></td><td>Only "unsold — we own it" is there.</td></tr>
-          <tr><td>Pipeline by location with over-age cars</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
-          <tr><td>Buy fees: charged / collected / owed / tiers</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
-          <tr><td>D2D summary fold</td><td><span class="st notyet">Not built yet</span></td><td>D2D has its own tab.</td></tr>
-          <tr><td>Kicks and buybacks</td><td><span class="st notyet">Not built yet</span></td><td>Waiting on VB-859.</td></tr>
+          <tr><td>Channel and market fold</td><td><span class="st kept">Kept</span></td><td>Units, revenue, gross and GPU per channel and per market (built 10 Nov).</td></tr>
+          <tr><td>Money on the street (unsold, owed, over 30 days, exposure)</td><td><span class="st kept">Kept</span></td><td>Built 10 Nov: unsold, owed to us, owed over 30 days, fully exposed.</td></tr>
+          <tr><td>Pipeline by location with over-age cars</td><td><span class="st changed">Changed</span></td><td>Built 10 Nov. Age counts from the purchase date, because the book doesn't hold Darren's ENTER DATE yet.</td></tr>
+          <tr><td>Buy fees: charged / collected / owed / tiers</td><td><span class="st kept">Kept</span></td><td>Built 10 Nov.</td></tr>
+          <tr><td>D2D summary fold</td><td><span class="st kept">Kept</span></td><td>Deals and fees for the year (built 10 Nov).</td></tr>
+          <tr><td>Kicks and buybacks</td><td><span class="st changed">Changed</span></td><td>Counts for the year (built 10 Nov); top sellers and buyers by kicks wait on VB-859.</td></tr>
           <tr><td>GPU + back-end tiles, retail second leg</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
           <tr><td>CFAS month-by-month table</td><td><span class="st removed">Removed on purpose</span></td><td>Darren removed it on 12 Sept.</td></tr>
           <tr><td>Sales before 1 Feb 2026 held out</td><td><span class="st removed">Removed on purpose</span></td><td>Starts with whatever is imported (Michael, 10 Nov).</td></tr>
         </tbody>
       </table></div>
-      <div class="newlist"><h3>New in the app</h3><ul><li>Unsold inventory tile with its cost.</li><li>Recon and transport now include Fleet Command's live costs.</li></ul></div>
+      <div class="newlist"><h3>New in the app</h3><ul><li>Unsold cars' cost shown on the tile.</li><li>Recon and transport now include Fleet Command's live costs.</li></ul></div>
     </section>
 
     <section class="tab" id="tab-vehicles">
@@ -613,6 +600,8 @@ footer { font-size: 13px; color: var(--muted); }
       <div class="tablewrap"><table>
         <thead><tr><th>Date</th><th>Tab</th><th>Change</th></tr></thead>
         <tbody>
+          <tr><td>10 Nov 2026</td><td>Dashboard</td><td><b>Darren's Main panels rebuilt</b>: money on the street, by channel and market, month by month with a breakdown, pipeline by age, buy fees, kicks and buybacks, D2D. Click a number to see its cars.</td></tr>
+          <tr><td>10 Nov 2026</td><td>—</td><td>Guide restyled to look like Stock Data and kept in the project.</td></tr>
           <tr><td>10 Nov 2026</td><td>All</td><td>New <b>Tech Support</b> role: everything a full admin has, plus Settings. Settings is now Tech Support only.</td></tr>
           <tr><td>10 Nov 2026</td><td>Vehicles</td><td>Reps can <b>look up any car</b> by full VIN, stock # or last six (Darren's 8 Sept carve-out).</td></tr>
           <tr><td>10 Nov 2026</td><td>Vehicles</td><td><b>Pack hidden from reps</b> everywhere; a rep sees only their own commission line on a car.</td></tr>

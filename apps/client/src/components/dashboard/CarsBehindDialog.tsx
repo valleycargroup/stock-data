@@ -1,0 +1,81 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
+import { dashboardPanelsApi, type DashCar } from "@/lib/api";
+
+// The cars behind a number on the Dashboard (Darren's Main tab: every tile opened its list of cars).
+export interface CarsTarget {
+  set: string;
+  title: string;
+}
+
+const money = (n: number | null) => (n === null ? "—" : `$${Math.round(n).toLocaleString()}`);
+
+const CarsBehindDialog = ({ target, year, onClose }: { target: CarsTarget | null; year: number; onClose: () => void }) => {
+  const [data, setData] = useState<{ total: number; cars: DashCar[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!target) return;
+    setData(null);
+    setError(null);
+    dashboardPanelsApi.cars(target.set, year).then(setData).catch((e) => setError(e instanceof Error ? e.message : "Failed to list the cars"));
+  }, [target, year]);
+
+  return (
+    <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[85vh] max-w-5xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{target?.title}</DialogTitle>
+          <DialogDescription>{data ? `${data.total.toLocaleString()} cars${data.total > data.cars.length ? `, first ${data.cars.length} shown` : ""}. Click a VIN to open the car.` : "Loading…"}</DialogDescription>
+        </DialogHeader>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        {!data && !error && <Skeleton className="h-40 w-full" />}
+        {data && (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>VIN</TableHead>
+                <TableHead>Stock #</TableHead>
+                <TableHead>Market</TableHead>
+                <TableHead>Channel</TableHead>
+                <TableHead>Bought</TableHead>
+                <TableHead>Sold</TableHead>
+                <TableHead>Sold to</TableHead>
+                <TableHead className="text-right">Cost</TableHead>
+                <TableHead className="text-right">Sale</TableHead>
+                <TableHead className="text-right">Gross</TableHead>
+                <TableHead className="text-right">Days</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {data.cars.map((c) => (
+                <TableRow key={c.id}>
+                  <TableCell className="font-medium">
+                    <Link to={`/vehicles/${c.id}`} className="hover:underline" onClick={onClose}>
+                      {c.vin}
+                    </Link>
+                  </TableCell>
+                  <TableCell>{c.stock_number || "—"}</TableCell>
+                  <TableCell>{c.location}</TableCell>
+                  <TableCell>{c.channel}</TableCell>
+                  <TableCell>{c.purchase_date || "—"}</TableCell>
+                  <TableCell>{c.sale_date || "—"}</TableCell>
+                  <TableCell>{c.sold_to || "—"}</TableCell>
+                  <TableCell className="text-right tabular-nums">{money(c.cost)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{money(c.sale_price)}</TableCell>
+                  <TableCell className={`text-right tabular-nums ${c.gross !== null && c.gross < 0 ? "text-destructive" : ""}`}>{money(c.gross)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{c.days ?? "—"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+export default CarsBehindDialog;
