@@ -3,7 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { payrollApi, type PayrollSummaryEntry } from "@/lib/api";
+import { can, payrollApi, type PayrollSummaryEntry } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 import { payrollRunsApi } from "@/lib/payrollRunsApi";
 import PayRun from "@/components/payroll/PayRun";
 import { HelpTerm } from "@/components/HelpTerm";
@@ -14,6 +15,7 @@ function money(v: number): string {
 
 const Payroll = () => {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [rows, setRows] = useState<PayrollSummaryEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [access, setAccess] = useState<{ can_run_payroll: boolean; role: string } | null>(null);
@@ -120,10 +122,11 @@ const Payroll = () => {
       </Card>
 
       {access?.can_run_payroll && <PayRun />}
-      {access && !access.can_run_payroll && access.role === "full_admin" && (
+      {/* someone who sees everyone's payroll but cannot run it is told how to get it */}
+      {access && !access.can_run_payroll && can(user, "payroll.view") && !can(user, "payroll.own_row_only") && (
         <Card>
           <CardContent className="p-4 text-sm text-muted-foreground">
-            Pay runs need payroll access on top of full admin. Ask Tech Support to switch it on for you.
+            Pay runs need their own permission, Open and close pay runs. Ask Tech Support to give it to you (Settings &gt; Access).
           </CardContent>
         </Card>
       )}

@@ -138,20 +138,21 @@ footer { font-size: 13px; color: var(--muted); }
       <h3 style="margin-top:22px">The big differences</h3>
       <ul>
         <li><b>It saves.</b> Darren's file recalculated in the browser and saved nothing; values typed in were copied out by hand. The app keeps every edit with who made it.</li>
-        <li><b>Logins and roles.</b> Darren's five roles from his 8 Sept notes, enforced by the server. His files had no login.</li>
+        <li><b>Logins and access.</b> Darren's five roles from his 8 Sept notes, enforced by the server. Since 10 Nov each role is a <b>group</b> of permissions that Tech Support can change in Settings &gt; Access. His files had no login.</li>
         <li><b>Live feeds.</b> The CRM, Fleet Command and the Auction fill the book by themselves. His spreadsheet uploads still work beside them.</li>
         <li><b>Darren's panels are back.</b> On 10 Nov nearly everything his version had was rebuilt, tab by tab, from his own code. What's still missing is listed per tab and in "Still not built" below.</li>
       </ul>
-      <h3 style="margin-top:22px">Roles</h3>
+      <h3 style="margin-top:22px">Roles (access groups)</h3>
+      <p>Each role is now a group in Settings &gt; Access, set up with exactly the access below. Tech Support can tick permissions on or off per group, add a group (or copy one), move a person to another group, and give one person an extra permission or take one away, each with a reason. Tech Support's own group always has everything and can't be changed.</p>
       <div class="tablewrap"><table>
-        <thead><tr><th>Role</th><th>Darren's name</th><th>Tabs</th></tr></thead>
+        <thead><tr><th>Group</th><th>Darren's name</th><th>Tabs (as set up)</th></tr></thead>
         <tbody>
-          <tr><td><code>full_admin</code></td><td>Full admin (Darren, Michelle, Jen)</td><td>All tabs except Settings</td></tr>
-          <tr><td><code>tech_support</code></td><td>(new, not in Darren's list)</td><td>Everything a full admin has, plus Settings and Testing, which are theirs alone</td></tr>
+          <tr><td><code>full_admin</code></td><td>Full admin (Darren, Michelle, Jen)</td><td>All tabs except Settings and Testing. Pay runs only for people given "Open and close pay runs".</td></tr>
+          <tr><td><code>tech_support</code></td><td>(new, not in Darren's list)</td><td>Every permission, always (fixed): everything a full admin has, plus pay runs, Settings (including Access) and Testing</td></tr>
           <tr><td><code>wholesale_rep</code></td><td>Wholesale buyer / seller</td><td>Vehicles (own cars, plus look up any single car), Buyers &amp; Sellers (own page), Payroll (own row). Read only, never pack.</td></tr>
-          <tr><td><code>admin_title</code></td><td>Admin title</td><td>Titles, including the driveway chase list</td></tr>
-          <tr><td><code>transportation</code></td><td>Transportation</td><td>Transport</td></tr>
-          <tr><td><code>d2d_admin</code></td><td>D2D admin</td><td>Dealer to Dealer</td></tr>
+          <tr><td><code>admin_title</code></td><td>Admin title</td><td>Titles, including the driveway chase list; edit titles; upload the title and driveway sheets</td></tr>
+          <tr><td><code>transportation</code></td><td>Transportation</td><td>Transport; upload the transport sheets</td></tr>
+          <tr><td><code>d2d_admin</code></td><td>D2D admin</td><td>Dealer to Dealer; upload the D2D sheet; add and edit deals</td></tr>
         </tbody>
       </table></div>
     </section>
@@ -343,7 +344,7 @@ footer { font-size: 13px; color: var(--muted); }
     </section>
 
     <section class="tab" id="tab-payroll">
-      <div class="tab-head"><h2>Payroll</h2><div class="roles"><span class="chip">full admin with payroll access</span><span class="chip">wholesale rep (own row)</span></div></div>
+      <div class="tab-head"><h2>Payroll</h2><div class="roles"><span class="chip">full admin (pay runs: given in Settings &gt; Access)</span><span class="chip">wholesale rep (own row)</span></div></div>
       <p class="summary">What each person has earned, been paid, is due and is waiting on, and Darren's pay run: pay sheets, bonuses, chargebacks, payment details and closing the run.</p>
       <div class="guide"><h3>Quick guide</h3><ol>
         <li>Pick the lane (Wholesale or Buy Center) and the pay date, or "everything outstanding".</li>
@@ -587,14 +588,21 @@ footer { font-size: 13px; color: var(--muted); }
 
     <section class="tab" id="tab-config">
       <div class="tab-head"><h2>Settings</h2><div class="roles"><span class="chip">tech support only</span></div></div>
-      <p class="summary">Every switch for how Stock Data gets its data, how the book is set up, who has payroll access, and a log of who changed what. Five tabs along the top; the open tab stays open on a reload or a shared link.</p>
+      <p class="summary">Every switch for how Stock Data gets its data, how the book is set up, who may see and do what, and a log of who changed what. Five tabs along the top; the open tab stays open on a reload or a shared link.</p>
       <div class="guide"><h3>Quick guide</h3><ol>
         <li><b>Connections</b> tab: change how often each app is pulled (0 = off, at least 5 minutes) and Save, or Pause / Resume; turn on Add new purchases from the CRM (pick a start date); turn Fleet Command costs or Auction D2D on or off.</li>
         <li><b>Book setup</b> tab: channels (name, what each counts as, colour), markets (label and other spellings), pack per channel and market, the rules that give an uploaded car its channel, fleet accounts, and the channel the apps add cars on. Set up exactly as before; "Reset to how it was set up" on each part.</li>
         <li><b>Any Book setup change that touches cars already in the book</b> (renaming or switching off a channel or market, a pack amount, removing or moving a rule or fleet account, a reset, the apps' channel) first shows a red warning: how many cars, how much is still owed on them, and what changes for them. Nothing saves until you type the name shown and say why. A change that touches no car saves straight away and says "No cars affected". A channel or market with cars can't be deleted, only switched off.</li>
-        <li><b>Payroll access</b> tab: turn payroll on or off for each full admin.</li>
+        <li><b>Access</b> tab (who may see and do what; it took over the old Payroll access tab):
+          <ul>
+            <li><b>Permissions</b>: one row per thing a person may see or do, grouped by tab (e.g. "Open Recon", "Upload the recon sheets", "Edit titles", "See a car's money"), one column per group with tick boxes. Tech Support's column is always all ticked and can't be changed. Rows marked <b>Limit</b> ("Only their own cars", "Only their own payroll row") narrow what people see instead of letting them do more. <b>Add a group</b> starts empty or copies another group's ticks; <b>rename</b> under each group.</li>
+            <li><b>Open and close pay runs</b>: who can run payroll, with Turn on / Turn off (the old Payroll access switch).</li>
+            <li><b>People</b>: each person's group (change it from the list), any permission given to them or taken away from them with the reason, and <b>Show</b> for everything they end up with and where each comes from (group, given, Tech Support).</li>
+            <li>Every change asks why. A change that takes access away from someone who has it now shows the red warning first: who loses what. Nothing saves until you type the name shown and give the reason.</li>
+            <li>Fixed rules: there is always at least one Tech Support person; nobody can take Manage access away from themselves; Tech Support can't be given or lose a single permission.</li>
+          </ul></li>
         <li><b>Help</b> tab: "Explanations on labels for everyone": labels such as GPU, Pack, Fully exposed and Due get a dotted underline that explains them on hover. Tech Support always sees them.</li>
-        <li><b>Change log</b> tab: who changed what and when; for Book setup, also why and how many cars. <b>Restore</b> puts back what was there before a Book setup change (with the same warning if it touches cars).</li>
+        <li><b>Change log</b> tab: who changed what and when; for Book setup, also why and how many cars; for Access, why and how many people lost access. <b>Restore</b> puts back what was there before a Book setup or Access change (with the same warning if it touches cars or takes access away).</li>
       </ol></div>
       <p><span class="st new">New</span> Darren's file had no settings, only the bar for loading CSV files.</p>
     </section>
@@ -632,7 +640,7 @@ footer { font-size: 13px; color: var(--muted); }
       <h3>Decisions for Darren or Michael</h3>
       <ol>
         <li>Weekend paydays: assumed to move to the Monday after; holidays don't move.</li>
-        <li>Which full admins get payroll access (Settings).</li>
+        <li>Which full admins can open and close pay runs (Settings &gt; Access).</li>
         <li>Negative buyer commissions now count in Payroll, as in Darren's code. Confirm.</li>
         <li>D2D unwinds: take both halves out of gross, or only the buyback half as his code does?</li>
         <li>Which definition of "open car" (270, 300 or 374 locally).</li>
@@ -660,6 +668,7 @@ footer { font-size: 13px; color: var(--muted); }
       <div class="tablewrap"><table>
         <thead><tr><th>Date</th><th>Tab</th><th>Change</th></tr></thead>
         <tbody>
+          <tr><td>10 Nov 2026</td><td>Settings, all tabs</td><td><b>Access</b> tab in Settings, like the CRM's Security Groups: each role is a group of permissions (every tab, upload, edit and pay runs is its own permission) that Tech Support can tick per group, plus groups added or copied, a person's group changed, and one permission given to or taken from a person with a reason. Every change is in the change log with Restore; taking access away shows who loses what first. Replaces the Payroll access tab (full admins who had it keep pay runs). Checked: every page answers exactly as before for all six roles (810 checks), and the sidebar is the same.</td></tr>
           <tr><td>10 Nov 2026</td><td>Dealers</td><td><b>Dealer safety and reports</b>: a pull never removes a dealer link (it flags "Needs a check"); names two Auction dealers share are never linked by themselves; unlinking needs the exact name and a reason and can be restored; each dealer's Auction purchases shown; reports of possible duplicate dealers and dealers with no billing email.</td></tr>
           <tr><td>10 Nov 2026</td><td>Settings</td><td><b>Settings in tabs</b> (Connections, Book setup, Payroll access, Help, Change log). <b>Book setup changes that touch cars are warned</b>: cars affected, money owed, type the name and a reason; the change log keeps the reason and can <b>Restore</b> a change. Channels and markets with cars can only be switched off.</td></tr>
           <tr><td>10 Nov 2026</td><td>Settings</td><td><b>Book setup</b>: channels, markets, pack, upload channel rules, fleet accounts and app channels are settings, set up exactly as before (checked: 56 screens identical before and after).</td></tr>

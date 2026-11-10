@@ -3,12 +3,12 @@ import { LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { NAV_ITEMS } from "@/lib/nav";
+import { visibleNav } from "@/lib/nav";
 import DevUserSwitcherSlot from "@/components/DevUserSwitcherSlot";
 
 const Sidebar = () => {
   const { user, logout } = useAuth();
-  const visibleItems = NAV_ITEMS.filter((item) => !user || item.roles.includes(user.role));
+  const visibleItems = visibleNav(user);
 
   return (
     <aside className="flex h-screen w-56 shrink-0 flex-col border-r border-border bg-background">

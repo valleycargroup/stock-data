@@ -1,4 +1,4 @@
-import { isAdmin } from "@/lib/api";
+import { can } from "@/lib/api";
 import { Link } from "react-router-dom";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -42,7 +42,7 @@ const VehiclesTableRow = ({ vehicle, showPack = true }: { vehicle: Vehicle; show
       )}
       <TableCell>{vehicle.title_status ?? "—"}</TableCell>
       <TableCell className="text-right">
-        {isAdmin(user?.role) && (
+        {can(user, "vehicles.edit") && (
           <Button variant="outline" size="sm" asChild>
             <Link to={`/vehicles/${vehicle.id}/edit`}>Edit</Link>
           </Button>

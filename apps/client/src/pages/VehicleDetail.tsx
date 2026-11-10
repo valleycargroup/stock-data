@@ -1,4 +1,4 @@
-import { isAdmin } from "@/lib/api";
+import { can } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -85,7 +85,7 @@ const VehicleDetail = () => {
   }
 
   // pack never appears on a rep's numbers (Darren, 8 Sept); the server leaves it out for them too
-  const isRep = user?.role === "wholesale_rep";
+  const isRep = can(user, "vehicles.own_only");
   const mismatch = !isRep && packMismatch(vehicle);
   const more = vehicle as VehicleDetailType & MoreFields;
   const sold = !!vehicle.sale_date;
@@ -101,7 +101,7 @@ const VehicleDetail = () => {
           <h1 className="text-2xl font-semibold">{vehicle.vin}</h1>
           <p className="text-sm text-muted-foreground">Stock #{vehicle.stock_number ?? "—"}</p>
         </div>
-        {isAdmin(user?.role) && (
+        {can(user, "vehicles.edit") && (
           <Button asChild>
             <Link to={`/vehicles/${vehicle.id}/edit`}>Edit</Link>
           </Button>
@@ -197,7 +197,7 @@ const VehicleDetail = () => {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle className="text-sm font-semibold text-muted-foreground">Commissions</CardTitle>
-          {isAdmin(user?.role) && (
+          {can(user, "buy_center.hand_entry") && (
             <Button size="sm" variant="outline" onClick={() => setBcOpen(true)}>
               Add Buy Center commission
             </Button>
@@ -237,9 +237,9 @@ const VehicleDetail = () => {
 
       {/* Darren's money waterfall and the lead / retail / buyback / kicked bands (full admin: other people's
           commission and pack never reach a rep) */}
-      {isAdmin(user?.role) && <VehicleMoney id={vehicle.id} />}
+      {can(user, "vehicles.money") && <VehicleMoney id={vehicle.id} />}
 
-      {isAdmin(user?.role) && (
+      {can(user, "buy_center.hand_entry") && (
         <BcEntryDialog
           open={bcOpen}
           onClose={() => setBcOpen(false)}
@@ -252,7 +252,7 @@ const VehicleDetail = () => {
       )}
 
       {/* the whole car across the CRM, Fleet Command and the Auction (full admin) */}
-      {isAdmin(user?.role) && (
+      {can(user, "vehicles.story") && (
         <VehicleStory id={vehicle.id} purchasePrice={vehicle.purchase_price} salePrice={vehicle.sale_price} pack={vehicle.pack_amount} buyFee={vehicle.buy_fee} />
       )}
     </div>

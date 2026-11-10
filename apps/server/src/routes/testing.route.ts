@@ -22,8 +22,8 @@ import { pullCrm } from "../lib/crmFeed";
 import { pullFleetCommand } from "../lib/fleetCommandFeed";
 import { pullAuction } from "../lib/auctionFeed";
 
-// The Testing tab (Tech Support only: mounted in app.ts with requireRole("tech_support"), which on its own
-// does NOT let a full admin in). Test data itself is switched off unless TEST_DATA_ENABLED=true and the
+// The Testing tab (mounted in app.ts behind "Open Testing", testing.view: Tech Support only by default, not
+// full admins). Test data itself is switched off unless TEST_DATA_ENABLED=true and the
 // server is not production (lib/testData.ts).
 const router = Router();
 

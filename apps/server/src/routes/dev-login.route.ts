@@ -3,6 +3,7 @@ import { z } from "zod";
 import db from "../lib/db";
 import { ensureUserTable } from "../lib/schema";
 import { signToken } from "../lib/auth";
+import { ensureAccessTables, sessionUser } from "../lib/access";
 
 // LOCAL DEVELOPMENT ONLY: sign in as any user without a password, so roles
 // can be switched quickly while testing. This hands out a real session for
@@ -90,10 +91,13 @@ router.use((req, res, next) => {
 router.get("/users", async (_req, res) => {
   try {
     await ensureUserTable();
+    await ensureAccessTables();
+    // each person's group name (Settings > Access) for the picker
     const users = await db("app_user")
-      .where({ active: true })
-      .select("id", "email", "full_name", "role")
-      .orderBy([{ column: "role" }, { column: "full_name" }]);
+      .leftJoin("access_group", "access_group.key", "app_user.role")
+      .where({ "app_user.active": true })
+      .select("app_user.id", "app_user.email", "app_user.full_name", "app_user.role", "access_group.label as group_label")
+      .orderBy([{ column: "app_user.role" }, { column: "app_user.full_name" }]);
     return res.json({ success: true, data: users });
   } catch (error) {
     console.error("Failed to list dev-login users", error);
@@ -121,7 +125,7 @@ router.post("/login", async (req, res) => {
       success: true,
       data: {
         token,
-        user: { id: user.id, email: user.email, full_name: user.full_name, role: user.role, staff_id: user.staff_id },
+        user: await sessionUser(user),
       },
     });
   } catch (error) {

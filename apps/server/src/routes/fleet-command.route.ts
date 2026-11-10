@@ -9,6 +9,7 @@ import { ensureFleetCommandTables } from "../lib/schema";
 // The Fleet Command feed, for a full admin (the mount gate in app.ts): what
 // the last pull brought in, how it compares with the book, and which cars
 // came back. All the rules are in lib/fleetCommandFeed.ts.
+import { requirePermission } from "../middleware/requireAuth";
 const router = Router();
 
 router.get("/summary", async (_req, res) => {
@@ -21,7 +22,7 @@ router.get("/summary", async (_req, res) => {
   }
 });
 
-router.post("/pull", async (req, res) => {
+router.post("/pull", requirePermission("feeds.pull"), async (req, res) => {
   try {
     const result = await pullFleetCommand(req.user?.email || "full_admin");
     return res.json({ success: true, data: result });
@@ -31,7 +32,7 @@ router.post("/pull", async (req, res) => {
   }
 });
 
-router.post("/buybacks", async (req, res) => {
+router.post("/buybacks", requirePermission("fleet_command.buybacks"), async (req, res) => {
   const vin = typeof req.body?.vin === "string" ? req.body.vin.trim() : "";
   if (!vin) return res.status(400).json({ success: false, message: "vin is required" });
   try {

@@ -3,7 +3,7 @@ import multer from "multer";
 import db from "../lib/db";
 import { findCars } from "../lib/findCars";
 import { foldName } from "../lib/nameFold";
-import { requireRole } from "../middleware/requireAuth";
+import { can, requirePermission } from "../middleware/requireAuth";
 import { ingestWholesaleCommCsv } from "../lib/ingestWholesaleComm";
 import { carRow, pickYear, repBoard, repCars, repPage, salesYears } from "../lib/reps";
 
@@ -16,7 +16,7 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 // reach this router for its own scoped GETs, but bulk commission import is
 // a company-wide write, same reasoning as vehicle.route.ts blocking
 // wholesale_rep from POST/PUT despite sharing the GET routes.
-router.post("/import", requireRole("full_admin"), upload.single("file"), async (req, res) => {
+router.post("/import", requirePermission("reps.upload_comm"), upload.single("file"), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
   }
@@ -39,7 +39,7 @@ router.post("/import", requireRole("full_admin"), upload.single("file"), async (
 // A wholesale_rep gets no leaderboard access at all - "no other reps" per
 // the 8 Sept handoff. See VB-829.
 router.get("/", async (req, res) => {
-  if (req.user!.role === "wholesale_rep") {
+  if (can(req, "vehicles.own_only")) {
     return res.status(403).json({ success: false, message: "Not permitted" });
   }
   try {
@@ -94,7 +94,7 @@ router.get("/", async (req, res) => {
 // Which rep a request is about. A wholesale_rep is only ever about themself, whatever the address says
 // (Darren, 8 Sept: a rep sees their own page, never other reps).
 function whoFor(req: import("express").Request, raw: string): string | null {
-  if (req.user!.role === "wholesale_rep") return req.user!.staffId || null;
+  if (can(req, "vehicles.own_only")) return req.user!.staffId || null;
   if (!raw || raw === "me") return req.user!.staffId || null;
   return foldName(raw);
 }
@@ -102,7 +102,7 @@ function whoFor(req: import("express").Request, raw: string): string | null {
 // The board: admins only (a rep never gets other reps' numbers). Pack columns are admin-only by
 // construction, since only admins reach this.
 router.get("/board", async (req, res) => {
-  if (req.user!.role === "wholesale_rep") {
+  if (can(req, "vehicles.own_only")) {
     return res.status(403).json({ success: false, message: "Not permitted" });
   }
   try {
@@ -118,7 +118,7 @@ router.get("/board", async (req, res) => {
 // The cars behind a number. A rep may only open sets about their own cars.
 router.get("/cars", async (req, res) => {
   try {
-    const isRep = req.user!.role === "wholesale_rep";
+    const isRep = can(req, "vehicles.own_only");
     const set = String(req.query.set || "");
     const boardWide = /^(boardopen|att|mkt|mktb)(:|$)/.test(set);
     if (isRep && boardWide) return res.status(403).json({ success: false, message: "Not permitted" });
@@ -137,7 +137,7 @@ router.get("/cars", async (req, res) => {
 // One rep's page: tiles, his cars by stage, commission, still coming in, by market / month, kicks.
 router.get("/:staffId/page", async (req, res) => {
   try {
-    const isRep = req.user!.role === "wholesale_rep";
+    const isRep = can(req, "vehicles.own_only");
     const who = whoFor(req, req.params.staffId);
     if (!who) return res.status(403).json({ success: false, message: "Not permitted" });
     const years = await salesYears();
@@ -159,7 +159,7 @@ router.get("/:staffId", async (req, res) => {
 
     // A wholesale_rep may only pull their own detail row - not anyone
     // else's, even by guessing/typing another staff_id. See VB-829.
-    if (req.user!.role === "wholesale_rep" && requestedFolded !== req.user!.staffId) {
+    if (can(req, "vehicles.own_only") && requestedFolded !== req.user!.staffId) {
       return res.status(403).json({ success: false, message: "Not permitted" });
     }
 

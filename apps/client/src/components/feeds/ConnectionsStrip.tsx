@@ -1,4 +1,5 @@
-import { isAdmin } from "@/lib/api";
+import { can } from "@/lib/api";
+import { NAV_ITEMS } from "@/lib/nav";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { connectionsApi, type Connection } from "@/lib/api";
@@ -53,7 +54,8 @@ const ConnectionsStrip = () => {
   }, []);
 
   if (!feeds) return null;
-  const admin = isAdmin(user?.role);
+  // each app links to its page for whoever may open that page
+  const linkable = (page: string) => { const item = NAV_ITEMS.find((i) => i.to === page); return !!item && can(user, item.permission); };
   const allOk = feeds.every((f) => f.state === "ok" || f.state === "off");
 
   return (
@@ -68,7 +70,7 @@ const ConnectionsStrip = () => {
             <span>{look.text || `updated ${ago(c.lastGoodRun)}`}</span>
           </span>
         );
-        return admin ? (
+        return linkable(c.page) ? (
           <Link key={c.source} to={c.page} className="hover:underline">
             {inner}
           </Link>

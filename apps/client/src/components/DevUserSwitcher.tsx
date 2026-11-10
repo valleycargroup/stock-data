@@ -43,7 +43,7 @@ const DevUserSwitcher = () => {
         { userId },
       );
       applySession(response.data.data);
-      navigate(firstAccessiblePath(response.data.data.user.role), { replace: true });
+      navigate(firstAccessiblePath(response.data.data.user), { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not switch user");
     }
@@ -59,7 +59,7 @@ const DevUserSwitcher = () => {
         <SelectContent>
           {users.map((u) => (
             <SelectItem key={u.id} value={u.id} className="text-xs">
-              {ROLE_LABELS[u.role] ?? u.role} — {u.full_name || u.email}
+              {u.group_label ?? ROLE_LABELS[u.role] ?? u.role} — {u.full_name || u.email}
             </SelectItem>
           ))}
         </SelectContent>

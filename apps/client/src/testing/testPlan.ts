@@ -1482,7 +1482,7 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: [],
     steps: [
       s(
-        'Click Settings in the sidebar. Along the top are the tabs Connections, Book setup, Payroll access, Help and Change log; Connections is open (the address ends ?tab=connections once a tab is clicked).',
+        'Click Settings in the sidebar. Along the top are the tabs Connections, Book setup, Access, Help and Change log; Connections is open (the address ends ?tab=connections once a tab is clicked).',
         'Card "Connections": a row each for CRM, Fleet Command, Auction with Now, a "Pull every" box ("min", Save) and a Pause / Resume button.',
       ),
       s(
@@ -1556,25 +1556,64 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
   {
-    id: "settings-payroll-access",
+    id: "settings-access-grid",
     tab: "Settings",
-    title: "Payroll access per full admin",
+    title: "Access: the permission grid and a group change",
     scenarios: [],
     steps: [
       s(
-        'Open Settings and click the "Payroll access" tab at the top.',
-        'Columns Person, Role, Payroll. Rows:\n• Dev Tech Support: Tech Support, On, "always on"\n• Dev Admin: Full admin, On or Off, with a "Turn on" / "Turn off" button',
+        'Open Settings and click the "Access" tab at the top.',
+        'The address ends ?tab=access. Three cards: "Permissions", "Open and close pay runs" and "People".\n• Permissions: one column per group (Tech Support, Full admin, Wholesale rep, Title admin, Transportation, D2D admin), each with how many people are in it; rows grouped under the tab names (Dashboard, Vehicles … Help) with a short explanation under each\n• Tech Support’s column is ticked all the way down and greyed out ("always all"); its Limit rows show —\n• "Only their own cars" and "Only their own payroll row" carry a yellow "Limit" label and are ticked only for Wholesale rep',
       ),
-      s('Press "Turn off" on Dev Admin (if it says Off already, skip this step).', 'Toast "Saved" with "Dev Admin: payroll off"; Payroll Off.'),
+      s(
+        'In the Full admin column untick "Open Recon".',
+        'Nothing is saved yet: a red warning "Take "Open Recon" away from Full admin" says "1 person loses access they have now." and "1 person loses "Open Recon": Dev Admin". The red "Take away" button is greyed out until you type Full admin and give a reason.',
+      ),
+      s('Type Full admin and "testing the access grid", then press "Take away".', 'Toast "Saved" with "Full admin: Open Recon off". The box is now unticked.'),
       SIGN_IN(ADMIN, "Dashboard"),
       s(
-        "Click Payroll in the sidebar.",
-        'The tiles and By person show, then a grey box: "Pay runs need payroll access on top of full admin. Ask Tech Support to switch it on for you." No "Pay run" section.',
+        `Read the left sidebar, then ${ADDR("/recon")}.`,
+        'There is no Recon in the sidebar (14 tabs). The Recon page is refused: a red toast with "Not permitted" under it.',
       ),
       BACK_TO_SUPPORT,
       s(
-        'On Settings, in the "Payroll access" tab, press "Turn on" for Dev Admin. Sign in as "Full admin — Dev Admin" again (sidebar box) and open Payroll.',
-        'The "Pay run" section is there. Then sign back in as "Tech Support — Dev Tech Support" and click Testing.',
+        'Open Settings, click the "Change log" tab and press "Restore" on the newest row ("Access: a group’s permission", From "Full admin · Open Recon: on", To "off", Why "testing the access grid", Cars / people "1 lose access"). Give a reason (e.g. "put it back") and press "Restore".',
+        'The small dialog says "Nobody loses access they have now." and "1 person gets "Open Recon"". Toast "Saved". A new row "a Restore" sits on top, and the Access tab shows Open Recon ticked again for Full admin.',
+      ),
+    ],
+  },
+  {
+    id: "settings-access-people",
+    tab: "Settings",
+    title: "Access: pay runs, a person’s extra permission, the fixed rules",
+    scenarios: [],
+    steps: [
+      s(
+        'Open Settings, click the "Access" tab and scroll to "Open and close pay runs".',
+        'Columns Person, Group, Pay runs. Rows:\n• Dev Admin: Full admin, "On (given)" or Off, with a "Turn off" / "Turn on" button\n• Dev Tech Support: Tech Support, "On (Tech Support)", "Always on"',
+      ),
+      s('If Dev Admin is On press "Turn off", type admin@stockdata.local and a reason in the red warning and press "Take away" (if it says Off already, skip this step).', 'Toast "Saved" with "Dev Admin: pay runs off"; Pay runs Off.'),
+      SIGN_IN(ADMIN, "Dashboard"),
+      s(
+        "Click Payroll in the sidebar.",
+        'The tiles and By person show, then a grey box: "Pay runs need their own permission, Open and close pay runs. Ask Tech Support to give it to you (Settings > Access)." No "Pay run" section.',
+      ),
+      BACK_TO_SUPPORT,
+      s(
+        'On Settings > Access press "Turn on" for Dev Admin, give a reason and press "Give". Sign in as "Full admin — Dev Admin" again (sidebar box) and open Payroll.',
+        'The "Pay run" section is there. Then sign back in as "Tech Support — Dev Tech Support".',
+      ),
+      s(
+        'On Settings > Access, in "People", press "Show" on Dev D2D Admin. Pick "Open Recon" under "Give or take away one permission", leave "give it", press "Next", give a reason (e.g. "covering recon this week") and press "Give".',
+        'Toast "Saved". The row shows "+ Open Recon" with the reason under it and a "clear" link; "What Dev D2D Admin has" lists "Open Recon (given)" under RECON and the rest "(group)".',
+      ),
+      s(
+        'Press "clear" next to "+ Open Recon", type d2d@stockdata.local and a reason in the red warning, and press "Clear".',
+        'Toast "Saved"; the row shows — again. Change log: two "Access: a permission given or taken away" rows with who and why.',
+      ),
+      s(
+        'In "People", change Dev Tech Support’s group to Full admin.',
+        'Refused before anything is saved: a red toast "Could not save" with "There must always be at least one active Tech Support person". The group stays Tech Support.',
       ),
     ],
   },
@@ -1892,6 +1931,31 @@ export const TEST_PLAN: TestCase[] = [
         'Refused both times: a red toast "Failed to load dealers", then "Failed to load payroll summary" (each with "Not permitted" under it).',
       ),
       BACK_TO_SUPPORT,
+    ],
+  },
+  {
+    id: "role-permission-change",
+    tab: "Roles",
+    title: "A group’s access follows its permissions",
+    roles: ["admin_title"],
+    scenarios: [],
+    steps: [
+      SIGN_IN(TITLE, "Titles"),
+      s("Read the left sidebar.", "Only Titles."),
+      BACK_TO_SUPPORT,
+      s(
+        'Open Settings > Access. In the Title admin column tick "Open Transport", give a reason (e.g. "titles team checks transport") and press "Give".',
+        'The small dialog says "Nobody loses access they have now." and "1 person gets "Open Transport"". Toast "Saved".',
+      ),
+      s(
+        'Sign in as "Title admin — Dev Title Admin" (sidebar box), without logging out first.',
+        'The sidebar shows Transport and Titles. Transport opens with its numbers (only seeing it was given; uploading its sheets is a separate permission).',
+      ),
+      BACK_TO_SUPPORT,
+      s(
+        'Open Settings > Access and untick "Open Transport" for Title admin again: type Title admin and a reason in the red warning, press "Take away". Sign in as the Title admin once more.',
+        'The warning said "1 person loses "Open Transport": Dev Title Admin". After signing in: only Titles in the sidebar again. Then sign back in as Tech Support.',
+      ),
     ],
   },
   {

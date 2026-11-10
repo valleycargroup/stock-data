@@ -1,0 +1,158 @@
+// The permission catalogue (Settings > Access). Modelled on the CRM's: every permission is defined here in code
+// and synced into the `permission` table on start (lib/access.ts); groups tick permissions on or off; a person can
+// be given an extra permission or have one taken away (an override). Each check in the server and the client is one
+// of these keys. The six built-in groups start with exactly the access the old fixed roles had (seed below).
+//
+// Two kinds:
+//   allow  - lets someone do or see something.
+//   limit  - narrows what they see (a wholesale rep sees only their own cars and their own payroll row). Tech
+//            Support never has a limit; they always have every allow permission (fixed in code, cannot be edited).
+
+export type PermissionKind = "allow" | "limit";
+
+export interface PermissionDef {
+  key: string;
+  heading: string; // the tab it belongs to (the grid's group heading)
+  label: string; // plain words
+  description: string;
+  kind: PermissionKind;
+}
+
+const p = (key: string, heading: string, label: string, description: string, kind: PermissionKind = "allow"): PermissionDef => ({ key, heading, label, description, kind });
+
+export const PERMISSIONS: PermissionDef[] = [
+  p("dashboard.view", "Dashboard", "Open the Dashboard", "The company's numbers: gross, GPU, cars sold, by month, market and channel."),
+
+  p("vehicles.view", "Vehicles", "Open the Vehicles tab", "The list of cars and each car's page."),
+  p("vehicles.own_only", "Vehicles", "Only their own cars", "Limits Vehicles and Buyers & Sellers to the cars this person bought or sold, and their own rep page. They never see pack or other reps. (The wholesale rep group has this.)", "limit"),
+  p("vehicles.lookup_any", "Vehicles", "Look up any car", "Find any one car by full VIN, stock number or last six of the VIN, and see what we are in it (no pack) and whose it is. Needs Open the Vehicles tab."),
+  p("vehicles.add", "Vehicles", "Add a vehicle", "Add a car by hand, including the cars Fleet Command has that are waiting for purchase details."),
+  p("vehicles.edit", "Vehicles", "Edit vehicles", "Change a car's details in the book. A field changed by hand is never overwritten by a feed."),
+  p("vehicles.upload_stock_data", "Vehicles", "Upload STOCK_DATA", "Upload Darren's main STOCK_DATA sheet (adds and updates cars)."),
+  p("vehicles.money", "Vehicles", "See a car's money", "The money breakdown on a car's page: gross, the seller's flat, the split, Buy Center commission and what the company keeps (shows everyone's commission and the pack)."),
+  p("vehicles.story", "Vehicles", "See Across the apps", "On a car's page, what the CRM, Fleet Command and the Auction each say about the car, which source set each field, and its change history."),
+
+  p("reps.view", "Buyers & Sellers", "Open Buyers & Sellers", "The reps board and each rep's page (with Only their own cars: just their own page)."),
+  p("reps.upload_comm", "Buyers & Sellers", "Upload the wholesale commission sheet", "Upload the buyer / seller commission lines from STOCK_DATA."),
+
+  p("buy_center.view", "Buy Center", "Open Buy Center", "The Buy Center board and each buyer's page."),
+  p("buy_center.upload", "Buy Center", "Upload the Buy Center commission sheet", "Replaces the previous Buy Center commission upload."),
+  p("buy_center.hand_entry", "Buy Center", "Type in Buy Center commission", "Add a Buy Center commission line by hand (also on a car's page), and remove one typed in by hand that is not paid yet."),
+
+  p("payroll.view", "Payroll", "See payroll totals", "Open the Payroll tab: what each person has earned, been paid, is due and is waiting on."),
+  p("payroll.own_row_only", "Payroll", "Only their own payroll row", "Limits the Payroll tab to this person's own row. (The wholesale rep group has this.)", "limit"),
+  p("payroll.run", "Payroll", "Open and close pay runs", "Build a pay run, add bonuses and chargebacks, apply or waive buyback chargebacks, enter payment details, close the run, and see runs already paid. Replaces the old Payroll access switch."),
+
+  p("recon.view", "Recon", "Open Recon", "Recon spend: PDI and retail PDI lines, by market, vendor and month."),
+  p("recon.upload", "Recon", "Upload the recon sheets", "Upload the PDI and retail PDI cost sheets."),
+
+  p("transport.view", "Transport", "Open Transport", "Inbound, outbound and kicked transport spend."),
+  p("transport.upload", "Transport", "Upload the transport sheets", "Upload the inbound, outbound and kicked transport cost sheets."),
+
+  p("dealers.view", "Dealers", "Open Dealers", "Money owed by dealers, cars fully exposed, each dealer's page, and the dealer names list."),
+  p("dealers.upload_check_status", "Dealers", "Upload the check status sheet", "Upload Michelle's CHECK_STATUS sheet (the check status note per car)."),
+  p("dealers.match_names", "Dealers", "Match dealer names", "Link a name in the book to a dealer, keep it as a local dealer, skip it, unlink it or put a link back."),
+
+  p("d2d.view", "Dealer to Dealer", "Open Dealer to Dealer", "The D2D deal book."),
+  p("d2d.upload", "Dealer to Dealer", "Upload the D2D sheet", "Upload the D2D deals sheet."),
+  p("d2d.edit", "Dealer to Dealer", "Add and edit D2D deals", "Create a D2D deal and change one (a field changed by hand stops the Auction updating it)."),
+
+  p("titles.view", "Titles", "Open Titles", "Titles and the Driveway register, and a car's title details."),
+  p("titles.edit", "Titles", "Edit titles", "Change a car's title status, dates, title number, state and title notes (nothing else on the car)."),
+  p("titles.upload", "Titles", "Upload the title sheets", "Upload the titles shipped, titles present and titles in-house sheets."),
+  p("titles.upload_driveway", "Titles", "Upload the Driveway sheet", "Upload the DRIVEWAY register."),
+  p("titles.driveway_gross", "Titles", "See gross on the Driveway register", "Gross per seller on the Driveway register."),
+
+  p("accounts.view", "Accounts", "Open Accounts", "Bank and CFAS balances, daily balances and CFAS interest."),
+  p("accounts.upload", "Accounts", "Upload the account sheets", "Upload the bank accounts, CFAS balances, CFAS funded, CFAS settled and CFAS capital sheets."),
+
+  p("rules.view", "Rules & Data Check", "Open Rules & Data Check", "The money rules, the data checks, commission checks, fleet credit and lead sources."),
+  p("rules.upload_lead_sources", "Rules & Data Check", "Upload the lead source sheet", "Upload the lead source sheet."),
+
+  p("fleet_command.view", "App feeds", "Open the Fleet Command page", "What Fleet Command says about each car beside the book, and the cars waiting for purchase details."),
+  p("fleet_command.buybacks", "App feeds", "Create buyback records", "On the Fleet Command page, create the buyback (BB) record for a car that came back."),
+  p("crm_feed.view", "App feeds", "Open the CRM page", "The cars the CRM bought beside the book, and what the CRM feed wrote."),
+  p("crm_feed.auto_add", "App feeds", "Switch CRM auto-add", "Turn adding the CRM's new purchases to the book on or off, on the CRM page."),
+  p("auction_feed.view", "App feeds", "Open the Auction page", "The Auction's sales beside the book, and what the Auction feed wrote."),
+  p("feeds.pull", "App feeds", "Pull a feed now", "The Pull now button on the CRM, Fleet Command and Auction pages."),
+  p("feeds.pause", "App feeds", "Pause and resume a feed", "The Pause sync / Resume sync button on the CRM, Fleet Command and Auction pages."),
+
+  p("settings.view", "Settings", "Open Settings", "Connections, Book setup, Help and the Change log, and every switch on them."),
+  p("settings.access", "Settings", "Manage access", "The Access tab: which group has which permission, each person's group, and extra or removed permissions. Anyone with this can give themselves anything."),
+
+  p("testing.view", "Testing", "Open Testing", "The test plan, results, screenshots and test data."),
+
+  p("help.tips_always", "Help", "Always see label explanations", "The dotted-underline explanations on labels, even when Settings > Help has them off for everyone."),
+];
+
+export const PERMISSION_KEYS = new Set(PERMISSIONS.map((x) => x.key));
+export const ALLOW_KEYS = PERMISSIONS.filter((x) => x.kind === "allow").map((x) => x.key);
+export const permissionDef = (key: string) => PERMISSIONS.find((x) => x.key === key);
+
+export const TECH_SUPPORT = "tech_support";
+export const ACCESS_PERMISSION = "settings.access";
+
+// The six groups the old fixed roles became, with exactly the access each role had (app.ts mount allow-lists,
+// the in-route role checks, the client's role checks). Applied only when a group or a permission is first created;
+// a later change in the Access tab is never overwritten.
+export const BUILT_IN_GROUPS: { key: string; label: string; description: string; permissions: string[] }[] = [
+  {
+    key: TECH_SUPPORT,
+    label: "Tech Support",
+    description: "Every permission, always. Fixed: it cannot be edited or emptied.",
+    permissions: ALLOW_KEYS,
+  },
+  {
+    key: "full_admin",
+    label: "Full admin",
+    description: "Every tab except Settings and Testing. Pay runs only for people given Open and close pay runs.",
+    permissions: ALLOW_KEYS.filter((k) => !["settings.view", "settings.access", "testing.view", "help.tips_always", "payroll.run"].includes(k)),
+  },
+  {
+    key: "wholesale_rep",
+    label: "Wholesale rep",
+    description: "Their own cars, their own rep page and their own payroll row; can look up any one car. Cannot edit anything.",
+    permissions: ["vehicles.view", "vehicles.own_only", "vehicles.lookup_any", "reps.view", "payroll.view", "payroll.own_row_only"],
+  },
+  {
+    key: "admin_title",
+    label: "Title admin",
+    description: "Titles and the Driveway register: see, edit titles, upload the title and driveway sheets.",
+    permissions: ["titles.view", "titles.edit", "titles.upload", "titles.upload_driveway"],
+  },
+  {
+    key: "transportation",
+    label: "Transportation",
+    description: "Transport: see it and upload the transport sheets.",
+    permissions: ["transport.view", "transport.upload"],
+  },
+  {
+    key: "d2d_admin",
+    label: "D2D admin",
+    description: "Dealer to Dealer: see the deal book, upload it, add and edit deals.",
+    permissions: ["d2d.view", "d2d.upload", "d2d.edit"],
+  },
+];
+
+export type Source = "tech_support" | "group" | "grant";
+export interface Override {
+  permission: string;
+  effect: "grant" | "remove";
+}
+
+// What a person can do: their group's permissions + grants − removals. Tech Support: every allow permission,
+// no limits, overrides ignored.
+export function effectivePermissions(groupKey: string, groupPerms: Iterable<string>, overrides: Override[]): Map<string, Source> {
+  const out = new Map<string, Source>();
+  if (groupKey === TECH_SUPPORT) {
+    for (const k of ALLOW_KEYS) out.set(k, "tech_support");
+    return out;
+  }
+  for (const k of groupPerms) if (PERMISSION_KEYS.has(k)) out.set(k, "group");
+  for (const o of overrides) {
+    if (!PERMISSION_KEYS.has(o.permission)) continue;
+    if (o.effect === "grant" && !out.has(o.permission)) out.set(o.permission, "grant");
+    if (o.effect === "remove") out.delete(o.permission);
+  }
+  return out;
+}

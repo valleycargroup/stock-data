@@ -35,12 +35,11 @@ import Testing from "@/pages/Testing";
 import { HelpTipsProvider } from "@/components/HelpTerm";
 import { BookConfigProvider } from "@/lib/bookConfig";
 
-// admin_title/transportation/d2d_admin can't reach /dashboard (VB-830) - the
-// index route lands each role on the first tab its role can actually open,
-// instead of hard-coding a redirect that 403s for three of the five roles.
+// Not everyone can open /dashboard (VB-830): the index route lands each person on the first tab their
+// permissions open, instead of a fixed redirect that would answer "Not permitted".
 function DefaultRedirect() {
   const { user } = useAuth();
-  return <Navigate to={firstAccessiblePath(user?.role)} replace />;
+  return <Navigate to={firstAccessiblePath(user)} replace />;
 }
 
 function App() {

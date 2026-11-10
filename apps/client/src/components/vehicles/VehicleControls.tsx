@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { isAdmin, vehicleLookupApi, type VehicleFilterOptions } from "@/lib/api";
+import { can, vehicleLookupApi, type VehicleFilterOptions } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { bookConfigNow, locationLabel } from "@/lib/bookConfig";
 
@@ -50,7 +50,7 @@ const VehicleControls = ({
   }, []);
   // Admins search like Darren's Vehicle tab: also the dealer it was sold to, make / model, buyer, seller and FROM
   // (3 characters or more). A rep's list is his own cars, searched by VIN or stock #.
-  const wide = isAdmin(user?.role);
+  const wide = !can(user, "vehicles.own_only");
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Input

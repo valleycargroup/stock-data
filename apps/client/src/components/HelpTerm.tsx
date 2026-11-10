@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { api } from "@/lib/api";
+import { api, can } from "@/lib/api";
 import { explain } from "@/lib/glossary";
 
 // Hover explanations on labels (GPU, pack, fully exposed …). Tech Support always sees them; everyone else only
@@ -18,7 +18,7 @@ export function HelpTipsProvider({ children }: { children: ReactNode }) {
       .then((r) => setEveryone(!!r.data?.data?.everyone))
       .catch(() => setEveryone(false));
   }, [user]);
-  const on = user?.role === "tech_support" || everyone;
+  const on = can(user, "help.tips_always") || everyone;
   return <HelpTipsContext.Provider value={on}>{children}</HelpTipsContext.Provider>;
 }
 

@@ -1,4 +1,4 @@
-import { isAdmin } from "@/lib/api";
+import { can } from "@/lib/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import WaitingForPurchase from "@/components/vehicles/WaitingForPurchase";
 import RepCarLookup from "@/components/vehicles/RepCarLookup";
@@ -17,7 +17,10 @@ const DEBOUNCE_MS = 400;
 const VehiclesList = () => {
   const { toast } = useToast();
   const { user } = useAuth();
-  const canWrite = isAdmin(user?.role);
+  const canAdd = can(user, "vehicles.add");
+  const canUpload = can(user, "vehicles.upload_stock_data");
+  // a person limited to their own cars gets the one-car lookup instead of the wide search
+  const ownOnly = can(user, "vehicles.own_only");
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [meta, setMeta] = useState<VehicleListMeta>({ page: 1, pageSize: 25, total: 0, totalPages: 1 });
   const [isLoading, setIsLoading] = useState(true);
@@ -95,23 +98,30 @@ const VehiclesList = () => {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Vehicles</h1>
-        {canWrite && (
+        {(canAdd || canUpload) && (
           <div className="flex gap-2">
-            <input ref={fileInputRef} type="file" accept=".csv" className="hidden" onChange={handleFileSelected} />
-            <Button variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isImporting}>
-              <Upload className="h-4 w-4" />
-              {isImporting ? "Importing…" : "Import STOCK_DATA CSV"}
-            </Button>
-            <Button asChild>
-              <Link to="/vehicles/new">Add Vehicle</Link>
-            </Button>
+            {canUpload && (
+              <>
+                <input ref={fileInputRef} type="file" accept=".csv" className="hidden" onChange={handleFileSelected} />
+                <Button variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isImporting}>
+                  <Upload className="h-4 w-4" />
+                  {isImporting ? "Importing…" : "Import STOCK_DATA CSV"}
+                </Button>
+              </>
+            )}
+            {canAdd && (
+              <Button asChild>
+                <Link to="/vehicles/new">Add Vehicle</Link>
+              </Button>
+            )}
           </div>
         )}
       </div>
 
-      {canWrite && <WaitingForPurchase />}
-      {user?.role === "wholesale_rep" && <RepCarLookup />}
-      {user?.role === "wholesale_rep" && <h2 className="text-lg font-semibold">My cars</h2>}
+      {/* the cars Fleet Command has that wait for purchase details come from the Fleet Command page's data */}
+      {canAdd && can(user, "fleet_command.view") && <WaitingForPurchase />}
+      {ownOnly && can(user, "vehicles.lookup_any") && <RepCarLookup />}
+      {ownOnly && <h2 className="text-lg font-semibold">My cars</h2>}
 
       <VehicleControls
         search={searchInput}

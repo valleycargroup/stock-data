@@ -6,7 +6,10 @@ if (!JWT_SECRET) {
   throw new Error("JWT_SECRET is not set");
 }
 
-export type Role = "full_admin" | "tech_support" | "wholesale_rep" | "admin_title" | "transportation" | "d2d_admin";
+// The person's access group key (Settings > Access). The six built-in ones are full_admin, tech_support,
+// wholesale_rep, admin_title, transportation and d2d_admin; Tech Support can add more. What a person may do is
+// never read from this directly: it comes from their permissions (lib/access.ts, middleware/requireAuth.ts).
+export type Role = string;
 
 export interface AuthTokenPayload {
   sub: string;

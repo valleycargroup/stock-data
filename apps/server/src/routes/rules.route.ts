@@ -17,6 +17,7 @@ import {
 } from "../lib/rulesBook";
 import { fleetAccountNames, fleetRuleText, isFleet, loadBookConfig, packRuleText } from "../lib/bookConfig";
 
+import { requirePermission } from "../middleware/requireAuth";
 const router = Router();
 const leadUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -266,7 +267,7 @@ router.get("/lead-sources", async (_req, res) => {
 
 // POST /rules/lead-source/import - Darren's LEAD_SOURCE sheet (VIN, STOCK, LEAD SOURCE, CRM PURCHASE DATE,
 // BOOKER, CRM BUYER). Replaces the previous upload. Where it names no source, the CRM feed's source is used.
-router.post("/lead-source/import", leadUpload.single("file"), async (req, res) => {
+router.post("/lead-source/import", requirePermission("rules.upload_lead_sources"), leadUpload.single("file"), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ success: false, message: "Choose the LEAD_SOURCE CSV file" });
     const result = await ingestLeadSourceCsv(req.file.buffer.toString("utf8"), req.user?.email ?? null);

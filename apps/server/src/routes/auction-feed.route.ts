@@ -6,6 +6,7 @@ import { addPauseRoute } from "./feedPauseRoute";
 
 // The Auction feed, for a full admin (the mount gate in app.ts): the last pull, what it wrote into
 // the book, and where the two still disagree. All the rules are in lib/auctionFeed.ts.
+import { requirePermission } from "../middleware/requireAuth";
 const router = Router();
 
 router.get("/summary", async (_req, res) => {
@@ -18,7 +19,7 @@ router.get("/summary", async (_req, res) => {
   }
 });
 
-router.post("/pull", async (req, res) => {
+router.post("/pull", requirePermission("feeds.pull"), async (req, res) => {
   try {
     const result = await pullAuction(req.user?.email || "full_admin");
     return res.json({ success: true, data: result });

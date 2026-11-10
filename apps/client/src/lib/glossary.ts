@@ -140,6 +140,19 @@ const G: Record<string, string> = {
   // rules
   "hit rate": "How many cars the rule holds for, out of those it can be checked on.",
   matched: "Cars where the app's figure equals the sheet's within $1.",
+  // Settings > Access
+  permission: "One thing a person may see or do in Stock Data, like Open Recon or Edit titles. Every tab and button checks one.",
+  permissions: "What a group or a person may see or do. A person has their group's permissions, plus any given to them, less any taken away.",
+  group: "A set of permissions people share (Full admin, Wholesale rep …). Each person is in one group.",
+  "access group": "A set of permissions people share (Full admin, Wholesale rep …). Each person is in one group.",
+  "extra permission": "A permission given to one person on top of their group's, with the reason it was given.",
+  "taken away": "A permission one person does not get although their group has it, with the reason.",
+  limit: "Narrows what a person sees instead of letting them do more: Only their own cars, Only their own payroll row. Tech Support never has a limit.",
+  "only their own cars": "Vehicles and Buyers & Sellers show only the cars this person bought or sold, and their own rep page. They never see pack or other reps.",
+  "only their own payroll row": "The Payroll tab shows only this person's own earned, paid and due.",
+  "open and close pay runs": "Build a pay run, add bonuses and chargebacks, close it and see runs already paid. On top of seeing payroll totals (Darren: payroll is its own permission).",
+  "manage access": "The Access tab in Settings. Whoever has it can change anyone's permissions, their own included, so give it with care.",
+  "where it comes from": "Group: the person's group has it. Given: an extra permission for this person. Tech Support: Tech Support always has every permission.",
 };
 
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();

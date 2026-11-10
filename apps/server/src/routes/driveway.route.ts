@@ -4,6 +4,7 @@ import db from "../lib/db";
 import { ensureDrivewayRegisterTable, ensureVehiclePayrollColumns } from "../lib/schema";
 import { ingestDrivewayCsv } from "../lib/ingestDriveway";
 import { buildDrivewayRegister } from "../lib/titleBook";
+import { can, requirePermission } from "../middleware/requireAuth";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -11,7 +12,7 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 // Real ingestion path for the DRIVEWAY feed (see lib/ingestDriveway.ts),
 // replacing scripts/import-driveway.js's manual run. The mount gate in
 // app.ts already limits this whole router to full_admin + admin_title.
-router.post("/import", upload.single("file"), async (req, res) => {
+router.post("/import", requirePermission("titles.upload_driveway"), upload.single("file"), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
   }
@@ -71,8 +72,7 @@ router.get("/summary", async (_req, res) => {
 // "who sells driveway, and how fast they move". Gross per seller is shown to full admins only.
 router.get("/register", async (req, res) => {
   try {
-    const role = req.user?.role;
-    return res.json({ success: true, data: await buildDrivewayRegister(role === "full_admin" || role === "tech_support") });
+    return res.json({ success: true, data: await buildDrivewayRegister(can(req, "titles.driveway_gross")) });
   } catch (error) {
     console.error("Failed to build the driveway register", error);
     return res.status(500).json({ success: false, message: "Failed to build the driveway register" });

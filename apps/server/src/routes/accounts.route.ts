@@ -7,7 +7,10 @@ import { ingestCfasCapitalCsv, ingestCfasFundedCsv, ingestCfasSettledCsv } from 
 import { computeCfasInterest } from "../lib/cfasInterest";
 import { dailyBalances } from "../lib/dailyBalances";
 
+import { requirePermission } from "../middleware/requireAuth";
 const router = Router();
+// every upload on Accounts (bank accounts, CFAS balances, CFAS funded / settled / capital)
+router.use("/import", requirePermission("accounts.upload"));
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 // Real ingestion paths for BANK_ACCOUNTS and CFAS_BALANCES (see

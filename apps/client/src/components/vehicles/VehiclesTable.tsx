@@ -1,6 +1,6 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { Vehicle } from "@/lib/api";
+import { can, type Vehicle } from "@/lib/api";
 import VehiclesTableRow from "./VehiclesTableRow";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -14,7 +14,7 @@ const ALL_COLUMNS = ["VIN", "Stock #", "Location", "Channel", "Purchase", "Sale"
 const VehiclesTable = ({ vehicles, isLoading }: VehiclesTableProps) => {
   const { user } = useAuth();
   // pack never appears on a rep's numbers (Darren, 8 Sept)
-  const showPack = user?.role !== "wholesale_rep";
+  const showPack = !can(user, "vehicles.own_only");
   const COLUMNS = showPack ? ALL_COLUMNS : ALL_COLUMNS.filter((c) => c !== "Pack");
   return (
     <Table>

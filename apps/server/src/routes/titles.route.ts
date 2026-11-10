@@ -7,6 +7,7 @@ import { titleUpdateSchema } from "../schemas/title.schema";
 import { ingestTitlePresentCsv, ingestTitlesInHouseCsv, ingestTitlesShippedCsv } from "../lib/ingestTitles";
 import { buildTitleBook, titleCarsByIds } from "../lib/titleBook";
 
+import { requirePermission } from "../middleware/requireAuth";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -114,7 +115,7 @@ router.post("/cars", async (req, res) => {
 // lib/ingestTitles.ts), replacing scripts/import-titles.js's manual runs.
 // Each is an UPDATE-only match against existing vehicle rows by VIN - safe
 // to re-run any time a fresh export comes in.
-router.post("/import/shipped", upload.single("file"), async (req, res) => {
+router.post("/import/shipped", requirePermission("titles.upload"), upload.single("file"), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
   }
@@ -128,7 +129,7 @@ router.post("/import/shipped", upload.single("file"), async (req, res) => {
   }
 });
 
-router.post("/import/present", upload.single("file"), async (req, res) => {
+router.post("/import/present", requirePermission("titles.upload"), upload.single("file"), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
   }
@@ -142,7 +143,7 @@ router.post("/import/present", upload.single("file"), async (req, res) => {
   }
 });
 
-router.post("/import/in-house", upload.single("file"), async (req, res) => {
+router.post("/import/in-house", requirePermission("titles.upload"), upload.single("file"), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
   }
@@ -199,7 +200,7 @@ router.get("/:id", async (req, res) => {
 // title_shipped_at/title_present_at/title_number/title_state/title_notes
 // before it ever reaches the query, so this can't become a side door into
 // editing price/channel/pack the way a raw PUT /api/vehicles/:id would.
-router.put("/:id", async (req, res) => {
+router.put("/:id", requirePermission("titles.edit"), async (req, res) => {
   const parsed = titleUpdateSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ success: false, message: parsed.error.message });

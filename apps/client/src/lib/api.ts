@@ -25,16 +25,25 @@ api.interceptors.response.use(
   },
 );
 
-export type Role = "full_admin" | "tech_support" | "wholesale_rep" | "admin_title" | "transportation" | "d2d_admin";
-// Tech Support has every access a full admin has
-export const isAdmin = (role: Role | undefined | null): boolean => role === "full_admin" || role === "tech_support";
+// The person's access group key (Settings > Access). The built-in ones are full_admin, tech_support, wholesale_rep,
+// admin_title, transportation and d2d_admin; Tech Support can add more. Pages never decide anything on it: they ask
+// can(user, "<permission>") (apps/server/src/lib/permissions.ts has the list).
+export type Role = string;
 
 export interface AuthUser {
   id: string;
   email: string;
   full_name: string | null;
   role: Role;
+  staff_id?: string | null;
+  group_label?: string;
+  // what this person may do: their group's permissions + extra ones − ones taken away (Tech Support: all)
+  permissions?: string[];
+  permission_sources?: Record<string, "tech_support" | "group" | "grant">;
 }
+
+// Whether the signed-in person has a permission (the server checks it too; this only decides what is shown)
+export const can = (user: AuthUser | null | undefined, key: string): boolean => !!user?.permissions?.includes(key);
 
 export const authApi = {
   tokenStorageKey: TOKEN_STORAGE_KEY,
@@ -1317,7 +1326,8 @@ export interface SettingChange {
   changed_at: string;
   // Book setup changes (lib/bookConfigChanges.ts on the server)
   reason?: string | null;
-  impact?: { cars: number; owed: number; lines: string[] } | null;
+  // Access changes carry users (people who lost access) instead of cars
+  impact?: { cars: number; owed?: number; users?: number; lines: string[] } | null;
   restored_from?: string | null;
   can_restore?: boolean;
 }
@@ -1422,5 +1432,77 @@ export const dashboardPanelsApi = {
     const response = await api.get<ApiResponse<{ total: number; cars: DashCar[] }>>("/api/dashboard/cars", { params: { set, year, q: q || undefined } });
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to list the cars");
     return response.data.data;
+  },
+};
+
+// ---------------------------------------------------------------- Settings > Access
+export interface AccessPermission {
+  key: string;
+  heading: string;
+  label: string;
+  description: string;
+  kind: "allow" | "limit";
+}
+export interface AccessGroup {
+  key: string;
+  label: string;
+  description: string;
+  built_in: boolean;
+  locked: boolean;
+  permissions: string[];
+  users: number;
+}
+export interface AccessOverride {
+  permission: string;
+  effect: "grant" | "remove";
+  reason: string;
+  created_by: string | null;
+  created_at: string;
+}
+export interface AccessUser {
+  id: string;
+  email: string;
+  full_name: string | null;
+  staff_id: string | null;
+  group: string;
+  active: boolean;
+  overrides: AccessOverride[];
+  effective: { key: string; from: "tech_support" | "group" | "grant" }[];
+}
+export interface AccessData {
+  permissions: AccessPermission[];
+  groups: AccessGroup[];
+  users: AccessUser[];
+  me: string;
+}
+export type AccessAction =
+  | { type: "group_perm"; group: string; permission: string; enabled: boolean }
+  | { type: "group_add"; label: string; description?: string; copyFrom?: string | null }
+  | { type: "group_update"; group: string; label?: string; description?: string }
+  | { type: "user_group"; userId: string; group: string }
+  | { type: "user_override"; userId: string; permission: string; effect: "grant" | "remove" | null };
+export interface AccessImpact {
+  users: number;
+  lines: string[];
+}
+export interface AccessPreview {
+  impact: AccessImpact;
+  guarded: boolean;
+  word: string;
+}
+export const accessApi = {
+  async get(): Promise<AccessData> {
+    const r = await api.get<ApiResponse<AccessData>>("/api/settings/access");
+    if (!r.data.success) throw new Error(r.data.message ?? "Failed to load access");
+    return r.data.data;
+  },
+  // preview: what the change does (who loses what), nothing saved
+  async change(action: AccessAction, extra: { preview?: boolean; reason?: string; confirm?: string }): Promise<AccessPreview> {
+    const r = await api.post<ApiResponse<AccessPreview>>("/api/settings/access/change", { action, ...extra });
+    return r.data.data;
+  },
+  async restore(changeId: string, extra: { preview?: boolean; reason?: string; confirm?: string }): Promise<AccessPreview> {
+    const r = await api.post<ApiResponse<AccessPreview>>(`/api/settings/access/restore/${changeId}`, extra);
+    return r.data.data;
   },
 };

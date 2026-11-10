@@ -3,7 +3,7 @@ import cors from "cors";
 import healthRouter from "./routes/health.route";
 import authRouter from "./routes/auth.route";
 import devLoginRouter, { isDevLoginEnabled } from "./routes/dev-login.route";
-import { requireAuth, requireRole } from "./middleware/requireAuth";
+import { requireAuth, requirePermission } from "./middleware/requireAuth";
 import vehicleRouter from "./routes/vehicle.route";
 import dashboardRouter from "./routes/dashboard.route";
 import repsRouter from "./routes/reps.route";
@@ -27,6 +27,7 @@ import settingsRouter from "./routes/settings.route";
 import { getSetting } from "./lib/appSettings";
 import { clientBookConfig } from "./lib/bookConfig";
 import testingRouter from "./routes/testing.route";
+import accessRouter from "./routes/access.route";
 
 const app = express();
 
@@ -46,57 +47,46 @@ if (isDevLoginEnabled()) {
 }
 app.use("/api/auth", authRouter);
 
-// Everything below requires a valid session, and now (VB-830, following
-// VB-829's wholesale_rep pass) a role allow-list per feature area, straight
-// off the 8 Sept handoff's own Enforcement table: each of the four
-// non-full_admin roles "sees" one specific area and nothing else - "They
-// cannot see what anyone else is doing, and cannot see the company as a
-// whole" is wholesale_rep's line but the same one-area-only shape holds for
-// admin_title (titles + the driveway chase list - "the queues that follow
-// from" the titles report), transportation (transport only), and d2d_admin
-// (d2d only). Recon/dealers/accounts/rules aren't named in ANY of the four
-// roles' "Sees" column, so they stay full_admin-only for now.
-//
-// vehicles/reps/payroll additionally do their own in-route filtering for
-// wholesale_rep (own vehicles, own leaderboard row, own commissions) on top
-// of this mount-level gate - a wholesale_rep still needs partial access,
-// unlike the other three roles who get none of these areas at all.
-//
-// Note: the handoff doc also says "Payroll additionally requires its own
-// permission on top of full admin - the two are separate switches." That's
-// not modeled here (no payroll_permission column/flag exists) - flagging as
-// a real gap, not silently ignoring it, but not inventing a flag without a
-// ticket for it either.
-app.use("/api/vehicles/import", requireAuth, requireRole("full_admin"), vehicleImportRouter);
-app.use("/api/vehicles", requireAuth, requireRole("full_admin", "wholesale_rep"), vehicleRouter);
-app.use("/api/dashboard", requireAuth, requireRole("full_admin"), dashboardRouter);
-app.use("/api/reps", requireAuth, requireRole("full_admin", "wholesale_rep"), repsRouter);
-app.use("/api/buy-center", requireAuth, requireRole("full_admin"), buyCenterRouter);
-app.use("/api/payroll", requireAuth, requireRole("full_admin", "wholesale_rep"), payrollRouter);
-app.use("/api/recon", requireAuth, requireRole("full_admin"), reconRouter);
-app.use("/api/transport", requireAuth, requireRole("full_admin", "transportation"), transportRouter);
-app.use("/api/dealers", requireAuth, requireRole("full_admin"), dealersRouter);
-app.use("/api/d2d", requireAuth, requireRole("full_admin", "d2d_admin"), d2dRouter);
-app.use("/api/titles", requireAuth, requireRole("full_admin", "admin_title"), titlesRouter);
-app.use("/api/driveway", requireAuth, requireRole("full_admin", "admin_title"), drivewayRouter);
-app.use("/api/accounts", requireAuth, requireRole("full_admin"), accountsRouter);
-app.use("/api/rules", requireAuth, requireRole("full_admin"), rulesRouter);
+// Everything below requires a valid session and one permission per feature area (Settings > Access,
+// lib/permissions.ts). The six built-in groups start with exactly the access the old fixed roles had (the
+// 8 Sept handoff Enforcement table, VB-829 / VB-830): each non-admin group sees one area. Tech Support always
+// has every permission. Row scoping stays in code: someone with "Only their own cars" (vehicles.own_only) or
+// "Only their own payroll row" (payroll.own_row_only) is narrowed inside vehicles / reps / payroll.
+app.use("/api/vehicles/import", requireAuth, requirePermission("vehicles.upload_stock_data"), vehicleImportRouter);
+app.use("/api/vehicles", requireAuth, requirePermission("vehicles.view"), vehicleRouter);
+app.use("/api/dashboard", requireAuth, requirePermission("dashboard.view"), dashboardRouter);
+app.use("/api/reps", requireAuth, requirePermission("reps.view"), repsRouter);
+app.use("/api/buy-center", requireAuth, requirePermission("buy_center.view"), buyCenterRouter);
+// Payroll is gated inside (payroll.view for the totals, payroll.run for pay runs, settings.access for the old
+// payroll access list), because the pay run is its own permission (Darren, 8 Sept)
+app.use("/api/payroll", requireAuth, payrollRouter);
+app.use("/api/recon", requireAuth, requirePermission("recon.view"), reconRouter);
+app.use("/api/transport", requireAuth, requirePermission("transport.view"), transportRouter);
+app.use("/api/dealers", requireAuth, requirePermission("dealers.view"), dealersRouter);
+app.use("/api/d2d", requireAuth, requirePermission("d2d.view"), d2dRouter);
+app.use("/api/titles", requireAuth, requirePermission("titles.view"), titlesRouter);
+// the Driveway register is part of the Titles tab
+app.use("/api/driveway", requireAuth, requirePermission("titles.view"), drivewayRouter);
+app.use("/api/accounts", requireAuth, requirePermission("accounts.view"), accountsRouter);
+app.use("/api/rules", requireAuth, requirePermission("rules.view"), rulesRouter);
 // The first live feed (VB-811): what Fleet Command says about each car, beside the book.
-app.use("/api/fleet-command", requireAuth, requireRole("full_admin"), fleetCommandRouter);
+app.use("/api/fleet-command", requireAuth, requirePermission("fleet_command.view"), fleetCommandRouter);
 // The second (VB-811): the cars the CRM bought, beside the book.
-app.use("/api/crm-feed", requireAuth, requireRole("full_admin"), crmFeedRouter);
+app.use("/api/crm-feed", requireAuth, requirePermission("crm_feed.view"), crmFeedRouter);
 // The third (VB-811): the Auction's sales, written into the book.
-app.use("/api/auction-feed", requireAuth, requireRole("full_admin"), auctionFeedRouter);
+app.use("/api/auction-feed", requireAuth, requirePermission("auction_feed.view"), auctionFeedRouter);
 // how each app's feed is doing, for the Connections strip on every page (any signed-in user; health only)
 app.use("/api/connections", requireAuth, connectionsRouter);
-// Settings are Tech Support's alone (system settings are tech-support only)
-app.use("/api/settings", requireAuth, requireRole("tech_support"), settingsRouter);
+// Settings > Access: its own permission, mounted ahead of Settings so it does not also need Open Settings
+app.use("/api/settings/access", requireAuth, requirePermission("settings.access"), accessRouter);
+// Settings (Tech Support by default)
+app.use("/api/settings", requireAuth, requirePermission("settings.view"), settingsRouter);
 // whether the label explanations are on for everyone (any signed-in user may ask)
 app.get("/api/help-tips", requireAuth, async (_req, res) => {
   res.json({ success: true, data: { everyone: !!(await getSetting("helpTipsEveryone")) } });
 });
 // the book setup (channels, markets, pack) every page needs for its labels, colours and the pack check;
-// any signed-in user may read it, only Tech Support changes it (Settings > Book setup)
+// any signed-in user may read it, only Settings changes it (Settings > Book setup)
 app.get("/api/book-config", requireAuth, async (_req, res) => {
   try {
     res.json({ success: true, data: await clientBookConfig() });
@@ -105,9 +95,9 @@ app.get("/api/book-config", requireAuth, async (_req, res) => {
     res.status(500).json({ success: false, message: "Failed to load the book setup" });
   }
 });
-// The Testing tab: test plan results and test data (Tech Support only - requireRole without full_admin
-// lets nobody else in; creating test data also needs TEST_DATA_ENABLED=true and a non-production server)
-app.use("/api/testing", requireAuth, requireRole("tech_support"), testingRouter);
+// The Testing tab: test plan results and test data (Tech Support by default; creating test data also needs
+// TEST_DATA_ENABLED=true and a non-production server)
+app.use("/api/testing", requireAuth, requirePermission("testing.view"), testingRouter);
 
 // TODO: /api/cost-lines, /api/commissions, /api/payments, /api/events (the
 // CRM-in / Fleet-Command-out webhook endpoints, gated by their own

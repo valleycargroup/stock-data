@@ -18,6 +18,7 @@ import {
   unlinkAlias,
 } from "../lib/dealerBook";
 
+import { requirePermission } from "../middleware/requireAuth";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -55,7 +56,7 @@ router.get("/cars", async (req, res) => {
 });
 
 // Michelle's CHECK_STATUS sheet: only the CHECK STATUS note is kept, by VIN. Each upload replaces the last.
-router.post("/import/check-status", upload.single("file"), async (req, res) => {
+router.post("/import/check-status", requirePermission("dealers.upload_check_status"), upload.single("file"), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
   }
@@ -125,7 +126,7 @@ const linkSchema = z.object({ name: z.string().trim().min(1).max(300), dealerId:
 const nameSchema = z.object({ name: z.string().trim().min(1).max(300) });
 const skipSchema = z.object({ name: z.string().trim().min(1).max(300), skipped: z.boolean() });
 
-router.post("/names/link", async (req, res) => {
+router.post("/names/link", requirePermission("dealers.match_names"), async (req, res) => {
   const parsed = linkSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ success: false, message: "A name and a dealer are needed" });
   try {
@@ -136,7 +137,7 @@ router.post("/names/link", async (req, res) => {
   }
 });
 
-router.post("/names/local", async (req, res) => {
+router.post("/names/local", requirePermission("dealers.match_names"), async (req, res) => {
   const parsed = nameSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ success: false, message: "A name is needed" });
   try {
@@ -147,7 +148,7 @@ router.post("/names/local", async (req, res) => {
   }
 });
 
-router.post("/names/skip", async (req, res) => {
+router.post("/names/skip", requirePermission("dealers.match_names"), async (req, res) => {
   const parsed = skipSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ success: false, message: "A name is needed" });
   try {
@@ -187,10 +188,10 @@ async function unlinkHandler(req: Request, res: Response) {
     return matchError(res, error, "unlink the name");
   }
 }
-router.post("/names/aliases/:id/unlink", unlinkHandler);
-router.delete("/names/aliases/:id", unlinkHandler); // same rules; kept for anything still calling it
+router.post("/names/aliases/:id/unlink", requirePermission("dealers.match_names"), unlinkHandler);
+router.delete("/names/aliases/:id", requirePermission("dealers.match_names"), unlinkHandler); // same rules; kept for anything still calling it
 
-router.post("/names/aliases/:id/restore", async (req, res) => {
+router.post("/names/aliases/:id/restore", requirePermission("dealers.match_names"), async (req, res) => {
   if (!z.string().uuid().safeParse(req.params.id).success) return res.status(400).json({ success: false, message: "Not a name link" });
   try {
     return res.json({ success: true, data: await restoreAlias(req.params.id, who(req)) });

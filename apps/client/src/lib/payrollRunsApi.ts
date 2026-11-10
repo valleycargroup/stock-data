@@ -163,16 +163,6 @@ export interface PastRun {
   closed_here: boolean;
 }
 
-export interface PayrollAccessUser {
-  id: string;
-  email: string;
-  full_name: string | null;
-  role: string;
-  active: boolean;
-  payroll_access: boolean;
-  locked: boolean;
-}
-
 export const payrollRunsApi = {
   access: () => call(api.get<Resp<{ can_run_payroll: boolean; role: string }>>("/api/payroll/access"), "Failed to check payroll access"),
   run: (lane: Lane, sweep: Sweep, payDate?: string | null) =>
@@ -195,8 +185,7 @@ export const payrollRunsApi = {
     ),
   pastRuns: (limit: number) => call(api.get<Resp<PastRunSummary[]>>("/api/payroll/runs", { params: { limit } }), "Failed to list runs already paid"),
   pastRun: (date: string) => call(api.get<Resp<PastRun>>(`/api/payroll/runs/${date}`), "Failed to load the run"),
-  accessUsers: () => call(api.get<Resp<PayrollAccessUser[]>>("/api/payroll/access/users"), "Failed to list payroll access"),
-  setAccess: (id: string, on: boolean) => call(api.put<Resp<unknown>>(`/api/payroll/access/users/${id}`, { payroll_access: on }), "Failed to change payroll access"),
+  // who may open and close pay runs is set in Settings > Access (components/settings/AccessCard.tsx)
 };
 
 // ---------------------------------------------------------------------------------------------

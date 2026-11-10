@@ -4,6 +4,7 @@ import db from "../lib/db";
 import { ensureUserTable } from "../lib/schema";
 import { signToken, verifyPassword } from "../lib/auth";
 import { requireAuth } from "../middleware/requireAuth";
+import { sessionUser } from "../lib/access";
 
 const router = Router();
 
@@ -36,7 +37,7 @@ router.post("/login", async (req, res) => {
       success: true,
       data: {
         token,
-        user: { id: user.id, email: user.email, full_name: user.full_name, role: user.role, staff_id: user.staff_id },
+        user: await sessionUser(user),
       },
     });
   } catch (error) {
@@ -54,7 +55,7 @@ router.get("/me", requireAuth, async (req, res) => {
     }
     return res.json({
       success: true,
-      data: { id: user.id, email: user.email, full_name: user.full_name, role: user.role, staff_id: user.staff_id },
+      data: await sessionUser(user),
     });
   } catch (error) {
     console.error("Failed to load current user", error);

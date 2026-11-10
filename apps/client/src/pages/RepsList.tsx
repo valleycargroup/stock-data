@@ -1,4 +1,4 @@
-import { isAdmin } from "@/lib/api";
+import { can } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -55,7 +55,7 @@ const RepsList = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [target, setTarget] = useState<CarListTarget | null>(null);
 
-  const isRep = user?.role === "wholesale_rep";
+  const isRep = can(user, "vehicles.own_only");
 
   function refresh() {
     return repsBoardApi
@@ -136,7 +136,7 @@ const RepsList = () => {
               {yy}
             </Button>
           ))}
-          {isAdmin(user?.role) && (
+          {can(user, "reps.upload_comm") && (
             <CsvUploadButton label="Import STOCK_DATA CSV (commissions)" onUpload={repsApi.import} describeResult={describeCommImport} onSuccess={refresh} />
           )}
         </div>

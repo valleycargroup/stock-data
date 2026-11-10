@@ -5,7 +5,7 @@ import { findCars } from "../lib/findCars";
 import { foldName, BC_EXCLUDE } from "../lib/nameFold";
 import { ingestBuyCenterCommCsv } from "../lib/ingestBuyCenterComm";
 import { z } from "zod";
-import { requireRole } from "../middleware/requireAuth";
+import { requirePermission } from "../middleware/requireAuth";
 import { carRow, pickYear, salesYears } from "../lib/reps";
 import { addBcEntry, bcBoard, bcCars, bcPerson, findCarForEntry, knownBcNames, removeBcEntry } from "../lib/buyCenter";
 
@@ -16,7 +16,7 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 // lib/ingestBuyCenterComm.ts), replacing scripts/import-buy-center-comm.js's
 // manual run. The mount gate in app.ts already limits this whole router to
 // full_admin.
-router.post("/import", upload.single("file"), async (req, res) => {
+router.post("/import", requirePermission("buy_center.upload"), upload.single("file"), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
   }
@@ -117,7 +117,7 @@ const entrySchema = z.object({
   note: z.string().trim().max(500).nullable().optional(),
 });
 
-router.post("/entry", requireRole("full_admin"), async (req, res) => {
+router.post("/entry", requirePermission("buy_center.hand_entry"), async (req, res) => {
   const parsed = entrySchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ success: false, message: parsed.error.issues[0]?.message || "Check the entry" });
@@ -141,7 +141,7 @@ router.post("/entry", requireRole("full_admin"), async (req, res) => {
   }
 });
 
-router.delete("/entry/:id", requireRole("full_admin"), async (req, res) => {
+router.delete("/entry/:id", requirePermission("buy_center.hand_entry"), async (req, res) => {
   try {
     const ok = await removeBcEntry(req.params.id);
     if (!ok) return res.status(404).json({ success: false, message: "Only a line typed in by hand, not yet in a payment, can be removed here" });

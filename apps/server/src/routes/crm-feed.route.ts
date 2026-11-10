@@ -7,6 +7,7 @@ import { crmAutoAddState, recentlyAddedFromCrm, setCrmAutoAdd } from "../lib/crm
 
 // The CRM feed, for a full admin (the mount gate in app.ts): what the last pull brought in and how
 // it compares with the book. All the rules are in lib/crmFeed.ts.
+import { requirePermission } from "../middleware/requireAuth";
 const router = Router();
 
 router.get("/summary", async (_req, res) => {
@@ -19,7 +20,7 @@ router.get("/summary", async (_req, res) => {
   }
 });
 
-router.post("/pull", async (req, res) => {
+router.post("/pull", requirePermission("feeds.pull"), async (req, res) => {
   try {
     const result = await pullCrm(req.user?.email || "full_admin");
     return res.json({ success: true, data: result });
@@ -32,7 +33,7 @@ router.post("/pull", async (req, res) => {
 addPauseRoute(router, "crm");
 
 // POST /auto-add { enabled: boolean, fromDate?: "YYYY-MM-DD" }: add the CRM's new purchases to the book by themselves
-router.post("/auto-add", async (req, res) => {
+router.post("/auto-add", requirePermission("crm_feed.auto_add"), async (req, res) => {
   if (typeof req.body?.enabled !== "boolean") return res.status(400).json({ success: false, message: "enabled must be true or false" });
   try {
     const state = await setCrmAutoAdd(req.body.enabled, req.user?.email || "full_admin", req.body.fromDate ?? null);

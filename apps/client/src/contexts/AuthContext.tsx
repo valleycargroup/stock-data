@@ -8,6 +8,7 @@ interface AuthContextValue {
   // Adopt a session the server has already issued (token + its user).
   applySession: (session: { token: string; user: AuthUser }) => void;
   logout: () => void;
+  refresh: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -45,7 +46,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }
 
-  return <AuthContext.Provider value={{ user, loading, login, applySession, logout }}>{children}</AuthContext.Provider>;
+  // read the person's permissions again (after a change in Settings > Access that may touch their own)
+  async function refresh() {
+    try {
+      setUser(await authApi.me());
+    } catch {
+      /* keep what we have */
+    }
+  }
+
+  return <AuthContext.Provider value={{ user, loading, login, applySession, logout, refresh }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextValue {

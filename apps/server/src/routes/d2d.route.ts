@@ -7,6 +7,7 @@ import { ingestD2dCsv } from "../lib/ingestD2d";
 import { ensureD2dAuctionColumns } from "../lib/auctionD2d";
 import { buildD2dBook, ensureD2dBookColumns, toDeal, type D2dPeriod } from "../lib/d2dBook";
 
+import { requirePermission } from "../middleware/requireAuth";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -72,7 +73,7 @@ router.get("/summary", async (_req, res) => {
 // Real ingestion path for the AUCTION feed (see lib/ingestD2d.ts), replacing
 // scripts/import-d2d.js's insert-only manual run. Upserts by VIN so a
 // re-upload (a refreshed export) can't create duplicate deals.
-router.post("/import", upload.single("file"), async (req, res) => {
+router.post("/import", requirePermission("d2d.upload"), upload.single("file"), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
   }
@@ -119,7 +120,7 @@ router.get("/:id", async (req, res) => {
 // view and edit dealer-to-dealer sales: the deal, the fees on both sides,
 // and the goodwill fields, which are entered by hand per deal." The mount
 // gate in app.ts already limits this router to full_admin + d2d_admin.
-router.post("/", async (req, res) => {
+router.post("/", requirePermission("d2d.edit"), async (req, res) => {
   const parsed = d2dDealCreateSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ success: false, message: parsed.error.message });
@@ -135,7 +136,7 @@ router.post("/", async (req, res) => {
   }
 });
 
-router.put("/:id", async (req, res) => {
+router.put("/:id", requirePermission("d2d.edit"), async (req, res) => {
   const parsed = d2dDealUpdateSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ success: false, message: parsed.error.message });

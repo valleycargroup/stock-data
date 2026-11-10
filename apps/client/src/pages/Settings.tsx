@@ -6,8 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { api, settingsApi, type SettingChange, type SettingUpdate, type SettingsFeed, type StockDataSettings } from "@/lib/api";
-import PayrollAccessCard from "@/components/settings/PayrollAccessCard";
+import { api, can, settingsApi, type SettingChange, type SettingUpdate, type SettingsFeed, type StockDataSettings } from "@/lib/api";
+import AccessCard from "@/components/settings/AccessCard";
+import { useAccessChange } from "@/components/settings/useAccessChange";
+import { useAuth } from "@/contexts/AuthContext";
 import BookSetupCard from "@/components/settings/BookSetupCard";
 import { useBookGuard } from "@/components/settings/useBookGuard";
 import { useBookConfig, useReloadBookConfig } from "@/lib/bookConfig";
@@ -19,7 +21,8 @@ import { useBookConfig, useReloadBookConfig } from "@/lib/bookConfig";
 const TABS = [
   { id: "connections", label: "Connections" },
   { id: "book", label: "Book setup" },
-  { id: "payroll", label: "Payroll access" },
+  // who may see and do what (Manage access); it took over the old Payroll access tab
+  { id: "access", label: "Access" },
   { id: "help", label: "Help" },
   { id: "log", label: "Change log" },
 ] as const;
@@ -38,6 +41,12 @@ const NAMES: Record<string, string> = {
   book_rules: "Book setup: channel rules for the upload",
   book_fleet: "Book setup: fleet accounts",
   book_apps: "Book setup: channel the apps add cars on",
+  access_group_permission: "Access: a group's permission",
+  access_group_add: "Access: group added",
+  access_group_update: "Access: group renamed",
+  access_group_delete: "Access: group removed",
+  access_user_group: "Access: a person's group",
+  access_user_override: "Access: a permission given or taken away",
 };
 const shown = (v: unknown) => (v === null || v === undefined ? "server default" : v === true ? "on" : v === false ? "off" : v === 0 ? "off" : `${v}`);
 
@@ -125,7 +134,10 @@ const Settings = () => {
   const book = useBookConfig();
   const reloadBook = useReloadBookConfig();
   const [params, setParams] = useSearchParams();
-  const tab: TabId = TABS.find((t) => t.id === params.get("tab"))?.id ?? "connections";
+  const { user } = useAuth();
+  const tabs = TABS.filter((t) => t.id !== "access" || can(user, "settings.access"));
+  const asked = params.get("tab") === "payroll" ? "access" : params.get("tab"); // the old Payroll access tab lives in Access now
+  const tab: TabId = tabs.find((t) => t.id === asked)?.id ?? "connections";
   const openTab = (id: TabId) => {
     const next = new URLSearchParams(params);
     next.set("tab", id);
@@ -140,9 +152,12 @@ const Settings = () => {
     load();
     reloadBook();
   });
-  // Restore on a Book setup row: put back what was there before that change (guarded like any other change)
+  const access = useAccessChange(load);
+  // Restore on a Book setup or Access row: put back what was there before that change (guarded like any other change)
   const restore = (c: SettingChange) =>
-    void guard.runAfterPreview(
+    c.key.startsWith("access_")
+      ? void access.restore(c.id, `Restore ${NAMES[c.key] || c.key} from ${new Date(c.changed_at).toLocaleString()}`)
+      : void guard.runAfterPreview(
       { title: `Restore ${NAMES[c.key] || c.key} from ${new Date(c.changed_at).toLocaleString()}`, action: "Restore", done: `${NAMES[c.key] || c.key}: put back`, send: (x) => api.post(`/api/settings/book/restore/${c.id}`, x ?? {}) },
       { action: "restore", id: c.id },
       `Put back ${NAMES[c.key] || c.key} as it was before the change of ${new Date(c.changed_at).toLocaleString()}?`,
@@ -174,12 +189,13 @@ const Settings = () => {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold">Settings</h1>
-        <p className="text-sm text-muted-foreground">How Stock Data gets its data and how the book is set up. Tech Support only; every change is in the Change log tab.</p>
+        <p className="text-sm text-muted-foreground">How Stock Data gets its data, how the book is set up, and who may see and do what. Tech Support only; every change is in the Change log tab.</p>
       </div>
 
       {guard.dialog}
+      {access.dialog}
       <div role="tablist" aria-label="Settings" className="-mt-2 flex flex-wrap gap-1 border-b">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
@@ -286,7 +302,7 @@ const Settings = () => {
 
       {tab === "book" && <BookSetupCard />}
 
-      {tab === "payroll" && <PayrollAccessCard />}
+      {tab === "access" && <AccessCard />}
 
       {tab === "log" && (
       <Section title="Change log" note="The latest 30 changes. A Book setup change keeps why it was made, how many cars it touched and what was there before; Restore puts that back (with the same warning if it touches cars).">
@@ -301,7 +317,7 @@ const Settings = () => {
                 <TableHead>From</TableHead>
                 <TableHead>To</TableHead>
                 <TableHead>Why</TableHead>
-                <TableHead className="text-right">Cars</TableHead>
+                <TableHead className="text-right">Cars / people</TableHead>
                 <TableHead>By</TableHead>
                 <TableHead />
               </TableRow>
@@ -314,16 +330,16 @@ const Settings = () => {
                     {NAMES[c.key] || c.key}
                     {c.restored_from && <div className="text-xs text-muted-foreground">a Restore</div>}
                   </TableCell>
-                  <TableCell className="max-w-xs whitespace-normal break-words align-top">{shown(c.old_value)}</TableCell>
-                  <TableCell className="max-w-xs whitespace-normal break-words align-top">{shown(c.new_value)}</TableCell>
+                  <TableCell className="max-w-xs whitespace-normal break-words align-top">{c.key.startsWith("access_") ? String(c.old_value ?? "—") : shown(c.old_value)}</TableCell>
+                  <TableCell className="max-w-xs whitespace-normal break-words align-top">{c.key.startsWith("access_") ? String(c.new_value ?? "—") : shown(c.new_value)}</TableCell>
                   <TableCell className="max-w-[14rem] whitespace-normal break-words align-top">{c.reason || "—"}</TableCell>
                   <TableCell className="text-right align-top tabular-nums" title={c.impact?.lines?.join("\n")}>
-                    {c.impact ? c.impact.cars.toLocaleString() : "—"}
+                    {c.impact ? (c.key.startsWith("access_") ? `${c.impact.users ?? 0} lose access` : c.impact.cars.toLocaleString()) : "—"}
                   </TableCell>
                   <TableCell className="align-top">{c.changed_by || "—"}</TableCell>
                   <TableCell className="text-right align-top">
-                    {c.can_restore && (
-                      <Button size="sm" variant="outline" disabled={guard.busy} onClick={() => restore(c)}>
+                    {c.can_restore && (!c.key.startsWith("access_") || can(user, "settings.access")) && (
+                      <Button size="sm" variant="outline" disabled={guard.busy || access.busy} onClick={() => restore(c)}>
                         Restore
                       </Button>
                     )}

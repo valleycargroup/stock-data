@@ -4,13 +4,14 @@ import db from "../lib/db";
 import { ingestCostLinesCsv } from "../lib/ingestCostLines";
 import { costLines, filtersFrom, reconCars, reconReport } from "../lib/costReports";
 
+import { requirePermission } from "../middleware/requireAuth";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 // Real ingestion path for PDI/RETAIL_PDI (see lib/ingestCostLines.ts),
 // replacing scripts/import-cost-lines.js's manual run. The mount gate in
 // app.ts already limits this whole router to full_admin.
-router.post("/import/:feed", upload.single("file"), async (req, res) => {
+router.post("/import/:feed", requirePermission("recon.upload"), upload.single("file"), async (req, res) => {
   if (req.params.feed !== "pdi" && req.params.feed !== "retail_pdi") {
     return res.status(404).json({ success: false, message: "Unknown feed" });
   }

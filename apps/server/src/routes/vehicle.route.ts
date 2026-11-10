@@ -4,7 +4,7 @@ import { baseVin } from "../lib/vin";
 import { foldName } from "../lib/nameFold";
 import { ensureVehicleChangeTables } from "../lib/schema";
 import { recordChanges, sameValue, type Change } from "../lib/vehicleChanges";
-import { requireRole } from "../middleware/requireAuth";
+import { can, requirePermission } from "../middleware/requireAuth";
 import { carMoney } from "../lib/rulesBook";
 import { activeMarkets, foldLocation, loadBookConfig, marketLocations } from "../lib/bookConfig";
 import {
@@ -30,7 +30,7 @@ const WHOLESALE_COMMISSION_TYPES = ["wholesale_buyer", "wholesale_seller"];
 // be walked". So the match is EXACT (full VIN, stock #, or exactly the last six), never a partial
 // search, and the answer is that car only: what we are in it WITHOUT pack (pack never appears on a
 // rep's numbers), and whose it is (buyer and seller). No sale price, gross or commission amounts.
-router.get("/lookup/:query", async (req, res) => {
+router.get("/lookup/:query", requirePermission("vehicles.lookup_any"), async (req, res) => {
   try {
     const q = String(req.params.query || "").trim().toUpperCase().replace(/\s+/g, "");
     if (q.length < 5) return res.status(400).json({ success: false, message: "Enter a full VIN, a stock number, or the last six of the VIN" });
@@ -97,7 +97,7 @@ const withoutPack = <T extends Record<string, unknown>>(row: T) => {
   return rest;
 };
 
-// Wholesale reps see only vehicles they're attached to as buyer or seller -
+// Someone with "Only their own cars" (vehicles.own_only: the wholesale rep group) sees only vehicles they're attached to as buyer or seller -
 // "scope server-side, never client-filtered" per the 8 Sept handoff. See
 // VB-829. Every other role is unrestricted here for now.
 //
@@ -126,7 +126,7 @@ router.get("/", async (req, res) => {
       // Admins: Darren's Vehicle search also took the dealer (SOLD TO), make / model, the buyer, the seller and
       // FROM, with a 3-character minimum. Make and model aren't in the book, so they come from the CRM's and
       // Fleet Command's copy of the car (matched on the base VIN). People match any commission line on the car.
-      const wide = search.length >= 3 && req.user!.role !== "wholesale_rep";
+      const wide = search.length >= 3 && !can(req, "vehicles.own_only");
       const like = `%${search}%`;
       // a feed never pulled yet has no table; leave its make / model out rather than fail the list
       const reg = wide ? (await db.raw("select to_regclass('crm_vehicle') as crm, to_regclass('fleet_command_vehicle') as fc")).rows[0] : {};
@@ -156,7 +156,7 @@ router.get("/", async (req, res) => {
     }
     if (channel) query.where({ channel });
     if (title_status) query.where({ title_status });
-    if (req.user!.role === "wholesale_rep") {
+    if (can(req, "vehicles.own_only")) {
       const ids = await ownedVehicleIds(req.user!.staffId ?? "");
       query.whereIn("id", ids);
     }
@@ -176,7 +176,7 @@ router.get("/", async (req, res) => {
 
     return res.json({
       success: true,
-      data: req.user!.role === "wholesale_rep" ? rows.map(withoutPack) : rows,
+      data: can(req, "vehicles.own_only") ? rows.map(withoutPack) : rows,
       meta: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) },
     });
   } catch (error) {
@@ -189,7 +189,7 @@ router.get("/", async (req, res) => {
 // commission → what the company keeps), with what each rule says the flat and the buyer's half should be, and the
 // lead / retail / buyback / kicked bands where the book has them. Full admin only: it carries every person's
 // commission and the pack, which a rep never sees (Darren, 8 Sept).
-router.get("/:id/money", requireRole("full_admin"), async (req, res) => {
+router.get("/:id/money", requirePermission("vehicles.money"), async (req, res) => {
   try {
     const data = await carMoney(req.params.id);
     if (!data) return res.status(404).json({ success: false, message: "Vehicle not found" });
@@ -207,7 +207,7 @@ router.get("/:id", async (req, res) => {
       return res.status(404).json({ success: false, message: "Vehicle not found" });
     }
 
-    if (req.user!.role === "wholesale_rep") {
+    if (can(req, "vehicles.own_only")) {
       const ids = await ownedVehicleIds(req.user!.staffId ?? "");
       // 404, not 403 - a wholesale_rep shouldn't be able to distinguish
       // "not yours" from "doesn't exist" by probing IDs.
@@ -221,7 +221,7 @@ router.get("/:id", async (req, res) => {
       db("vehicle_commission").where({ vehicle_id: vehicle.id }).orderBy("created_at", "desc"),
     ]);
 
-    if (req.user!.role === "wholesale_rep") {
+    if (can(req, "vehicles.own_only")) {
       // a rep sees their own commission on the car, not the other person's, and no pack
       const me = req.user!.staffId ?? "";
       const mine = commissions.filter((c) => foldName(c.staff_id) === me);
@@ -238,7 +238,7 @@ router.get("/:id", async (req, res) => {
 // copy from the CRM, Fleet Command and the Auction, matched on the base VIN so a buyback row sees the
 // same car), the costs and commissions in the book, CFAS money, which source set each book field,
 // and the change history. Full admin only: it shows other systems' data.
-router.get("/:id/story", requireRole("full_admin"), async (req, res) => {
+router.get("/:id/story", requirePermission("vehicles.story"), async (req, res) => {
   try {
     const vehicle = await db("vehicle").where({ id: req.params.id }).first();
     if (!vehicle) return res.status(404).json({ success: false, message: "Vehicle not found" });
@@ -282,7 +282,7 @@ router.get("/:id/story", requireRole("full_admin"), async (req, res) => {
 // "They cannot edit anything. At all." - the 8 Sept handoff on wholesale
 // buyer/seller. The mount-level gate in app.ts lets wholesale_rep reach this
 // router for its scoped GETs; create/edit stay full_admin-only. See VB-830.
-router.post("/", requireRole("full_admin"), async (req, res) => {
+router.post("/", requirePermission("vehicles.add"), async (req, res) => {
   const parsed = vehicleCreateSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ success: false, message: parsed.error.message });
@@ -301,7 +301,7 @@ router.post("/", requireRole("full_admin"), async (req, res) => {
   }
 });
 
-router.put("/:id", requireRole("full_admin"), async (req, res) => {
+router.put("/:id", requirePermission("vehicles.edit"), async (req, res) => {
   const parsed = vehicleUpdateSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ success: false, message: parsed.error.message });

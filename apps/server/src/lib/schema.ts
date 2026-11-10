@@ -121,18 +121,14 @@ export async function ensureUserTable() {
       email text NOT NULL UNIQUE,
       password_hash text NOT NULL,
       full_name text,
-      role text NOT NULL CHECK (role IN (
-        'full_admin', 'tech_support', 'wholesale_rep', 'admin_title', 'transportation', 'd2d_admin'
-      )),
+      role text NOT NULL,
       staff_id text,
       active boolean NOT NULL DEFAULT true,
       created_at timestamptz NOT NULL DEFAULT now()
     );
-    -- tech_support (2026-11-10): everything a full admin has, plus Settings
+    -- role is the person's access group key (Settings > Access, lib/access.ts). The fixed list of six roles
+    -- that used to be a CHECK here is now the access_group table (a foreign key added by lib/access.ts).
     ALTER TABLE app_user DROP CONSTRAINT IF EXISTS app_user_role_check;
-    ALTER TABLE app_user ADD CONSTRAINT app_user_role_check CHECK (role IN (
-      'full_admin', 'tech_support', 'wholesale_rep', 'admin_title', 'transportation', 'd2d_admin'
-    ));
   `);
   userTableEnsured = true;
 }
@@ -270,8 +266,21 @@ export async function ensureCfasTables() {
 // buyback record it created, marked so it can always be told apart from a
 // row that came out of the spreadsheet.
 let fleetCommandTablesEnsured = false;
+// one shared run: several requests at start-up (the Connections strip asks three feeds at once) used to run this
+// ALTER block side by side and deadlock each other
+let fleetCommandTablesRunning: Promise<void> | null = null;
 
-export async function ensureFleetCommandTables() {
+export function ensureFleetCommandTables(): Promise<void> {
+  if (fleetCommandTablesEnsured) return Promise.resolve();
+  if (!fleetCommandTablesRunning) {
+    fleetCommandTablesRunning = ensureFleetCommandTablesOnce().finally(() => {
+      fleetCommandTablesRunning = null;
+    });
+  }
+  return fleetCommandTablesRunning;
+}
+
+async function ensureFleetCommandTablesOnce() {
   if (fleetCommandTablesEnsured) return;
   await db.raw(`
     CREATE TABLE IF NOT EXISTS fleet_command_vehicle (

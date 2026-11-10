@@ -5,6 +5,7 @@ import { ingestCostLinesCsv } from "../lib/ingestCostLines";
 import { costLines, filtersFrom, transportReport } from "../lib/costReports";
 import { loadBookConfig, marketContaining, marketWord } from "../lib/bookConfig";
 
+import { requirePermission } from "../middleware/requireAuth";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -13,7 +14,7 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 // run. The mount gate in app.ts already limits this router to full_admin +
 // transportation - bulk transport-line entry is squarely "transport fields"
 // per the 8 Sept handoff's edit permission for that role.
-router.post("/import/:feed", upload.single("file"), async (req, res) => {
+router.post("/import/:feed", requirePermission("transport.upload"), upload.single("file"), async (req, res) => {
   if (!["transport_in", "transport_out", "kicked_trans"].includes(req.params.feed)) {
     return res.status(404).json({ success: false, message: "Unknown feed" });
   }

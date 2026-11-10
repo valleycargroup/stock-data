@@ -160,15 +160,8 @@ export async function ensurePayrollRunTables() {
   payrollRunTablesEnsured = true;
 }
 
-// Payroll permission: Tech Support always; a full admin only with payroll_access switched on.
-export async function hasPayrollAccess(user: { sub: string; role: string } | undefined): Promise<boolean> {
-  if (!user) return false;
-  if (user.role === "tech_support") return true;
-  if (user.role !== "full_admin") return false;
-  await ensurePayrollRunTables();
-  const row = await db("app_user").where({ id: user.sub, active: true }).first("payroll_access");
-  return !!row?.payroll_access;
-}
+// Payroll permission: "Open and close pay runs" (payroll.run) in Settings > Access. The old payroll_access column
+// was moved into it once (lib/access.ts) and is no longer read.
 
 // ---------------------------------------------------------------------------------------------
 // dates: plain YYYY-MM-DD strings, worked in UTC so a date never slides a day

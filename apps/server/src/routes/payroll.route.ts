@@ -7,7 +7,6 @@ import {
   closeRun,
   ensurePayrollRunTables,
   findPaidCar,
-  hasPayrollAccess,
   isIsoDate,
   listPastRuns,
   pastRun,
@@ -16,42 +15,40 @@ import {
   type Sweep,
 } from "../lib/payrollRuns";
 import { foldName } from "../lib/nameFold";
+import { can, requirePermission } from "../middleware/requireAuth";
+import { setPayrollRunGrant } from "../lib/accessChanges";
+import { loadUserAccess } from "../lib/access";
 
 const router = Router();
 
 // Payroll (Darren's Payroll tab). Two halves:
-//   /summary   earned / paid / due / waiting per person. Full admin sees everyone; a wholesale
-//              rep sees only their own row ("no other reps", 8 Sept handoff; VB-829).
+//   /summary   earned / paid / due / waiting per person (payroll.view). Someone with "Only their own
+//              payroll row" (payroll.own_row_only: the wholesale rep group) sees only their own row
+//              ("no other reps", 8 Sept handoff; VB-829).
 //   the pay run (everything else): building a run, bonuses, chargebacks, buyback suggestions,
 //              payment details, closing it, runs already paid. Payroll is its own permission on
-//              top of full admin (Darren, 8 Sept): Tech Support always, a full admin only with
-//              app_user.payroll_access on. Rules and the pay calendar: lib/payrollRuns.ts.
+//              top of full admin (Darren, 8 Sept): "Open and close pay runs" (payroll.run), given in
+//              Settings > Access. Rules and the pay calendar: lib/payrollRuns.ts.
 
 const today = () => new Date().toISOString().slice(0, 10);
 const who = (req: Request) => req.user?.email ?? "unknown";
 
-async function requirePayrollAccess(req: Request, res: Response, next: NextFunction) {
-  try {
-    if (await hasPayrollAccess(req.user)) return next();
-    return res.status(403).json({ success: false, message: "Payroll needs its own access. Ask Tech Support to switch it on for you." });
-  } catch (error) {
-    console.error("Failed to check payroll access", error);
-    return res.status(500).json({ success: false, message: "Failed to check payroll access" });
-  }
+// the totals, the pay run and the old payroll access list each have their own permission
+const viewPayroll = requirePermission("payroll.view");
+function requirePayrollAccess(req: Request, res: Response, next: NextFunction) {
+  if (can(req, "payroll.view") && can(req, "payroll.run")) return next();
+  if (!can(req, "payroll.view")) return res.status(403).json({ success: false, message: "Not permitted" });
+  return res.status(403).json({ success: false, message: "Payroll needs its own access. Ask Tech Support to switch it on for you." });
 }
-
-function requireTechSupport(req: Request, res: Response, next: NextFunction) {
-  if (req.user?.role === "tech_support") return next();
-  return res.status(403).json({ success: false, message: "Only Tech Support can change payroll access" });
-}
+const requireAccessManager = requirePermission("settings.access", "Only Tech Support can change payroll access");
 
 const laneSchema = z.enum(["wholesale", "bc", "retail"]);
 const sweepSchema = z.enum(["all", "period"]);
 
-router.get("/summary", async (req, res) => {
+router.get("/summary", viewPayroll, async (req, res) => {
   try {
     let summary = await buildSummary();
-    if (req.user!.role === "wholesale_rep") {
+    if (can(req, "payroll.own_row_only")) {
       summary = summary.filter((row) => row.staff_id === req.user!.staffId);
     }
     return res.json({ success: true, data: summary });
@@ -62,38 +59,38 @@ router.get("/summary", async (req, res) => {
 });
 
 // Whether this person can open pay runs (the page asks before it shows them).
-router.get("/access", async (req, res) => {
+router.get("/access", viewPayroll, async (req, res) => {
   try {
-    return res.json({ success: true, data: { can_run_payroll: await hasPayrollAccess(req.user), role: req.user!.role } });
+    return res.json({ success: true, data: { can_run_payroll: can(req, "payroll.run"), role: req.user!.role } });
   } catch (error) {
     console.error("Failed to check payroll access", error);
     return res.status(500).json({ success: false, message: "Failed to check payroll access" });
   }
 });
 
-// Tech Support: who has payroll access (full admins; Tech Support always has it).
-router.get("/access/users", requireTechSupport, async (_req, res) => {
+// The old Payroll access list (Settings > Access replaces it; kept for anything still calling it): full admins and
+// Tech Support, and whether each has "Open and close pay runs". Needs Manage access.
+router.get("/access/users", viewPayroll, requireAccessManager, async (_req, res) => {
   try {
     await ensurePayrollRunTables();
     const users = await db("app_user")
       .whereIn("role", ["full_admin", "tech_support"])
       .orderBy([{ column: "role" }, { column: "email" }])
-      .select("id", "email", "full_name", "role", "active", "payroll_access");
-    return res.json({
-      success: true,
-      data: users.map((u: { id: string; email: string; full_name: string | null; role: string; active: boolean; payroll_access: boolean }) => ({
-        ...u,
-        payroll_access: u.role === "tech_support" ? true : !!u.payroll_access,
-        locked: u.role === "tech_support",
-      })),
-    });
+      .select("id", "email", "full_name", "role", "active");
+    const data = [];
+    for (const u of users as { id: string; email: string; full_name: string | null; role: string; active: boolean }[]) {
+      const access = await loadUserAccess(u.id);
+      data.push({ ...u, payroll_access: u.role === "tech_support" ? true : access.permissions.has("payroll.run"), locked: u.role === "tech_support" });
+    }
+    return res.json({ success: true, data });
   } catch (error) {
     console.error("Failed to list payroll access", error);
     return res.status(500).json({ success: false, message: "Failed to list payroll access" });
   }
 });
 
-router.put("/access/users/:id", requireTechSupport, async (req, res) => {
+// Turn "Open and close pay runs" on or off for a full admin (a grant, or clearing it, logged in the change log).
+router.put("/access/users/:id", viewPayroll, requireAccessManager, async (req, res) => {
   const parsed = z.object({ payroll_access: z.boolean() }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ success: false, message: "payroll_access must be true or false" });
   try {
@@ -103,11 +100,11 @@ router.put("/access/users/:id", requireTechSupport, async (req, res) => {
     if (user.role !== "full_admin") {
       return res.status(400).json({ success: false, message: user.role === "tech_support" ? "Tech Support always has payroll access" : "Only a full admin can be given payroll access" });
     }
-    await db("app_user").where({ id: user.id }).update({ payroll_access: parsed.data.payroll_access });
+    await setPayrollRunGrant(user.id, parsed.data.payroll_access, req.user?.email ?? null, req.user!.sub);
     return res.json({ success: true, data: { id: user.id, payroll_access: parsed.data.payroll_access } });
   } catch (error) {
     console.error("Failed to change payroll access", error);
-    return res.status(500).json({ success: false, message: "Failed to change payroll access" });
+    return res.status(500).json({ success: false, message: error instanceof Error ? error.message : "Failed to change payroll access" });
   }
 });
 

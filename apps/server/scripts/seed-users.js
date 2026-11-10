@@ -25,17 +25,13 @@ async function main() {
       email text NOT NULL UNIQUE,
       password_hash text NOT NULL,
       full_name text,
-      role text NOT NULL CHECK (role IN (
-        'full_admin', 'wholesale_rep', 'admin_title', 'transportation', 'd2d_admin'
-      )),
+      role text NOT NULL,
       staff_id text,
       active boolean NOT NULL DEFAULT true,
       created_at timestamptz NOT NULL DEFAULT now()
     );
+    -- role = the person's access group key (Settings > Access); the server's lib/access.ts keeps the groups
     ALTER TABLE app_user DROP CONSTRAINT IF EXISTS app_user_role_check;
-    ALTER TABLE app_user ADD CONSTRAINT app_user_role_check CHECK (role IN (
-      'full_admin', 'tech_support', 'wholesale_rep', 'admin_title', 'transportation', 'd2d_admin'
-    ));
   `);
 
   // The dev admin, one dev wholesale_rep account (staff_id tied to a real

@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import StatTile from "@/components/dashboard/StatTile";
 import { useToast } from "@/hooks/use-toast";
-import { repsApi, type RepDetail as RepDetailType } from "@/lib/api";
+import { can, repsApi, type RepDetail as RepDetailType } from "@/lib/api";
 import { repsBoardApi, type RepPage } from "@/lib/repsApi";
 import { useAuth } from "@/contexts/AuthContext";
 import CarListDialog, { CarsButton, MONTHS, money, type CarListTarget } from "@/components/reps/CarListDialog";
@@ -23,7 +23,7 @@ const RepDetail = () => {
   const { staffId } = useParams<{ staffId: string }>();
   const { toast } = useToast();
   const { user } = useAuth();
-  const isRep = user?.role === "wholesale_rep";
+  const isRep = can(user, "vehicles.own_only");
   const [year, setYear] = useState<number | undefined>(undefined);
   const [page, setPage] = useState<RepPage | null>(null);
   const [detail, setDetail] = useState<RepDetailType | null>(null);
