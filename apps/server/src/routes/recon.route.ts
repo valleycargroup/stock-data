@@ -2,6 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 import db from "../lib/db";
 import { ingestCostLinesCsv } from "../lib/ingestCostLines";
+import { costLines, filtersFrom, reconCars, reconReport } from "../lib/costReports";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -91,6 +92,38 @@ router.get("/summary", async (_req, res) => {
   } catch (error) {
     console.error("Failed to build recon summary", error);
     return res.status(500).json({ success: false, message: "Failed to build recon summary" });
+  }
+});
+
+// Darren's Recon face in full (lib/costReports.ts). ?market=phoenix|dallas|other narrows every number.
+router.get("/report", async (req, res) => {
+  try {
+    return res.json({ success: true, data: await reconReport(filtersFrom(req.query as Record<string, unknown>)) });
+  } catch (error) {
+    console.error("Failed to build recon report", error);
+    return res.status(500).json({ success: false, message: "Failed to build recon report" });
+  }
+});
+
+// The recon line table, filterable (market, book, month, vendor, what, paid, paidRun, source, vehicleId, q)
+router.get("/lines", async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 300, 1), 1000);
+    const offset = Math.max(Number(req.query.offset) || 0, 0);
+    return res.json({ success: true, data: await costLines("recon", filtersFrom(req.query as Record<string, unknown>), limit, offset) });
+  } catch (error) {
+    console.error("Failed to list recon lines", error);
+    return res.status(500).json({ success: false, message: "Failed to list recon lines" });
+  }
+});
+
+// The cars behind "Cars touched"
+router.get("/cars", async (req, res) => {
+  try {
+    return res.json({ success: true, data: await reconCars(filtersFrom(req.query as Record<string, unknown>)) });
+  } catch (error) {
+    console.error("Failed to list recon cars", error);
+    return res.status(500).json({ success: false, message: "Failed to list the cars" });
   }
 });
 

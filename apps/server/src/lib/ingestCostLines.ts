@@ -40,6 +40,31 @@ function dateOf(v: string | undefined): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
 }
 
+// The vendor payment run: the export carries it in the 14th column, which has no header, as a text
+// date on the PDI tabs and an Excel day number on the transport tabs (Darren's dtx(); the same batch
+// dates either way, the 1st and the 16th). Letters mean a note, not a date.
+function paidDateOf(v: string | undefined): string | null {
+  const t = (v || "").trim();
+  if (!t) return null;
+  // a bare number is an Excel day number or nothing ("0" is the sheet's blank, not 1 Jan 2000)
+  if (/^\d+(\.\d+)?$/.test(t)) {
+    const n = parseFloat(t);
+    if (n < 20000 || n > 60000) return null;
+    return new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * 86400000).toISOString().slice(0, 10);
+  }
+  if (/[A-Za-z]/.test(t) && !/^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(t)) return null;
+  return dateOf(t);
+}
+
+// Name the headerless columns so they don't overwrite each other; the 14th is the payment run.
+function headerNames(header: string[]): string[] {
+  return header.map((h, i) => {
+    const name = String(h || "").trim();
+    if (name) return name;
+    return i === 13 ? "PAID DATE" : `_col${i}`;
+  });
+}
+
 function normalizeKeys(row: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const key of Object.keys(row)) out[key.trim()] = row[key];
@@ -60,7 +85,7 @@ export interface CostLineResult {
 
 export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): Promise<CostLineResult> {
   const { costType, descCol, kicked } = FEEDS[feed];
-  const rawRows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
+  const rawRows: Record<string, string>[] = parse(csvText, { columns: headerNames, skip_empty_lines: true, relax_column_count: true });
   const rows = rawRows.map(normalizeKeys);
   const validRows = rows.filter((r) => (r["STOCK"] || "").trim() && money(r["AMOUNT"]) !== null);
 
@@ -121,6 +146,9 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
       vendor,
       invoice_number: invoice,
       line_date: lineDate,
+      // which check paid it and the vendor payment run (Darren's "Check" and "Vendor paid")
+      check_number: row["CHECK #"]?.trim() || null,
+      paid_date: paidDateOf(row["PAID DATE"]),
       source_event_id: null,
     });
     inserted += 1;

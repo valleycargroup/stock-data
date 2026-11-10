@@ -2,6 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 import db from "../lib/db";
 import { ingestCostLinesCsv } from "../lib/ingestCostLines";
+import { costLines, filtersFrom, transportReport } from "../lib/costReports";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -81,6 +82,28 @@ router.get("/summary", async (_req, res) => {
   } catch (error) {
     console.error("Failed to build transport summary", error);
     return res.status(500).json({ success: false, message: "Failed to build transport summary" });
+  }
+});
+
+// Darren's Transport face in full (lib/costReports.ts). ?market=phoenix|dallas|other narrows every number.
+router.get("/report", async (req, res) => {
+  try {
+    return res.json({ success: true, data: await transportReport(filtersFrom(req.query as Record<string, unknown>)) });
+  } catch (error) {
+    console.error("Failed to build transport report", error);
+    return res.status(500).json({ success: false, message: "Failed to build transport report" });
+  }
+});
+
+// The transport line table, filterable (market, leg, month, vendor, what = lane, paid, paidRun, source, vehicleId, q)
+router.get("/lines", async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 300, 1), 1000);
+    const offset = Math.max(Number(req.query.offset) || 0, 0);
+    return res.json({ success: true, data: await costLines("transport", filtersFrom(req.query as Record<string, unknown>), limit, offset) });
+  } catch (error) {
+    console.error("Failed to list transport lines", error);
+    return res.status(500).json({ success: false, message: "Failed to list transport lines" });
   }
 });
 
