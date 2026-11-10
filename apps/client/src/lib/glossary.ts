@@ -30,6 +30,8 @@ const G: Record<string, string> = {
   // channels and markets
   channel: "What kind of purchase the car was: Wholesale (bought at auction), BC regular / BC fleet / BC driveway (bought by the buy center), or Trade.",
   wholesale: "A car bought at an auction (Manheim, ACV and so on) and sold on to a dealer.",
+  bc: "Buy Center: our own buying team, which buys cars straight from sellers (private sellers, fleet accounts, driveway pickups), mostly through the CRM.",
+  trade: "A car we took in on a trade.",
   "bc regular": "A buy center car bought from a private seller.",
   "bc fleet": "A buy center car bought from one of the four fleet accounts: United Rentals, EZ K Liquidators, Herc Rentals, Golf Cart Farm.",
   "bc driveway": "A buy center car sold straight from the seller's driveway to the dealer, without coming to our lot.",

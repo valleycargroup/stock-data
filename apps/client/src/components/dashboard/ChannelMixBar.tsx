@@ -1,3 +1,4 @@
+import { HelpTerm } from "@/components/HelpTerm";
 import type { ChannelMixEntry } from "@/lib/api";
 
 // Fixed color order - never cycled - matching the channel identity used
@@ -51,7 +52,7 @@ const ChannelMixBar = ({ data }: ChannelMixBarProps) => {
               className="h-2.5 w-2.5 shrink-0 rounded-full"
               style={{ backgroundColor: colorFor(entry.channel) }}
             />
-            <span className="text-foreground">{entry.channel}</span>
+            <span className="text-foreground"><HelpTerm text={entry.channel} /></span>
             <span className="text-muted-foreground">{entry.units}</span>
           </div>
         ))}
