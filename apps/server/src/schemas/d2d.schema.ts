@@ -1,9 +1,9 @@
 import { z } from "zod";
 
 // D2D is its own deal book, not an extension of `vehicle` (see VB-820 /
-// lib/schema.ts's ensureD2dDealTable). gross/net are entered as-is, same as
-// the import script does - the handoff doc gives no formula for D2D the way
-// it does for wholesale gross/net, so this doesn't invent one.
+// lib/schema.ts's ensureD2dDealTable). gross/net can still be typed as-is;
+// the D2D page works them out by Darren's rule (lib/d2dBook.ts) and shows the
+// worked-out value beside any typed one.
 export const d2dDealCreateSchema = z.object({
   vin: z.string().trim().min(1, "VIN is required"),
   stock_number: z.string().trim().min(1).nullish(),
@@ -17,6 +17,20 @@ export const d2dDealCreateSchema = z.object({
   gross: z.coerce.number().nullish(),
   net: z.coerce.number().nullish(),
   goodwill: z.coerce.number().nullish(),
+  // Darren's AUCTION columns the worked-out gross / net / commission need (lib/d2dBook.ts)
+  from_dealer: z.string().trim().min(1).nullish(),
+  buyer_rep: z.string().trim().min(1).nullish(),
+  seller_rep: z.string().trim().min(1).nullish(),
+  year: z.string().trim().min(1).nullish(),
+  make: z.string().trim().min(1).nullish(),
+  model: z.string().trim().min(1).nullish(),
+  charged_trans: z.coerce.number().nullish(),
+  trans_profit: z.coerce.number().nullish(),
+  buyer_comm: z.coerce.number().nullish(),
+  seller_comm: z.coerce.number().nullish(),
+  buyer_comm_paid_at: z.string().trim().min(1).nullish(),
+  seller_comm_paid_at: z.string().trim().min(1).nullish(),
+  sale_paid_at: z.string().trim().min(1).nullish(),
 });
 
 export type D2dDealCreateInput = z.infer<typeof d2dDealCreateSchema>;

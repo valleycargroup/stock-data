@@ -6,9 +6,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { titlesApi, drivewayApi, type TitlesSummary, type DrivewaySummary, type VehicleTitleInfo, type TitleFeedResult, type DrivewayImportResult } from "@/lib/api";
-import StatTile from "@/components/dashboard/StatTile";
+import { titlesApi, drivewayApi, type TitlesSummary, type VehicleTitleInfo, type TitleFeedResult, type DrivewayImportResult } from "@/lib/api";
 import CsvUploadButton from "@/components/CsvUploadButton";
+import { titleBookApi, type TitleBook, type DrivewayRegister } from "@/lib/titleBookApi";
+import TitleCarsDialog, { type TitleCarsTarget } from "@/components/titles/TitleCarsDialog";
+import DrivewaySection from "@/components/titles/DrivewaySection";
+import TitleBookSections from "@/components/titles/TitleBookSections";
+import { Tile } from "@/components/titles/TitleParts";
 
 function describeTitleFeed(result: TitleFeedResult): string {
   const buyback = result.sentToBuybackRow ? ` ${result.sentToBuybackRow} went to a buyback row.` : "";
@@ -19,6 +23,8 @@ function describeDrivewayImport(result: DrivewayImportResult): string {
   return `${result.inserted} new, ${result.updated} updated (${result.withVin} of ${result.rawRows} rows had a VIN).`;
 }
 
+const money = (n: number) => `$${Math.round(n).toLocaleString()}`;
+
 function shortDate(v: string | null): string {
   return v ? v.slice(0, 10) : "—";
 }
@@ -26,7 +32,10 @@ function shortDate(v: string | null): string {
 const Titles = () => {
   const { toast } = useToast();
   const [titles, setTitles] = useState<TitlesSummary | null>(null);
-  const [driveway, setDriveway] = useState<DrivewaySummary | null>(null);
+  const [book, setBook] = useState<TitleBook | null>(null);
+  const [driveway, setDriveway] = useState<DrivewayRegister | null>(null);
+  const [target, setTarget] = useState<TitleCarsTarget | null>(null);
+  const open = (title: string, ids: string[]) => setTarget({ title, ids });
   const [isLoading, setIsLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<VehicleTitleInfo[] | null>(null);
@@ -49,9 +58,10 @@ const Titles = () => {
   }
 
   function refresh() {
-    return Promise.all([titlesApi.summary(), drivewayApi.summary()])
-      .then(([t, d]) => {
+    return Promise.all([titlesApi.summary(), titleBookApi.book(), titleBookApi.driveway()])
+      .then(([t, b, d]) => {
         setTitles(t);
+        setBook(b);
         setDriveway(d);
       })
       .catch((error) => {
@@ -67,7 +77,7 @@ const Titles = () => {
     refresh().finally(() => setIsLoading(false));
   }, [toast]);
 
-  if (isLoading || !titles || !driveway) {
+  if (isLoading || !titles || !book || !driveway) {
     return (
       <div className="flex flex-col gap-4">
         <Skeleton className="h-8 w-48" />
@@ -109,11 +119,21 @@ const Titles = () => {
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <StatTile label="Sold" value={titles.totalSold.toLocaleString()} />
-        <StatTile label="Shipped" value={titles.counts.shipped.toLocaleString()} />
-        <StatTile label="In house" value={titles.counts.inHouse.toLocaleString()} />
-        <StatTile label="Owed to us" value={titles.counts.owed.toLocaleString()} negative={titles.counts.owed > 0} />
+        <Tile label="Paid for, no title" value={book.tiles.paidNoTitle.cars.toLocaleString()} sub={`${money(book.tiles.paidNoTitle.atCost)} at cost`} negative={book.tiles.paidNoTitle.cars > 0} onClick={() => open("Paid for and no title in house", book.tiles.paidNoTitle.ids)} />
+        <Tile label="Sold and still owed" value={book.tiles.soldOwed.cars.toLocaleString()} sub={`${money(book.tiles.soldOwed.owed)} owed to us`} negative={book.tiles.soldOwed.cars > 0} onClick={() => open("Sold, owed, no title in house", book.tiles.soldOwed.ids)} />
+        <Tile label="Unsold" value={book.tiles.unsold.cars.toLocaleString()} sub={`${money(book.tiles.unsold.atCost)} at cost`} onClick={() => open("Unsold, paid for, no title in house", book.tiles.unsold.ids)} />
+        <Tile label="Inbound" value={book.tiles.inbound.cars.toLocaleString()} sub={book.feedsLoaded.shipped || book.feedsLoaded.present ? `${book.tiles.inbound.atAuction} at the auction · ${book.tiles.inbound.inPost} in the post` : "no feed loaded"} onClick={() => open("Title inbound: somebody has told us it is coming", book.tiles.inbound.ids)} />
       </div>
+      <p className="text-xs text-muted-foreground">
+        Of {titles.totalSold.toLocaleString()} sold: {titles.counts.shipped.toLocaleString()} shipped, {titles.counts.inHouse.toLocaleString()} with a title number, {titles.counts.owed.toLocaleString()} titles owed to the buyer (below).
+      </p>
+      <div className="rounded-md border px-4 py-3 text-sm">
+        <b>Three states, and only a person can declare the last one.</b> <b>At the auction</b> and <b>in the post</b> are read off the auction's own notices (TITLE_PRESENT and TITLES_SHIPPED), so nobody types either.{" "}
+        <b>In house</b> is a person marking the paper as received (status In House or Clear), or the certificate itself being on file. A notice can say a title is on a desk or in a van; it can never say one arrived here.
+        Paid for means a paid-for date, or a CFAS payment date (CFAS funded it, so the seller was paid that day).
+      </div>
+
+      <TitleBookSections book={book} open={open} />
 
       <Card>
         <CardHeader>
@@ -209,49 +229,9 @@ const Titles = () => {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm font-semibold text-muted-foreground">
-            Driveway chase list ({driveway.chaseListCount})
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <p className="text-xs text-muted-foreground">
-            The book closes a row; the register only raises one — {driveway.falsePositiveCount} row
-            {driveway.falsePositiveCount === 1 ? "" : "s"} marked not-delivered in the register are excluded here
-            because the book already shows a delivery date.
-          </p>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>VIN</TableHead>
-                <TableHead>Vehicle</TableHead>
-                <TableHead>Sold date</TableHead>
-                <TableHead>Seller</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {driveway.chaseList.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={4} className="text-center text-muted-foreground">
-                    Nothing to chase.
-                  </TableCell>
-                </TableRow>
-              )}
-              {driveway.chaseList.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell>{r.vin}</TableCell>
-                  <TableCell>
-                    {r.year} {r.make} {r.model}
-                  </TableCell>
-                  <TableCell>{shortDate(r.sold_date)}</TableCell>
-                  <TableCell>{r.seller ?? "—"}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      <DrivewaySection reg={driveway} open={open} />
+
+      <TitleCarsDialog target={target} onClose={() => setTarget(null)} />
     </div>
   );
 };

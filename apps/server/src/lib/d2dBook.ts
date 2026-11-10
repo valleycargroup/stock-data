@@ -1,0 +1,342 @@
+import db from "./db";
+import { ensureD2dAuctionColumns } from "./auctionD2d";
+
+// The Dealer to Dealer book worked out the way Darren's 17 Sept face did it (source/part4g_d2d.js,
+// part2_engine.js's AUCTION reader, and his test d2dt.js). Rebuilt 2026-11-10 (VB-811).
+//
+// Darren, 9 Sep 2026: "We take one car from a dealer, sell it to another dealer direct ... There will be a
+// sale fee to the selling dealer and a buy fee to the buying dealer ... it does not get a pack, but it could
+// potentially have transportation on it, and it also needs goodwill."
+//
+//   GROSS = sale fee + buy fee + transport margin (TRANS PROFIT, only when we hauled it) - goodwill
+//   NET   = gross - the buyer's commission - the seller's commission
+//   Commission: 10% of a fee to the person who earned it. The rep who BROUGHT THE CAR IN (BUYER) is paid on
+//   the SALE FEE; the rep who SOLD IT (SELLER) is paid on the BUY FEE (the two deals with unequal fees,
+//   TC072838 and SB021495, settle which side is which).
+//   The vehicle price is a pass-through ("value moved"), never ours, never packed.
+//   UNWIND: a deal that comes back through arbitration. Darren's book marks it with a stock number ending
+//   in BB (and the VIN ends in BB here too); the dealers swap sides. It is a reversal, not a loss, and it is
+//   held out of every figure (Darren's 17 Sept code holds out the BB leg; the original stays in).
+//   Not collected: no SALE PAID DATE.
+//
+// Columns Darren's sheet carries that the D2D book did not keep until now are added here (FROM, BUYER,
+// SELLER as reps, transport, commission paid, sale paid date, kicked). The old `seller` column is left as it
+// was: it holds the SELLER rep for sheet rows and the selling dealer for rows the Auction feed added.
+
+let ensured = false;
+export async function ensureD2dBookColumns() {
+  if (ensured) return;
+  await ensureD2dAuctionColumns();
+  await db.raw(`
+    ALTER TABLE d2d_deal ADD COLUMN IF NOT EXISTS from_dealer text;
+    ALTER TABLE d2d_deal ADD COLUMN IF NOT EXISTS buyer_rep text;
+    ALTER TABLE d2d_deal ADD COLUMN IF NOT EXISTS seller_rep text;
+    ALTER TABLE d2d_deal ADD COLUMN IF NOT EXISTS year text;
+    ALTER TABLE d2d_deal ADD COLUMN IF NOT EXISTS make text;
+    ALTER TABLE d2d_deal ADD COLUMN IF NOT EXISTS model text;
+    ALTER TABLE d2d_deal ADD COLUMN IF NOT EXISTS charged_trans numeric(12,2);
+    ALTER TABLE d2d_deal ADD COLUMN IF NOT EXISTS in_trans numeric(12,2);
+    ALTER TABLE d2d_deal ADD COLUMN IF NOT EXISTS out_trans numeric(12,2);
+    ALTER TABLE d2d_deal ADD COLUMN IF NOT EXISTS trans_profit numeric(12,2);
+    ALTER TABLE d2d_deal ADD COLUMN IF NOT EXISTS buyer_comm numeric(12,2);
+    ALTER TABLE d2d_deal ADD COLUMN IF NOT EXISTS seller_comm numeric(12,2);
+    ALTER TABLE d2d_deal ADD COLUMN IF NOT EXISTS buyer_comm_paid_at date;
+    ALTER TABLE d2d_deal ADD COLUMN IF NOT EXISTS seller_comm_paid_at date;
+    ALTER TABLE d2d_deal ADD COLUMN IF NOT EXISTS sale_paid_at date;
+    ALTER TABLE d2d_deal ADD COLUMN IF NOT EXISTS kicked_at date;
+  `);
+  ensured = true;
+}
+
+export const FEE_COMM_PCT = 0.1;
+const CENT = 0.01;
+
+const num = (v: unknown): number | null => {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+const iso = (d: unknown): string | null => {
+  if (!d) return null;
+  if (d instanceof Date) {
+    if (Number.isNaN(d.getTime())) return null;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+  return String(d).slice(0, 10);
+};
+const up = (s: unknown) => String(s ?? "").trim().toUpperCase();
+
+export interface D2dBookDeal {
+  id: string;
+  vin: string;
+  stock_number: string | null;
+  vehicle: string | null;
+  sale_date: string | null;
+  from_dealer: string | null; // the dealer we took the car from (pays the sale fee)
+  sold_to: string | null; // the dealer we sold it to (pays the buy fee)
+  brought_in_by: string | null; // BUYER rep, paid on the sale fee
+  sold_by: string | null; // SELLER rep, paid on the buy fee
+  vehicle_price: number;
+  sale_fee: number;
+  buy_fee: number;
+  we_hauled: boolean;
+  trans_profit: number;
+  goodwill: number;
+  gross: number; // worked out
+  typed_gross: number | null; // as typed or uploaded
+  buyer_comm: number;
+  seller_comm: number;
+  comm_by_rule: boolean; // no commission recorded, so 10% of each fee is used
+  buyer_comm_paid_at: string | null;
+  seller_comm_paid_at: string | null;
+  net: number; // worked out
+  typed_net: number | null;
+  sale_paid_at: string | null;
+  collected: boolean;
+  unwind: boolean;
+  unwind_of: string | null; // stock # of the deal this one reverses
+  unwound_by: string | null; // stock # of the unwind that reversed this one
+  from_auction: boolean;
+  missing_sale_fee: boolean;
+}
+
+export function toDeal(d: Record<string, any>): D2dBookDeal {
+  const fromAuction = Array.isArray(d.auction_fields) && d.auction_fields.length > 0;
+  const auctionRow = !!d.auction_po_id || d.created_by === "auction feed";
+  const saleFee = num(d.sale_fee) ?? 0;
+  const buyFee = num(d.buy_fee) ?? 0;
+  const transProfit = num(d.trans_profit) ?? 0;
+  const goodwill = num(d.goodwill) ?? 0;
+  const gross = saleFee + buyFee + transProfit - goodwill;
+  const recordedBuyer = num(d.buyer_comm);
+  const recordedSeller = num(d.seller_comm);
+  const byRule = recordedBuyer === null && recordedSeller === null;
+  const buyerComm = byRule ? saleFee * FEE_COMM_PCT : recordedBuyer ?? 0;
+  const sellerComm = byRule ? buyFee * FEE_COMM_PCT : recordedSeller ?? 0;
+  const vehicle = [d.year, d.make, d.model].filter((x) => x && String(x).trim()).join(" ") || null;
+  const stock = d.stock_number ? String(d.stock_number).trim() : null;
+  return {
+    id: d.id,
+    vin: d.vin,
+    stock_number: stock,
+    vehicle,
+    sale_date: iso(d.sale_date),
+    from_dealer: d.from_dealer || (auctionRow ? d.seller : null) || null,
+    sold_to: d.sold_to || null,
+    brought_in_by: d.buyer_rep || null,
+    sold_by: d.seller_rep || (auctionRow ? null : d.seller) || null,
+    vehicle_price: num(d.vehicle_price) ?? 0,
+    sale_fee: saleFee,
+    buy_fee: buyFee,
+    we_hauled: (num(d.charged_trans) ?? 0) > 0 || (num(d.in_trans) ?? 0) > 0 || (num(d.out_trans) ?? 0) > 0,
+    trans_profit: transProfit,
+    goodwill,
+    gross,
+    typed_gross: num(d.gross),
+    buyer_comm: buyerComm,
+    seller_comm: sellerComm,
+    comm_by_rule: byRule,
+    buyer_comm_paid_at: iso(d.buyer_comm_paid_at),
+    seller_comm_paid_at: iso(d.seller_comm_paid_at),
+    net: gross - buyerComm - sellerComm,
+    typed_net: num(d.net),
+    sale_paid_at: iso(d.sale_paid_at),
+    collected: !!d.sale_paid_at,
+    unwind: /BB$/i.test(stock || "") || /BB$/i.test(String(d.vin || "").trim()),
+    unwind_of: null,
+    unwound_by: null,
+    from_auction: fromAuction,
+    missing_sale_fee: fromAuction && d.sale_fee === null,
+  };
+}
+
+// Darren's link: the BB leg's stem matches the original's stock number, and the dealers swap sides.
+// Here the VIN carries the BB too, so the base VIN is tried first, then his stock-number stem.
+function linkUnwinds(deals: D2dBookDeal[]) {
+  const byVin = new Map<string, D2dBookDeal>();
+  const byStem = new Map<string, D2dBookDeal>();
+  deals.forEach((d) => {
+    if (d.unwind) return;
+    byVin.set(up(d.vin), d);
+    if (d.stock_number) byStem.set(up(d.stock_number).replace(/^[A-Z0-9]{2}/, ""), d);
+  });
+  deals.forEach((d) => {
+    if (!d.unwind) return;
+    const orig = byVin.get(up(d.vin).replace(/(BB)+$/, "")) || byStem.get(up(d.stock_number).replace(/(BB)+$/, ""));
+    if (orig && up(orig.sold_to) === up(d.from_dealer) && up(orig.from_dealer) === up(d.sold_to)) {
+      d.unwind_of = orig.stock_number || orig.vin;
+      orig.unwound_by = d.stock_number || d.vin;
+    }
+  });
+}
+
+const sum = <T>(xs: T[], f: (x: T) => number) => xs.reduce((s, x) => s + f(x), 0);
+const money2 = (n: number) => Math.round(n * 100) / 100;
+
+export type D2dPeriod = "all" | "ytd" | "mtd";
+
+function inPeriod(date: string | null, period: D2dPeriod, today: string) {
+  if (period === "all") return true;
+  if (!date) return false;
+  if (period === "ytd") return date.slice(0, 4) === today.slice(0, 4) && date <= today;
+  return date.slice(0, 7) === today.slice(0, 7) && date <= today;
+}
+
+function totals(live: D2dBookDeal[]) {
+  return {
+    deals: live.length,
+    saleFees: money2(sum(live, (d) => d.sale_fee)),
+    buyFees: money2(sum(live, (d) => d.buy_fee)),
+    transProfit: money2(sum(live, (d) => d.trans_profit)),
+    goodwill: money2(sum(live, (d) => d.goodwill)),
+    gross: money2(sum(live, (d) => d.gross)),
+    commission: money2(sum(live, (d) => d.buyer_comm + d.seller_comm)),
+    net: money2(sum(live, (d) => d.net)),
+    valueMoved: money2(sum(live, (d) => d.vehicle_price)),
+  };
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export async function buildD2dBook(period: D2dPeriod = "all", today = iso(new Date()) as string) {
+  await ensureD2dBookColumns();
+  const rows = await db("d2d_deal").orderBy("sale_date", "desc");
+  const every = rows.map(toDeal);
+  linkUnwinds(every);
+  const all = every.filter((d) => inPeriod(d.sale_date, period, today));
+  const live = all.filter((d) => !d.unwind);
+  const unwinds = all.filter((d) => d.unwind);
+  const notCollected = live.filter((d) => !d.collected);
+  const losing = live.filter((d) => d.gross < 0);
+  const hauled = live.filter((d) => d.we_hauled);
+  const ids = (xs: D2dBookDeal[]) => xs.map((d) => d.id);
+
+  // grouping (Darren's 4 Sept fold): by month, buying dealer, selling dealer
+  const group = (key: (d: D2dBookDeal) => string, label: (k: string) => string) => {
+    const m = new Map<string, D2dBookDeal[]>();
+    live.forEach((d) => {
+      const k = key(d);
+      m.set(k, [...(m.get(k) || []), d]);
+    });
+    return Array.from(m.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([k, l]) => ({
+        key: k,
+        label: label(k),
+        deals: l.length,
+        price: money2(sum(l, (d) => d.vehicle_price)),
+        fees: money2(sum(l, (d) => d.sale_fee + d.buy_fee)),
+        gross: money2(sum(l, (d) => d.gross)),
+        net: money2(sum(l, (d) => d.net)),
+        notCollected: l.filter((d) => !d.collected).length,
+        ids: ids(l),
+      }));
+  };
+  const groups = {
+    month: group(
+      (d) => (d.sale_date ? d.sale_date.slice(0, 7) : "(no date)"),
+      (k) => (/^\d{4}-\d{2}$/.test(k) ? `${MONTHS[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}` : k),
+    ),
+    buying: group((d) => d.sold_to || "(blank)", (k) => k),
+    selling: group((d) => d.from_dealer || "(blank)", (k) => k),
+  };
+
+  // by dealer, both sides, with the loss ratio (the gross is credited once per side, so a dealer's own row
+  // reads true; it is deliberately not summed across dealers)
+  const byDealer = new Map<string, { from: number; to: number; gross: number; goodwill: number; lost: number; deals: Set<string> }>();
+  live.forEach((d) => {
+    ([[d.from_dealer, "from"], [d.sold_to, "to"]] as const).forEach(([name, side]) => {
+      if (!name) return;
+      const a = byDealer.get(name) || { from: 0, to: 0, gross: 0, goodwill: 0, lost: 0, deals: new Set<string>() };
+      a[side] += 1;
+      a.gross += d.gross;
+      a.goodwill += d.goodwill;
+      if (d.gross < 0) a.lost += 1;
+      a.deals.add(d.id);
+      byDealer.set(name, a);
+    });
+  });
+  const dealers = Array.from(byDealer.entries())
+    .map(([name, a]) => {
+      const n = a.from + a.to;
+      return { name, boughtFrom: a.from, soldTo: a.to, deals: n, gross: money2(a.gross), goodwill: money2(a.goodwill), losing: a.lost, lossRatio: n ? a.lost / n : 0, ids: Array.from(a.deals) };
+    })
+    .sort((x, y) => y.deals - x.deals || x.name.localeCompare(y.name));
+
+  // who gets paid: fees each rep earned on, what was recorded as paid, what is not yet run
+  const byRep = new Map<string, { broughtIn: number; sold: number; saleFees: number; buyFees: number; paid: number; recorded: number; notRun: number; deals: Set<string> }>();
+  const repSlot = (k: string) => {
+    const a = byRep.get(k) || { broughtIn: 0, sold: 0, saleFees: 0, buyFees: 0, paid: 0, recorded: 0, notRun: 0, deals: new Set<string>() };
+    byRep.set(k, a);
+    return a;
+  };
+  live.forEach((d) => {
+    if (d.brought_in_by) {
+      const a = repSlot(d.brought_in_by);
+      a.broughtIn += 1;
+      a.saleFees += d.sale_fee;
+      a.recorded += d.buyer_comm;
+      if (d.buyer_comm_paid_at) a.paid += d.buyer_comm;
+      else if (d.buyer_comm) a.notRun += d.buyer_comm;
+      a.deals.add(d.id);
+    }
+    if (d.sold_by) {
+      const b = repSlot(d.sold_by);
+      b.sold += 1;
+      b.buyFees += d.buy_fee;
+      b.recorded += d.seller_comm;
+      if (d.seller_comm_paid_at) b.paid += d.seller_comm;
+      else if (d.seller_comm) b.notRun += d.seller_comm;
+      b.deals.add(d.id);
+    }
+  });
+  const reps = Array.from(byRep.entries())
+    .map(([name, a]) => ({ name, broughtIn: a.broughtIn, sold: a.sold, saleFees: money2(a.saleFees), buyFees: money2(a.buyFees), commission: money2(a.recorded), paid: money2(a.paid), notRun: money2(a.notRun), ids: Array.from(a.deals) }))
+    .sort((x, y) => y.commission - x.commission || x.name.localeCompare(y.name));
+  const noRep = live.filter((d) => !d.brought_in_by && !d.sold_by);
+
+  // its own data check: does the typed arithmetic hold?
+  const grossOff = live.filter((d) => d.typed_gross !== null && Math.abs(d.typed_gross - d.gross) > CENT);
+  const netOff = live.filter((d) => d.typed_net !== null && Math.abs(d.typed_net - d.net) > CENT);
+  const commOff = live.filter(
+    (d) => !d.comm_by_rule && (Math.abs(d.buyer_comm - d.sale_fee * FEE_COMM_PCT) > CENT || Math.abs(d.seller_comm - d.buy_fee * FEE_COMM_PCT) > CENT),
+  );
+  const unlinkedUnwinds = unwinds.filter((d) => !d.unwind_of);
+  const check = {
+    grossOff: grossOff.map((d) => ({ id: d.id, stock: d.stock_number || d.vin, typed: d.typed_gross, worked: d.gross })),
+    netOff: netOff.map((d) => ({ id: d.id, stock: d.stock_number || d.vin, typed: d.typed_net, worked: d.net })),
+    commOff: commOff.map((d) => ({ id: d.id, stock: d.stock_number || d.vin, buyerComm: d.buyer_comm, sellerComm: d.seller_comm, saleFee: d.sale_fee, buyFee: d.buy_fee })),
+    commByRule: live.filter((d) => d.comm_by_rule).length,
+    missingSaleFee: live.filter((d) => d.missing_sale_fee || d.sale_fee === 0).length,
+    noRep: noRep.length,
+    noFromDealer: live.filter((d) => !d.from_dealer).length,
+    unlinkedUnwinds: unlinkedUnwinds.map((d) => d.stock_number || d.vin),
+    withTypedGross: live.filter((d) => d.typed_gross !== null).length,
+    withTypedNet: live.filter((d) => d.typed_net !== null).length,
+  };
+
+  // month to date and year to date are always given, whatever period is picked
+  const periodTotals = (p: D2dPeriod) => totals(every.filter((d) => !d.unwind && inPeriod(d.sale_date, p, today)));
+
+  return {
+    period,
+    today,
+    feeCommPct: FEE_COMM_PCT,
+    totals: totals(live),
+    mtd: periodTotals("mtd"),
+    ytd: periodTotals("ytd"),
+    unwindCount: unwinds.length,
+    notCollected: { deals: notCollected.length, gross: money2(sum(notCollected, (d) => d.gross)) },
+    losing: { deals: losing.length, gross: money2(sum(losing, (d) => d.gross)) },
+    hauled: hauled.length,
+    withSaleFee: live.filter((d) => d.sale_fee).length,
+    withBuyFee: live.filter((d) => d.buy_fee).length,
+    fromAuctionMissingFee: live.filter((d) => d.missing_sale_fee).length,
+    sets: { live: ids(live), unwinds: ids(unwinds), notCollected: ids(notCollected), losing: ids(losing), hauled: ids(hauled) },
+    groups,
+    dealers,
+    reps,
+    check,
+    deals: all,
+  };
+}

@@ -4,6 +4,7 @@ import db from "../lib/db";
 import { ensureVehicleTitleColumns } from "../lib/schema";
 import { titleUpdateSchema } from "../schemas/title.schema";
 import { ingestTitlePresentCsv, ingestTitlesInHouseCsv, ingestTitlesShippedCsv } from "../lib/ingestTitles";
+import { buildTitleBook, titleCarsByIds } from "../lib/titleBook";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -80,6 +81,30 @@ router.get("/summary", async (_req, res) => {
   } catch (error) {
     console.error("Failed to build titles summary", error);
     return res.status(500).json({ success: false, message: "Failed to build titles summary" });
+  }
+});
+
+// Darren's 17 Sept Titles tab worked out from the book (lib/titleBook.ts): paid for with no title in house,
+// inbound by stage and by holder with the money waiting, in the post (shipped, from, to, tracking), and the
+// certificates of title held / numbers to query.
+router.get("/book", async (_req, res) => {
+  try {
+    return res.json({ success: true, data: await buildTitleBook() });
+  } catch (error) {
+    console.error("Failed to build the titles book", error);
+    return res.status(500).json({ success: false, message: "Failed to build the titles book" });
+  }
+});
+
+// The cars behind a number on the Titles tab (a tile or a row): body { ids: string[] }
+router.post("/cars", async (req, res) => {
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((x: unknown) => typeof x === "string").slice(0, 5000) : [];
+  try {
+    const cars = await titleCarsByIds(ids);
+    return res.json({ success: true, data: { total: cars.length, cars: cars.slice(0, 500) } });
+  } catch (error) {
+    console.error("Failed to list title cars", error);
+    return res.status(500).json({ success: false, message: "Failed to list the cars" });
   }
 });
 

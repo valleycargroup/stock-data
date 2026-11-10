@@ -3,6 +3,7 @@ import multer from "multer";
 import db from "../lib/db";
 import { ensureDrivewayRegisterTable, ensureVehiclePayrollColumns } from "../lib/schema";
 import { ingestDrivewayCsv } from "../lib/ingestDriveway";
+import { buildDrivewayRegister } from "../lib/titleBook";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -63,6 +64,18 @@ router.get("/summary", async (_req, res) => {
   } catch (error) {
     console.error("Failed to build driveway summary", error);
     return res.status(500).json({ success: false, message: "Failed to build driveway summary" });
+  }
+});
+
+// Darren's Driveway tab (lib/titleBook.ts): the register's own tiles, the register against the book, and
+// "who sells driveway, and how fast they move". Gross per seller is shown to full admins only.
+router.get("/register", async (req, res) => {
+  try {
+    const role = req.user?.role;
+    return res.json({ success: true, data: await buildDrivewayRegister(role === "full_admin" || role === "tech_support") });
+  } catch (error) {
+    console.error("Failed to build the driveway register", error);
+    return res.status(500).json({ success: false, message: "Failed to build the driveway register" });
   }
 });
 

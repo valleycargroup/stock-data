@@ -1,6 +1,6 @@
 import { parse } from "csv-parse/sync";
 import db from "./db";
-import { ensureD2dAuctionColumns } from "./auctionD2d";
+import { ensureD2dBookColumns } from "./d2dBook";
 
 // Real ingestion path for the AUCTION feed (D2D's own book - "the
 // dealer-to-dealer book" per the 17 Sept handoff's feed table), replacing
@@ -41,7 +41,7 @@ export interface D2dIngestResult {
 export async function ingestD2dCsv(csvText: string): Promise<D2dIngestResult> {
   const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
   const withVin = rows.filter((r) => (r["VIN"] || "").trim());
-  await ensureD2dAuctionColumns();
+  await ensureD2dBookColumns();
 
   let inserted = 0;
   let updated = 0;
@@ -68,6 +68,23 @@ export async function ingestD2dCsv(csvText: string): Promise<D2dIngestResult> {
       gross: money(row["GROSS"]),
       net: money(row["NET"]),
       goodwill: money(row["GOODWILL"]),
+      // the rest of Darren's AUCTION columns his D2D tab works from (lib/d2dBook.ts, rebuilt 2026-11-10)
+      from_dealer: row["FROM"]?.trim() || null,
+      buyer_rep: row["BUYER"]?.trim() || null,
+      seller_rep: row["SELLER"]?.trim() || null,
+      year: row["YEAR"]?.trim() || null,
+      make: row["MAKE"]?.trim() || null,
+      model: row["MODEL"]?.trim() || null,
+      charged_trans: money(row["CHARGED TRANS"]),
+      in_trans: money(row["IN TRANS"]),
+      out_trans: money(row["OUT TRANS"]),
+      trans_profit: money(row["TRANS PROFIT"]),
+      buyer_comm: money(row["BUYER COMM"]),
+      seller_comm: money(row["SELLER COMM"]),
+      buyer_comm_paid_at: dateOf(row["BUYER COMM PD"]),
+      seller_comm_paid_at: dateOf(row["SELLER COMM PD"]),
+      sale_paid_at: dateOf(row["SALE PAID DATE"]),
+      kicked_at: dateOf(row["KICKED"]),
     };
 
     if (existing) {

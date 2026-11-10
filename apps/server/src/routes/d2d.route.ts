@@ -5,6 +5,7 @@ import { ensureD2dDealTable } from "../lib/schema";
 import { d2dDealCreateSchema, d2dDealUpdateSchema } from "../schemas/d2d.schema";
 import { ingestD2dCsv } from "../lib/ingestD2d";
 import { ensureD2dAuctionColumns } from "../lib/auctionD2d";
+import { buildD2dBook, ensureD2dBookColumns, toDeal, type D2dPeriod } from "../lib/d2dBook";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -85,14 +86,29 @@ router.post("/import", upload.single("file"), async (req, res) => {
   }
 });
 
+// The D2D book worked out by Darren's rules (lib/d2dBook.ts): gross, net, value moved, not collected, the
+// commission per rep with its match check, by dealer with the loss ratio, unwinds, grouping, month-to-date /
+// year-to-date, and the book's own data check. ?period=all|ytd|mtd
+router.get("/book", async (req, res) => {
+  try {
+    const p = String(req.query.period || "all");
+    const period: D2dPeriod = p === "ytd" || p === "mtd" ? p : "all";
+    return res.json({ success: true, data: await buildD2dBook(period) });
+  } catch (error) {
+    console.error("Failed to build the D2D book", error);
+    return res.status(500).json({ success: false, message: "Failed to build the D2D book" });
+  }
+});
+
 router.get("/:id", async (req, res) => {
   try {
-    await ensureD2dDealTable();
+    await ensureD2dBookColumns();
     const deal = await db("d2d_deal").where({ id: req.params.id }).first();
     if (!deal) {
       return res.status(404).json({ success: false, message: "Deal not found" });
     }
-    return res.json({ success: true, data: deal });
+    // the worked-out values sit beside the typed ones
+    return res.json({ success: true, data: { ...deal, worked: toDeal(deal) } });
   } catch (error) {
     console.error("Failed to load D2D deal", error);
     return res.status(500).json({ success: false, message: "Failed to load D2D deal" });
@@ -110,7 +126,7 @@ router.post("/", async (req, res) => {
   }
 
   try {
-    await ensureD2dDealTable();
+    await ensureD2dBookColumns();
     const [deal] = await db("d2d_deal").insert(parsed.data).returning("*");
     return res.status(201).json({ success: true, data: deal });
   } catch (error) {
@@ -126,7 +142,7 @@ router.put("/:id", async (req, res) => {
   }
 
   try {
-    await ensureD2dAuctionColumns();
+    await ensureD2dBookColumns();
     // a field edited by hand is the person's from now on: the Auction feed stops updating it
     const before = await db("d2d_deal").where({ id: req.params.id }).first();
     const edited = Object.keys(parsed.data).filter((k) => (parsed.data as Record<string, unknown>)[k] !== undefined);

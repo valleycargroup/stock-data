@@ -1,6 +1,7 @@
 import { parse } from "csv-parse/sync";
 import db from "./db";
 import { currentVehicleForVin } from "./vin";
+import { ensureTitleFeedColumns } from "./titleBook";
 
 // Real ingestion paths for the three title side-feeds, replacing
 // scripts/import-titles.js's manual run. Same VIN-matched UPDATE-only logic
@@ -32,14 +33,29 @@ export interface TitleFeedResult {
 }
 
 export async function ingestTitlesShippedCsv(csvText: string): Promise<TitleFeedResult> {
+  await ensureTitleFeedColumns();
   const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
   const withVin = rows.filter((r) => (r["VIN"] || "").trim());
+  // a title can be re-sent: the latest notice per VIN is the live one (Darren's TSHIP reader). The source,
+  // tracking number and who it was addressed to are kept for the Titles tab's "In the post" (2026-11-10).
+  const latest = new Map<string, Record<string, string>>();
+  withVin.forEach((r) => {
+    const vin = r["VIN"].trim();
+    const prev = latest.get(vin);
+    if (!prev || (dateOf(r["SHIPPED"]) || "") >= (dateOf(prev["SHIPPED"]) || "")) latest.set(vin, r);
+  });
 
   let matched = 0;
-  for (const row of withVin) {
+  for (const [vin, row] of latest) {
     const n = await db("vehicle")
-      .where({ vin: row["VIN"].trim() })
-      .update({ title_shipped_at: dateOf(row["SHIPPED"]), updated_at: db.fn.now() });
+      .where({ vin })
+      .update({
+        title_shipped_at: dateOf(row["SHIPPED"]),
+        title_ship_source: row["SOURCE"]?.trim() || null,
+        title_ship_tracking: row["TRACKING"]?.trim() || null,
+        title_ship_to: row["SHIPPED TO"]?.trim() || null,
+        updated_at: db.fn.now(),
+      });
     matched += n;
   }
 
@@ -47,14 +63,28 @@ export async function ingestTitlesShippedCsv(csvText: string): Promise<TitleFeed
 }
 
 export async function ingestTitlePresentCsv(csvText: string): Promise<TitleFeedResult> {
+  await ensureTitleFeedColumns();
   const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
   const withVin = rows.filter((r) => (r["VIN"] || "").trim());
+  // latest notice per VIN; the auction and where the paper is held are kept for "Inbound by holder"
+  const latest = new Map<string, Record<string, string>>();
+  withVin.forEach((r) => {
+    const vin = r["VIN"].trim();
+    const prev = latest.get(vin);
+    if (!prev || (dateOf(r["DATE"]) || "") >= (dateOf(prev["DATE"]) || "")) latest.set(vin, r);
+  });
 
   let matched = 0;
-  for (const row of withVin) {
+  for (const [vin, row] of latest) {
     const n = await db("vehicle")
-      .where({ vin: row["VIN"].trim() })
-      .update({ title_present_at: dateOf(row["DATE"]), updated_at: db.fn.now() });
+      .where({ vin })
+      .update({
+        title_present_at: dateOf(row["DATE"]),
+        title_present_source: row["SOURCE"]?.trim() || null,
+        title_present_held_at: row["HELD AT"]?.trim() || null,
+        title_present_vehicle_at: row["VEHICLE AT"]?.trim() || null,
+        updated_at: db.fn.now(),
+      });
     matched += n;
   }
 
@@ -79,6 +109,7 @@ export async function ingestTitlesInHouseCsv(
   const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
   const withVin = rows.filter((r) => (r["VIN"] || "").trim());
 
+  await ensureTitleFeedColumns();
   let matched = 0;
   let sentToBuybackRow = 0;
   for (const row of withVin) {
@@ -89,6 +120,8 @@ export async function ingestTitlesInHouseCsv(
       .update({
         title_number: row["TITLE"]?.trim() || null,
         title_state: row["STATE"]?.trim() || null,
+        // the registered owner on the certificate (Darren's "Registered owner" table)
+        title_cert_owner: row["OWNER"]?.trim() || null,
         updated_at: db.fn.now(),
       });
     matched += n;
