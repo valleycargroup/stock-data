@@ -48,7 +48,7 @@ export async function setFeedPaused(source: PausableFeed, paused: boolean, by: s
 
 export class FeedPausedError extends Error {
   constructor(label: string) {
-    super(`The ${label} feed is paused in Stock Data. Resume it on its page to pull again.`);
+    super(`The ${label} feed is paused in Stock Data. Resume it on its page or in Settings to pull again.`);
   }
 }
 

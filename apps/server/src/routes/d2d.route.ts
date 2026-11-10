@@ -4,6 +4,7 @@ import db from "../lib/db";
 import { ensureD2dDealTable } from "../lib/schema";
 import { d2dDealCreateSchema, d2dDealUpdateSchema } from "../schemas/d2d.schema";
 import { ingestD2dCsv } from "../lib/ingestD2d";
+import { ensureD2dAuctionColumns } from "../lib/auctionD2d";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -13,7 +14,7 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 // commission_type exists yet for d2d_rep against this separate deal book.
 router.get("/summary", async (_req, res) => {
   try {
-    await ensureD2dDealTable();
+    await ensureD2dAuctionColumns();
 
     const deals = await db("d2d_deal").orderBy("sale_date", "desc");
 
@@ -55,7 +56,10 @@ router.get("/summary", async (_req, res) => {
           sale_fee: d.sale_fee,
           buy_fee: d.buy_fee,
           goodwill: d.goodwill,
+          // filled in from the Auction (lib/auctionD2d.ts); the sale fee and goodwill are still typed in
+          from_auction: Array.isArray(d.auction_fields) && d.auction_fields.length > 0,
         })),
+        fromAuctionMissingFee: deals.filter((d) => Array.isArray(d.auction_fields) && d.auction_fields.length > 0 && d.sale_fee === null).length,
       },
     });
   } catch (error) {
@@ -122,8 +126,12 @@ router.put("/:id", async (req, res) => {
   }
 
   try {
-    await ensureD2dDealTable();
-    const [deal] = await db("d2d_deal").where({ id: req.params.id }).update(parsed.data).returning("*");
+    await ensureD2dAuctionColumns();
+    // a field edited by hand is the person's from now on: the Auction feed stops updating it
+    const before = await db("d2d_deal").where({ id: req.params.id }).first();
+    const edited = Object.keys(parsed.data).filter((k) => (parsed.data as Record<string, unknown>)[k] !== undefined);
+    const auctionFields = (before?.auction_fields || []).filter((f: string) => !edited.includes(f));
+    const [deal] = await db("d2d_deal").where({ id: req.params.id }).update({ ...parsed.data, auction_fields: auctionFields, updated_at: db.fn.now() }).returning("*");
     if (!deal) {
       return res.status(404).json({ success: false, message: "Deal not found" });
     }

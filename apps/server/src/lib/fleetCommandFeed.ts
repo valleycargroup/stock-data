@@ -1,3 +1,5 @@
+import { pullMinutesFor, startFeedSchedule } from "./pullMinutes";
+import { pullFleetCommandCosts, type CostPullResult } from "./fleetCommandCosts";
 import type { Knex } from "knex";
 import db from "./db";
 import {
@@ -88,6 +90,15 @@ interface FeedKick {
 }
 
 interface FeedVehicle {
+  id?: string | null;
+  year?: number | null;
+  make?: string | null;
+  model?: string | null;
+  source?: string | null;
+  origin?: string | null;
+  location?: string | null;
+  purchaseDate?: string | null;
+  enterDate?: string | null;
   vin: string | null;
   stockNumber: string | null;
   status: string | null;
@@ -112,6 +123,8 @@ export interface PullResult {
   buybacksCreated: string[];
   carsUpdated: number;
   fieldsWritten: number;
+  costs?: CostPullResult | null;
+  costError?: string | null;
 }
 
 // A delivery can be marked a day or so before the sale is dated (the Auction's PO date);
@@ -142,6 +155,15 @@ export async function pullFleetCommand(triggeredBy: string): Promise<PullResult>
     if (!Array.isArray(body.vehicles)) throw new Error("Fleet Command's answer had no vehicle list");
 
     const rows = body.vehicles.map((v) => ({
+      fc_id: v.id ?? null,
+      year: Number.isInteger(v.year) ? v.year : null,
+      make: v.make ?? null,
+      model: v.model ?? null,
+      source: v.source ?? null,
+      origin: v.origin ?? null,
+      location: v.location ?? null,
+      purchase_date: v.purchaseDate ?? null,
+      enter_date: v.enterDate ?? null,
       vin: v.vin,
       base_vin: v.vin ? baseVin(v.vin) : null,
       stock_number: v.stockNumber,
@@ -169,6 +191,17 @@ export async function pullFleetCommand(triggeredBy: string): Promise<PullResult>
       return writeDeliveriesToBook(trx, runId, triggeredBy);
     });
 
+    // recon and transport costs (lib/fleetCommandCosts.ts); a failure here is recorded with the run
+    // but does not undo the car copy and dates written above
+    let costs: CostPullResult | null = null;
+    let costError: string | null = null;
+    try {
+      costs = await pullFleetCommandCosts(config.baseUrl, config.apiKey);
+    } catch (error) {
+      costError = error instanceof Error ? error.message : String(error);
+      console.error("[fleet-command-feed] cost lines failed:", costError);
+    }
+
     const buybacksCreated: string[] = [];
     if (autoBuybackEnabled()) {
       const { cameBack } = await compareWithBook();
@@ -185,8 +218,10 @@ export async function pullFleetCommand(triggeredBy: string): Promise<PullResult>
       vehicle_count: rows.length,
       buybacks_created: buybacksCreated.length,
       book_changes: written.fieldsWritten,
+      cost_lines: costs ? costs.added + costs.updated : null,
+      error: costError ? `cost lines: ${costError}` : null,
     });
-    return { vehicles: rows.length, buybacksCreated, ...written };
+    return { vehicles: rows.length, buybacksCreated, ...written, costs, costError };
   } catch (error) {
     await db("feed_run")
       .where({ id: runId })
@@ -535,10 +570,8 @@ export interface FeedStatus {
   lastGoodRun: string | null;
 }
 
-export const pullMinutes = (): number => {
-  const n = Number(process.env.FLEET_COMMAND_PULL_MINUTES);
-  return Number.isFinite(n) && n > 0 ? Math.max(5, Math.round(n)) : 0;
-};
+// every 15 minutes unless the .env says otherwise (lib/pullMinutes.ts)
+export const pullMinutes = async (): Promise<number> => (await pullMinutesFor("fleet_command")).minutes;
 
 export async function feedStatus(): Promise<FeedStatus> {
   await ensureFleetCommandTables();
@@ -547,7 +580,7 @@ export async function feedStatus(): Promise<FeedStatus> {
   return {
     configured: !!fleetCommandConfig(),
     autoBuyback: autoBuybackEnabled(),
-    pullMinutes: pullMinutes(),
+    pullMinutes: await pullMinutes(),
     lastRun: last
       ? {
           startedAt: new Date(last.started_at).toISOString(),
@@ -564,13 +597,8 @@ export async function feedStatus(): Promise<FeedStatus> {
   };
 }
 
-// The scheduled pull. Off unless FLEET_COMMAND_PULL_MINUTES is set (never below five minutes).
+// The scheduled pull. On by default, every 15 minutes; FLEET_COMMAND_PULL_MINUTES=0 turns it off.
 // A failed pull is recorded in feed_run and tried again on the next tick; it never stops the server.
 export function startFleetCommandSchedule(): void {
-  const minutes = pullMinutes();
-  if (!minutes || !fleetCommandConfig()) return;
-  console.log(`[fleet-command-feed] pulling every ${minutes} minutes`);
-  setInterval(() => {
-    pullFleetCommand("schedule").catch((error) => console.error("[fleet-command-feed] pull failed:", error instanceof Error ? error.message : error));
-  }, minutes * 60 * 1000).unref();
+  startFeedSchedule("fleet_command", "fleet-command-feed", () => !!fleetCommandConfig(), pullFleetCommand);
 }

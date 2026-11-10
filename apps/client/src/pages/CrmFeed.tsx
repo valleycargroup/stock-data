@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import StatTile from "@/components/dashboard/StatTile";
 import FeedChangesCard from "@/components/feeds/FeedChangesCard";
 import PingLine from "@/components/feeds/PingLine";
+import CrmAutoAddCard from "@/components/feeds/CrmAutoAddCard";
 import { PauseButton, PausedBanner } from "@/components/feeds/PauseControl";
 import { crmFeedApi, type CrmDifference, type CrmFeedSummary } from "@/lib/api";
 
@@ -86,7 +87,7 @@ const CrmFeed = () => {
       const result = await crmFeedApi.pull();
       toast({
         title: "Pulled from the CRM",
-        description: `${result.vehicles} purchased cars read; ${result.fieldsWritten} values written to ${result.carsUpdated} cars.`,
+        description: `${result.vehicles} purchased cars read; ${result.fieldsWritten} values written to ${result.carsUpdated} cars${result.carsAdded ? `; ${result.carsAdded} new cars added` : ""}.`,
       });
       await refresh();
     } catch (error) {
@@ -127,10 +128,11 @@ const CrmFeed = () => {
         filled and a value the CRM set before is kept up to date), and the purchase date only where the book has none,
         because the CRM's date is the last time the car was set to Purchased, not always the day it was bought. A value
         keyed in the sheet or edited here is never overwritten and is listed below instead. Cars the book does not
-        have are listed, never added.{" "}
+        have are listed (unless "Add new purchases" below is on).{" "}
         {status.pullMinutes ? `Pulled automatically every ${status.pullMinutes} minutes.` : "Pulled only when you press Pull now."}
       </p>
       <PingLine app="The CRM" ping={summary.ping} />
+      <CrmAutoAddCard autoAdd={summary.autoAdd} added={summary.recentlyAdded} onChanged={refresh} />
 
       {!status.configured && (
         <Card>

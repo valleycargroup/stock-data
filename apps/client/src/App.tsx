@@ -29,6 +29,7 @@ import FleetCommandFeed from "@/pages/FleetCommandFeed";
 import CrmFeed from "@/pages/CrmFeed";
 import AuctionFeed from "@/pages/AuctionFeed";
 import Rules from "@/pages/Rules";
+import Settings from "@/pages/Settings";
 
 // admin_title/transportation/d2d_admin can't reach /dashboard (VB-830) - the
 // index route lands each role on the first tab its role can actually open,
@@ -71,6 +72,7 @@ function App() {
               <Route path="crm-feed" element={<CrmFeed />} />
               <Route path="auction-feed" element={<AuctionFeed />} />
               <Route path="rules" element={<Rules />} />
+              <Route path="settings" element={<Settings />} />
             </Route>
           </Route>
         </Routes>

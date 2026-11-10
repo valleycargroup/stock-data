@@ -18,6 +18,7 @@ export const vehicleFormSchema = z.object({
   location: optionalTrimmedString,
   channel: optionalTrimmedString,
   origin: optionalTrimmedString,
+  from_raw: optionalTrimmedString,
   purchase_price: optionalNumber,
   purchase_date: optionalTrimmedString,
   pack_amount: optionalNumber,

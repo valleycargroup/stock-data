@@ -8,6 +8,7 @@ export function mapVehicleToFormValues(vehicle: Vehicle): VehicleFormSchema {
     location: vehicle.location ?? undefined,
     channel: vehicle.channel ?? undefined,
     origin: vehicle.origin ?? undefined,
+    from_raw: (vehicle as { from_raw?: string | null }).from_raw ?? undefined,
     purchase_price: vehicle.purchase_price !== null ? Number(vehicle.purchase_price) : undefined,
     purchase_date: vehicle.purchase_date ?? undefined,
     pack_amount: vehicle.pack_amount !== null ? Number(vehicle.pack_amount) : undefined,

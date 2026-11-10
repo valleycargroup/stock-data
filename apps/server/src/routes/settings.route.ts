@@ -1,0 +1,93 @@
+import { Router } from "express";
+import { z } from "zod";
+import db from "../lib/db";
+import { clearSetting, getSetting, setSetting, settingChanges, type SettingName } from "../lib/appSettings";
+import { envPullMinutes, pullMinutesFor, type FeedName } from "../lib/pullMinutes";
+import { feedPauseState, setFeedPaused } from "../lib/feedPause";
+import { crmAutoAddState, setCrmAutoAdd } from "../lib/crmAutoAdd";
+import { crmConfig } from "../lib/crmFeed";
+import { auctionConfig } from "../lib/auctionFeed";
+import { fleetCommandConfig } from "../lib/fleetCommandFeed";
+import { costLineSummary } from "../lib/fleetCommandCosts";
+import { ensureD2dAuctionColumns } from "../lib/auctionD2d";
+import { ensureFleetCommandTables } from "../lib/schema";
+
+// Settings (full admin, the mount gate in app.ts): everything about how Stock Data gets its data, in one
+// place. Each feed's page still has its own pause button and pull button; these are the same switches.
+const router = Router();
+
+const FEEDS: { feed: FeedName; label: string; page: string; configured: () => boolean; minutesSetting: SettingName }[] = [
+  { feed: "crm", label: "CRM", page: "/crm-feed", configured: () => !!crmConfig(), minutesSetting: "crmPullMinutes" },
+  { feed: "fleet_command", label: "Fleet Command", page: "/fleet-command", configured: () => !!fleetCommandConfig(), minutesSetting: "fleetCommandPullMinutes" },
+  { feed: "auction", label: "Auction", page: "/auction-feed", configured: () => !!auctionConfig(), minutesSetting: "auctionPullMinutes" },
+];
+
+router.get("/", async (_req, res) => {
+  try {
+    await ensureFleetCommandTables();
+    await ensureD2dAuctionColumns();
+    const feeds = await Promise.all(
+      FEEDS.map(async (f) => {
+        const [timing, pause] = await Promise.all([pullMinutesFor(f.feed), feedPauseState(f.feed)]);
+        return { feed: f.feed, label: f.label, page: f.page, configured: f.configured(), minutes: timing.minutes, minutesFrom: timing.from, serverMinutes: envPullMinutes(f.feed), pause };
+      }),
+    );
+    const [fcCostLines, auctionD2d, crmAutoAdd, costs, d2d, changes] = await Promise.all([
+      getSetting("fcCostLines"),
+      getSetting("auctionD2d"),
+      crmAutoAddState(),
+      costLineSummary(),
+      db("d2d_deal").first(
+        db.raw("count(*) filter (where cardinality(auction_fields) > 0)::int as from_auction"),
+        db.raw("count(*) filter (where cardinality(auction_fields) > 0 and sale_fee is null)::int as missing_fee"),
+      ),
+      settingChanges(30),
+    ]);
+    return res.json({ success: true, data: { feeds, fcCostLines, auctionD2d, crmAutoAdd, costs, d2d, changes } });
+  } catch (error) {
+    console.error("Failed to load settings", error);
+    return res.status(500).json({ success: false, message: "Failed to load settings" });
+  }
+});
+
+const body = z.discriminatedUnion("setting", [
+  z.object({ setting: z.literal("pullMinutes"), feed: z.enum(["crm", "fleet_command", "auction"]), minutes: z.number().int().min(0).max(1440).nullable() }),
+  z.object({ setting: z.literal("paused"), feed: z.enum(["crm", "fleet_command", "auction"]), paused: z.boolean() }),
+  z.object({ setting: z.literal("fcCostLines"), enabled: z.boolean() }),
+  z.object({ setting: z.literal("auctionD2d"), enabled: z.boolean() }),
+  z.object({ setting: z.literal("crmAutoAdd"), enabled: z.boolean(), fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish() }),
+]);
+
+router.put("/", async (req, res) => {
+  const parsed = body.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ success: false, message: parsed.error.message });
+  const by = req.user?.email ?? "full_admin";
+  const b = parsed.data;
+  try {
+    switch (b.setting) {
+      case "pullMinutes": {
+        const name = FEEDS.find((f) => f.feed === b.feed)!.minutesSetting;
+        // null = back to the server's own value; otherwise 0 (off) or at least 5 minutes
+        if (b.minutes === null) await clearSetting(name, by);
+        else await setSetting(name, b.minutes === 0 ? 0 : Math.max(5, b.minutes), by);
+        break;
+      }
+      case "paused":
+        await setFeedPaused(b.feed, b.paused, by);
+        break;
+      case "fcCostLines":
+      case "auctionD2d":
+        await setSetting(b.setting, b.enabled, by);
+        break;
+      case "crmAutoAdd":
+        await setCrmAutoAdd(b.enabled, by, b.fromDate ?? null);
+        break;
+    }
+    return res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to save setting", error);
+    return res.status(500).json({ success: false, message: "Failed to save the setting" });
+  }
+});
+
+export default router;

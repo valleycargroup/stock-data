@@ -22,6 +22,8 @@ import fleetCommandRouter from "./routes/fleet-command.route";
 import crmFeedRouter from "./routes/crm-feed.route";
 import auctionFeedRouter from "./routes/auction-feed.route";
 import feedPingRouter from "./routes/feed-ping.route";
+import connectionsRouter from "./routes/connections.route";
+import settingsRouter from "./routes/settings.route";
 
 const app = express();
 
@@ -82,6 +84,9 @@ app.use("/api/fleet-command", requireAuth, requireRole("full_admin"), fleetComma
 app.use("/api/crm-feed", requireAuth, requireRole("full_admin"), crmFeedRouter);
 // The third (VB-811): the Auction's sales, written into the book.
 app.use("/api/auction-feed", requireAuth, requireRole("full_admin"), auctionFeedRouter);
+// how each app's feed is doing, for the Connections strip on every page (any signed-in user; health only)
+app.use("/api/connections", requireAuth, connectionsRouter);
+app.use("/api/settings", requireAuth, requireRole("full_admin"), settingsRouter);
 
 // TODO: /api/cost-lines, /api/commissions, /api/payments, /api/events (the
 // CRM-in / Fleet-Command-out webhook endpoints, gated by their own

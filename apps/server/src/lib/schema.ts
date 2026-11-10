@@ -304,6 +304,24 @@ export async function ensureFleetCommandTables() {
     ALTER TABLE feed_run ADD COLUMN IF NOT EXISTS book_changes integer;
     -- the day Fleet Command marked outbound transport delivered (the book's D-DELV)
     ALTER TABLE fleet_command_vehicle ADD COLUMN IF NOT EXISTS outbound_delivered_date date;
+    -- the car itself (Fleet Command's id, for a link back, and what is known of it, for the
+    -- "waiting for purchase details" list of cars the book does not have yet)
+    ALTER TABLE fleet_command_vehicle ADD COLUMN IF NOT EXISTS fc_id text;
+    ALTER TABLE fleet_command_vehicle ADD COLUMN IF NOT EXISTS year integer;
+    ALTER TABLE fleet_command_vehicle ADD COLUMN IF NOT EXISTS make text;
+    ALTER TABLE fleet_command_vehicle ADD COLUMN IF NOT EXISTS model text;
+    ALTER TABLE fleet_command_vehicle ADD COLUMN IF NOT EXISTS source text;
+    ALTER TABLE fleet_command_vehicle ADD COLUMN IF NOT EXISTS origin text;
+    ALTER TABLE fleet_command_vehicle ADD COLUMN IF NOT EXISTS location text;
+    ALTER TABLE fleet_command_vehicle ADD COLUMN IF NOT EXISTS purchase_date date;
+    ALTER TABLE fleet_command_vehicle ADD COLUMN IF NOT EXISTS enter_date date;
+    -- recon and transport cost lines from Fleet Command (lib/fleetCommandCosts.ts): each keeps Fleet
+    -- Command's own id in source_event_id ("fc:..."), plus whether it is approved and paid there
+    ALTER TABLE vehicle_cost_line ADD COLUMN IF NOT EXISTS approved boolean;
+    ALTER TABLE vehicle_cost_line ADD COLUMN IF NOT EXISTS paid_date date;
+    ALTER TABLE vehicle_cost_line ADD COLUMN IF NOT EXISTS check_number text;
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_vehicle_cost_line_source_event ON vehicle_cost_line(source_event_id) WHERE source_event_id IS NOT NULL;
+    ALTER TABLE feed_run ADD COLUMN IF NOT EXISTS cost_lines integer;
   `);
   fleetCommandTablesEnsured = true;
 }

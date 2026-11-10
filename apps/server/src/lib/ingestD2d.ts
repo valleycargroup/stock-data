@@ -1,5 +1,6 @@
 import { parse } from "csv-parse/sync";
 import db from "./db";
+import { ensureD2dAuctionColumns } from "./auctionD2d";
 
 // Real ingestion path for the AUCTION feed (D2D's own book - "the
 // dealer-to-dealer book" per the 17 Sept handoff's feed table), replacing
@@ -40,6 +41,7 @@ export interface D2dIngestResult {
 export async function ingestD2dCsv(csvText: string): Promise<D2dIngestResult> {
   const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
   const withVin = rows.filter((r) => (r["VIN"] || "").trim());
+  await ensureD2dAuctionColumns();
 
   let inserted = 0;
   let updated = 0;
@@ -69,7 +71,8 @@ export async function ingestD2dCsv(csvText: string): Promise<D2dIngestResult> {
     };
 
     if (existing) {
-      await db("d2d_deal").where({ id: existing.id }).update(values);
+      // the sheet wins: the Auction feed no longer owns any field of this deal (lib/auctionD2d.ts)
+      await db("d2d_deal").where({ id: existing.id }).update({ ...values, auction_fields: [] });
       updated += 1;
     } else {
       await db("d2d_deal").insert(values);

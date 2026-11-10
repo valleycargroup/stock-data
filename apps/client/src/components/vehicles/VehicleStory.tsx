@@ -1,0 +1,239 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { ExternalLink } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { vehicleStoryApi, type VehicleStory as Story } from "@/lib/api";
+
+// The whole car across the apps (VB-811): bought in the CRM, worked on in Fleet Command, sold on the
+// Auction, and the money in the book, each with where it came from and a link back into that app.
+
+const money = (v: unknown): string => {
+  const n = Number(v);
+  return v === null || v === undefined || v === "" || !Number.isFinite(n) ? "—" : `$${Math.round(n).toLocaleString()}`;
+};
+const day = (v: unknown): string => (v ? String(v).slice(0, 10) : "—");
+const SOURCE: Record<string, string> = { crm: "CRM", fleet_command: "Fleet Command", auction: "Auction", hand: "edited here", sheet: "sheet", csv_import: "sheet" };
+
+function Item({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-sm font-medium">{value}</span>
+    </div>
+  );
+}
+
+function Step({ title, from, link, empty, children }: { title: string; from: string; link: string | null; empty?: string | false; children?: ReactNode }) {
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 py-3">
+        <CardTitle className="text-sm font-semibold">
+          {title} <span className="ml-1 rounded bg-muted px-1.5 py-0.5 text-[11px] font-normal text-muted-foreground">from {from}</span>
+        </CardTitle>
+        {link && (
+          <a href={link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
+            Open in {from} <ExternalLink className="h-3 w-3" />
+          </a>
+        )}
+      </CardHeader>
+      <CardContent>{empty ? <p className="text-sm text-muted-foreground">{empty}</p> : children}</CardContent>
+    </Card>
+  );
+}
+
+const VehicleStory = ({ id, purchasePrice, salePrice, pack }: { id: string; purchasePrice: string | null; salePrice: string | null; pack: string | null }) => {
+  const [story, setStory] = useState<Story | null>(null);
+  useEffect(() => {
+    vehicleStoryApi.get(id).then(setStory).catch(() => setStory(null));
+  }, [id]);
+  if (!story) return null;
+  const { crm, fleetCommand: fc, auction, costLines, cfasFunded, cfasSettled, links } = story;
+  const costs = costLines.reduce((t, c) => t + (Number(c.amount) || 0), 0);
+  const fcLines = costLines.filter((c) => (c.source_event_id || "").startsWith("fc:"));
+  const sheetTotal = costLines.filter((c) => !(c.source_event_id || "").startsWith("fc:")).reduce((t, c) => t + (Number(c.amount) || 0), 0);
+  const fcTotal = costs - sheetTotal;
+  const byType = costLines.reduce<Record<string, number>>((m, c) => {
+    m[c.cost_type] = (m[c.cost_type] || 0) + (Number(c.amount) || 0);
+    return m;
+  }, {});
+  const gross = salePrice && purchasePrice ? Number(salePrice) - Number(purchasePrice) - costs - (Number(pack) || 0) : null;
+  const kicks: { dealer: string | null; kickedDate: string | null; reason: string | null }[] = Array.isArray(fc?.kicks) ? fc!.kicks : [];
+  const owner = new Map(story.sources.map((s) => [s.field, s]));
+  const ownerOf = (field: string) => {
+    const o = owner.get(field);
+    return o ? ` (${SOURCE[o.source] || o.source})` : "";
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <h2 className="text-lg font-semibold">Across the apps</h2>
+      {story.rows.length > 1 && (
+        <p className="text-sm text-muted-foreground">
+          This car has {story.rows.length} rows in the book (bought back):{" "}
+          {story.rows.map((r, i) => (
+            <span key={r.id}>
+              {i > 0 && " · "}
+              <Link to={`/vehicles/${r.id}`} className="underline">
+                {r.vin}
+              </Link>{" "}
+              ({day(r.purchase_date)} → {r.sale_date ? `sold ${day(r.sale_date)}` : "not sold"})
+            </span>
+          ))}
+        </p>
+      )}
+
+      <Step title="1. Bought" from="CRM" link={links.crm} empty={!crm && "Not in the CRM: bought at auction or traded in (entered here or from the sheet)."}>
+        {crm && (
+          <div className="grid grid-cols-4 gap-4">
+            <Item label="Car" value={[crm.year, crm.make, crm.model, crm.trim].filter(Boolean).join(" ") || "—"} />
+            <Item label="Purchase price (CRM)" value={money(crm.purchase_price)} />
+            <Item label="Purchased (CRM)" value={day(crm.purchase_date)} />
+            <Item label="Buy center" value={crm.buy_center || "—"} />
+            <Item label="Lead source" value={crm.source || "—"} />
+            <Item label="Buyer / agent" value={[crm.buyer, crm.agent].filter(Boolean).join(" / ") || "—"} />
+            <Item label="Seller location" value={[crm.city, crm.state].filter(Boolean).join(", ") || "—"} />
+            <Item label="CRM status" value={crm.status || "—"} />
+          </div>
+        )}
+      </Step>
+
+      <Step title="2. Recon and transport" from="Fleet Command" link={links.fleetCommand} empty={!fc && "Not in Fleet Command (no recon or transport through it)."}>
+        {fc && (
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-4 gap-4">
+              <Item label="Status" value={fc.status || "—"} />
+              <Item label="On the ground" value={fc.on_ground ? `yes, ${day(fc.on_ground_date)}` : "no"} />
+              <Item label="Ready for delivery" value={fc.ready_for_delivery ? "yes" : "no"} />
+              <Item label="Delivered to dealer" value={fc.outbound_delivered ? `yes, ${day(fc.outbound_delivered_date)}` : "no"} />
+              <Item label="Sold to (Fleet Command)" value={fc.sold_to || "—"} />
+              <Item label="Coming back from a kick" value={fc.returning_from_kick ? `yes, from ${fc.returning_from || "?"}` : "no"} />
+            </div>
+            {fcLines.length > 0 && (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Cost</TableHead>
+                    <TableHead>Vendor</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Paid (in Fleet Command)</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {fcLines.map((l) => (
+                    <TableRow key={l.source_event_id}>
+                      <TableCell>{(l.description || l.cost_type).replace(" · from Fleet Command", "")}</TableCell>
+                      <TableCell>{l.vendor || "—"}</TableCell>
+                      <TableCell>{day(l.line_date)}</TableCell>
+                      <TableCell>{money(l.amount)}</TableCell>
+                      <TableCell>
+                        {l.paid_date ? `paid ${day(l.paid_date)}${l.check_number ? `, check #${l.check_number}` : ""}` : l.approved ? "approved, not paid yet" : l.approved === false ? "not approved yet" : "—"}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+            {kicks.length > 0 && (
+              <p className="text-sm">
+                Kicked {kicks.length} {kicks.length === 1 ? "time" : "times"}:{" "}
+                {kicks.map((k, i) => `${i ? "; " : ""}${k.dealer || "dealer"} ${day(k.kickedDate)}${k.reason ? ` (${k.reason})` : ""}`).join("")}
+              </p>
+            )}
+          </div>
+        )}
+      </Step>
+
+      <Step title="3. Sold" from="Auction" link={links.auction} empty={!auction.length && "No sale on the Auction for this car."}>
+        {auction.length > 0 && (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>PO date</TableHead>
+                <TableHead>Buyer</TableHead>
+                <TableHead>Final price</TableHead>
+                <TableHead>Buy fee</TableHead>
+                <TableHead>Transport</TableHead>
+                <TableHead>PO status</TableHead>
+                <TableHead>Stands</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {auction.map((s, i) => (
+                <TableRow key={s.purchase_order_id || i}>
+                  <TableCell>{day(s.po_date || s.po_created_at)}</TableCell>
+                  <TableCell>{s.buyer_dealership || s.buyer_name || "—"}</TableCell>
+                  <TableCell>{money(s.final_price)}</TableCell>
+                  <TableCell>{money(s.buy_fee)}</TableCell>
+                  <TableCell>{s.buyer_responsible_transport ? "buyer's" : money(s.transport_cost)}</TableCell>
+                  <TableCell>{s.po_status || "—"}</TableCell>
+                  <TableCell>{s.sale_stands ? "yes" : "no (undone)"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Step>
+
+      <Card>
+        <CardHeader className="py-3">
+          <CardTitle className="text-sm font-semibold">4. Money in the book</CardTitle>
+        </CardHeader>
+        <CardContent className="grid grid-cols-4 gap-4">
+          <Item label={`Purchase price${ownerOf("purchase_price")}`} value={money(purchasePrice)} />
+          <Item
+            label="Recon and transport"
+            value={`${money(costs)}${Object.keys(byType).length ? ` (${Object.entries(byType).map(([t, v]) => `${t} ${money(v)}`).join(", ")})` : ""}`}
+          />
+          <Item
+            label="Costs came from"
+            value={costLines.length ? [fcTotal ? `Fleet Command ${money(fcTotal)}` : "", sheetTotal ? `sheet / typed ${money(sheetTotal)}` : ""].filter(Boolean).join(" · ") : "—"}
+          />
+          <Item label="Pack" value={money(pack)} />
+          <Item label={`Sale price${ownerOf("sale_price")}`} value={money(salePrice)} />
+          <Item label="Gross (sale − purchase − costs − pack)" value={gross === null ? "—" : money(gross)} />
+          <Item label="CFAS funded" value={cfasFunded.length ? cfasFunded.map((f) => `${money(f.amount)} ${day(f.funded_date)}`).join(", ") : "—"} />
+          <Item label="CFAS paid off" value={cfasSettled.length ? cfasSettled.map((f) => `${money(f.amount)} ${day(f.paid_date)}`).join(", ") : "—"} />
+        </CardContent>
+      </Card>
+
+      {story.changes.length > 0 && (
+        <Card>
+          <CardHeader className="py-3">
+            <CardTitle className="text-sm font-semibold">History</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>When</TableHead>
+                  <TableHead>What</TableHead>
+                  <TableHead>From</TableHead>
+                  <TableHead>To</TableHead>
+                  <TableHead>Source</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {story.changes.map((c, i) => (
+                  <TableRow key={i}>
+                    <TableCell>{new Date(c.changed_at).toLocaleString()}</TableCell>
+                    <TableCell>{c.field.replace(/_/g, " ")}</TableCell>
+                    <TableCell>{c.old_value ?? "—"}</TableCell>
+                    <TableCell>{c.new_value ?? "—"}</TableCell>
+                    <TableCell>
+                      {SOURCE[c.source] || c.source}
+                      {c.changed_by ? ` · ${c.changed_by}` : ""}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+};
+
+export default VehicleStory;

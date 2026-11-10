@@ -3,6 +3,8 @@ import { compareWithBook, createBuybackRecord, feedStatus, pullFleetCommand } fr
 import { pingStatus } from "../lib/feedPings";
 import { feedPauseState } from "../lib/feedPause";
 import { addPauseRoute } from "./feedPauseRoute";
+import db from "../lib/db";
+import { ensureFleetCommandTables } from "../lib/schema";
 
 // The Fleet Command feed, for a full admin (the mount gate in app.ts): what
 // the last pull brought in, how it compares with the book, and which cars
@@ -41,5 +43,26 @@ router.post("/buybacks", async (req, res) => {
 });
 
 addPauseRoute(router, "fleet_command");
+
+// GET /waiting: cars Fleet Command has that the book does not (bought at auction or traded in, not through
+// the CRM), waiting for someone to enter the purchase in Stock Data. Each carries what Fleet Command
+// knows, to fill in the Add Vehicle form. A car's buyback (BB) row counts as the car being in the book.
+router.get("/waiting", async (_req, res) => {
+  try {
+    await ensureFleetCommandTables();
+    const rows = await db("fleet_command_vehicle as f")
+      .whereNotNull("f.base_vin")
+      .whereNotExists(db("vehicle as v").whereRaw("regexp_replace(upper(trim(v.vin)), '(BB)+$', '') = f.base_vin").select(1))
+      .orderByRaw("coalesce(f.purchase_date, f.enter_date, f.grounded_date) desc nulls last")
+      .limit(500)
+      .select("f.fc_id", "f.vin", "f.stock_number", "f.year", "f.make", "f.model", "f.source", "f.origin", "f.location", "f.status",
+        db.raw("to_char(f.purchase_date, 'YYYY-MM-DD') as purchase_date"), db.raw("to_char(f.enter_date, 'YYYY-MM-DD') as enter_date"),
+        db.raw("to_char(f.grounded_date, 'YYYY-MM-DD') as grounded_date"));
+    return res.json({ success: true, data: rows });
+  } catch (error) {
+    console.error("Failed to list the cars waiting for purchase details", error);
+    return res.status(500).json({ success: false, message: "Failed to list the cars waiting for purchase details" });
+  }
+});
 
 export default router;

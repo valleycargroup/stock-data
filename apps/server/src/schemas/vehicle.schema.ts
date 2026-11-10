@@ -17,6 +17,8 @@ export const vehicleCreateSchema = z.object({
   location: z.string().trim().min(1).nullish(),
   channel: z.string().trim().min(1).nullish(),
   origin: z.string().trim().min(1).nullish(),
+  // who it was bought from (the sheet's FROM: MANHEIM, ACV AUCTIONS, a buy center…)
+  from_raw: z.string().trim().min(1).nullish(),
   purchase_price: z.coerce.number().nullish(),
   purchase_date: z.string().trim().min(1).nullish(),
   pack_amount: z.coerce.number().nullish(),

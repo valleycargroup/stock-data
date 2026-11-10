@@ -447,6 +447,8 @@ export interface D2dDeal {
   gross: string | null;
   net: string | null;
   goodwill: string | null;
+  // filled in from the Auction feed (the summary list only)
+  from_auction?: boolean;
 }
 
 export interface D2dDealFormValues {
@@ -485,6 +487,7 @@ export interface D2dSummary {
   totalGoodwill: number;
   monthly: D2dMonthly[];
   deals: D2dDeal[];
+  fromAuctionMissingFee?: number;
 }
 
 export const d2dApi = {
@@ -948,6 +951,8 @@ export interface CrmOnly {
 }
 
 export interface CrmFeedSummary {
+  autoAdd?: CrmAutoAdd;
+  recentlyAdded?: CrmAddedCar[];
   ping?: PingStatus;
   pause?: PauseState;
   status: {
@@ -981,6 +986,7 @@ export interface CrmFeedSummary {
 export interface CrmPullResult {
   vehicles: number;
   carsUpdated: number;
+  carsAdded?: number;
   fieldsWritten: number;
 }
 
@@ -1163,5 +1169,159 @@ export const vehiclesApi = {
     const response = await api.put<ApiResponse<Vehicle>>(`/api/vehicles/${id}`, payload);
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to update vehicle");
     return response.data.data;
+  },
+};
+
+// How each app's feed is doing (GET /api/connections), for the Connections strip on every page
+export type ConnectionState = "ok" | "stale" | "failing" | "paused" | "off" | "waiting";
+export interface Connection {
+  source: "crm" | "fleet_command" | "auction";
+  label: string;
+  page: string;
+  state: ConnectionState;
+  pullMinutes: number;
+  lastGoodRun: string | null;
+  lastRun: { at: string; ok: boolean | null; error: string | null; triggeredBy: string | null; bookChanges: number | null } | null;
+  paused: boolean;
+  ping: { keyConfigured: boolean; lastPingAt: string | null };
+}
+
+export const connectionsApi = {
+  async list(): Promise<Connection[]> {
+    const response = await api.get<ApiResponse<Connection[]>>("/api/connections");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the connections");
+    return response.data.data;
+  },
+};
+
+// Cars Fleet Command has that the book does not yet (GET /api/fleet-command/waiting)
+export interface WaitingCar {
+  fc_id: string | null;
+  vin: string;
+  stock_number: string | null;
+  year: number | null;
+  make: string | null;
+  model: string | null;
+  source: string | null;
+  origin: string | null;
+  location: string | null;
+  status: string | null;
+  purchase_date: string | null;
+  enter_date: string | null;
+  grounded_date: string | null;
+}
+export const waitingCarsApi = {
+  async list(): Promise<WaitingCar[]> {
+    const response = await api.get<ApiResponse<WaitingCar[]>>("/api/fleet-command/waiting");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the cars waiting for purchase details");
+    return response.data.data;
+  },
+};
+
+// Adding the CRM's new purchases to the book by themselves (POST /api/crm-feed/auto-add)
+export interface CrmAutoAdd {
+  enabled: boolean;
+  fromDate: string | null;
+  changedBy: string | null;
+  changedAt: string | null;
+}
+export interface CrmAddedCar {
+  id: string;
+  vin: string;
+  stock_number: string | null;
+  purchase_price: string | null;
+  purchase_date: string | null;
+  channel: string | null;
+  origin: string | null;
+  from_raw: string | null;
+  created_at: string;
+}
+export const crmAutoAddApi = {
+  async set(enabled: boolean, fromDate?: string): Promise<CrmAutoAdd> {
+    const response = await api.post<ApiResponse<CrmAutoAdd>>("/api/crm-feed/auto-add", { enabled, fromDate });
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to save the setting");
+    return response.data.data;
+  },
+};
+
+// The whole car in one place (GET /api/vehicles/:id/story)
+export interface VehicleStory {
+  baseVin: string;
+  rows: { id: string; vin: string; stock_number: string | null; purchase_date: string | null; sale_date: string | null; sale_price: string | null }[];
+  crm: Record<string, any> | null;
+  fleetCommand: Record<string, any> | null;
+  auction: Record<string, any>[];
+  costLines: {
+    cost_type: string;
+    amount: string;
+    vendor: string | null;
+    line_date: string | null;
+    description: string | null;
+    // "fc:..." = from Fleet Command; null = the spreadsheet or typed in
+    source_event_id: string | null;
+    approved: boolean | null;
+    paid_date: string | null;
+    check_number: string | null;
+  }[];
+  commissions: { commission_type: string; staff_id: string; amount: string; eligible_at: string | null; paid_at: string | null }[];
+  changes: { field: string; old_value: string | null; new_value: string | null; source: string; changed_by: string | null; changed_at: string }[];
+  sources: { field: string; source: string; set_by: string | null; set_at: string }[];
+  cfasFunded: { funded_date: string | null; amount: string }[];
+  cfasSettled: { paid_date: string | null; amount: string }[];
+  d2d: Record<string, any>[];
+  links: { crm: string | null; fleetCommand: string | null; auction: string | null };
+}
+export const vehicleStoryApi = {
+  async get(id: string): Promise<VehicleStory> {
+    const response = await api.get<ApiResponse<VehicleStory>>(`/api/vehicles/${id}/story`);
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the car's story");
+    return response.data.data;
+  },
+};
+
+// Settings (full admin): how Stock Data gets its data, in one place (GET/PUT /api/settings)
+export type FeedKey = "crm" | "fleet_command" | "auction";
+export interface SettingsFeed {
+  feed: FeedKey;
+  label: string;
+  page: string;
+  configured: boolean;
+  minutes: number;
+  minutesFrom: "settings" | "server";
+  serverMinutes: number;
+  pause: PauseState;
+}
+export interface SettingChange {
+  id: string;
+  key: string;
+  old_value: unknown;
+  new_value: unknown;
+  changed_by: string | null;
+  changed_at: string;
+}
+export interface StockDataSettings {
+  feeds: SettingsFeed[];
+  fcCostLines: boolean;
+  auctionD2d: boolean;
+  crmAutoAdd: CrmAutoAdd;
+  costs: { lines: number; cars: number; total: number; paid: number; approved_unpaid: number };
+  d2d: { from_auction: number; missing_fee: number };
+  changes: SettingChange[];
+}
+export type SettingUpdate =
+  | { setting: "pullMinutes"; feed: FeedKey; minutes: number | null }
+  | { setting: "paused"; feed: FeedKey; paused: boolean }
+  | { setting: "fcCostLines"; enabled: boolean }
+  | { setting: "auctionD2d"; enabled: boolean }
+  | { setting: "crmAutoAdd"; enabled: boolean; fromDate?: string | null };
+export const settingsApi = {
+  async get(): Promise<StockDataSettings> {
+    const response = await api.get<ApiResponse<StockDataSettings>>("/api/settings");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load settings");
+    return response.data.data;
+  },
+  async save(update: SettingUpdate): Promise<void> {
+    const response = await api.put<ApiResponse<unknown>>("/api/settings", update);
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to save the setting");
   },
 };

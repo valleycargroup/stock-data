@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import WaitingForPurchase from "@/components/vehicles/WaitingForPurchase";
 import { Link } from "react-router-dom";
 import { Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -105,6 +106,8 @@ const VehiclesList = () => {
           </div>
         )}
       </div>
+
+      {canWrite && <WaitingForPurchase />}
 
       <VehicleControls
         search={searchInput}

@@ -14,6 +14,7 @@ import {
   ArrowLeftRight,
   ShoppingCart,
   Gavel,
+  Settings,
 } from "lucide-react";
 import type { Role } from "@/lib/api";
 
@@ -36,6 +37,7 @@ export const NAV_ITEMS: { to: string; label: string; icon: typeof LayoutDashboar
   { to: "/crm-feed", label: "CRM", icon: ShoppingCart, roles: ["full_admin"] },
   { to: "/auction-feed", label: "Auction", icon: Gavel, roles: ["full_admin"] },
   { to: "/rules", label: "Rules & Data Check", icon: ShieldCheck, roles: ["full_admin"] },
+  { to: "/settings", label: "Settings", icon: Settings, roles: ["full_admin"] },
 ];
 
 export function firstAccessiblePath(role: Role | undefined): string {

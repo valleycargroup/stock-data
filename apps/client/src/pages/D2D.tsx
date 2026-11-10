@@ -68,8 +68,14 @@ const D2D = () => {
       </div>
       <p className="text-sm text-muted-foreground">
         Its own book — different VINs than the main Stock Data sheet. 10% of each fee goes to its side; an unwind is
-        a reversal, not a loss (not modeled separately here yet).
+        a reversal, not a loss (not modeled separately here yet). D2D sales completed on our Auction are added by
+        themselves (marked Auction): date, seller, buyer, price and buy fee; the sale fee and goodwill are typed in here.
       </p>
+      {!!summary.fromAuctionMissingFee && (
+        <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+          {summary.fromAuctionMissingFee} {summary.fromAuctionMissingFee === 1 ? "deal" : "deals"} from the Auction still need a sale fee.
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <StatTile label="Deals" value={summary.dealCount.toLocaleString()} />
@@ -109,6 +115,7 @@ const D2D = () => {
                     <Link to={`/d2d/${d.id}`} className="hover:underline">
                       {d.vin}
                     </Link>
+                    {d.from_auction && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">Auction</span>}
                   </TableCell>
                   <TableCell>{d.seller ?? "—"}</TableCell>
                   <TableCell>{d.sold_to ?? "—"}</TableCell>

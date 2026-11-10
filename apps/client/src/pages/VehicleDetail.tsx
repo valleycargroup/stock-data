@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { vehiclesApi, type VehicleDetail as VehicleDetailType } from "@/lib/api";
 import { packMismatch } from "@/utils/packRule";
+import VehicleStory from "@/components/vehicles/VehicleStory";
 
 function formatMoney(value: string | null): string {
   if (value === null) return "—";
@@ -192,6 +193,11 @@ const VehicleDetail = () => {
           )}
         </CardContent>
       </Card>
+
+      {/* the whole car across the CRM, Fleet Command and the Auction (full admin) */}
+      {user?.role === "full_admin" && (
+        <VehicleStory id={vehicle.id} purchasePrice={vehicle.purchase_price} salePrice={vehicle.sale_price} pack={vehicle.pack_amount} />
+      )}
     </div>
   );
 };

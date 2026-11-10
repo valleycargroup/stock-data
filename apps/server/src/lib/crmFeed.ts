@@ -1,3 +1,5 @@
+import { pullMinutesFor, startFeedSchedule } from "./pullMinutes";
+import { addNewCrmPurchases } from "./crmAutoAdd";
 import type { Knex } from "knex";
 import db from "./db";
 import {
@@ -94,6 +96,7 @@ const dateOnly = (value: string | null | undefined): string | null => {
 export interface CrmPullResult {
   vehicles: number;
   carsUpdated: number;
+  carsAdded: number;
   fieldsWritten: number;
 }
 
@@ -157,7 +160,10 @@ export async function pullCrm(triggeredBy: string): Promise<CrmPullResult> {
     const written = await db.transaction(async (trx) => {
       await trx("crm_vehicle").del();
       for (let i = 0; i < rows.length; i += 200) await trx("crm_vehicle").insert(rows.slice(i, i + 200));
-      return writePurchasesToBook(trx, runId, triggeredBy);
+      const updated = await writePurchasesToBook(trx, runId, triggeredBy);
+      // new purchases since the "add new purchases" switch was turned on (lib/crmAutoAdd.ts)
+      const added = await addNewCrmPurchases(trx, runId, triggeredBy);
+      return { ...updated, carsAdded: added.carsAdded, fieldsWritten: updated.fieldsWritten + added.carsAdded };
     });
 
     await db("feed_run")
@@ -427,10 +433,8 @@ export interface CrmFeedStatus {
   lastGoodRun: string | null;
 }
 
-export const crmPullMinutes = (): number => {
-  const n = Number(process.env.CRM_PULL_MINUTES);
-  return Number.isFinite(n) && n > 0 ? Math.max(5, Math.round(n)) : 0;
-};
+// every 15 minutes unless the .env says otherwise (lib/pullMinutes.ts)
+export const crmPullMinutes = async (): Promise<number> => (await pullMinutesFor("crm")).minutes;
 
 export async function crmFeedStatus(): Promise<CrmFeedStatus> {
   await ensureCrmFeedTables();
@@ -438,7 +442,7 @@ export async function crmFeedStatus(): Promise<CrmFeedStatus> {
   const good = await db("feed_run").where({ source: CRM_FEED_SOURCE, ok: true }).orderBy("started_at", "desc").first();
   return {
     configured: !!crmConfig(),
-    pullMinutes: crmPullMinutes(),
+    pullMinutes: await crmPullMinutes(),
     lastRun: last
       ? {
           startedAt: new Date(last.started_at).toISOString(),
@@ -454,13 +458,8 @@ export async function crmFeedStatus(): Promise<CrmFeedStatus> {
   };
 }
 
-// The scheduled pull. Off unless CRM_PULL_MINUTES is set (never below five minutes). A failed pull
+// The scheduled pull. On by default, every 15 minutes; CRM_PULL_MINUTES=0 turns it off. A failed pull
 // is recorded in feed_run and tried again on the next tick; it never stops the server.
 export function startCrmSchedule(): void {
-  const minutes = crmPullMinutes();
-  if (!minutes || !crmConfig()) return;
-  console.log(`[crm-feed] pulling every ${minutes} minutes`);
-  setInterval(() => {
-    pullCrm("schedule").catch((error) => console.error("[crm-feed] pull failed:", error instanceof Error ? error.message : error));
-  }, minutes * 60 * 1000).unref();
+  startFeedSchedule("crm", "crm-feed", () => !!crmConfig(), pullCrm);
 }

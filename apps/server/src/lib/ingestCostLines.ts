@@ -90,6 +90,7 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
   let unmatchedVehicle = 0;
   let inserted = 0;
   let skippedDuplicate = 0;
+  const sheetCars = new Set<string>();
 
   for (const row of validRows) {
     const vehicleId = vehicleByStock.get(row["STOCK"].trim());
@@ -123,6 +124,19 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
       source_event_id: null,
     });
     inserted += 1;
+    sheetCars.add(vehicleId);
+  }
+
+  // The sheet wins over Fleet Command's live cost lines (lib/fleetCommandCosts.ts): a car this upload
+  // gave lines of this kind loses Fleet Command's lines of the same kind, so nothing is counted twice.
+  // The next Fleet Command pull sees the sheet's lines and leaves that kind alone for the car.
+  const ids = Array.from(sheetCars);
+  const fcTypes = costType === "pdi" || costType === "retail_pdi" ? ["pdi", "retail_pdi"] : [costType];
+  for (let i = 0; i < ids.length; i += 500) {
+    const q = db("vehicle_cost_line").whereIn("vehicle_id", ids.slice(i, i + 500)).where("source_event_id", "like", "fc:%").whereIn("cost_type", fcTypes);
+    if (feed === "kicked_trans") q.where("description", "like", "[KICKED]%");
+    else if (costType === "other") q.whereRaw("false");
+    await q.del();
   }
 
   return { feed, rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, inserted, skippedDuplicate, replaced };

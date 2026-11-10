@@ -1,3 +1,5 @@
+import { pullMinutesFor, startFeedSchedule } from "./pullMinutes";
+import { pullD2dFromAuctionCopy, type D2dWriteResult } from "./auctionD2d";
 import type { Knex } from "knex";
 import db from "./db";
 import { ensureAuctionFeedTables } from "./schema";
@@ -43,8 +45,9 @@ import {
 //   Every write is logged in vehicle_change (lib/vehicleChanges.ts).
 //
 // WHAT IT LEAVES ALONE
-//   - Another dealer's car sold through the Auction (D2D): counted, not written. The D2D book has
-//     its own gross/net rules that have not been checked against the Auction yet.
+//   - Another dealer's car sold through the Auction (D2D): never into `vehicle`. Since 2026-11-10
+//     it goes into the D2D book instead (lib/auctionD2d.ts: price, buy fee, parties, date; the
+//     sale fee, goodwill, gross and net stay hand-entered).
 //   - A sale undone in the Auction (vehicle no longer sold): listed, not cleared. Kicks and
 //     buybacks are entered in Fleet Command (Darren, 2026-10-21), and a kicked car keeps its old
 //     dealer in Stock Data until it is resold.
@@ -194,6 +197,8 @@ export interface AuctionPullResult {
   sales: number;
   carsUpdated: number;
   fieldsWritten: number;
+  d2d?: D2dWriteResult | null;
+  d2dError?: string | null;
 }
 
 let pulling = false;
@@ -254,10 +259,20 @@ export async function pullAuction(triggeredBy: string): Promise<AuctionPullResul
       return writeSalesToBook(trx, runId, triggeredBy);
     });
 
+    // D2D sales into the D2D book (lib/auctionD2d.ts); a failure there is recorded, not fatal
+    let d2d: D2dWriteResult | null = null;
+    let d2dError: string | null = null;
+    try {
+      d2d = await pullD2dFromAuctionCopy();
+    } catch (error) {
+      d2dError = error instanceof Error ? error.message : String(error);
+      console.error("[auction-feed] D2D failed:", d2dError);
+    }
+
     await db("feed_run")
       .where({ id: runId })
-      .update({ finished_at: db.fn.now(), ok: true, vehicle_count: rows.length, book_changes: written.fieldsWritten });
-    return { sales: rows.length, ...written };
+      .update({ finished_at: db.fn.now(), ok: true, vehicle_count: rows.length, book_changes: written.fieldsWritten, error: d2dError ? `D2D: ${d2dError}` : null });
+    return { sales: rows.length, ...written, d2d, d2dError };
   } catch (error) {
     await db("feed_run")
       .where({ id: runId })
@@ -431,10 +446,8 @@ export interface AuctionFeedStatus {
   lastGoodRun: string | null;
 }
 
-export const auctionPullMinutes = (): number => {
-  const n = Number(process.env.AUCTION_PULL_MINUTES);
-  return Number.isFinite(n) && n > 0 ? Math.max(5, Math.round(n)) : 0;
-};
+// every 15 minutes unless the .env says otherwise (lib/pullMinutes.ts)
+export const auctionPullMinutes = async (): Promise<number> => (await pullMinutesFor("auction")).minutes;
 
 export async function auctionFeedStatus(): Promise<AuctionFeedStatus> {
   await ensureAuctionFeedTables();
@@ -442,7 +455,7 @@ export async function auctionFeedStatus(): Promise<AuctionFeedStatus> {
   const good = await db("feed_run").where({ source: AUCTION_FEED_SOURCE, ok: true }).orderBy("started_at", "desc").first();
   return {
     configured: !!auctionConfig(),
-    pullMinutes: auctionPullMinutes(),
+    pullMinutes: await auctionPullMinutes(),
     lastRun: last
       ? {
           startedAt: new Date(last.started_at).toISOString(),
@@ -458,13 +471,8 @@ export async function auctionFeedStatus(): Promise<AuctionFeedStatus> {
   };
 }
 
-// The scheduled pull. Off unless AUCTION_PULL_MINUTES is set (never below five minutes). A failed
+// The scheduled pull. On by default, every 15 minutes; AUCTION_PULL_MINUTES=0 turns it off. A failed
 // pull is recorded in feed_run and tried again on the next tick; it never stops the server.
 export function startAuctionSchedule(): void {
-  const minutes = auctionPullMinutes();
-  if (!minutes || !auctionConfig()) return;
-  console.log(`[auction-feed] pulling every ${minutes} minutes`);
-  setInterval(() => {
-    pullAuction("schedule").catch((error) => console.error("[auction-feed] pull failed:", error instanceof Error ? error.message : error));
-  }, minutes * 60 * 1000).unref();
+  startFeedSchedule("auction", "auction-feed", () => !!auctionConfig(), pullAuction);
 }

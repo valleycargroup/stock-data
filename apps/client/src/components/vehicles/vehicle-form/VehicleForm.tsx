@@ -11,6 +11,17 @@ import { expectedPack, packMismatch } from "@/utils/packRule";
 import { vehicleFormSchema, type VehicleFormSchema } from "./formConfig";
 import { mapVehicleToFormValues } from "./formUtils";
 
+// A new car opened from a link carries what is already known (Fleet Command's "waiting for purchase details" list)
+function prefillFromLink(): Partial<VehicleFormSchema> {
+  try {
+    const p = new URLSearchParams(window.location.search);
+    const v = (k: string) => p.get(k)?.trim() || undefined;
+    return { vin: v("vin"), stock_number: v("stock"), origin: v("origin"), from_raw: v("from"), purchase_date: v("date"), channel: v("channel"), location: v("location") };
+  } catch {
+    return {};
+  }
+}
+
 interface VehicleFormProps {
   mode: "create" | "edit";
   vehicle?: Vehicle;
@@ -27,7 +38,7 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
     formState: { errors, isSubmitting },
   } = useForm<VehicleFormSchema>({
     resolver: zodResolver(vehicleFormSchema),
-    defaultValues: vehicle ? mapVehicleToFormValues(vehicle) : { pack_override: false },
+    defaultValues: vehicle ? mapVehicleToFormValues(vehicle) : { pack_override: false, ...prefillFromLink() },
   });
 
   const watched = watch();
@@ -91,14 +102,22 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="channel">Channel</Label>
-          <Input id="channel" {...register("channel")} />
+          <Input id="channel" list="channel-options" {...register("channel")} />
+          <datalist id="channel-options">
+            {["Wholesale", "Trade", "BC regular", "BC fleet", "BC driveway"].map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
         </div>
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="origin">Origin</Label>
           <Input id="origin" {...register("origin")} />
         </div>
-        <div />
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="from_raw">Bought from</Label>
+          <Input id="from_raw" placeholder="e.g. MANHEIM, ACV AUCTIONS" {...register("from_raw")} />
+        </div>
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="purchase_price">Purchase price</Label>
