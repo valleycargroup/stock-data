@@ -437,6 +437,7 @@ footer { font-size: 13px; color: var(--muted); }
           <tr><td>Over 30 days tile, oldest</td><td><span class="st kept">Kept</span></td><td>Days count to his as-of date (newest date in the book).</td></tr>
           <tr><td>Dealers in the book (all time)</td><td><span class="st kept">Kept</span></td><td></td></tr>
           <tr><td>Find a dealer search</td><td><span class="st kept">Kept</span></td><td></td></tr>
+          <tr><td>One dealer under different spellings</td><td><span class="st changed">Changed</span></td><td>Dealers are now copied from the Auction with an id. Sheet names that match an Auction dealer exactly are linked by themselves; close-but-different spellings are matched by a person on "Match dealer names". A dealer's page shows its Auction details.</td></tr>
           <tr><td>Email this statement, copy as text</td><td><span class="st changed">Changed</span></td><td>Copy as text works; the email is shown as text to copy, never sent.</td></tr>
           <tr><td>Send a statement under three billing rules</td><td><span class="st kept">Kept</span></td><td>Delivered and title sent / delivered / everything sold.</td></tr>
           <tr><td>Michelle's chase notes (CHECK_STATUS)</td><td><span class="st kept">Kept</span></td><td>New upload; notes show per car and on the copy.</td></tr>
@@ -444,7 +445,8 @@ footer { font-size: 13px; color: var(--muted); }
       </table></div>
       <div class="gaps"><h3>Open</h3><ul>
         <li>"Dealer paid" still comes only from the sheet.</li>
-        <li>The same dealer can appear under two spellings (e.g. 77SUBARU and 77 SUBARU); a list of names that mean the same dealer would fix it.</li>
+        <li>Duplicate dealers on the Auction (e.g. two Roswell Hyundai) need cleaning up there; a report lists them with each one's sales.</li>
+        <li>Group names such as CARDINALEWAY LAS VEGAS (one store or the group): decision waits.</li>
       </ul></div>
     </section>
 
@@ -591,6 +593,7 @@ footer { font-size: 13px; color: var(--muted); }
         <li><b>Adding cars:</b> pick a start date and turn on Add new purchases from the CRM.</li>
         <li><b>Money from the other apps:</b> turn Fleet Command costs or Auction D2D on or off.</li>
         <li><b>Payroll access:</b> turn payroll on or off for each full admin.</li>
+        <li><b>Book setup:</b> channels (name, what each counts as, colour), markets (label and other spellings), pack per channel and market, the rules that give an uploaded car its channel, fleet accounts, and the channel the apps add cars on. Set up exactly as before; "Reset to how it was set up" on each part.</li>
         <li><b>Help:</b> "Explanations on labels for everyone": labels such as GPU, Pack, Fully exposed and Due get a dotted underline that explains them on hover. Tech Support always sees them.</li>
       </ol></div>
       <p><span class="st new">New</span> Darren's file had no settings, only the bar for loading CSV files.</p>
@@ -657,6 +660,8 @@ footer { font-size: 13px; color: var(--muted); }
       <div class="tablewrap"><table>
         <thead><tr><th>Date</th><th>Tab</th><th>Change</th></tr></thead>
         <tbody>
+          <tr><td>10 Nov 2026</td><td>Settings</td><td><b>Book setup</b>: channels, markets, pack, upload channel rules, fleet accounts and app channels are settings, set up exactly as before (checked: 56 screens identical before and after).</td></tr>
+          <tr><td>10 Nov 2026</td><td>Dealers</td><td><b>Dealers copied from the Auction</b> with an id; sheet names become "also known as"; "Match dealer names" screen; dealer page shows the Auction's city, phone and billing contact.</td></tr>
           <tr><td>10 Nov 2026</td><td>All</td><td><b>"Find a car" box</b> on every list of cars or deals that opens from a tile or count, and a filter on the feed pages' difference tables. Lists open almost full width.</td></tr>
           <tr><td>10 Nov 2026</td><td>Titles, Vehicles, Dealer to Dealer</td><td>Emptying a date box now really removes the date. The vehicle edit form shows its saved dates.</td></tr>
           <tr><td>10 Nov 2026</td><td>All</td><td>Refusals and wrong passwords show a plain message ("Not permitted", "Invalid email or password") instead of "Request failed with status code …".</td></tr>
