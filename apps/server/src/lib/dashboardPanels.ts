@@ -1,4 +1,6 @@
 import db from "./db";
+import { ensureRepColumns } from "./reps";
+import { bookAsOf } from "./dealerStatements";
 
 // The Dashboard panels Darren's "Main" tab had (VB-811, rebuilt 2026-11-10): channel and market, month
 // breakdown, money on the street, pipeline, buy fees, kicks and buybacks, D2D - and the list of cars
@@ -8,6 +10,7 @@ import db from "./db";
 //   total cost = purchase + pack + recon + transport lines;  gross = sale - total cost - buy fee
 //   owed       = sold, the dealer has not paid (no sale paid date)
 //   fully exposed = owed, delivered, and the title gone (shipped, or status Clear)
+//   age / days owed count to Darren's as-of date: the newest date in the book, never after today.
 //   age        = days since purchase. Darren measures age from ENTER DATE, which the book does not hold
 //                yet; the purchase date stands in for it.
 
@@ -40,18 +43,21 @@ const iso = (d: unknown): string | null => {
 };
 
 export async function loadBookCars(): Promise<BookCar[]> {
+  await ensureRepColumns(); // title_sent_at
   const [rows, costs] = await Promise.all([
-    db("vehicle").select("id", "vin", "stock_number", "location", "channel", "purchase_price", "purchase_date", "pack_amount", "sale_price", "sale_date", "sold_to", "buy_fee", "dealer_paid_at", "delivered_at", "title_shipped_at", "title_status"),
+    db("vehicle").select("id", "vin", "stock_number", "location", "channel", "purchase_price", "purchase_date", "pack_amount", "sale_price", "sale_date", "sold_to", "buy_fee", "dealer_paid_at", "delivered_at", "title_sent_at"),
     db("vehicle_cost_line").whereIn("cost_type", COST_TYPES).select("vehicle_id").sum("amount as total").groupBy("vehicle_id"),
   ]);
   const costBy = new Map(costs.map((c) => [c.vehicle_id, Number(c.total) || 0]));
-  const now = Date.now();
+  // Darren's as-of date (newest date in the book, never after today), the same as Dealers, so the two agree
+  const now = Date.parse(await bookAsOf());
   return rows.map((v) => {
     const cost = Number(v.purchase_price || 0) + Number(v.pack_amount || 0) + (costBy.get(v.id) || 0);
     const sale = v.sale_price === null ? null : Number(v.sale_price);
     const sold = !!v.sale_date && sale !== null;
     const owed = sold && !v.dealer_paid_at;
-    const titleGone = !!v.title_shipped_at || v.title_status === "Clear";
+    // Darren: the title is gone when it was sent to the dealer (the sheet's DATE TITLE SENT, or marked on Titles)
+    const titleGone = !!v.title_sent_at;
     const saleDate = iso(v.sale_date);
     const purchaseDate = iso(v.purchase_date);
     const from = owed ? saleDate : !sold ? purchaseDate : null;

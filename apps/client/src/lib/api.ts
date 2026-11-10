@@ -557,6 +557,7 @@ export interface VehicleTitleInfo {
   sale_date: string | null;
   title_status: string | null;
   title_shipped_at: string | null;
+  title_sent_at?: string | null;
   title_present_at: string | null;
   title_number: string | null;
   title_state: string | null;

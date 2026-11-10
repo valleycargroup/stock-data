@@ -179,7 +179,7 @@ export async function loadCars(): Promise<Car[]> {
       delivered,
       dealerPaid,
       grounded: !!v.grounded_at || !!fcCar?.grounded,
-      titleSent: !!v.title_sent_at || !!v.title_shipped_at || v.title_status === "Clear",
+      titleSent: !!v.title_sent_at,
       recon,
       age: ageFrom === null ? null : Math.max(0, Math.floor((ageTo - ageFrom) / DAY)),
       buyerReal,

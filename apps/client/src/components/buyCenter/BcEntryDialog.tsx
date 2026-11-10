@@ -10,7 +10,9 @@ import { bcBoardApi, type EntryCar } from "@/lib/buyCenterApi";
 // Typing in a single Buy Center commission (Darren's 4 Sept prototype had this in the browser only; VB-817).
 // Saved as an ordinary Buy Center commission line, so Payroll counts it, with who added it. The
 // BUY_CENTER_COMM upload leaves it alone.
-const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson }: { open: boolean; onClose: () => void; onSaved: () => void; person?: string }) => {
+// carQuery: opened from a car's page, the car is looked up straight away (Darren's "add a Buy Center
+// commission" on the car card).
+const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson, carQuery }: { open: boolean; onClose: () => void; onSaved: () => void; person?: string; carQuery?: string }) => {
   const { toast } = useToast();
   const [q, setQ] = useState("");
   const [matches, setMatches] = useState<EntryCar[] | null>(null);
@@ -25,16 +27,25 @@ const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson }: { open:
 
   useEffect(() => {
     if (!open) return;
-    setQ("");
+    setQ(carQuery || "");
     setMatches(null);
     setCar(null);
+    if (carQuery) {
+      bcBoardApi
+        .findCar(carQuery)
+        .then((m) => {
+          setMatches(m);
+          if (m.length === 1) setCar(m[0]);
+        })
+        .catch(() => undefined);
+    }
     setPerson(presetPerson || "");
     setAmount("");
     setPaidAt("");
     setNote("");
     setError(null);
     bcBoardApi.names().then(setNames).catch(() => setNames([]));
-  }, [open, presetPerson]);
+  }, [open, presetPerson, carQuery]);
 
   async function find() {
     setError(null);

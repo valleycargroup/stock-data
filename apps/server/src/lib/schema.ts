@@ -39,7 +39,9 @@ export async function ensureVehicleTitleColumns() {
     ADD COLUMN IF NOT EXISTS title_present_at date,
     ADD COLUMN IF NOT EXISTS title_number text,
     ADD COLUMN IF NOT EXISTS title_state text,
-    ADD COLUMN IF NOT EXISTS title_notes text
+    ADD COLUMN IF NOT EXISTS title_notes text,
+    -- sent to the buying dealer (Darren's DATE TITLE SENT): what makes a car "fully exposed"
+    ADD COLUMN IF NOT EXISTS title_sent_at date
   `);
   // title_notes is deliberately its own column, not a shared "NOTES" field -
   // the 8 Sept handoff flags the source spreadsheet's one shared NOTES

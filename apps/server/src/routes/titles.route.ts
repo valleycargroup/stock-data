@@ -16,6 +16,7 @@ const TITLE_FIELDS = [
   "sale_date",
   "title_status",
   "title_shipped_at",
+  "title_sent_at",
   "title_present_at",
   "title_number",
   "title_state",

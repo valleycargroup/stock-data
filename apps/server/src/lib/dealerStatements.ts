@@ -145,7 +145,7 @@ export async function bookAsOf(): Promise<string> {
 async function loadDealerCars(): Promise<{ asOf: string; cars: DealerCar[] }> {
   const [book, extra, chase, asOf] = await Promise.all([
     loadBookCars(),
-    db("vehicle").select("id", "delivered_at", "title_status", "title_shipped_at"),
+    db("vehicle").select("id", "delivered_at", "title_status", "title_shipped_at", "title_sent_at"),
     chaseNotes(),
     bookAsOf(),
   ]);
@@ -153,7 +153,8 @@ async function loadDealerCars(): Promise<{ asOf: string; cars: DealerCar[] }> {
   const extraBy = new Map(extra.map((e) => [e.id, e]));
   const cars = book.map((c) => {
     const e = extraBy.get(c.id) || {};
-    const titleGone = !!e.title_shipped_at || e.title_status === "Clear";
+    // Darren: the title is gone when it was sent to the dealer (DATE TITLE SENT), not when it was shipped to us
+    const titleGone = !!e.title_sent_at;
     return {
       id: c.id,
       vin: c.vin,

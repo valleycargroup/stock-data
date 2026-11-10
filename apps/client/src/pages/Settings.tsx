@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { settingsApi, type SettingUpdate, type SettingsFeed, type StockDataSettings } from "@/lib/api";
+import PayrollAccessCard from "@/components/settings/PayrollAccessCard";
 
 // Settings (full admin): every switch for how Stock Data gets its data, in one place. The feed pages keep
 // their own pause and pull buttons; these are the same switches.
@@ -210,6 +211,8 @@ const Settings = () => {
           }
         />
       </Section>
+
+      <PayrollAccessCard />
 
       <Section title="Change log">
         {data.changes.length === 0 ? (

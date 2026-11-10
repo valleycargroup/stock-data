@@ -11,6 +11,7 @@ import { vehiclesApi, type VehicleDetail as VehicleDetailType } from "@/lib/api"
 import { packMismatch } from "@/utils/packRule";
 import VehicleStory from "@/components/vehicles/VehicleStory";
 import VehicleMoney from "@/components/vehicles/VehicleMoney";
+import BcEntryDialog from "@/components/buyCenter/BcEntryDialog";
 
 function formatMoney(value: string | null): string {
   if (value === null) return "—";
@@ -49,6 +50,7 @@ const VehicleDetail = () => {
   const { user } = useAuth();
   const [vehicle, setVehicle] = useState<VehicleDetailType | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [bcOpen, setBcOpen] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -191,8 +193,13 @@ const VehicleDetail = () => {
       </Card>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle className="text-sm font-semibold text-muted-foreground">Commissions</CardTitle>
+          {isAdmin(user?.role) && (
+            <Button size="sm" variant="outline" onClick={() => setBcOpen(true)}>
+              Add Buy Center commission
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
           {vehicle.commissions.length === 0 ? (
@@ -229,6 +236,18 @@ const VehicleDetail = () => {
       {/* Darren's money waterfall and the lead / retail / buyback / kicked bands (full admin: other people's
           commission and pack never reach a rep) */}
       {isAdmin(user?.role) && <VehicleMoney id={vehicle.id} />}
+
+      {isAdmin(user?.role) && (
+        <BcEntryDialog
+          open={bcOpen}
+          onClose={() => setBcOpen(false)}
+          onSaved={() => {
+            setBcOpen(false);
+            if (id) vehiclesApi.get(id).then(setVehicle).catch(() => undefined);
+          }}
+          carQuery={vehicle.stock_number || vehicle.vin}
+        />
+      )}
 
       {/* the whole car across the CRM, Fleet Command and the Auction (full admin) */}
       {isAdmin(user?.role) && (

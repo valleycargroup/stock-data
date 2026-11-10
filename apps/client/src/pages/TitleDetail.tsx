@@ -31,6 +31,7 @@ const optionalTrimmedString = z.preprocess((value) => {
 const titleFormSchema = z.object({
   title_status: z.enum(TITLE_STATUSES).optional(),
   title_shipped_at: optionalTrimmedString,
+  title_sent_at: optionalTrimmedString,
   title_present_at: optionalTrimmedString,
   title_number: optionalTrimmedString,
   title_state: optionalTrimmedString,
@@ -45,6 +46,7 @@ function toFormValues(v: VehicleTitleInfo): TitleFormSchema {
       ? (v.title_status as (typeof TITLE_STATUSES)[number])
       : undefined,
     title_shipped_at: v.title_shipped_at?.slice(0, 10) ?? undefined,
+    title_sent_at: v.title_sent_at?.slice(0, 10) ?? undefined,
     title_present_at: v.title_present_at?.slice(0, 10) ?? undefined,
     title_number: v.title_number ?? undefined,
     title_state: v.title_state ?? undefined,
@@ -187,7 +189,11 @@ const TitleDetail = () => {
               </div>
               <div />
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="title_shipped_at">Title shipped (mark sent)</Label>
+                <Label htmlFor="title_sent_at">Title sent to the dealer (mark sent)</Label>
+                <Input id="title_sent_at" type="date" {...register("title_sent_at")} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="title_shipped_at">Title shipped to us (in the post)</Label>
                 <Input id="title_shipped_at" type="date" {...register("title_shipped_at")} />
               </div>
               <div className="flex flex-col gap-1.5">

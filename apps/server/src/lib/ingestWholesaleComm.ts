@@ -116,7 +116,8 @@ export async function ingestWholesaleCommCsv(csvText: string): Promise<Wholesale
         seller_rep: (row["SELLER"] || "").trim() || null,
         grounded_at: dateOf(row["D.O.G."]),
         kicked_at: dateOf(row["KICKED"]),
-        title_sent_at: dateOf(row["DATE TITLE SENT"]),
+        // 1/1/2001 is the sheet's placeholder for "not sent", not a date
+        title_sent_at: ((d) => (d && d >= "2005-01-01" ? d : null))(dateOf(row["DATE TITLE SENT"])),
       });
 
     const buyerComm = money(row["BUYER COMM"]);
