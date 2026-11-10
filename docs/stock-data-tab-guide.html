@@ -587,14 +587,14 @@ footer { font-size: 13px; color: var(--muted); }
 
     <section class="tab" id="tab-config">
       <div class="tab-head"><h2>Settings</h2><div class="roles"><span class="chip">tech support only</span></div></div>
-      <p class="summary">Every switch for how Stock Data gets its data, who has payroll access, and a log of who changed what.</p>
+      <p class="summary">Every switch for how Stock Data gets its data, how the book is set up, who has payroll access, and a log of who changed what. Five tabs along the top; the open tab stays open on a reload or a shared link.</p>
       <div class="guide"><h3>Quick guide</h3><ol>
-        <li><b>Connections:</b> change how often each app is pulled (0 = off, at least 5 minutes) and Save, or Pause / Resume.</li>
-        <li><b>Adding cars:</b> pick a start date and turn on Add new purchases from the CRM.</li>
-        <li><b>Money from the other apps:</b> turn Fleet Command costs or Auction D2D on or off.</li>
-        <li><b>Payroll access:</b> turn payroll on or off for each full admin.</li>
-        <li><b>Book setup:</b> channels (name, what each counts as, colour), markets (label and other spellings), pack per channel and market, the rules that give an uploaded car its channel, fleet accounts, and the channel the apps add cars on. Set up exactly as before; "Reset to how it was set up" on each part.</li>
-        <li><b>Help:</b> "Explanations on labels for everyone": labels such as GPU, Pack, Fully exposed and Due get a dotted underline that explains them on hover. Tech Support always sees them.</li>
+        <li><b>Connections</b> tab: change how often each app is pulled (0 = off, at least 5 minutes) and Save, or Pause / Resume; turn on Add new purchases from the CRM (pick a start date); turn Fleet Command costs or Auction D2D on or off.</li>
+        <li><b>Book setup</b> tab: channels (name, what each counts as, colour), markets (label and other spellings), pack per channel and market, the rules that give an uploaded car its channel, fleet accounts, and the channel the apps add cars on. Set up exactly as before; "Reset to how it was set up" on each part.</li>
+        <li><b>Any Book setup change that touches cars already in the book</b> (renaming or switching off a channel or market, a pack amount, removing or moving a rule or fleet account, a reset, the apps' channel) first shows a red warning: how many cars, how much is still owed on them, and what changes for them. Nothing saves until you type the name shown and say why. A change that touches no car saves straight away and says "No cars affected". A channel or market with cars can't be deleted, only switched off.</li>
+        <li><b>Payroll access</b> tab: turn payroll on or off for each full admin.</li>
+        <li><b>Help</b> tab: "Explanations on labels for everyone": labels such as GPU, Pack, Fully exposed and Due get a dotted underline that explains them on hover. Tech Support always sees them.</li>
+        <li><b>Change log</b> tab: who changed what and when; for Book setup, also why and how many cars. <b>Restore</b> puts back what was there before a Book setup change (with the same warning if it touches cars).</li>
       </ol></div>
       <p><span class="st new">New</span> Darren's file had no settings, only the bar for loading CSV files.</p>
     </section>
@@ -660,6 +660,8 @@ footer { font-size: 13px; color: var(--muted); }
       <div class="tablewrap"><table>
         <thead><tr><th>Date</th><th>Tab</th><th>Change</th></tr></thead>
         <tbody>
+          <tr><td>10 Nov 2026</td><td>Dealers</td><td><b>Dealer safety and reports</b>: a pull never removes a dealer link (it flags "Needs a check"); names two Auction dealers share are never linked by themselves; unlinking needs the exact name and a reason and can be restored; each dealer's Auction purchases shown; reports of possible duplicate dealers and dealers with no billing email.</td></tr>
+          <tr><td>10 Nov 2026</td><td>Settings</td><td><b>Settings in tabs</b> (Connections, Book setup, Payroll access, Help, Change log). <b>Book setup changes that touch cars are warned</b>: cars affected, money owed, type the name and a reason; the change log keeps the reason and can <b>Restore</b> a change. Channels and markets with cars can only be switched off.</td></tr>
           <tr><td>10 Nov 2026</td><td>Settings</td><td><b>Book setup</b>: channels, markets, pack, upload channel rules, fleet accounts and app channels are settings, set up exactly as before (checked: 56 screens identical before and after).</td></tr>
           <tr><td>10 Nov 2026</td><td>Dealers</td><td><b>Dealers copied from the Auction</b> with an id; sheet names become "also known as"; "Match dealer names" screen; dealer page shows the Auction's city, phone and billing contact.</td></tr>
           <tr><td>10 Nov 2026</td><td>All</td><td><b>"Find a car" box</b> on every list of cars or deals that opens from a tile or count, and a filter on the feed pages' difference tables. Lists open almost full width.</td></tr>

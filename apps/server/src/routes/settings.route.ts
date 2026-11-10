@@ -48,7 +48,9 @@ router.get("/", async (_req, res) => {
       ),
       settingChanges(30),
     ]);
-    return res.json({ success: true, data: { feeds, fcCostLines, auctionD2d, helpTipsEveryone, crmAutoAdd, costs, d2d, changes } });
+    // a Book setup row's snapshot (what was there before) stays on the server; the page only needs to know Restore is possible
+    const log = changes.map(({ snapshot, ...c }: { snapshot?: unknown }) => ({ ...c, can_restore: !!snapshot }));
+    return res.json({ success: true, data: { feeds, fcCostLines, auctionD2d, helpTipsEveryone, crmAutoAdd, costs, d2d, changes: log } });
   } catch (error) {
     console.error("Failed to load settings", error);
     return res.status(500).json({ success: false, message: "Failed to load settings" });

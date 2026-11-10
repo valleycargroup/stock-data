@@ -1482,7 +1482,7 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: [],
     steps: [
       s(
-        "Click Settings in the sidebar.",
+        'Click Settings in the sidebar. Along the top are the tabs Connections, Book setup, Payroll access, Help and Change log; Connections is open (the address ends ?tab=connections once a tab is clicked).',
         'Card "Connections": a row each for CRM, Fleet Command, Auction with Now, a "Pull every" box ("min", Save) and a Pause / Resume button.',
       ),
       s(
@@ -1494,8 +1494,8 @@ export const TEST_PLAN: TestCase[] = [
         'Toast "Saved" with "CRM: automatic pulls off". Now: "Automatic pulls off (pulls on request and when the app pings)". The strip\'s tip, e.g. "CRM: updates when the CRM pings. Last update 11/10/2026, 2:15 PM."',
       ),
       s(
-        'Click the underlined words "use the server\'s (…)" under the box. Scroll to "Change log" at the bottom.',
-        'Toast "Saved" with e.g. "CRM: back to the server\'s 15". The Change log lists each change with the columns When, Setting ("CRM pull timing"), From, To, By.',
+        'Click the underlined words "use the server\'s (…)" under the box. Click the "Change log" tab at the top, then press F5 to reload the page.',
+        'Toast "Saved" with e.g. "CRM: back to the server\'s 15". The Change log lists each change with the columns When, Setting ("CRM pull timing"), From, To, Why, Cars, By. After the reload the Change log tab is still the one open.',
       ),
     ],
   },
@@ -1506,10 +1506,10 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: [],
     steps: [
       s(
-        'On Settings press "Pause" on the Auction row. Then open the Auction page from the sidebar.',
+        'Open Settings and click the "Connections" tab at the top. Press "Pause" on the Auction row. Then open the Auction page from the sidebar.',
         'Toast "Saved" with "Auction paused"; Now: "Paused", "by support@stockdata.local". The Auction page shows the red paused text and a greyed "Pull now".',
       ),
-      s('Back on Settings press "Resume" on the Auction row.', 'Toast "Saved" with "Auction resumed"; Now: e.g. "Pulls every 15 minutes".'),
+      s('Back on Settings (the "Connections" tab) press "Resume" on the Auction row.', 'Toast "Saved" with "Auction resumed"; Now: e.g. "Pulls every 15 minutes".'),
     ],
   },
   {
@@ -1519,10 +1519,10 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: [],
     steps: [
       s(
-        'On Settings, in the card "Adding cars to the book", pick a date in the "From" box under "Add new purchases from the CRM" (e.g. 11/10/2026) and press "Turn on".',
+        'Open Settings and click the "Connections" tab at the top. In the card "Adding cars to the book", pick a date in the "From" box under "Add new purchases from the CRM" (e.g. 11/10/2026) and press "Turn on".',
         'Toast "Saved" with "New CRM purchases will be added"; it shows On and "Cars purchased from 2026-11-10". The CRM page\'s card says "On since 2026-11-10".',
       ),
-      s('Press "Turn off".', 'Toast "Saved" with "CRM purchases are no longer added"; Off. Both changes are in the Change log at the bottom.'),
+      s('Press "Turn off".', 'Toast "Saved" with "CRM purchases are no longer added"; Off. Both changes are in the "Change log" tab.'),
     ],
   },
   {
@@ -1532,11 +1532,11 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: ["fc-costs"],
     steps: [
       s(
-        'Create Fleet Command costs and press "Pull now" on Fleet Command. On Settings, in "Money from the other apps", read "Recon and transport costs from Fleet Command".',
+        'Create Fleet Command costs and press "Pull now" on Fleet Command. Open Settings and click the "Connections" tab at the top; in "Money from the other apps", read "Recon and transport costs from Fleet Command".',
         'On, with a line like "Now: 1,420 lines on 610 cars, $512,300; 1,100 paid, 210 approved and not paid yet." (the TEST lines included).',
       ),
       s('Press "Turn off", then press "Pull now" on the Fleet Command page. Open TFCCO001.', 'Toast "Saved" with "Fleet Command costs off (lines already written stay)". TFCCO001 still has its five Fleet Command cost lines.'),
-      s('Back on Settings press "Turn on".', 'Toast "Saved" with "Fleet Command costs on".'),
+      s('Back on Settings (the "Connections" tab) press "Turn on".', 'Toast "Saved" with "Fleet Command costs on".'),
     ],
   },
   {
@@ -1546,11 +1546,11 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: ["auction-d2d-sale"],
     steps: [
       s(
-        'Create Auction D2D sale (auction-d2d-sale). On Settings write down the two numbers in "D2D sales from the Auction", e.g. "Now: 48 deals from the Auction, 5 still need a sale fee". Press "Turn off", then "Pull now" on the Auction page, then open Dealer to Dealer and Ctrl+F TAD2D001.',
+        'Create Auction D2D sale (auction-d2d-sale). Open Settings, click the "Connections" tab at the top and write down the two numbers in "D2D sales from the Auction", e.g. "Now: 48 deals from the Auction, 5 still need a sale fee". Press "Turn off", then "Pull now" on the Auction page, then open Dealer to Dealer and Ctrl+F TAD2D001.',
         'Toast "Saved" with "D2D from the Auction off (deals already written stay)". TAD2D001 does not appear on Dealer to Dealer.',
       ),
       s(
-        'Back on Settings press "Turn on", "Pull now" on Auction again, then look at Dealer to Dealer and Settings.',
+        'Back on Settings (the "Connections" tab) press "Turn on", "Pull now" on Auction again, then look at Dealer to Dealer and Settings.',
         'TAD2D001 is in "Every deal" with an "Auction" tag. Settings: both numbers are 1 higher than you wrote down (e.g. 49 and 6).',
       ),
     ],
@@ -1562,7 +1562,7 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: [],
     steps: [
       s(
-        'On Settings find the card "Payroll access".',
+        'Open Settings and click the "Payroll access" tab at the top.',
         'Columns Person, Role, Payroll. Rows:\n• Dev Tech Support: Tech Support, On, "always on"\n• Dev Admin: Full admin, On or Off, with a "Turn on" / "Turn off" button',
       ),
       s('Press "Turn off" on Dev Admin (if it says Off already, skip this step).', 'Toast "Saved" with "Dev Admin: payroll off"; Payroll Off.'),
@@ -1573,7 +1573,7 @@ export const TEST_PLAN: TestCase[] = [
       ),
       BACK_TO_SUPPORT,
       s(
-        'On Settings press "Turn on" for Dev Admin. Sign in as "Full admin — Dev Admin" again (sidebar box) and open Payroll.',
+        'On Settings, in the "Payroll access" tab, press "Turn on" for Dev Admin. Sign in as "Full admin — Dev Admin" again (sidebar box) and open Payroll.',
         'The "Pay run" section is there. Then sign back in as "Tech Support — Dev Tech Support" and click Testing.',
       ),
     ],
@@ -1663,7 +1663,7 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: ["auction-d2d-sale"],
     steps: [
       s(
-        'Create Auction D2D sale. Check Settings > "D2D sales from the Auction" says On (it does by default). On Dealer to Dealer write down the badge on "Deals with no sale fee" (bottom card, e.g. 5). Then open Auction and press "Pull now".',
+        'Create Auction D2D sale. Check Settings > Connections tab > "D2D sales from the Auction" says On (it does by default). On Dealer to Dealer write down the badge on "Deals with no sale fee" (bottom card, e.g. 5). Then open Auction and press "Pull now".',
         'Toast "Pulled from the Auction".',
       ),
       s(
@@ -1900,14 +1900,18 @@ export const TEST_PLAN: TestCase[] = [
     title: "Book setup: channels, markets, pack, channel rules and fleet accounts",
     scenarios: [],
     steps: [
-      s('Signed in as Tech Support, open Settings (left sidebar) and scroll to the card "Book setup".', 'Six parts: Channels, Markets, Pack, Channel rules for the STOCK_DATA upload, Fleet accounts, and the channel the apps add cars on.\n• Channels: Wholesale, BC regular, BC fleet, BC driveway, Trade, and D2D (switched off), each with its number of cars\n• Markets: PHOENIX and DALLAS, shown as PHOENIX and DALLAS'),
-      s('In "Pack", change the PHOENIX box on the Wholesale row from 250 to 275 and press "Save pack". Then open Rules & Data Check (left sidebar) and read the card "What the build applies".', 'A "Saved" message. The first line reads "Pack: $275 Phoenix wholesale · $350 everywhere else · never on D2D." At the bottom of Settings, the change log has a "Book setup: pack" row from $250 to $275.'),
-      s('Back in Settings > Book setup > Pack, press "Reset to how it was set up" and confirm.', 'The PHOENIX box on the Wholesale row shows 250 again, and the Rules line says $250.'),
-      s('In "Channels", change the name "BC driveway" to "BC driveway TEST" and press Save.', 'A question says it will rename the channel on every car that uses it (190 cars on the local copy). After OK, the Dashboard’s Channel mix shows "BC driveway TEST" with the same number of cars, and the Buy Center board’s Driveway column is unchanged.'),
+      s('Signed in as Tech Support, open Settings (left sidebar) and click the "Book setup" tab at the top.', 'The address ends ?tab=book. A row of buttons (Channels, Markets, Pack, Channel rules, Fleet accounts, App channels) jumps to each of the six parts: Channels, Markets, Pack, Channel rules for the STOCK_DATA upload, Fleet accounts, and the channel the apps add cars on.\n• Channels: Wholesale, BC regular, BC fleet, BC driveway, Trade, and D2D (switched off), each with its number of cars\n• Markets: PHOENIX and DALLAS, shown as PHOENIX and DALLAS'),
+      s('In "Pack", change the PHOENIX box on the Wholesale row from 250 to 275 and press "Save pack".', 'Nothing is saved yet: a red warning "Change the pack" says 2,253 cars affected, $3,243,020 still owed on them (local copy), and "Expected pack changes: 2,253 $250 → $275; 2,245 cars would turn red "doesn’t match"". The red "Save pack" button is greyed out.'),
+      s('In the warning, type PACKS in the "Type Pack to confirm" box and "Phoenix pack goes up" in the "Why" box.', 'The red button stays greyed out: the word must be exactly Pack (capitals don’t matter).'),
+      s('Change the word to Pack and press the red "Save pack". Then open Rules & Data Check (left sidebar) and read the card "What the build applies".', 'A "Saved" message ending "2,253 cars affected. The reason is in the change log." The first Rules line reads "Pack: $275 Phoenix wholesale · $350 everywhere else · never on D2D."'),
+      s('Back in Settings, click the "Change log" tab at the top.', 'The newest row is "Book setup: pack", from "Wholesale PHOENIX $250" to "Wholesale PHOENIX $275", Why "Phoenix pack goes up", Cars 2,253, and a "Restore" button.'),
+      s('Press "Restore" on that row, type Pack, give a reason (e.g. "testing restore") and press the red "Restore".', 'A "Saved" message. A new row "Book setup: pack" (marked "a Restore") goes back to $250, with your reason. In the "Book setup" tab the PHOENIX box on the Wholesale row shows 250 again, and the Rules line says $250.'),
+      s('In the "Book setup" tab, under "Channels", change the name "BC driveway" to "BC driveway TEST" and press Save.', 'A red warning "Rename the channel "BC driveway" to "BC driveway TEST"": 190 cars affected, $408,550 still owed on them (local copy), "Renamed on the cars: 190 BC driveway → BC driveway TEST." It asks you to type BC driveway and give a reason.'),
+      s('Type BC driveway, give a reason (e.g. "testing a rename") and press the red "Rename".', 'A "Saved" message ending "190 cars affected". The Dashboard’s Channel mix shows "BC driveway TEST" with the same number of cars, and the Buy Center board’s Driveway column is unchanged.'),
       s('Move your mouse over the Delete button on that row.', 'Delete is greyed out, and the message says cars use this channel, so it can only be switched off.'),
-      s('Press "Reset to how it was set up" on Channels and confirm.', 'The row reads "BC driveway" again, and the Dashboard Channel mix says BC driveway.'),
-      s('In "Fleet accounts", press "Add an account", type SUMMIT FLEET and press "Save fleet accounts". Open Rules & Data Check.', 'A "Saved" message. Rules lists five fleet accounts, ending with SUMMIT FLEET. Then go back and press "Reset to how it was set up" on Fleet accounts.'),
-      s('In "Channel rules", move the rule "FROM is exactly TRADE" to the top with its up arrow and press "Save rules".', 'It shows as rule number 1, and the change log has a "Book setup: channel rules for the upload" row. Then press "Reset to how it was set up" on Channel rules.'),
+      s('Press "Reset to how it was set up" on Channels.', 'The same red warning (190 cars) asks you to type Channels and give a reason. After the red "Reset", the row reads "BC driveway" again, and the Dashboard Channel mix says BC driveway.'),
+      s('In "Fleet accounts", press "Add an account", type SUMMIT FLEET and press "Save fleet accounts".', 'A red warning: 2 cars affected (local copy), "The next STOCK_DATA upload rewrites the channel on cars already in the book … 2 Wholesale → BC fleet." Press Cancel: nothing is saved. Press "Reset to how it was set up" on Fleet accounts, or reload the page, to drop the unsaved row.'),
+      s('In "Channel rules", move the rule "FROM is exactly TRADE" to the top with its up arrow and press "Save rules".', 'No warning: a "Saved" message ending "No cars affected." It shows as rule number 1, and the "Change log" tab has a "Book setup: channel rules for the upload" row with Cars 0. Then press "Reset to how it was set up" on Channel rules and OK the question (it also says "No cars affected").'),
       s('At the bottom of the left sidebar, in "Local dev: sign in as", pick "Full admin — Dev Admin".', 'There is no Settings item in the sidebar: Settings is for Tech Support only.'),
       BACK_TO_SUPPORT,
     ],
@@ -1919,13 +1923,23 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: [],
     steps: [
       s('Open Auction (left sidebar) and press "Pull now". Wait for the message, then open Dealers.', 'The pull finishes with no "Dealers:" error. On Dealers, a card "Match dealer names" says how many dealers are in Stock Data, copied from the Auction (1,119 on the local copy). The "Dealers owing" tile shows the same amount as before the pull.'),
-      s('In the dealer table, type Rusty in the search box and click "Rusty Eck Ford".', 'The dealer page has a card "On the Auction" with the city (Wichita, KS), phone, billing contact and billing email, and "Copied from the Auction (last pulled …)". Its tiles show the same figures as before the pull.'),
+      s('In the dealer table, type Rusty in the search box and click "Rusty Eck Ford".', 'The dealer page has a card "On the Auction" with the city (Wichita, KS), phone, "Billing email: none on the Auction", "Auction purchases: 0", "Last purchase: none", "In the book: 32 cars, $421,675 owed on 17", and "Copied from the Auction (last pulled …)". Its tiles show the same figures as before the pull.'),
+      s('On Rusty Eck Ford’s page, under "Send a statement", press "Email text" on "Everything sold".', 'The box shows "No billing email on the Auction" in place of a To: line (the general email reck@eckautogroup.com is NOT used), then the Subject and the text. Copy copies no To: line. Nothing is sent.'),
+      s('Open Dealers, find "Roswell Honda" and click it.', '"On the Auction" shows "Auction purchases: 2", "Last purchase: 7/14/2026" and "In the book: 121 cars, $82,980 owed on 4".'),
       s('Go back to Dealers and click "Match dealer names". Find JAY HATFIELD CHEV GMC PITTS and press "Link" next to "Jay Hatfield Chevrolet GMC of Pittsburgh".', 'A message says the name was linked. It leaves the "Unmatched names" list and shows under "Linked names" as linked by a person, with your email and today’s date. On Dealers, the row reads "Jay Hatfield Chevrolet GMC of Pittsburgh", with "also known as JAY HATFIELD CHEV GMC PITTS" under it. The tiles at the top are unchanged.'),
-      s('Under "Linked names", press "Unlink" on that row.', 'JAY HATFIELD CHEV GMC PITTS is back in "Unmatched names", and Dealers shows it by its sheet name again.'),
-      s('In "Unmatched names", press "Keep as local dealer" on MANHEIM, then click it on the Dealers tab.', 'Its page has a "Local dealer" card (not on the Auction). Then unlink it under "Linked names": it goes back to "Unmatched names".'),
+      s('Under "Linked names", press "Unlink…" on that row.', 'A red warning box opens: "Unlink "JAY HATFIELD CHEV GMC PITTS" from Jay Hatfield Chevrolet GMC of Pittsburgh", "30 cars affected, $55,240 still owed on them", and that nothing is deleted. The Unlink button in the box is greyed out.'),
+      s('In the box, type JAY HATFIELD (only part of the name) and the reason "Test of the unlink guard".', 'The Unlink button stays greyed out. Change the name box to the whole name JAY HATFIELD CHEV GMC PITTS and clear the reason to "abc": still greyed out (a reason needs 5 or more characters).'),
+      s('Type the reason "Test of the unlink guard" again and press Unlink.', 'A message says it was unlinked (archived). JAY HATFIELD CHEV GMC PITTS is back in "Unmatched names" with its 30 cars, and Dealers shows it by its sheet name again. Under "Linked names" the row is still there, faded, reading "Archived <today> by <your email>: “Test of the unlink guard” · 30 cars would link again", with a Restore button. "Recent changes" has an "unlink" row ending "why: “Test of the unlink guard”".'),
+      s('Press Restore on that archived row.', 'A message says it was restored. The 30 cars are linked to Jay Hatfield Chevrolet GMC of Pittsburgh again (the name leaves "Unmatched names"; the Linked names row shows 30 cars and $55,240 on 2). "Recent changes" has a "restore" row. Then unlink it once more the same way (type the name, give a reason) to put the local copy back as it was.'),
+      s('In "Unmatched names", press "Keep as local dealer" on MANHEIM, then click it on the Dealers tab.', 'Its page has a "Local dealer" card (not on the Auction). Then press "Unlink…" on MANHEIM under "Linked names": the warning says 3 cars, $25,370 owed, and that MANHEIM is a local dealer with no other name so it is archived too. Type MANHEIM and a reason and press Unlink: it goes back to "Unmatched names", and the archived row stays in Linked names with Restore.'),
       s('In "Unmatched names", press "Skip" on any name.', 'The name leaves the list and a "Show the 1 skipped" tick box appears. Tick it and press "Bring back" to return it.'),
       s('Look at a row under "Linked names" whose "How" column reads "the dealer’s own name on the Auction".', 'That row has no Unlink button (the Auction sends its own name with every pull).'),
-      s('Open a dealer that has a billing email and press "Email text".', 'The text starts with a "To:" line showing the billing email, then the Subject. Nothing is sent.'),
+      s('Open a dealer that has a billing email (Corwin Toyota of Bellevue) and press "Email text".', 'The text starts with a "To:" line showing the billing email (drewtynercorwin@gmail.com), then the Subject. Nothing is sent.'),
+      s('On "Match dealer names", read the lines under the title.', 'One line says "Names that are close but not exactly the same are never linked by themselves — pick the right dealer here." Each suggestion shows "Auction purchases: N (last …) · In the book: N cars". For ROSWELL HYUNDAI (111 cars, $132,890 on 7) the two "Roswell HYUNDAI" stores show "Auction purchases: 2 (last 7/14/2026)" for the 1909 W 2nd St one and "Auction purchases: 0" for the Roswell one.'),
+      s('Shared name, not linked yet. On the local Auction (localhost:8082, Admin > Dealerships), rename both "Roswell HYUNDAI (1909 W 2nd St)" and "Roswell HYUNDAI (Roswell)" to exactly "Roswell HYUNDAI". In Stock Data open Auction and press "Pull now", then open Match dealer names and find ROSWELL HYUNDAI.', 'ROSWELL HYUNDAI is still in "Unmatched names" (nothing linked it by itself) with a badge "Two (or more) Auction dealers share this name", and both Roswell HYUNDAI dealers are listed first, each "exactly this name", one with Auction purchases 2 and one with 0. Then rename them back on the Auction and pull again.'),
+      s('Shared name, already linked. On the local Auction rename "Roswell Ford" to exactly "Roswell Honda", then press "Pull now" in Stock Data and open Match dealer names.', 'Nothing is unlinked: ROSWELL HONDA stays linked to Roswell Honda with its 121 cars ($82,980 on 4). A yellow line under the title says 1 linked name needs a check; ROSWELL HONDA is at the top of "Linked names" with "Needs a check: two Auction dealers share this name". "Recent changes" has one "needs check" row (a second pull does not add another). In "Dealer reports" > "Possible duplicate dealers", the group with the two Roswell Honda dealers is first and carries the same "Needs a check" line. Then rename it back to "Roswell Ford" on the Auction and pull again: the flag goes.'),
+      s('In "Dealer reports", press "Possible duplicate dealers".', 'It says "Clean these up on the Auction; Stock Data only reads them." and lists 22 groups at 85% alike or more, including Roswell HYUNDAI (1909 W 2nd St) / Roswell HYUNDAI (Roswell), Cardinaleway Acura / Cardinaleway Acura Las Vegas and Cardinaleway Mazda / Cardinaleway Mazda Peoria, each dealer with its Auction id, city, Auction purchases, last purchase, cars in the book and owed. LaFontaine Chrysler Dodge Jeep Ram in Fenton and in Lansing are NOT paired (different cities). Clicking a dealer name opens it on the Auction (localhost:8082/dashboard/dealerships/<id>/edit) in a new tab. "Copy as CSV" copies every group.'),
+      s('Press "No billing email" in "Dealer reports".', 'It says "43 dealers owing $4,940,685 have none", and that another 34 owed cars ($890,690) are under 15 sheet names not linked to a dealer yet. The first row is Rusty Eck Ford, $421,675 on 17, with its general email reck@eckautogroup.com shown for information only. "All dealers" lists 1,064. "Copy as CSV" copies the list on screen.'),
     ],
   },
 ];

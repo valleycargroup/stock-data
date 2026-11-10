@@ -7,13 +7,19 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { HelpTerm } from "@/components/HelpTerm";
 import { useToast } from "@/hooks/use-toast";
+import type { AxiosResponse } from "axios";
 import { api } from "@/lib/api";
 import { useReloadBookConfig, type BcKind, type BookChannel, type BookMarket, type CountsAs, type PackCell } from "@/lib/bookConfig";
+import { useBookGuard } from "./useBookGuard";
 
 // Settings > Book setup (Tech Support only, Michael 2026-11-10): the channels, markets, pack, how the STOCK_DATA
 // upload picks a car's channel, the fleet accounts and the channel the apps add cars on. Set up on a new server
 // exactly as Stock Data worked before; every save is logged in the change log at the bottom of Settings.
 // Server: apps/server/src/routes/book-config.route.ts and lib/bookConfig.ts.
+// A change that affects cars already in the book (a rename, switching off, a market, the pack, a rule or fleet
+// account removed or moved, a reset, the apps' channel) opens the red warning (useBookGuard + DangerConfirm):
+// the cars and money it touches, the word to type and a reason, all checked again on the server
+// (lib/bookConfigChanges.ts). A change that affects no car saves straight away ("No cars affected").
 
 type MatchType = "equals" | "contains" | "fleet_account";
 interface Rule {
@@ -69,6 +75,15 @@ const MATCHES: { value: MatchType; label: string }[] = [
 ];
 const COLUMNS = ["FROM", "FLEET BC", "ORIGIN", "LOCATION", "SOLD TO"];
 
+const SUBSECTIONS = [
+  { id: "book-channels", label: "Channels" },
+  { id: "book-markets", label: "Markets" },
+  { id: "book-pack", label: "Pack" },
+  { id: "book-rules", label: "Channel rules" },
+  { id: "book-fleet", label: "Fleet accounts" },
+  { id: "book-apps", label: "App channels" },
+];
+
 const selectClass =
   "h-8 rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50";
 const list = (s: string) => s.split(",").map((x) => x.trim().toUpperCase()).filter(Boolean);
@@ -80,9 +95,9 @@ const move = <T,>(xs: T[], i: number, d: -1 | 1): T[] => {
   return out;
 };
 
-function Part({ title, note, onReset, busy, children }: { title: string; note: ReactNode; onReset: () => void; busy: boolean; children: ReactNode }) {
+function Part({ id, title, note, onReset, busy, children }: { id: string; title: string; note: ReactNode; onReset: () => void; busy: boolean; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-2 rounded-md border p-4">
+    <div id={id} className="flex scroll-mt-4 flex-col gap-2 rounded-md border p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-col gap-1">
           <span className="font-medium">{title}</span>
@@ -170,7 +185,7 @@ function ChannelRow({ c, cars, busy, save, remove, order }: { c: BookChannel; ca
 const carsInMarket = (m: Pick<BookMarket, "name" | "spellings">, locations: Setup["locations"]) =>
   locations.filter((l) => l.location && (l.location === m.name || m.spellings.includes(l.location.trim().toUpperCase()))).reduce((s, l) => s + l.cars, 0);
 
-function MarketRow({ m, locations, busy, save, remove, order }: { m: BookMarket; locations: Setup["locations"]; busy: boolean; save: (m: BookMarket) => void; remove: (m: BookMarket) => void; order: ReactNode }) {
+function MarketRow({ m, locations, busy, save, remove, order }: { m: BookMarket; locations: Setup["locations"]; busy: boolean; save: (m: BookMarket, was: BookMarket) => void; remove: (m: BookMarket) => void; order: ReactNode }) {
   const [d, setD] = useState({ ...m, spellingsText: m.spellings.join(", ") });
   useEffect(() => setD({ ...m, spellingsText: m.spellings.join(", ") }), [m]);
   const next: BookMarket = { ...m, name: d.name.trim().toUpperCase(), label: d.label, state: d.state, active: d.active, spellings: list(d.spellingsText) };
@@ -195,7 +210,7 @@ function MarketRow({ m, locations, busy, save, remove, order }: { m: BookMarket;
       </TableCell>
       <TableCell className="text-right tabular-nums">{carsInMarket(next, locations).toLocaleString()}</TableCell>
       <TableCell className="whitespace-nowrap text-right">
-        <Button size="sm" variant={changed ? "default" : "outline"} disabled={busy || !changed || !d.name.trim() || !d.label.trim()} onClick={() => save(next)}>
+        <Button size="sm" variant={changed ? "default" : "outline"} disabled={busy || !changed || !d.name.trim() || !d.label.trim()} onClick={() => save(next, m)}>
           Save
         </Button>{" "}
         {changed ? (
@@ -203,7 +218,7 @@ function MarketRow({ m, locations, busy, save, remove, order }: { m: BookMarket;
             Undo
           </Button>
         ) : (
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => remove(m)}>
+          <Button size="sm" variant="ghost" disabled={busy || carsInMarket(m, locations) > 0} title={carsInMarket(m, locations) > 0 ? "Cars are in this market: switch it off instead" : "Delete"} onClick={() => remove(m)}>
             Delete
           </Button>
         )}
@@ -218,7 +233,6 @@ const BookSetupCard = () => {
   const { toast } = useToast();
   const reloadBook = useReloadBookConfig();
   const [data, setData] = useState<Setup | null>(null);
-  const [busy, setBusy] = useState(false);
   const [newChannel, setNewChannel] = useState({ name: "", counts_as: "wholesale" as CountsAs, bc_kind: null as BcKind | null, color: "series-neutral", active: true });
   const [newMarket, setNewMarket] = useState({ name: "", label: "", spellings: "", state: "" });
   const [pack, setPack] = useState<Record<string, string>>({});
@@ -247,23 +261,19 @@ const BookSetupCard = () => {
   }, [toast]);
   useEffect(load, [load]);
 
-  async function run(call: () => Promise<unknown>, done: string) {
-    setBusy(true);
-    try {
-      await call();
-      toast({ title: "Saved", description: done });
-      load();
-      reloadBook();
-    } catch (e) {
-      toast({ variant: "destructive", title: "Could not save", description: e instanceof Error ? e.message : undefined });
-    } finally {
-      setBusy(false);
-    }
-  }
-  const reset = (section: string, what: string) => {
-    if (!window.confirm(`Put ${what} back to how Stock Data was set up? What was changed here is replaced (the change log keeps a note).`)) return;
-    void run(() => api.post(`/api/settings/book/reset/${section}`), `${what}: back to how it was set up`);
-  };
+  const guard = useBookGuard(() => {
+    load();
+    reloadBook();
+  });
+  const busy = guard.busy;
+  // every save goes through the guard: no cars affected saves; cars affected opens the red warning
+  const run = (title: string, action: string, done: string, send: (x?: { confirm: string; reason: string }) => Promise<AxiosResponse>) => guard.run({ title, action, done, send });
+  const reset = (section: string, what: string, word: string) =>
+    void guard.runAfterPreview(
+      { title: `Reset ${what} to how it was set up`, action: "Reset", done: `${word}: back to how it was set up`, send: (x) => api.post(`/api/settings/book/reset/${section}`, x ?? {}) },
+      { action: "reset", id: section },
+      `Put ${what} back to how Stock Data was set up? What was changed here is replaced (the change log keeps what was there, and Restore can put it back).`,
+    );
 
   if (!data) return <Skeleton className="h-64 w-full" />;
   const cfg = data.config;
@@ -272,25 +282,30 @@ const BookSetupCard = () => {
   const unplaced = data.locations.filter((l) => l.location && !cfg.markets.some((m) => m.active && carsInMarket(m, [l]) > 0));
 
   const saveChannel = (c: BookChannel, was: BookChannel) => {
-    if (c.name.trim() !== was.name) {
-      const n = carsOn(was.name);
-      if (!window.confirm(`Rename "${was.name}" to "${c.name.trim()}"? This changes the channel on ${n.toLocaleString()} car${n === 1 ? "" : "s"} too.`)) return;
-    }
     const { name, counts_as, bc_kind, color, active } = c;
-    void run(() => api.put(`/api/settings/book/channels/${c.id}`, { name: name.trim(), counts_as, bc_kind, color, active }), `Channel ${name.trim()} saved`);
+    const renamed = name.trim() !== was.name;
+    const what = renamed ? `Rename the channel "${was.name}" to "${name.trim()}"` : was.active && !active ? `Switch off the channel "${was.name}"` : `Change the channel "${was.name}"`;
+    void run(what, renamed ? "Rename" : "Save", `Channel ${name.trim()} saved`, (x) => api.put(`/api/settings/book/channels/${c.id}`, { name: name.trim(), counts_as, bc_kind, color, active, ...x }));
   };
   const removeChannel = (c: BookChannel) => {
-    if (!window.confirm(`Delete the channel "${c.name}"? No car uses it.`)) return;
-    void run(() => api.delete(`/api/settings/book/channels/${c.id}`), `Channel ${c.name} deleted`);
+    if (!window.confirm(`Delete the channel "${c.name}"? No car uses it. The change log keeps it and Restore can put it back.`)) return;
+    void run(`Delete the channel "${c.name}"`, "Delete", `Channel ${c.name} deleted`, (x) => api.delete(`/api/settings/book/channels/${c.id}`, { data: x ?? {} }));
   };
-  const orderChannels = (i: number, d: -1 | 1) => void run(() => api.post("/api/settings/book/channels/order", { ids: move(cfg.channels, i, d).map((c) => c.id) }), "Channel order saved");
-  const saveMarket = (m: BookMarket) =>
-    void run(() => api.put(`/api/settings/book/markets/${m.id}`, { name: m.name, label: m.label.trim(), spellings: m.spellings, state: m.state ?? "", active: m.active }), `Market ${m.label} saved`);
+  const orderChannels = (i: number, d: -1 | 1) =>
+    void run("Change the channel order", "Save order", "Channel order saved", (x) => api.post("/api/settings/book/channels/order", { ids: move(cfg.channels, i, d).map((c) => c.id), ...x }));
+  const saveMarket = (m: BookMarket, was: BookMarket) =>
+    void run(
+      was.active && !m.active ? `Switch off the market "${was.label}"` : `Change the market "${was.label}"`,
+      "Save",
+      `Market ${m.label} saved`,
+      (x) => api.put(`/api/settings/book/markets/${m.id}`, { name: m.name, label: m.label.trim(), spellings: m.spellings, state: m.state ?? "", active: m.active, ...x }),
+    );
   const removeMarket = (m: BookMarket) => {
-    if (!window.confirm(`Delete the market "${m.label}"? Its pack amounts go too. Cars keep their location; they show as Other in reports.`)) return;
-    void run(() => api.delete(`/api/settings/book/markets/${m.id}`), `Market ${m.label} deleted`);
+    if (!window.confirm(`Delete the market "${m.label}"? No car is in it. Its pack amounts go too; the change log keeps them and Restore can put them back.`)) return;
+    void run(`Delete the market "${m.label}"`, "Delete", `Market ${m.label} deleted`, (x) => api.delete(`/api/settings/book/markets/${m.id}`, { data: x ?? {} }));
   };
-  const orderMarkets = (i: number, d: -1 | 1) => void run(() => api.post("/api/settings/book/markets/order", { ids: move(cfg.markets, i, d).map((m) => m.id) }), "Market order saved");
+  const orderMarkets = (i: number, d: -1 | 1) =>
+    void run("Change the market order", "Save order", "Market order saved", (x) => api.post("/api/settings/book/markets/order", { ids: move(cfg.markets, i, d).map((m) => m.id), ...x }));
 
   const savePack = () => {
     const cells: PackCell[] = [];
@@ -303,11 +318,13 @@ const BookSetupCard = () => {
       toast({ variant: "destructive", title: "Pack amounts are dollars, 0 or more" });
       return;
     }
-    void run(() => api.put("/api/settings/book/pack", { packOther: Number(packOther), cells }), "Pack saved");
+    void run("Change the pack", "Save pack", "Pack saved", (x) => api.put("/api/settings/book/pack", { packOther: Number(packOther), cells, ...x }));
   };
-  const saveRules = () => void run(() => api.put("/api/settings/book/rules", { uploadDefaultId: uploadDefault, rules }), "Channel rules saved");
+  const saveRules = () => void run("Change the channel rules for the STOCK_DATA upload", "Save rules", "Channel rules saved", (x) => api.put("/api/settings/book/rules", { uploadDefaultId: uploadDefault, rules, ...x }));
   const saveFleet = () =>
-    void run(() => api.put("/api/settings/book/fleet", { accounts: fleet.filter((f) => f.name.trim()).map((f) => ({ name: f.name.trim(), spellings: list(f.spellings), loose: list(f.loose) })) }), "Fleet accounts saved");
+    void run("Change the fleet accounts", "Save fleet accounts", "Fleet accounts saved", (x) =>
+      api.put("/api/settings/book/fleet", { accounts: fleet.filter((f) => f.name.trim()).map((f) => ({ name: f.name.trim(), spellings: list(f.spellings), loose: list(f.loose) })), ...x }),
+    );
   const channelOptions = (onlyOn = false) =>
     cfg.channels
       .filter((c) => !onlyOn || c.active)
@@ -320,25 +337,35 @@ const BookSetupCard = () => {
 
   return (
     <Card>
+      {guard.dialog}
       <CardHeader className="pb-2">
         <CardTitle className="text-base font-semibold">Book setup</CardTitle>
         <p className="text-sm text-muted-foreground">
           The channels, markets and pack every page counts with, and how a car gets its channel. Set up as Stock Data has always worked;
-          change them here when the business changes. Tech Support only; every change is in the change log.
+          change them here when the business changes. Tech Support only; every change is in the change log. A change that affects cars already
+          in the book shows them first and needs the name typed and a reason.
         </p>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
+        <nav aria-label="Book setup sections" className="flex flex-wrap gap-2 text-sm">
+          {SUBSECTIONS.map((x) => (
+            <button key={x.id} type="button" className="rounded-md border px-2 py-1 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => document.getElementById(x.id)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+              {x.label}
+            </button>
+          ))}
+        </nav>
         {/* ---- channels */}
         <Part
+          id="book-channels"
           title="Channels"
           busy={busy}
-          onReset={() => reset("channels", "the channels")}
+          onReset={() => reset("channels", "the channels", "Channels")}
           note={
             <>
               What kind of purchase a car was. <HelpTerm text="Counts as" /> decides how every page treats it: Buy Center channels pay on the Buy
               Center payroll gate and fill the Buy Center board&apos;s Regular / Fleet / Driveway columns; Wholesale channels are in the Buyers &amp;
-              Sellers market comparison. Renaming a channel renames it on its cars. A channel cars use can&apos;t be deleted: switch it off and it
-              is no longer offered on the car form.
+              Sellers market comparison. Renaming a channel renames it on its cars, so it asks for the old name and a reason first. A channel cars use can&apos;t be deleted:
+              switch it off and it is no longer offered on the car form.
             </>
           }
         >
@@ -394,8 +421,8 @@ const BookSetupCard = () => {
                     size="sm"
                     disabled={busy || !newChannel.name.trim()}
                     onClick={() =>
-                      run(() => api.post("/api/settings/book/channels", { ...newChannel, name: newChannel.name.trim() }), `Channel ${newChannel.name.trim()} added`).then(() =>
-                        setNewChannel({ name: "", counts_as: "wholesale", bc_kind: null, color: "series-neutral", active: true }),
+                      run(`Add the channel "${newChannel.name.trim()}"`, "Add", `Channel ${newChannel.name.trim()} added`, (x) => api.post("/api/settings/book/channels", { ...newChannel, name: newChannel.name.trim(), ...x })).then(
+                        (saved) => saved && setNewChannel({ name: "", counts_as: "wholesale", bc_kind: null, color: "series-neutral", active: true }),
                       )
                     }
                   >
@@ -415,9 +442,10 @@ const BookSetupCard = () => {
 
         {/* ---- markets */}
         <Part
+          id="book-markets"
           title="Markets"
           busy={busy}
-          onReset={() => reset("markets", "the markets")}
+          onReset={() => reset("markets", "the markets", "Markets")}
           note={
             <>
               Where a car is. <b>Name on the cars</b> is how the car&apos;s location is written in the book; <b>Shown as</b> is what the pages show.{" "}
@@ -465,10 +493,9 @@ const BookSetupCard = () => {
                     size="sm"
                     disabled={busy || !newMarket.name.trim()}
                     onClick={() =>
-                      run(
-                        () => api.post("/api/settings/book/markets", { name: newMarket.name.trim(), label: newMarket.label.trim() || newMarket.name.trim().toUpperCase(), spellings: list(newMarket.spellings), state: newMarket.state, active: true }),
-                        `Market ${newMarket.name.trim().toUpperCase()} added`,
-                      ).then(() => setNewMarket({ name: "", label: "", spellings: "", state: "" }))
+                      run(`Add the market "${newMarket.name.trim().toUpperCase()}"`, "Add", `Market ${newMarket.name.trim().toUpperCase()} added`, (x) =>
+                        api.post("/api/settings/book/markets", { name: newMarket.name.trim(), label: newMarket.label.trim() || newMarket.name.trim().toUpperCase(), spellings: list(newMarket.spellings), state: newMarket.state, active: true, ...x }),
+                      ).then((saved) => saved && setNewMarket({ name: "", label: "", spellings: "", state: "" }))
                     }
                   >
                     Add
@@ -486,9 +513,10 @@ const BookSetupCard = () => {
 
         {/* ---- pack */}
         <Part
+          id="book-pack"
           title="Pack"
           busy={busy}
-          onReset={() => reset("pack", "the pack")}
+          onReset={() => reset("pack", "the pack", "Pack")}
           note={
             <>
               The company&apos;s fixed charge per car, by channel and market. A blank market box uses the channel&apos;s own amount; a channel with
@@ -554,14 +582,16 @@ const BookSetupCard = () => {
 
         {/* ---- channel rules */}
         <Part
+          id="book-rules"
           title="Channel rules for the STOCK_DATA upload"
           busy={busy}
-          onReset={() => reset("rules", "the channel rules")}
+          onReset={() => reset("rules", "the channel rules", "Channel rules")}
           note={
             <>
               When Darren&apos;s spreadsheet is uploaded on the Vehicles page, each car&apos;s channel comes from the first rule that matches its row,
               top to bottom; a row no rule matches gets the &quot;anything else&quot; channel. Words are compared in capitals with spaces at the ends
-              trimmed. Changing a rule changes the next upload, not cars already in the book.
+              trimmed. A rule changes cars already in the book at the next upload (the upload rewrites their channel), so a change shows how many cars from the
+              sheet would get a different channel before it saves.
             </>
           }
         >
@@ -646,9 +676,10 @@ const BookSetupCard = () => {
 
         {/* ---- fleet accounts */}
         <Part
+          id="book-fleet"
           title="Fleet accounts"
           busy={busy}
-          onReset={() => reset("fleet", "the fleet accounts")}
+          onReset={() => reset("fleet", "the fleet accounts", "Fleet accounts")}
           note={
             <>
               The accounts a &quot;is a fleet account&quot; rule matches in the FLEET BC column. <HelpTerm text="Other spellings" /> are exact (in
@@ -699,9 +730,10 @@ const BookSetupCard = () => {
 
         {/* ---- the apps */}
         <Part
+          id="book-apps"
           title="Channel the apps add cars on"
           busy={busy}
-          onReset={() => reset("apps", "the apps' channels")}
+          onReset={() => reset("apps", "the apps' channels", "App channels")}
           note="A car added by the CRM (Settings > Adding cars to the book) and a buyback record made from Fleet Command start on these channels; change it on the car when it is something else."
         >
           <div className="flex flex-wrap items-center gap-4 text-sm">
@@ -720,7 +752,7 @@ const BookSetupCard = () => {
             <Button
               size="sm"
               disabled={busy || (apps.crm === cfg.crmChannelId && apps.buyback === cfg.buybackChannelId)}
-              onClick={() => run(() => api.put("/api/settings/book/apps", { crmChannelId: apps.crm, buybackChannelId: apps.buyback }), "Channels for the apps saved")}
+              onClick={() => run("Change the channel the apps add cars on", "Save", "Channels for the apps saved", (x) => api.put("/api/settings/book/apps", { crmChannelId: apps.crm, buybackChannelId: apps.buyback, ...x }))}
             >
               Save
             </Button>

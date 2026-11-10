@@ -1,18 +1,29 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { settingsApi, type SettingUpdate, type SettingsFeed, type StockDataSettings } from "@/lib/api";
+import { api, settingsApi, type SettingChange, type SettingUpdate, type SettingsFeed, type StockDataSettings } from "@/lib/api";
 import PayrollAccessCard from "@/components/settings/PayrollAccessCard";
 import BookSetupCard from "@/components/settings/BookSetupCard";
-import { useBookConfig } from "@/lib/bookConfig";
+import { useBookGuard } from "@/components/settings/useBookGuard";
+import { useBookConfig, useReloadBookConfig } from "@/lib/bookConfig";
 
-// Settings (full admin): every switch for how Stock Data gets its data, in one place. The feed pages keep
-// their own pause and pull buttons; these are the same switches.
+// Settings (Tech Support): every switch for how Stock Data gets its data, in one place. The feed pages keep
+// their own pause and pull buttons; these are the same switches. Tabs along the top (Michael 2026-11-10: "can
+// these be a separate setting tab"); the open tab is in the address (?tab=book …) so a link or reload keeps it.
+
+const TABS = [
+  { id: "connections", label: "Connections" },
+  { id: "book", label: "Book setup" },
+  { id: "payroll", label: "Payroll access" },
+  { id: "help", label: "Help" },
+  { id: "log", label: "Change log" },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
 
 const NAMES: Record<string, string> = {
   fc_cost_lines: "Recon and transport costs from Fleet Command",
@@ -112,11 +123,30 @@ const Settings = () => {
   const [busy, setBusy] = useState(false);
   const [fromDate, setFromDate] = useState("");
   const book = useBookConfig();
+  const reloadBook = useReloadBookConfig();
+  const [params, setParams] = useSearchParams();
+  const tab: TabId = TABS.find((t) => t.id === params.get("tab"))?.id ?? "connections";
+  const openTab = (id: TabId) => {
+    const next = new URLSearchParams(params);
+    next.set("tab", id);
+    setParams(next, { replace: true });
+  };
 
   const load = useCallback(() => {
     settingsApi.get().then(setData).catch((e) => toast({ variant: "destructive", title: "Failed to load settings", description: e instanceof Error ? e.message : undefined }));
   }, [toast]);
   useEffect(load, [load]);
+  const guard = useBookGuard(() => {
+    load();
+    reloadBook();
+  });
+  // Restore on a Book setup row: put back what was there before that change (guarded like any other change)
+  const restore = (c: SettingChange) =>
+    void guard.runAfterPreview(
+      { title: `Restore ${NAMES[c.key] || c.key} from ${new Date(c.changed_at).toLocaleString()}`, action: "Restore", done: `${NAMES[c.key] || c.key}: put back`, send: (x) => api.post(`/api/settings/book/restore/${c.id}`, x ?? {}) },
+      { action: "restore", id: c.id },
+      `Put back ${NAMES[c.key] || c.key} as it was before the change of ${new Date(c.changed_at).toLocaleString()}?`,
+    );
 
   async function save(update: SettingUpdate, done: string) {
     setBusy(true);
@@ -144,9 +174,27 @@ const Settings = () => {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold">Settings</h1>
-        <p className="text-sm text-muted-foreground">How Stock Data gets its data. Full admins only; every change is logged at the bottom.</p>
+        <p className="text-sm text-muted-foreground">How Stock Data gets its data and how the book is set up. Tech Support only; every change is in the Change log tab.</p>
       </div>
 
+      {guard.dialog}
+      <div role="tablist" aria-label="Settings" className="-mt-2 flex flex-wrap gap-1 border-b">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => openTab(t.id)}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors ${tab === t.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "connections" && (
+      <>
       <Section title="Connections" note="Each app is pulled by itself on a timer, and straight away when the app says something changed. Pause stops one app's pulls completely (nothing is read or written) until resumed.">
         <Table>
           <TableHeader>
@@ -221,7 +269,10 @@ const Settings = () => {
           }
         />
       </Section>
+      </>
+      )}
 
+      {tab === "help" && (
       <Section title="Help">
         <Toggle
           label="Explanations on labels for everyone"
@@ -231,12 +282,14 @@ const Settings = () => {
           help="Labels like GPU, Pack, Fully exposed and Due show a dotted underline; hovering explains them in plain words. Tech Support always sees them. Turn this on to show them to every login."
         />
       </Section>
+      )}
 
-      <BookSetupCard />
+      {tab === "book" && <BookSetupCard />}
 
-      <PayrollAccessCard />
+      {tab === "payroll" && <PayrollAccessCard />}
 
-      <Section title="Change log">
+      {tab === "log" && (
+      <Section title="Change log" note="The latest 30 changes. A Book setup change keeps why it was made, how many cars it touched and what was there before; Restore puts that back (with the same warning if it touches cars).">
         {data.changes.length === 0 ? (
           <p className="text-sm text-muted-foreground">No changes yet (pause and CRM switches are also logged on their own pages).</p>
         ) : (
@@ -247,23 +300,41 @@ const Settings = () => {
                 <TableHead>Setting</TableHead>
                 <TableHead>From</TableHead>
                 <TableHead>To</TableHead>
+                <TableHead>Why</TableHead>
+                <TableHead className="text-right">Cars</TableHead>
                 <TableHead>By</TableHead>
+                <TableHead />
               </TableRow>
             </TableHeader>
             <TableBody>
               {data.changes.map((c) => (
                 <TableRow key={c.id}>
-                  <TableCell>{new Date(c.changed_at).toLocaleString()}</TableCell>
-                  <TableCell>{NAMES[c.key] || c.key}</TableCell>
-                  <TableCell>{shown(c.old_value)}</TableCell>
-                  <TableCell>{shown(c.new_value)}</TableCell>
-                  <TableCell>{c.changed_by || "—"}</TableCell>
+                  <TableCell className="whitespace-nowrap align-top">{new Date(c.changed_at).toLocaleString()}</TableCell>
+                  <TableCell className="align-top">
+                    {NAMES[c.key] || c.key}
+                    {c.restored_from && <div className="text-xs text-muted-foreground">a Restore</div>}
+                  </TableCell>
+                  <TableCell className="max-w-xs whitespace-normal break-words align-top">{shown(c.old_value)}</TableCell>
+                  <TableCell className="max-w-xs whitespace-normal break-words align-top">{shown(c.new_value)}</TableCell>
+                  <TableCell className="max-w-[14rem] whitespace-normal break-words align-top">{c.reason || "—"}</TableCell>
+                  <TableCell className="text-right align-top tabular-nums" title={c.impact?.lines?.join("\n")}>
+                    {c.impact ? c.impact.cars.toLocaleString() : "—"}
+                  </TableCell>
+                  <TableCell className="align-top">{c.changed_by || "—"}</TableCell>
+                  <TableCell className="text-right align-top">
+                    {c.can_restore && (
+                      <Button size="sm" variant="outline" disabled={guard.busy} onClick={() => restore(c)}>
+                        Restore
+                      </Button>
+                    )}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         )}
       </Section>
+      )}
     </div>
   );
 };

@@ -119,6 +119,19 @@ const SEED_FLEET: Omit<FleetAccount, "id">[] = [
 const SEED_CRM = "bc_regular"; // lib/crmAutoAdd.ts
 const SEED_BUYBACK = "wholesale"; // lib/fleetCommandFeed.ts buyback record
 
+// for "Reset to how it was set up" (lib/bookConfigChanges.ts builds the reset in memory first, to show its impact)
+export const BOOK_SEED = {
+  channels: SEED_CHANNELS,
+  markets: SEED_MARKETS,
+  pack: SEED_PACK,
+  packOther: SEED_PACK_OTHER,
+  rules: SEED_RULES,
+  uploadDefault: SEED_UPLOAD_DEFAULT,
+  fleet: SEED_FLEET,
+  crm: SEED_CRM,
+  buyback: SEED_BUYBACK,
+};
+
 function seedConfig(): BookConfig {
   const id = (k: string) => `seed:${k}`;
   return {
@@ -193,6 +206,11 @@ export function ensureBookConfigTables(): Promise<void> {
           key text PRIMARY KEY,
           value jsonb NOT NULL
         );
+        -- a Book setup change keeps why, what it did to cars, and what was there before (for Restore)
+        ALTER TABLE app_setting_change ADD COLUMN IF NOT EXISTS reason text;
+        ALTER TABLE app_setting_change ADD COLUMN IF NOT EXISTS impact jsonb;
+        ALTER TABLE app_setting_change ADD COLUMN IF NOT EXISTS snapshot jsonb;
+        ALTER TABLE app_setting_change ADD COLUMN IF NOT EXISTS restored_from uuid;
       `);
       await db.transaction(async (trx) => {
         await trx.raw("SELECT pg_advisory_xact_lock(hashtext('book_config_seed'))");
@@ -513,54 +531,25 @@ export async function clientBookConfig(): Promise<ConfigPayloadForClient> {
   };
 }
 
-export async function logBookChange(q: Knex | Knex.Transaction, key: string, oldValue: string | null, newValue: string | null, by: string | null) {
-  await q("app_setting_change").insert({ key, old_value: oldValue === null ? null : JSON.stringify(oldValue), new_value: newValue === null ? null : JSON.stringify(newValue), changed_by: by });
+export interface BookChangeExtra {
+  reason?: string | null;
+  impact?: unknown;
+  snapshot?: unknown;
+  restoredFrom?: string | null;
+}
+export async function logBookChange(q: Knex | Knex.Transaction, key: string, oldValue: string | null, newValue: string | null, by: string | null, extra: BookChangeExtra = {}) {
+  await q("app_setting_change").insert({
+    key,
+    old_value: oldValue === null ? null : JSON.stringify(oldValue),
+    new_value: newValue === null ? null : JSON.stringify(newValue),
+    changed_by: by,
+    reason: extra.reason ?? null,
+    impact: extra.impact === undefined ? null : JSON.stringify(extra.impact),
+    snapshot: extra.snapshot === undefined ? null : JSON.stringify(extra.snapshot),
+    restored_from: extra.restoredFrom ?? null,
+  });
 }
 
 export const SECTIONS = ["channels", "markets", "pack", "rules", "fleet", "apps"] as const;
 export type Section = (typeof SECTIONS)[number];
-
-// "Reset to how it was set up" for one section.
-export async function resetSection(section: Section, by: string | null): Promise<void> {
-  await ensureBookConfigTables();
-  await db.transaction(async (trx) => {
-    switch (section) {
-      case "channels": {
-        for (const c of SEED_CHANNELS) {
-          const row = await trx("book_channel").where({ seed_key: c.seed_key }).first();
-          if (!row) {
-            if (await trx("book_channel").where({ name: c.name }).first()) throw new BookConfigError(`"${c.name}" is already used by another channel. Rename that one first.`);
-            await trx("book_channel").insert(c);
-            continue;
-          }
-          if (row.name !== c.name) {
-            if (await trx("book_channel").where({ name: c.name }).whereNot({ id: row.id }).first()) throw new BookConfigError(`"${c.name}" is already used by another channel. Rename that one first.`);
-            await trx("vehicle").where({ channel: row.name }).update({ channel: c.name, updated_at: trx.fn.now() });
-          }
-          await trx("book_channel").where({ id: row.id }).update({ ...c, updated_at: trx.fn.now() });
-        }
-        await trx("book_channel").whereNull("seed_key").update({ active: false, updated_at: trx.fn.now() });
-        break;
-      }
-      case "markets":
-        await seedMarkets(trx);
-        for (const m of SEED_MARKETS) await trx("book_market").where({ seed_key: m.seed_key }).update({ ...m, updated_at: trx.fn.now() });
-        await trx("book_market").whereNull("seed_key").update({ active: false, updated_at: trx.fn.now() });
-        break;
-      case "pack":
-        await seedPack(trx);
-        break;
-      case "rules":
-        await seedRules(trx);
-        break;
-      case "fleet":
-        await seedFleet(trx);
-        break;
-      case "apps":
-        await seedApps(trx);
-        break;
-    }
-    await logBookChange(trx, `book_${section}`, null, "reset to how it was set up", by);
-  });
-  clearBookConfigCache();
-}
+// Every change is made, previewed, guarded and logged by lib/bookConfigChanges.ts (resets and restores too).

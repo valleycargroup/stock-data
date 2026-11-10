@@ -1315,6 +1315,11 @@ export interface SettingChange {
   new_value: unknown;
   changed_by: string | null;
   changed_at: string;
+  // Book setup changes (lib/bookConfigChanges.ts on the server)
+  reason?: string | null;
+  impact?: { cars: number; owed: number; lines: string[] } | null;
+  restored_from?: string | null;
+  can_restore?: boolean;
 }
 export interface StockDataSettings {
   feeds: SettingsFeed[];
