@@ -9,7 +9,8 @@ import { useToast } from "@/hooks/use-toast";
 import { d2dApi, type D2dImportResult } from "@/lib/api";
 import { d2dBookApi, money, type D2dBook, type D2dPeriod } from "@/lib/d2dBookApi";
 import CsvUploadButton from "@/components/CsvUploadButton";
-import D2dDealsDialog, { D2dDealsTable, type DealsTarget } from "@/components/d2d/D2dDealsDialog";
+import D2dDealsDialog, { D2dDealsTable, dealMatches, type DealsTarget } from "@/components/d2d/D2dDealsDialog";
+import FindCarBox, { matchesFind, useFind } from "@/components/FindCarBox";
 import { cn } from "@/lib/utils";
 import { HelpTerm } from "@/components/HelpTerm";
 
@@ -89,6 +90,8 @@ const D2D = () => {
   const [pct, setPct] = useState(10);
   const [pctText, setPctText] = useState("10");
   const [groupBy, setGroupBy] = useState<(typeof GROUPS)[number]["key"]>("month");
+  // By dealer: the "Find a dealer or car" box keeps a dealer whose name matches, or who has a deal that does
+  const dealerFind = useFind();
 
   function refresh(p = period) {
     return d2dBookApi
@@ -106,6 +109,16 @@ const D2D = () => {
   }, [period, toast]);
 
   const live = useMemo(() => (book ? book.deals.filter((d) => !d.unwind) : []), [book]);
+  const dealerRows = useMemo(() => {
+    if (!book) return [];
+    const f = dealerFind.find;
+    if (!f) return book.dealers;
+    const byId = new Map(book.deals.map((d) => [d.id, d]));
+    return book.dealers.filter((r) => matchesFind(f, r.name) || r.ids.some((id) => {
+      const d = byId.get(id);
+      return !!d && dealMatches(f, d);
+    }));
+  }, [book, dealerFind.find]);
   const unwinds = useMemo(() => (book ? book.deals.filter((d) => d.unwind) : []), [book]);
 
   if (isLoading || !book) {
@@ -312,9 +325,17 @@ const D2D = () => {
             A dealer we have both bought from and sold to is counted on both sides. The loss ratio is deals that came out negative over deals done: the number that says whether a relationship is worth keeping. Goodwill is
             counted here too. Each dealer's gross is the gross of its own deals, so the column is not added up across dealers.
           </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <FindCarBox id="d2d-dealer-search" value={dealerFind.q} onChange={dealerFind.setQ} placeholder="Find a dealer or car: name, VIN or stock #" />
+            {dealerFind.find && (
+              <span className="text-xs text-muted-foreground">
+                {dealerRows.length} of {book.dealers.length} dealers {dealerRows.length === 1 ? "matches" : "match"} "{dealerFind.find}"
+              </span>
+            )}
+          </div>
           <Table>
             <TableHeader>
-              <TableRow>
+              <TableRow className="whitespace-nowrap">
                 <TableHead>Dealer</TableHead>
                 <TableHead className="text-right">Bought from</TableHead>
                 <TableHead className="text-right">Sold to</TableHead>
@@ -325,7 +346,7 @@ const D2D = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {book.dealers.map((r) => (
+              {dealerRows.map((r) => (
                 <TableRow key={r.name} className="cursor-pointer" onClick={() => open(`${r.name}: dealer to dealer`, r.ids)}>
                   <TableCell className="font-medium text-primary">{r.name}</TableCell>
                   <TableCell className="text-right tabular-nums">{r.boughtFrom || "—"}</TableCell>

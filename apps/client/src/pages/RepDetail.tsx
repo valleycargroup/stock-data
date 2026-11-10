@@ -57,7 +57,7 @@ const RepDetail = () => {
 
   const y = page.year;
   const name = page.name;
-  const open = (title: string, set: string) => setTarget({ title, load: () => repsBoardApi.cars(name, set, y) });
+  const open = (title: string, set: string) => setTarget({ title, load: (q) => repsBoardApi.cars(name, set, y, q) });
   const t = page.tiles;
   const gpuLine = (cars: number, gpu: number, gpuPack?: number) =>
     cars ? `GPU ${money(gpu)}${gpuPack !== undefined ? ` · with pack ${money(gpuPack)}` : ""}${cars < page.minGpuCars ? ` (only ${cars} car${cars === 1 ? "" : "s"})` : ""}` : "";

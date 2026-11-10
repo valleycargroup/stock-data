@@ -8,9 +8,10 @@ import { useToast } from "@/hooks/use-toast";
 import StatTile from "@/components/dashboard/StatTile";
 import FeedChangesCard from "@/components/feeds/FeedChangesCard";
 import PingLine from "@/components/feeds/PingLine";
+import { useFeedRows } from "@/components/feeds/FeedRowFilter";
 import CrmAutoAddCard from "@/components/feeds/CrmAutoAddCard";
 import { PauseButton, PausedBanner } from "@/components/feeds/PauseControl";
-import { crmFeedApi, type CrmDifference, type CrmFeedSummary } from "@/lib/api";
+import { crmFeedApi, type CrmDifference, type CrmFeedSummary, type CrmOnly } from "@/lib/api";
 
 function money(v: number | null): string {
   return v === null ? "—" : `$${Math.round(v).toLocaleString()}`;
@@ -20,45 +21,105 @@ function when(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString() : "never";
 }
 
-const DifferenceTable = ({ title, note, total, rows }: { title: string; note: string; total: number; rows: CrmDifference[] }) => (
-  <Card>
-    <CardHeader>
-      <CardTitle className="text-sm font-semibold text-muted-foreground">
-        {title} ({total})
-      </CardTitle>
-    </CardHeader>
-    <CardContent>
-      <p className="mb-3 text-xs text-muted-foreground">{note}</p>
-      {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">None.</p>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>VIN</TableHead>
-              <TableHead>Car</TableHead>
-              <TableHead>The book says</TableHead>
-              <TableHead>The CRM says</TableHead>
-              <TableHead>Book value is</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.slice(0, 25).map((r) => (
-              <TableRow key={r.vin}>
-                <TableCell className="font-medium">{r.vin}</TableCell>
-                <TableCell>{r.car}</TableCell>
-                <TableCell>{r.book}</TableCell>
-                <TableCell>{r.crm}</TableCell>
-                <TableCell className="text-muted-foreground">{r.owner || "—"}</TableCell>
+const DifferenceTable = ({ title, note, total, rows }: { title: string; note: string; total: number; rows: CrmDifference[] }) => {
+  const { box, shown, note: matchNote } = useFeedRows(rows, total, `feed-filter-${title.toLowerCase().replace(/[^a-z]+/g, "-")}`);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-sm font-semibold text-muted-foreground">
+          {title} ({total})
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="mb-3 text-xs text-muted-foreground">{note}</p>
+        {box}
+        {rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">None.</p>
+        ) : shown.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No row matches that.</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>VIN</TableHead>
+                <TableHead>Car</TableHead>
+                <TableHead>The book says</TableHead>
+                <TableHead>The CRM says</TableHead>
+                <TableHead>Book value is</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-      {total > 25 && <p className="mt-3 text-xs text-muted-foreground">Showing the first 25 of {total}.</p>}
-    </CardContent>
-  </Card>
-);
+            </TableHeader>
+            <TableBody>
+              {shown.map((r) => (
+                <TableRow key={r.vin}>
+                  <TableCell className="font-medium">{r.vin}</TableCell>
+                  <TableCell>{r.car}</TableCell>
+                  <TableCell>{r.book}</TableCell>
+                  <TableCell>{r.crm}</TableCell>
+                  <TableCell className="text-muted-foreground">{r.owner || "—"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        {matchNote && <p className="mt-3 text-xs text-muted-foreground">{matchNote}</p>}
+      </CardContent>
+    </Card>
+  );
+};
+
+const OnlyInCrmCard = ({ rows, total }: { rows: CrmOnly[]; total: number }) => {
+  const { box, shown, note: matchNote } = useFeedRows(rows, total, "feed-filter-only-in-crm", 50);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-sm font-semibold text-muted-foreground">Bought in the CRM, not in the book ({total})</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="mb-3 text-xs text-muted-foreground">
+          The CRM has these as purchased and the book has no row for the VIN: purchases still to be keyed, or cars
+          marked purchased in the CRM by mistake. Newest first.
+        </p>
+        {box}
+        {rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">None.</p>
+        ) : shown.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No row matches that.</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>VIN</TableHead>
+                <TableHead>Car</TableHead>
+                <TableHead>Bought</TableHead>
+                <TableHead>Price</TableHead>
+                <TableHead>Buy center</TableHead>
+                <TableHead>Source</TableHead>
+                <TableHead>Buyer</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {shown.map((car) => (
+                <TableRow key={car.vin}>
+                  <TableCell className="font-medium">
+                    {car.vin}
+                    <span className="ml-2 text-xs text-muted-foreground">{car.stock ?? ""}</span>
+                  </TableCell>
+                  <TableCell>{car.car}</TableCell>
+                  <TableCell>{car.purchaseDate ?? "—"}</TableCell>
+                  <TableCell>{money(car.purchasePrice)}</TableCell>
+                  <TableCell>{car.buyCenter ?? "—"}</TableCell>
+                  <TableCell>{car.source ?? "—"}</TableCell>
+                  <TableCell>{car.buyer ?? "—"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        {matchNote && <p className="mt-3 text-xs text-muted-foreground">{matchNote}</p>}
+      </CardContent>
+    </Card>
+  );
+};
 
 // The cars the CRM bought, written onto their rows in the book. The rules (what is written, and
 // what is only listed) are in the server's lib/crmFeed.ts.
@@ -165,53 +226,7 @@ const CrmFeed = () => {
         />
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm font-semibold text-muted-foreground">Bought in the CRM, not in the book ({comparison.counts.onlyInCrm})</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="mb-3 text-xs text-muted-foreground">
-            The CRM has these as purchased and the book has no row for the VIN: purchases still to be keyed, or cars
-            marked purchased in the CRM by mistake. Newest first.
-          </p>
-          {comparison.onlyInCrm.length === 0 ? (
-            <p className="text-sm text-muted-foreground">None.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>VIN</TableHead>
-                  <TableHead>Car</TableHead>
-                  <TableHead>Bought</TableHead>
-                  <TableHead>Price</TableHead>
-                  <TableHead>Buy center</TableHead>
-                  <TableHead>Source</TableHead>
-                  <TableHead>Buyer</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {comparison.onlyInCrm.slice(0, 50).map((car) => (
-                  <TableRow key={car.vin}>
-                    <TableCell className="font-medium">
-                      {car.vin}
-                      <span className="ml-2 text-xs text-muted-foreground">{car.stock ?? ""}</span>
-                    </TableCell>
-                    <TableCell>{car.car}</TableCell>
-                    <TableCell>{car.purchaseDate ?? "—"}</TableCell>
-                    <TableCell>{money(car.purchasePrice)}</TableCell>
-                    <TableCell>{car.buyCenter ?? "—"}</TableCell>
-                    <TableCell>{car.source ?? "—"}</TableCell>
-                    <TableCell>{car.buyer ?? "—"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-          {comparison.counts.onlyInCrm > 50 && (
-            <p className="mt-3 text-xs text-muted-foreground">Showing the first 50 of {comparison.counts.onlyInCrm}.</p>
-          )}
-        </CardContent>
-      </Card>
+      <OnlyInCrmCard rows={comparison.onlyInCrm} total={comparison.counts.onlyInCrm} />
 
       <DifferenceTable
         title="Purchase price differs"

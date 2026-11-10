@@ -10,11 +10,12 @@ export function mapVehicleToFormValues(vehicle: Vehicle): VehicleFormSchema {
     origin: vehicle.origin ?? undefined,
     from_raw: (vehicle as { from_raw?: string | null }).from_raw ?? undefined,
     purchase_price: vehicle.purchase_price !== null ? Number(vehicle.purchase_price) : undefined,
-    purchase_date: vehicle.purchase_date ?? undefined,
+    // the server sends a full timestamp; a date box only shows YYYY-MM-DD (it showed blank before)
+    purchase_date: vehicle.purchase_date?.slice(0, 10) ?? undefined,
     pack_amount: vehicle.pack_amount !== null ? Number(vehicle.pack_amount) : undefined,
     pack_override: vehicle.pack_override,
     sale_price: vehicle.sale_price !== null ? Number(vehicle.sale_price) : undefined,
-    sale_date: vehicle.sale_date ?? undefined,
+    sale_date: vehicle.sale_date?.slice(0, 10) ?? undefined,
     title_status: vehicle.title_status ?? undefined,
   };
 }

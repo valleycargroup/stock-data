@@ -1,6 +1,7 @@
 import { Router } from "express";
 import multer from "multer";
 import db from "../lib/db";
+import { findCars } from "../lib/findCars";
 import { foldName, BC_EXCLUDE } from "../lib/nameFold";
 import { ingestBuyCenterCommCsv } from "../lib/ingestBuyCenterComm";
 import { z } from "zod";
@@ -81,7 +82,7 @@ router.get("/cars", async (req, res) => {
     const years = await salesYears();
     const year = pickYear(years, req.query.year);
     const who = req.query.who ? foldName(String(req.query.who)) : "";
-    const cars = await bcCars(who, String(req.query.set || ""), year);
+    const cars = findCars(await bcCars(who, String(req.query.set || ""), year), req.query.q, (c) => [c.vin, c.stock_number, c.sold_to]);
     return res.json({ success: true, data: { total: cars.length, cars: cars.slice(0, 1000).map((c) => carRow(c, false)) } });
   } catch (error) {
     console.error("Failed to list Buy Center cars", error);

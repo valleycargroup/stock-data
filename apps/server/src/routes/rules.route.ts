@@ -1,5 +1,6 @@
 import { Router } from "express";
 import db from "../lib/db";
+import { findCars } from "../lib/findCars";
 import { ensureVehicleAuditColumns } from "../lib/schema";
 import multer from "multer";
 import {
@@ -295,7 +296,7 @@ router.get("/cars", async (req, res) => {
       ids = name === "__nobody" ? f.nobodyIds : name === "__all" ? f.fleetSoldIds : f.rows.find((r) => r.key === name)?.ids;
     } else if (kind === "lead") ids = leadSourceView(book).rows.find((r) => r.key === rest)?.ids;
     if (!ids) return res.status(404).json({ success: false, message: "Nothing to list for that number" });
-    const cars = carRows(book, ids);
+    const cars = findCars(carRows(book, ids), req.query.q, (c) => [c.vin, c.stock_number, c.sold_to]);
     return res.json({ success: true, data: { total: cars.length, cars: cars.slice(0, 500) } });
   } catch (error) {
     console.error("Failed to list the cars", error);

@@ -1,16 +1,19 @@
 import { z } from "zod";
 
+// An emptied box is sent as null, so the server removes what was saved (an empty box used to be left out of
+// the save, and the old value stayed). Every box starts filled from the car, so null only goes out for a box
+// that is empty on screen.
 const optionalTrimmedString = z.preprocess((value) => {
   if (typeof value !== "string") return value;
   const trimmed = value.trim();
-  return trimmed === "" ? undefined : trimmed;
-}, z.string().optional());
+  return trimmed === "" ? null : trimmed;
+}, z.string().nullable().optional());
 
 const optionalNumber = z.preprocess((value) => {
-  if (value === "" || value === null || value === undefined) return undefined;
+  if (value === "" || value === null || value === undefined) return null;
   const num = Number(value);
   return Number.isNaN(num) ? value : num;
-}, z.number().optional());
+}, z.number().nullable().optional());
 
 export const vehicleFormSchema = z.object({
   vin: z.string().trim().min(1, "VIN is required"),

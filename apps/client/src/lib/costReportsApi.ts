@@ -142,7 +142,7 @@ async function get<T>(path: string, p: Record<string, string | number>, what: st
 export const reconReportApi = {
   report: (market: Market) => get<ReconReport>("/api/recon/report", params({ market }), "the recon report"),
   lines: (f: LineFilters, limit: number, offset: number) => get<CostLinePage>("/api/recon/lines", params(f, { limit, offset }), "recon lines"),
-  cars: (market: Market) => get<{ total: number; cars: ReconCar[] }>("/api/recon/cars", params({ market }), "the cars"),
+  cars: (market: Market, q = "") => get<{ total: number; cars: ReconCar[] }>("/api/recon/cars", { ...params({ market }), ...(q ? { q } : {}) }, "the cars"),
 };
 
 export const transportReportApi = {

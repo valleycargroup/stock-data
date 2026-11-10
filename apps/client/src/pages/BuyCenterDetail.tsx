@@ -64,7 +64,7 @@ const BuyCenterDetail = () => {
   const y = page.year;
   const name = page.name;
   const t = page.tiles;
-  const open = (title: string, set: string) => setTarget({ title, load: () => bcBoardApi.cars(name, set, y) });
+  const open = (title: string, set: string) => setTarget({ title, load: (q) => bcBoardApi.cars(name, set, y, q) });
   const mtd = t.monthToDate;
 
   return (

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import multer from "multer";
 import db from "../lib/db";
+import { findCars } from "../lib/findCars";
 import { foldName } from "../lib/nameFold";
 import { requireRole } from "../middleware/requireAuth";
 import { ingestWholesaleCommCsv } from "../lib/ingestWholesaleComm";
@@ -125,7 +126,7 @@ router.get("/cars", async (req, res) => {
     if (!boardWide && !who) return res.status(403).json({ success: false, message: "Not permitted" });
     const years = await salesYears();
     const year = pickYear(years, req.query.year);
-    const cars = await repCars(who || "", set, year);
+    const cars = findCars(await repCars(who || "", set, year), req.query.q, (c) => [c.vin, c.stock_number, c.sold_to]);
     return res.json({ success: true, data: { total: cars.length, cars: cars.slice(0, 1000).map((c) => carRow(c, isRep)) } });
   } catch (error) {
     console.error("Failed to list a rep's cars", error);

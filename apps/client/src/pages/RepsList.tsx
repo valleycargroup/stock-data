@@ -77,7 +77,7 @@ const RepsList = () => {
   if (isRep) return <Navigate to="/reps/me" replace />;
 
   const y = board?.year ?? year ?? new Date().getFullYear();
-  const open = (title: string, who: string, set: string) => setTarget({ title, load: () => repsBoardApi.cars(who, set, y) });
+  const open = (title: string, who: string, set: string) => setTarget({ title, load: (q) => repsBoardApi.cars(who, set, y, q) });
   const min = board?.minGpuCars ?? 5;
 
   const repRow = (r: RepBoardRow, total = false) => (

@@ -111,5 +111,5 @@ export interface CommImportResult {
 export const repsBoardApi = {
   board: (year?: number) => get<RepBoard>("/api/reps/board", { year }),
   page: (who: string, year?: number) => get<RepPage>(`/api/reps/${encodeURIComponent(who)}/page`, { year }),
-  cars: (who: string, set: string, year: number) => get<CarList>("/api/reps/cars", { who, set, year }),
+  cars: (who: string, set: string, year: number, q = "") => get<CarList>("/api/reps/cars", { who, set, year, q: q || undefined }),
 };

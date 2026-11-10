@@ -90,7 +90,7 @@ export interface EntryCar {
 export const bcBoardApi = {
   board: (year?: number) => get<BcBoard>("/api/buy-center/board", { year }),
   person: (name: string, year?: number) => get<BcPerson>(`/api/buy-center/${encodeURIComponent(name)}/page`, { year }),
-  cars: (who: string, set: string, year: number) => get<CarList>("/api/buy-center/cars", { who, set, year }),
+  cars: (who: string, set: string, year: number, q = "") => get<CarList>("/api/buy-center/cars", { who, set, year, q: q || undefined }),
   findCar: (q: string) => get<EntryCar[]>("/api/buy-center/entry/car", { q }),
   names: () => get<string[]>("/api/buy-center/entry/names"),
   async addEntry(body: { vehicleId: string; person: string; amount: number; paidAt: string | null; note: string | null }) {

@@ -120,7 +120,7 @@ router.get("/lines", async (req, res) => {
 // The cars behind "Cars touched"
 router.get("/cars", async (req, res) => {
   try {
-    return res.json({ success: true, data: await reconCars(filtersFrom(req.query as Record<string, unknown>)) });
+    return res.json({ success: true, data: await reconCars(filtersFrom(req.query as Record<string, unknown>), String(req.query.q || "")) });
   } catch (error) {
     console.error("Failed to list recon cars", error);
     return res.status(500).json({ success: false, message: "Failed to list the cars" });

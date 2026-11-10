@@ -2,6 +2,10 @@ import { Link } from "react-router-dom";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { money, type D2dBookDeal } from "@/lib/d2dBookApi";
+import FindCarBox, { matchesFind, useFind } from "@/components/FindCarBox";
+
+// what the D2D "Find a deal" boxes search: VIN, stock #, the car, both dealers and both reps
+export const dealMatches = (find: string, d: D2dBookDeal) => matchesFind(find, d.vin, d.stock_number, d.vehicle, d.from_dealer, d.sold_to, d.brought_in_by, d.sold_by);
 
 // The deals behind a number on the Dealer to Dealer page (Darren's tiles and rows each opened their deals).
 export interface DealsTarget {
@@ -24,7 +28,7 @@ export function D2dDealsTable({ deals, onOpen }: { deals: D2dBookDeal[]; onOpen?
     <div className="overflow-x-auto">
       <Table>
         <TableHeader>
-          <TableRow>
+          <TableRow className="whitespace-nowrap">
             <TableHead>Sold</TableHead>
             <TableHead>Stock #</TableHead>
             <TableHead>Vehicle</TableHead>
@@ -106,19 +110,23 @@ export function D2dDealsTable({ deals, onOpen }: { deals: D2dBookDeal[]; onOpen?
 }
 
 const D2dDealsDialog = ({ target, deals, onClose }: { target: DealsTarget | null; deals: D2dBookDeal[]; onClose: () => void }) => {
+  // every deal is already on the page, so the box filters those
+  const { q, setQ, find } = useFind(target);
   const want = new Set(target?.ids || []);
-  const list = deals.filter((d) => want.has(d.id));
+  const all = deals.filter((d) => want.has(d.id));
+  const list = all.filter((d) => dealMatches(find, d));
   const fees = list.reduce((s, d) => s + d.sale_fee + d.buy_fee, 0);
   const gross = list.filter((d) => !d.unwind).reduce((s, d) => s + d.gross, 0);
   return (
     <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[85vh] max-w-6xl overflow-y-auto">
+      <DialogContent className="max-h-[85vh] w-[95vw] max-w-[95vw] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{target?.title}</DialogTitle>
           <DialogDescription>
-            {list.length} deal{list.length === 1 ? "" : "s"} · {money(fees)} in fees · {money(gross)} gross. Click a stock number to open the deal.
+            {find ? `${list.length} of ${all.length} ${all.length === 1 ? "deal" : "deals"} ${list.length === 1 ? "matches" : "match"} "${find}"` : `${list.length} deal${list.length === 1 ? "" : "s"}`} · {money(fees)} in fees · {money(gross)} gross. Click a stock number to open the deal.
           </DialogDescription>
         </DialogHeader>
+        <FindCarBox id="d2d-deals-search" value={q} onChange={setQ} placeholder="Find a deal: VIN, stock #, dealer or rep" />
         <D2dDealsTable deals={list} onOpen={onClose} />
       </DialogContent>
     </Dialog>

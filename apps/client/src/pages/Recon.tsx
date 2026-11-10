@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { reconApi, type CostLineResult } from "@/lib/api";
 import { reconReportApi, type LineFilters, type Market, type ReconCar, type ReconReport } from "@/lib/costReportsApi";
 import StatTile from "@/components/dashboard/StatTile";
+import FindCarBox, { carsCount, useFind } from "@/components/FindCarBox";
 import CsvUploadButton from "@/components/CsvUploadButton";
 import { Bar, Fold, GroupTable, LineTable, MarketPicker, PayRunTable, count, money, useScrollTo } from "@/components/costs/CostParts";
 
@@ -23,32 +24,42 @@ const num = "text-right tabular-nums";
 function CarsTouchedDialog({ market, open, onClose }: { market: Market; open: boolean; onClose: () => void }) {
   const [data, setData] = useState<{ total: number; cars: ReconCar[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { q, setQ, find } = useFind(open);
   useEffect(() => {
     if (!open) return;
+    let live = true;
     setData(null);
     setError(null);
-    reconReportApi.cars(market).then(setData).catch((e) => setError(e instanceof Error ? e.message : "Failed to list the cars"));
-  }, [open, market]);
+    reconReportApi
+      .cars(market, find)
+      .then((d) => live && setData(d))
+      .catch((e) => live && setError(e instanceof Error ? e.message : "Failed to list the cars"));
+    return () => {
+      live = false;
+    };
+  }, [open, market, find]);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[85vh] max-w-5xl overflow-y-auto">
+      <DialogContent className="max-h-[85vh] w-[95vw] max-w-[95vw] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Cars with a recon line</DialogTitle>
           <DialogDescription>
-            {data ? `${data.total.toLocaleString()} cars, most recon first${data.total > data.cars.length ? `, first ${data.cars.length} shown` : ""}. Click a VIN to open the car.` : "Loading…"}
+            {data ? `${carsCount(data.total, find)}, most recon first${data.total > data.cars.length ? `, first ${data.cars.length} shown` : ""}. Click a VIN to open the car.` : "Loading…"}
           </DialogDescription>
         </DialogHeader>
+        <FindCarBox id="recon-cars-search" value={q} onChange={setQ} placeholder="Find a car: VIN, stock # or dealer" />
         {error && <p className="text-sm text-destructive">{error}</p>}
         {!data && !error && <Skeleton className="h-40 w-full" />}
         {data && (
           <Table>
             <TableHeader>
-              <TableRow>
+              <TableRow className="whitespace-nowrap">
                 <TableHead>VIN</TableHead>
                 <TableHead>Stock #</TableHead>
                 <TableHead>Market</TableHead>
                 <TableHead>Bought</TableHead>
                 <TableHead>Sold</TableHead>
+                <TableHead>Sold to</TableHead>
                 <TableHead className="text-right">Recon</TableHead>
                 <TableHead className="text-right">Total cost</TableHead>
                 <TableHead className="text-right">Gross</TableHead>
@@ -66,6 +77,7 @@ function CarsTouchedDialog({ market, open, onClose }: { market: Market; open: bo
                   <TableCell>{c.location}</TableCell>
                   <TableCell>{c.purchase_date || "—"}</TableCell>
                   <TableCell>{c.sale_date || "—"}</TableCell>
+                  <TableCell>{c.sold_to || "—"}</TableCell>
                   <TableCell className={num}>{money(c.recon)}</TableCell>
                   <TableCell className={num}>{money(c.cost)}</TableCell>
                   <TableCell className={`${num} ${c.gross !== null && c.gross < 0 ? "text-destructive" : ""}`}>{money(c.gross)}</TableCell>

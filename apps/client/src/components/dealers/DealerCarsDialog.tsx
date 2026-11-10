@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
+import FindCarBox, { matchesFind, useFind } from "@/components/FindCarBox";
 import { dealerBookApi, type DealerCar, type DealerCarSet } from "@/lib/dealerBookApi";
 
 // The cars behind a tile on the Dealers page (Darren, 9 Sept: each card carries the list it counts).
@@ -16,6 +17,8 @@ const money = (n: number | null) => (n === null ? "—" : `$${Math.round(n).toLo
 const DealerCarsDialog = ({ target, onClose }: { target: DealerCarsTarget | null; onClose: () => void }) => {
   const [cars, setCars] = useState<DealerCar[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // the server sends every car in the set, so the box filters the rows already here
+  const { q, setQ, find } = useFind(target);
 
   useEffect(() => {
     if (!target) return;
@@ -27,23 +30,25 @@ const DealerCarsDialog = ({ target, onClose }: { target: DealerCarsTarget | null
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to list the cars"));
   }, [target]);
 
-  const total = cars?.reduce((s, c) => s + (c.sale_price || 0), 0) ?? 0;
+  const shown = cars?.filter((c) => matchesFind(find, c.vin, c.stock_number, c.sold_to)) ?? null;
+  const total = shown?.reduce((s, c) => s + (c.sale_price || 0), 0) ?? 0;
 
   return (
     <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[85vh] max-w-5xl overflow-y-auto">
+      <DialogContent className="max-h-[85vh] w-[95vw] max-w-[95vw] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{target?.title}</DialogTitle>
           <DialogDescription>
-            {cars ? `${cars.length.toLocaleString()} cars, ${money(total)}. Click a VIN to open the car, or a dealer for their position.` : "Loading…"}
+            {shown && cars ? `${find ? `${shown.length.toLocaleString()} of ${cars.length.toLocaleString()} ${cars.length === 1 ? "car" : "cars"} ${shown.length === 1 ? "matches" : "match"} "${find}"` : `${cars.length.toLocaleString()} cars`}, ${money(total)}. Click a VIN to open the car, or a dealer for their position.` : "Loading…"}
           </DialogDescription>
         </DialogHeader>
+        <FindCarBox id="dealer-cars-search" value={q} onChange={setQ} />
         {error && <p className="text-sm text-destructive">{error}</p>}
         {!cars && !error && <Skeleton className="h-40 w-full" />}
         {cars && (
           <Table>
             <TableHeader>
-              <TableRow>
+              <TableRow className="whitespace-nowrap">
                 <TableHead>VIN</TableHead>
                 <TableHead>Stock #</TableHead>
                 <TableHead>Dealer</TableHead>
@@ -56,7 +61,7 @@ const DealerCarsDialog = ({ target, onClose }: { target: DealerCarsTarget | null
               </TableRow>
             </TableHeader>
             <TableBody>
-              {cars.map((c) => (
+              {(shown || []).map((c) => (
                 <TableRow key={c.id} className={c.exposed ? "bg-destructive/5" : undefined}>
                   <TableCell className="font-medium">
                     <Link to={`/vehicles/${c.id}`} className="hover:underline" onClick={onClose}>

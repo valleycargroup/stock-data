@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import StatTile from "@/components/dashboard/StatTile";
 import FeedChangesCard from "@/components/feeds/FeedChangesCard";
 import PingLine from "@/components/feeds/PingLine";
+import { useFeedRows } from "@/components/feeds/FeedRowFilter";
 import { PauseButton, PausedBanner } from "@/components/feeds/PauseControl";
 import { fleetCommandApi, type CameBack, type FeedDifference, type FleetCommandSummary } from "@/lib/api";
 
@@ -39,45 +40,51 @@ const DifferenceTable = ({
   total: number;
   rows: FeedDifference[];
   showOwner?: boolean;
-}) => (
-  <Card>
-    <CardHeader>
-      <CardTitle className="text-sm font-semibold text-muted-foreground">
-        {title} ({total})
-      </CardTitle>
-    </CardHeader>
-    <CardContent>
-      <p className="mb-3 text-xs text-muted-foreground">{note}</p>
-      {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">None.</p>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>VIN</TableHead>
-              <TableHead>Stock #</TableHead>
-              <TableHead>The book says</TableHead>
-              <TableHead>Fleet Command says</TableHead>
-              {showOwner && <TableHead>Book value is</TableHead>}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.slice(0, 25).map((r) => (
-              <TableRow key={r.vin}>
-                <TableCell className="font-medium">{r.vin}</TableCell>
-                <TableCell>{r.stock ?? "—"}</TableCell>
-                <TableCell>{r.book}</TableCell>
-                <TableCell>{r.fleetCommand}</TableCell>
-                {showOwner && <TableCell className="text-muted-foreground">{r.owner || "—"}</TableCell>}
+}) => {
+  const { box, shown, note: matchNote } = useFeedRows(rows, total, `feed-filter-${title.toLowerCase().replace(/[^a-z]+/g, "-")}`);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-sm font-semibold text-muted-foreground">
+          {title} ({total})
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="mb-3 text-xs text-muted-foreground">{note}</p>
+        {box}
+        {rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">None.</p>
+        ) : shown.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No row matches that.</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>VIN</TableHead>
+                <TableHead>Stock #</TableHead>
+                <TableHead>The book says</TableHead>
+                <TableHead>Fleet Command says</TableHead>
+                {showOwner && <TableHead>Book value is</TableHead>}
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-      {total > 25 && <p className="mt-3 text-xs text-muted-foreground">Showing the first 25 of {total}.</p>}
-    </CardContent>
-  </Card>
-);
+            </TableHeader>
+            <TableBody>
+              {shown.map((r) => (
+                <TableRow key={r.vin}>
+                  <TableCell className="font-medium">{r.vin}</TableCell>
+                  <TableCell>{r.stock ?? "—"}</TableCell>
+                  <TableCell>{r.book}</TableCell>
+                  <TableCell>{r.fleetCommand}</TableCell>
+                  {showOwner && <TableCell className="text-muted-foreground">{r.owner || "—"}</TableCell>}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        {matchNote && <p className="mt-3 text-xs text-muted-foreground">{matchNote}</p>}
+      </CardContent>
+    </Card>
+  );
+};
 
 // What Fleet Command last said about each car, beside the book. A pull writes
 // the delivered date into the book; the "Create buyback record" button adds a

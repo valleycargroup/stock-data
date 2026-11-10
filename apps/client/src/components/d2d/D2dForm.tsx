@@ -8,17 +8,20 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { d2dBookApi, type D2dDealRecord, type D2dDealValues } from "@/lib/d2dBookApi";
 
+// An emptied box is null, so a box cleared on purpose removes what was saved (it used to be left out of the
+// save, and the old value stayed). Only changed boxes are sent on an edit (below), so untouched blanks stay
+// the Auction feed's to fill.
 const optionalTrimmedString = z.preprocess((value) => {
   if (typeof value !== "string") return value;
   const trimmed = value.trim();
-  return trimmed === "" ? undefined : trimmed;
-}, z.string().optional());
+  return trimmed === "" ? null : trimmed;
+}, z.string().nullable().optional());
 
 const optionalNumber = z.preprocess((value) => {
-  if (value === "" || value === null || value === undefined) return undefined;
+  if (value === "" || value === null || value === undefined) return null;
   const num = Number(value);
   return Number.isNaN(num) ? value : num;
-}, z.number().optional());
+}, z.number().nullable().optional());
 
 const d2dFormSchema = z.object({
   vin: z.string().trim().min(1, "VIN is required"),

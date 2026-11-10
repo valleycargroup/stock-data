@@ -14,6 +14,17 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// A refusal or a wrong password should read as the server's own words ("Not permitted", "Invalid email or
+// password"), not "Request failed with status code 403". Every page shows error.message, so it is swapped here.
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const message = error?.response?.data?.message;
+    if (typeof message === "string" && message.trim() && error instanceof Error) error.message = message;
+    return Promise.reject(error);
+  },
+);
+
 export type Role = "full_admin" | "tech_support" | "wholesale_rep" | "admin_title" | "transportation" | "d2d_admin";
 // Tech Support has every access a full admin has
 export const isAdmin = (role: Role | undefined | null): boolean => role === "full_admin" || role === "tech_support";
@@ -572,6 +583,7 @@ export type TitleStatus = (typeof TITLE_STATUSES)[number];
 export interface TitleUpdateValues {
   title_status?: TitleStatus | null;
   title_shipped_at?: string | null;
+  title_sent_at?: string | null;
   title_present_at?: string | null;
   title_number?: string | null;
   title_state?: string | null;

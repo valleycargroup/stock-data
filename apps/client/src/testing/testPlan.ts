@@ -304,7 +304,7 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s(
         'Create Dealers owing us and Rep cars on this Testing page. Click Vehicles in the sidebar and type TEST in the search box at the top (its grey hint reads "VIN, stock #, dealer, make, model, buyer, seller or FROM").',
-        'Only test cars (VIN starting TEST). With just these two scenarios: the 4 TOWED and 7 TREPS cars, and the bottom of the list reads "Showing 1-11 of 11". Other created scenarios add their own cars, and TESTADDV000000001 shows if the Add Vehicle case was run.',
+        'Only test cars (VIN starting TEST). With just these two scenarios: the 4 TOWED and 7 TREPS cars, and the bottom of the list reads "Showing 1-11 of 11". Other created scenarios add their own cars, and TESTADDV000000001 shows if the Add Vehicle case was run (until "Clear all test data").',
       ),
       s("Replace the search with TOWED003.", "Just TESTOWED000000003."),
       s("Replace it with TEST DEALER 2.", "Just TESTOWED000000004 (Stock # TOWED004). Searching by dealer works for admins."),
@@ -400,8 +400,13 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s(
         "Go back to Vehicles and search TESTADDV.",
-        'The car is listed. Note: "Clear all test data" does NOT remove this car (it only clears the ten scenarios\' VINs) and Stock Data has no delete button, so it stays in the local book and shows in later TEST searches.',
+        'The car is listed. Stock Data has no delete button; the red "Clear all test data" on this Testing page removes it (it clears every car whose VIN starts with TEST, including ones typed in by hand).',
       ),
+      s(
+        'Click TESTADDV000000001, press "Edit", and check the "Purchase date" box. Then empty it (click it and press Delete on the month, day and year) and press "Save changes".',
+        'Before you empty it, the box shows today\'s date. After saving: toast "Vehicle updated" and on the car page Purchase date reads "missing" in red, so the date was removed (an emptied box used to be ignored).',
+      ),
+      s('Press "Edit" again, put today back in "Purchase date" and press "Save changes".', "Purchase date shows today again."),
     ],
   },
   {
@@ -546,8 +551,8 @@ export const TEST_PLAN: TestCase[] = [
         'Wholesale channel only. A table per market with the columns Market, Bought, GPU, with pack, Pack, Sold, GPU, with pack; then "Where the gap comes from" and, if anyone buys in both markets, "The same buyer in both markets".',
       ),
       s(
-        'Click the blue Bought number in the "Phoenix (AZ)" row. In the list press Ctrl+F (the browser\'s find box opens at the top right) and type TREPS.',
-        'A list "Phoenix (AZ): bought, wholesale" that includes TREPS001 to TREPS005 (bought by people on the board). Not TREPS006: its buyer TEST REP D is not on the board.',
+        'Click the blue Bought number in the "Phoenix (AZ)" row. In the list, type TREPS in the box "Find a car: VIN, stock # or dealer" under the title.',
+        'A list "Phoenix (AZ): bought, wholesale"; the line under the title reads "5 cars match "TREPS"" and the rows are TREPS001 to TREPS005 (bought by people on the board). Not TREPS006: its buyer TEST REP D is not on the board.',
       ),
     ],
   },
@@ -601,7 +606,10 @@ export const TEST_PLAN: TestCase[] = [
         'A grey box starting "Where these numbers come from." and a card "By person" with the columns Person, Cars, GPU, GPU with pack, Pack, Regular, Fleet, Driveway, Commission. Under the table a line like "Named on 1,850 of 2,010 BC cars (92%)."',
       ),
       s("Read the end of the grey box.", 'It says who is held off the board (fewer than 3 cars), e.g. "(4 held off, 7 cars)", or "(nobody held off)".'),
-      s("Click a blue number in the Cars column.", 'A list named after that person, e.g. "MARIA LOPEZ: cars", opens.'),
+      s(
+        'Click a blue number in the Cars column. In the list, note the first row\'s Stock # and type it in the box "Find a car: VIN, stock # or dealer" under the title.',
+        'A list named after that person, e.g. "MARIA LOPEZ: cars", opens. After typing, the line under the title reads e.g. "1 car matches "NFB79849"" and only that car is left.',
+      ),
       s(
         "Look for James Onken.",
         'He is not in By person; the grey box names him ("left off: a manager on almost every Buy Center car, not a buyer"). His lines still count on Payroll (his name is in Payroll\'s By person).',
@@ -809,7 +817,10 @@ export const TEST_PLAN: TestCase[] = [
         'Tiles SPENT, WHOLESALE, RETAIL, CARS TOUCHED (e.g. "$410 a car"). Then sections: "When the vendors were paid", "Recon by month" (both open), "What the money went on", "Who was paid", "Heaviest cars" (closed: click a heading to open it), and "Every recon line".',
       ),
       s('Click the market buttons at the top right one by one: Phoenix, Dallas, Other, then "All markets".', "The picked button turns dark and every number changes with the market; SPENT for All markets equals Phoenix + Dallas + Other."),
-      s("Click the CARS TOUCHED tile.", 'A list "Cars with a recon line", most recon first, with the columns Recon, Total cost and Gross.'),
+      s(
+        'Click the CARS TOUCHED tile. Then type ZZZZ in the box "Find a car: VIN, stock # or dealer" under the title.',
+        'A list "Cars with a recon line", most recon first, with the columns Sold to, Recon, Total cost and Gross. With ZZZZ the line under the title reads "0 cars match "ZZZZ"" and the table is empty.',
+      ),
     ],
   },
   {
@@ -842,7 +853,11 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s("Replace the search with TEST VENDOR MECH.", 'Two lines on TFCCO001:\n• Amount $400, Vendor paid "not paid" in red\n• Amount $100, tagged RETAIL, Vendor paid "not paid" in red'),
       s('Set the third drop-down to "Sheet only" and search TEST SHEET VENDOR.', 'One line: Stock TFCCO002, Amount $200, Vendor paid "not paid".'),
-      s('Press "Clear filters" and search TFCCO001. (The Cars touched list has no search box, so check the car here.)', 'The count line reads "3 lines on 1 cars, $800".'),
+      s('Press "Clear filters" and search TFCCO001.', 'The count line reads "3 lines on 1 cars, $800".'),
+      s(
+        'Scroll up, make sure "All markets" is picked, click the CARS TOUCHED tile and type TFCCO001 in the box "Find a car: VIN, stock # or dealer".',
+        'The line under the title reads "1 car matches "TFCCO001"". One row: TESTFCCO000000001, Stock # TFCCO001, Recon $800.',
+      ),
     ],
   },
 
@@ -901,10 +916,17 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s("Find TEST DEALER 2.", "Its row: Bought 1, Owes on 1, Owed $9,800, Exposed —, Oldest 35d."),
       s(
-        'Click the OVER 30 DAYS tile. The list "Owed more than 30 days" has no search box: press Ctrl+F (the browser\'s find box opens at the top right) and type TOWED.',
-        "Two cars (columns Stock #, Dealer, Days):\n• TOWED001, TEST DEALER 1, 45\n• TOWED004, TEST DEALER 2, 35",
+        'Click the OVER 30 DAYS tile. In the list "Owed more than 30 days", type TOWED in the box "Find a car: VIN, stock # or dealer" under the title.',
+        'The line under the title starts "2 of" and says the cars "match "TOWED"". Two cars (columns Stock #, Dealer, Days):\n• TOWED001, TEST DEALER 1, 45\n• TOWED004, TEST DEALER 2, 35',
       ),
-      s('Close it, click the FULLY EXPOSED tile ("Car and title gone, still not paid") and Ctrl+F TOWED.', "Only TOWED002 (delivered, title gone), its row shaded pink. Not TOWED001."),
+      s(
+        'Close it, click the FULLY EXPOSED tile ("Car and title gone, still not paid") and type TOWED in its "Find a car" box.',
+        "Only TOWED002 (delivered, title gone), its row shaded pink. Not TOWED001.",
+      ),
+      s(
+        "Replace TOWED in the box with TEST DEALER 1.",
+        'The box also searches the Dealer column: TOWED002 is still the only row (its dealer is TEST DEALER 1), and the line under the title starts "1 of".',
+      ),
     ],
   },
   {
@@ -975,8 +997,8 @@ export const TEST_PLAN: TestCase[] = [
         "Change column:\n• Deals +3\n• Unwound +1\n• Gross +$1,150\n• Net +$975\n• Value moved +$56,000\n• Sale fees +$800\n• Buy fees +$950\n• Losing deals +1",
       ),
       s(
-        'Click Dealer to Dealer in the sidebar (the "All deals" pill is picked). On the DEALS tile click "See the deals"; press Ctrl+F and type TD2DU.',
-        'A list "Every dealer-to-dealer deal" with TD2DU001, TD2DU002 and TD2DU003 (TD2DU003 tagged UNWOUND). TD2DU003BB is not in it.',
+        'Click Dealer to Dealer in the sidebar (the "All deals" pill is picked). On the DEALS tile click "See the deals"; type TD2DU in the box "Find a deal: VIN, stock #, dealer or rep" under the title.',
+        'A list "Every dealer-to-dealer deal"; the line under the title starts "3 of" and says the deals "match "TD2DU"". The rows are TD2DU001, TD2DU002 and TD2DU003 (TD2DU003 tagged UNWOUND). TD2DU003BB is not in it.',
       ),
       s("Close it and click the LOSING DEALS tile.", 'A list "Losing deals" with one deal:\n• TD2DU002: Gross -$150 (fees $200 + $250, less goodwill $600), Net -$195'),
       s('Read the card "Where the money comes from".', "Lines Sale fees, Buy fees, Transport margin, Goodwill and Pack ($0). Sale fees + Buy fees + Transport margin − Goodwill = the GROSS tile."),
@@ -1013,8 +1035,12 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: ["d2d-unwind"],
     steps: [
       s(
-        'Create D2D deals and an unwind if needed. Scroll to "By dealer, and the loss ratio" and press Ctrl+F, TEST D2D (loss ratio = the share of a dealer\'s deals that lost money).',
-        'Rows:\n• TEST D2D DEALER C: Sold to 1, Goodwill -$600, Losing deals 1, Loss ratio 100%\n• TEST D2D DEALER B: Sold to 2, Loss ratio "clean" (green)',
+        'Create D2D deals and an unwind if needed. Scroll to "By dealer, and the loss ratio" and type TEST D2D DEALER in its box "Find a dealer or car: name, VIN or stock #" (loss ratio = the share of a dealer\'s deals that lost money).',
+        'Beside the box a grey line says how many dealers match "TEST D2D DEALER". Among the rows:\n• TEST D2D DEALER C: Sold to 1, Goodwill -$600, Losing deals 1, Loss ratio 100%\n• TEST D2D DEALER B: Sold to 2, Loss ratio "clean" (green)',
+      ),
+      s(
+        "Replace the text in the box with TD2DU002.",
+        "The box also finds a dealer by one of its deals: the rows left are the two dealers on deal TD2DU002, TEST D2D DEALER A (it came from them) and TEST D2D DEALER C (sold to). Click TEST D2D DEALER C: its list of deals opens with TD2DU002.",
       ),
       s('Scroll to the card "Unwinds" (its title ends with the number of unwinds, e.g. "Unwinds · 1").', 'Its text explains an unwind is a "reversal, not a loss"; the table lists TD2DU003BB tagged UNWIND.'),
       s(
@@ -1042,7 +1068,15 @@ export const TEST_PLAN: TestCase[] = [
       s('On the deal page type 100 in Goodwill and press "Save changes".', 'Toast "Deal updated"; the page reloads with Gross $600 and Net $530.'),
       s(
         'Press "Save changes" again without changing anything.',
-        'Toast "Nothing changed". Note: "Clear all test data" does not remove this deal (TESTD2DA is not one of the scenarios\' VINs) and there is no delete button, so it stays in the local D2D book.',
+        'Toast "Nothing changed".',
+      ),
+      s(
+        'Pick a date in "Collected (sale paid date)" (today) and press "Save changes".',
+        'Toast "Deal updated"; after the reload the box shows today, and the line under the worked-out figures ends "Collected" followed by today\'s date.',
+      ),
+      s(
+        'Empty the "Collected (sale paid date)" box (click it and press Delete on the month, day and year) and press "Save changes".',
+        'Toast "Deal updated"; after the reload the box is still empty and that line ends "Not collected yet." (an emptied box used to be ignored). There is no delete button for a deal; the red "Clear all test data" on this Testing page removes this one (it clears every D2D deal whose VIN starts with TEST or whose stock # starts with TD2D).',
       ),
     ],
   },
@@ -1072,10 +1106,10 @@ export const TEST_PLAN: TestCase[] = [
         'Tiles PAID FOR, NO TITLE (e.g. "$1,204,500 at cost"), SOLD AND STILL OWED (e.g. "$310,000 owed to us"), UNSOLD (e.g. "$890,000 at cost"), INBOUND (e.g. "4 at the auction · 9 in the post"); then a box "Three states, and only a person can declare the last one."',
       ),
       s(
-        `Click the PAID FOR, NO TITLE tile. The list "Paid for and no title in house" has no search box: press Ctrl+F and type TTITL. Dates count back from ${TD}.`,
+        `Click the PAID FOR, NO TITLE tile. In the list "Paid for and no title in house", type TTITL in the box "Find a car: VIN, stock #, bought from or sold to" under the title. Dates count back from ${TD}.`,
         'It includes:\n• TTITL001: Status unsold, At stake $9,000, We paid 2026-08-23 (38 days before), Title "no notice" in red\n• TTITL002\nNot TTITL003 (title Clear, in house).',
       ),
-      s("Close it and click the UNSOLD tile (Ctrl+F TTITL).", "Includes TTITL001 and TTITL004."),
+      s('Close it, click the UNSOLD tile and type TTITL in its "Find a car" box.', "Includes TTITL001 and TTITL004."),
       s('Close it and click INBOUND ("Title inbound: somebody has told us it is coming").', 'Includes (Title column):\n• TTITL002: "in the post 2026-09-21"\n• TTITL004: "at the auction 2026-09-27"'),
     ],
   },
@@ -1090,7 +1124,7 @@ export const TEST_PLAN: TestCase[] = [
         'TTITL002, its row pink (over 7 days):\n• Shipped: 2026-09-21 (9 days before)\n• Days: 9\n• From: TEST AUCTION\n• Addressed to: PHOENIX\n• Tracking: 1ZTEST0000000002\n• Status: "sold · owed"\n• Sold to: TEST DEALER TITLES\n• Owed: $14,000',
       ),
       s('In the card starting "Inbound ·" above it, find the table "Sitting at the auction".', 'TTITL004: Since 2026-09-27 (3 days before), Days 3, Who has it "TEST AUCTION  TEST AUCTION DALLAS", Status unsold.'),
-      s('In the card "Certificates of title held", click the ON FILE tile and press Ctrl+F TTITL003.', 'TTITL003 with Title "in house · A123450003" and Status "sold · paid". It is on no chase list: sold, paid and title sent.'),
+      s('In the card "Certificates of title held", click the ON FILE tile and type TTITL003 in the list\x27s "Find a car" box.', 'TTITL003 with Title "in house · A123450003" and Status "sold · paid". It is on no chase list: sold, paid and title sent.'),
     ],
   },
   {
@@ -1112,8 +1146,8 @@ export const TEST_PLAN: TestCase[] = [
         'Toast "Title info saved".',
       ),
       s(
-        "Go back to Titles, click PAID FOR, NO TITLE and Ctrl+F TTITL001.",
-        'TTITL001 has left that list. (It now also shows under "Title numbers that will not look up" in Certificates, because TEST123 is not an Arizona number: A plus nine digits. That is expected.)',
+        'Go back to Titles, click PAID FOR, NO TITLE and type TTITL001 in the list\x27s "Find a car" box.',
+        'TTITL001 has left that list: the line under the title reads "0 cars match "TTITL001"". (It now also shows under "Title numbers that will not look up" in Certificates, because TEST123 is not an Arizona number: A plus nine digits. That is expected.)',
       ),
     ],
   },
@@ -1129,7 +1163,7 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s(
         'Open Titles, type TOWED002 in "Find a vehicle", press Search and click the VIN. Empty the box "Title sent to the dealer (mark sent)" (click into it and delete the month, day and year) and press "Save changes".',
-        'Toast "Title info saved" and the box stays empty. (Known gap, 10 Nov: the title page cannot blank a date yet; an emptied box is ignored on save. If the date comes back, mark this case Fail with that note.)',
+        'Toast "Title info saved" and the box stays empty. Reload the page (F5): the box is still empty, so the saved date was removed.',
       ),
       s("Open Dealers again.", "FULLY EXPOSED has dropped by 1 vehicle and $13,000; TEST DEALER 1's Exposed shows —."),
       s(`Open TOWED002's title page again, set "Title sent to the dealer" back to 10 days before ${TD} (2026-09-20 locally) and save.`, "On Dealers, FULLY EXPOSED is back up by TOWED002."),
@@ -1243,8 +1277,8 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: ["fc-costs"],
     steps: [
       s(
-        'After a Pull now on Fleet Command, read "Delivered in Fleet Command, no delivered date in the book" (Ctrl+F TFCCO).',
-        "TFCCO001 and TFCCO002 are NOT in it: the pull wrote both dates. (Each of these tables shows only its first 25 rows.)",
+        'After a Pull now on Fleet Command, find the card "Delivered in Fleet Command, no delivered date in the book" and type TFCCO in its box "Filter: VIN, stock # or car" (the box shows when the card has rows).',
+        'TFCCO001 and TFCCO002 are NOT in it: the pull wrote both dates. After you type, the table says "No row matches that." (or the card just says "None." when it has no rows). Each of these tables shows its first 25 rows; the box searches every row the server sent (up to 200), and the grey line under the table says how many matched.',
       ),
       s(
         'Read "Delivered date differs", "Delivered in the book, not in Fleet Command", "Sold in the book, not in Fleet Command" and "Sold in Fleet Command, not in the book".',
@@ -1284,8 +1318,8 @@ export const TEST_PLAN: TestCase[] = [
       s('Click CRM in the sidebar and press "Pull now" (top right).', 'Toast "Pulled from the CRM", e.g. "1,950 purchased cars read; 2 values written to 1 cars."'),
       s("Read the four tiles.", 'LAST GOOD PULL, BOUGHT IN THE CRM (e.g. "1,900 found in the book"), NOT IN THE BOOK, DISAGREE ("price, date or stock #").'),
       s(
-        'Read the card "Bought in the CRM, not in the book" (Ctrl+F TESTCRMP).',
-        "One row:\n• VIN TESTCRMP000000001 (stock TCRMP001), Car 2021 Toyota Camry SE, Bought 2026-09-30 (the test date), Price $18,500, Buy center DDB Phoenix, AZ, Source website",
+        'Read the card "Bought in the CRM, not in the book" and type TESTCRMP in its box "Filter: VIN, stock # or car".',
+        "The grey line under the table starts \"1 of the\" and ends \"matches \"TESTCRMP\"\". One row:\n• VIN TESTCRMP000000001 (stock TCRMP001), Car 2021 Toyota Camry SE, Bought 2026-09-30 (the test date), Price $18,500, Buy center DDB Phoenix, AZ, Source website",
       ),
       s("Open TESTCRMP000000002 again (Vehicles, search).", "Purchase price $21,000 and Stock # TCRMP002, filled in by the CRM; the purchase date is still 2026-09-20."),
       s(
@@ -1380,10 +1414,13 @@ export const TEST_PLAN: TestCase[] = [
       s('Create Auction sale of our car, press "Pull now" on Auction and read the tiles.', 'LAST GOOD PULL, OUR CARS SOLD (e.g. "2,100 found in the book"), NOT IN THE BOOK ("sold in the Auction only"), DEALER TO DEALER.'),
       s("Open TESTAOWN000000002 (Vehicles, search).", "Sale price still $19,000 (as typed in); Buy fee $350, filled in by the Auction."),
       s(
-        'On Auction read "Sale price differs" (Ctrl+F TESTAOWN; the table shows only its first 25 rows).',
-        'One row:\n• TESTAOWN000000002: The book says $19,000, The Auction says $21,600 (with how it is built), Book value is "from the sheet upload"',
+        'On Auction find the card "Sale price differs" and type TESTAOWN in its box "Filter: VIN, stock # or car" (the table shows its first 25 rows; the box searches all the rows the server sent).',
+        'The grey line under the table starts "1 of the" and ends "matches "TESTAOWN"". One row:\n• TESTAOWN000000002: The book says $19,000, The Auction says $21,600 (with how it is built), Book value is "from the sheet upload"',
       ),
-      s('Read "Sale undone in the Auction", "Sale date differs" and "Buy fee differs" (Ctrl+F TESTAOWN).', 'TAOWN001 and TAOWN002 are in none of them; each lists other cars or says "None."'),
+      s(
+        'Read "Sale undone in the Auction", "Sale date differs" and "Buy fee differs"; in each card that has a "Filter: VIN, stock # or car" box, type TESTAOWN.',
+        'TAOWN001 and TAOWN002 are in none of them: each says "No row matches that." after you type, or just "None." (no box) when it has no rows.',
+      ),
     ],
   },
 
@@ -1399,8 +1436,8 @@ export const TEST_PLAN: TestCase[] = [
         'Card "The money — re-checked against the book" with the columns Rule, Matched (e.g. "3,701 / 3,727" in a coloured badge), Hit rate, Cars that miss. Most rules are near 100% (below 90% shows in red).',
       ),
       s(
-        'In the "Buyer commission" row (formula "50% × (gross − seller flat)"), click its blue number under "Cars that miss". In the list press Ctrl+F TPAYR001.',
-        'A list "Buyer commission — cars that miss" that includes TPAYR001 (buyer $150 where the rule gives $825).',
+        'In the "Buyer commission" row (formula "50% × (gross − seller flat)"), click its blue number under "Cars that miss". In the list type TPAYR001 in the box "Find a car: VIN, stock # or dealer" under the title.',
+        'A list "Buyer commission — cars that miss"; the line under the title reads "1 car matches "TPAYR001"" and the row is TPAYR001 (buyer $150 where the rule gives $825).',
       ),
       s('Under the table click "What the build applies" and then "Open — not ruled" to open them.', "Each opens a list of points."),
     ],
@@ -1408,14 +1445,14 @@ export const TEST_PLAN: TestCase[] = [
   {
     id: "rules-data-check",
     tab: "Rules & Data Check",
-    title: "The 43 data checks",
+    title: "The 42 data checks",
     scenarios: ["owed-exposed"],
     steps: [
       s(
         'Create Dealers owing us if needed. Scroll to the card "Data check".',
-        "Group headings MONEY, BUYBACKS AND KICKS, DELIVERY AND DRIVEWAY, COSTS AND VENDORS, TITLES, DATES, LEAD SOURCE, ACCOUNTS, KEYS; each check has a green, amber or red count badge on its left.",
+        'Group headings MONEY, BUYBACKS AND KICKS, DELIVERY AND DRIVEWAY, COSTS AND VENDORS, TITLES, DATES, LEAD SOURCE, ACCOUNTS, KEYS; each check has a green, amber or red count badge on its left. There are 42 checks, never all at once: "The driveway register was not loaded" stands in for the five driveway-register checks, "No lead source loaded" for the two lead-source ones, and "Fleet cars that also carry a CRM lead" and "Bank accounts on file" show only when there is something to count. On the local copy of the book 40 show.',
       ),
-      s('Under MONEY find "Delivered and still unpaid" and click the blue "… cars" at the right end of its line (e.g. "41 cars"). Press Ctrl+F TOWED002.', "The list includes TOWED002 (delivered, not paid)."),
+      s('Under MONEY find "Delivered and still unpaid" and click the blue "… cars" at the right end of its line (e.g. "41 cars"). In the list type TOWED002 in the box "Find a car: VIN, stock # or dealer".', 'The line under the title reads "1 car matches "TOWED002"" and the row is TOWED002 (delivered, not paid).'),
       s("Read the grey note under the checks.", "It names the checks left out because they need a sheet not loaded: PAYROLL, BC_PAID, CHG_COLLECTED, ADJ_RULES, TOTAL GROSS against its retail parts, and others."),
     ],
   },
@@ -1684,11 +1721,11 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s(
         'On this Testing page press "Show all scenarios", press "Create" on every one, and press each "Pull now: …" button that appears. Then press the red "Clear all test data" and OK in the browser box.',
-        'The box asks "Clear ALL test data in Stock Data and the other apps\' local databases, …". Then toast "All test data: cleared" with a count per system and table, and a grey "Last clear: …" line on the page.',
+        'The box asks "Clear ALL test data in Stock Data and the other apps\' local databases, …". Then toast "All test data: cleared" with a count per system and table, and a grey "Last clear: …" line on the page. If the Add Vehicle and Add a deal cases were done, that line also has "Hand-typed test cars (VIN starting TEST): 1" and "Hand-typed test D2D deals (VIN starting TEST or stock # TD2D): 1".',
       ),
       s(
         'Search Vehicles for TEST; type TEST in "Find a dealer" on Dealers; Ctrl+F TEST on Dealer to Dealer, Titles, Payroll and Buy Center.',
-        "No scenario car, TEST DEALER, TEST REP or test deal is left. The only exceptions are the two typed in by hand in other cases (TESTADDV000000001 and TD2DA001), which Clear all does not remove.",
+        'No scenario car, TEST DEALER, TEST REP or test deal is left, and neither are the two typed in by hand in other cases (TESTADDV000000001 from Add Vehicle and TD2DA001 from Add a deal): Clear all also removes every Stock Data car whose VIN starts with TEST and every D2D deal whose VIN starts with TEST or stock # starts with TD2D (the grey text under the red button says so).',
       ),
       s('Press "Pull now" on the CRM, Fleet Command and Auction pages.', "Nothing TEST comes back: the test rows in the other apps are gone too."),
       s("Open Settings.", 'Every switch a scenario changed (e.g. Add new purchases, pauses, pull timing) is back to its earlier value; the clear toast said "Settings put back as they were before the first test data."'),
@@ -1709,7 +1746,7 @@ export const TEST_PLAN: TestCase[] = [
       SIGN_IN(D2D, "Dealer to Dealer"),
       s(
         'Press "Log out" at the bottom of the sidebar. On the sign-in page type Email support@stockdata.local, a wrong password, and press "Sign in".',
-        'The sign-in page "Stock Data" with Email, Password and "Sign in". After the wrong password a red message appears under the boxes and you stay there (today it reads "Request failed with status code 401"; the server\'s own words are "Invalid email or password").',
+        'The sign-in page "Stock Data" with Email, Password and "Sign in". After the wrong password the red message "Invalid email or password" appears under the boxes and you stay there.',
       ),
       s('Type the right local password (dev-support-change-me unless it was changed) and press "Sign in".', "Dashboard, with Settings and Testing in the sidebar."),
     ],
@@ -1735,7 +1772,7 @@ export const TEST_PLAN: TestCase[] = [
       s("Read the left sidebar.", "Dashboard through Rules & Data Check (15 tabs); no Settings and no Testing."),
       s(
         `Now ${ADDR("/settings")}.`,
-        'Refused: a red toast "Failed to load settings" with "Request failed with status code 403" under it (403 is the browser\'s code for "not permitted"); the page stays an empty grey placeholder with nothing to change.',
+        'Refused: a red toast "Failed to load settings" with "Not permitted" under it; the page stays an empty grey placeholder with nothing to change.',
       ),
       s(`Now ${ADDR("/testing")}.`, 'Refused: the page says "Could not load the Testing page: Not permitted". No scenario can be created or cleared, no result saved.'),
       BACK_TO_SUPPORT,
@@ -1814,7 +1851,7 @@ export const TEST_PLAN: TestCase[] = [
       s('In "Find a vehicle" search TTITL004, click its VIN, type a note in Title notes and press "Save changes".', 'Toast "Title info saved".'),
       s(
         `Now ${ADDR("/vehicles")}; then do the same with /dashboard.`,
-        'Refused both times: a red toast "Failed to load vehicles", then "Failed to load dashboard" (each with "Request failed with status code 403", i.e. not permitted); no car or figure is shown.',
+        'Refused both times: a red toast "Failed to load vehicles", then "Failed to load dashboard" (each with "Not permitted" under it); no car or figure is shown.',
       ),
       BACK_TO_SUPPORT,
     ],
@@ -1835,7 +1872,7 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s(
         `Now ${ADDR("/recon")}; then do the same with /vehicles.`,
-        'Refused both times: a red toast "Failed to load the recon report", then "Failed to load vehicles" (each with "Request failed with status code 403", i.e. not permitted).',
+        'Refused both times: a red toast "Failed to load the recon report", then "Failed to load vehicles" (each with "Not permitted" under it).',
       ),
       BACK_TO_SUPPORT,
     ],
@@ -1852,7 +1889,7 @@ export const TEST_PLAN: TestCase[] = [
       s('Use the page: click the period pills and the Grouped pills, the "15%" pill, and open TD2DU001 from "Every deal".', 'Everything works; the "Add Deal" button is there.'),
       s(
         `Now ${ADDR("/dealers")}; then do the same with /payroll.`,
-        'Refused both times: a red toast "Failed to load dealers", then "Failed to load payroll summary" (each with "Request failed with status code 403", i.e. not permitted).',
+        'Refused both times: a red toast "Failed to load dealers", then "Failed to load payroll summary" (each with "Not permitted" under it).',
       ),
       BACK_TO_SUPPORT,
     ],

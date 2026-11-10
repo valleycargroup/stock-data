@@ -1,6 +1,7 @@
 import { Router } from "express";
 import multer from "multer";
 import db from "../lib/db";
+import { findCars } from "../lib/findCars";
 import { ensureVehicleTitleColumns } from "../lib/schema";
 import { titleUpdateSchema } from "../schemas/title.schema";
 import { ingestTitlePresentCsv, ingestTitlesInHouseCsv, ingestTitlesShippedCsv } from "../lib/ingestTitles";
@@ -101,7 +102,7 @@ router.get("/book", async (_req, res) => {
 router.post("/cars", async (req, res) => {
   const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((x: unknown) => typeof x === "string").slice(0, 5000) : [];
   try {
-    const cars = await titleCarsByIds(ids);
+    const cars = findCars(await titleCarsByIds(ids), req.body?.q, (c) => [c.vin, c.stock_number, c.bought_from, c.sold_to]);
     return res.json({ success: true, data: { total: cars.length, cars: cars.slice(0, 500) } });
   } catch (error) {
     console.error("Failed to list title cars", error);

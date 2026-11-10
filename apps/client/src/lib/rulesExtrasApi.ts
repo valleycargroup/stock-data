@@ -93,7 +93,7 @@ export const rulesExtrasApi = {
   checks: () => get<{ lines: CheckLine[]; asOf: string }>("/api/rules/checks"),
   fleetCredit: (year?: number) => get<FleetCredit>("/api/rules/fleet-credit", year ? { year } : undefined),
   leadSources: () => get<LeadSources>("/api/rules/lead-sources"),
-  cars: (set: string) => get<{ total: number; cars: RulesCar[] }>("/api/rules/cars", { set }),
+  cars: (set: string, q = "") => get<{ total: number; cars: RulesCar[] }>("/api/rules/cars", { set, q: q || undefined }),
   async importLeadSource(file: File): Promise<{ rows: number; loaded: number; matchedCars: number }> {
     const form = new FormData();
     form.append("file", file);

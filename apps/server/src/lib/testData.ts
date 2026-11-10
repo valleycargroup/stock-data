@@ -428,9 +428,38 @@ async function deleteExternalRows(system: External, rows: { table_name: string; 
   });
 }
 
-// What the feeds and the tester wrote into Stock Data for test VINs (each scenario's TEST<code>% prefix; never
-// a bare TEST%, so a car someone else named TEST... is left alone).
-async function clearStockData(trx: Knex.Transaction, prefixes: string[], staff: string[], recorded: { table_name: string; key_column: string; key_value: string }[], counts: Counts) {
+// What the feeds and the tester wrote into Stock Data for test VINs (each scenario's TEST<code>% prefix; a
+// scenario's own clear never uses a bare TEST%). "Clear all test data" also sweeps what a tester typed in by hand
+// during a test case (handTyped): every Stock Data car whose VIN starts with TEST (e.g. TESTADDV000000001 from Add
+// Vehicle) with its child rows, and every D2D deal whose VIN starts with TEST or stock # with TD2D (e.g. TD2DA001).
+// Stock Data only: the other apps are only ever cleared by what was recorded.
+async function clearStockData(
+  trx: Knex.Transaction,
+  scenarioPrefixes: string[],
+  staff: string[],
+  recorded: { table_name: string; key_column: string; key_value: string }[],
+  counts: Counts,
+  handTyped = false,
+) {
+  const prefixes = handTyped ? Array.from(new Set([...scenarioPrefixes, "TEST%"])) : scenarioPrefixes;
+  if (handTyped) {
+    const typed = await trx("vehicle")
+      .whereRaw("upper(vin) like 'TEST%'")
+      .whereRaw("not (upper(vin) like any(?))", [scenarioPrefixes])
+      .count<{ n: string }[]>("* as n")
+      .first();
+    bump(counts, "Hand-typed test cars (VIN starting TEST)", Number(typed?.n || 0));
+    const d2dExists = (await trx.raw("SELECT to_regclass('public.d2d_deal') AS t")).rows[0]?.t;
+    if (d2dExists) {
+      const deals = await trx("d2d_deal")
+        .where((q) => q.whereRaw("upper(coalesce(vin, '')) like 'TEST%'").orWhereRaw("upper(coalesce(stock_number, '')) like 'TD2D%'"))
+        .whereRaw("not (upper(coalesce(vin, '')) like any(?))", [scenarioPrefixes])
+        .count<{ n: string }[]>("* as n")
+        .first();
+      bump(counts, "Hand-typed test D2D deals (VIN starting TEST or stock # TD2D)", Number(deals?.n || 0));
+      bump(counts, "Stock Data: d2d_deal", await trx("d2d_deal").whereRaw("upper(coalesce(stock_number, '')) like 'TD2D%'").del());
+    }
+  }
   const recordedVehicleIds = recorded.filter((r) => r.table_name === "vehicle").map((r) => r.key_value);
   const ids: string[] = (
     await trx("vehicle")
@@ -616,7 +645,8 @@ async function clearOne(def: ScenarioDef | null, counts: Counts, problems: strin
   const prefixes = def ? [prefixOf(def)] : SCENARIOS.map(prefixOf);
   const staff = def ? TEST_STAFF_BY_SCENARIO[def.id] ?? [] : ALL_TEST_STAFF;
   await db.transaction(async (trx) => {
-    await clearStockData(trx, prefixes, staff, recorded.filter((r) => r.system === "stock_data"), counts);
+    // clear all (no def) also takes the cars and D2D deals a tester typed in by hand
+    await clearStockData(trx, prefixes, staff, recorded.filter((r) => r.system === "stock_data"), counts, !def);
     const scenarioRows = await trx("test_data_scenario").whereIn("scenario", scenarioIds).select("scenario", "settings_before");
     for (const row of scenarioRows) {
       if (row.settings_before?.crmAutoAdd) await restoreCrmAutoAdd(trx, row.settings_before.crmAutoAdd, counts);

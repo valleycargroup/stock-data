@@ -1,6 +1,7 @@
 import type { Knex } from "knex";
 import db from "./db";
 import { loadBookCars } from "./dashboardPanels";
+import { findCars } from "./findCars";
 
 // The Recon and Transport tabs as Darren's face had them (part4d_recon.js / part4e_trans.js, 4 and
 // 17 Sept), rebuilt on the book's cost lines (VB-811, 2026-11-10):
@@ -314,10 +315,11 @@ export async function transportReport(f: LineFilters) {
 }
 
 // the cars behind "Cars touched": every car with a recon line, heaviest first
-export async function reconCars(f: LineFilters) {
+export async function reconCars(f: LineFilters, q = "") {
   const rows: Row[] = await base("recon", f).select("l.vehicle_id").select(db.raw("sum(l.amount)::float as recon")).groupBy("l.vehicle_id").orderByRaw("sum(l.amount) desc");
   const bookCars = new Map((await loadBookCars()).map((c) => [c.id, c]));
-  const cars = rows.map((r) => ({ ...bookCars.get(r.vehicle_id)!, recon: r.recon })).filter((c) => c.id);
+  const all = rows.map((r) => ({ ...bookCars.get(r.vehicle_id)!, recon: r.recon })).filter((c) => c.id);
+  const cars = findCars(all, q, (c) => [c.vin, c.stock_number, c.sold_to]);
   return { total: cars.length, cars: cars.slice(0, 1000) };
 }
 

@@ -16,11 +16,13 @@ import { US_STATES } from "@/lib/usStates";
 
 const UNSET = "__unset__";
 
+// An emptied box is sent as null, so the server removes what was saved (an empty date box used to be
+// left out of the save, and the old date stayed).
 const optionalTrimmedString = z.preprocess((value) => {
   if (typeof value !== "string") return value;
   const trimmed = value.trim();
-  return trimmed === "" ? undefined : trimmed;
-}, z.string().optional());
+  return trimmed === "" ? null : trimmed;
+}, z.string().nullable().optional());
 
 // Exactly the fields the server's titleUpdateSchema accepts - the server
 // strips anything else, so there's no point offering fields here it would
@@ -29,7 +31,7 @@ const optionalTrimmedString = z.preprocess((value) => {
 // is the real enforcement, this just keeps the client from offering a value
 // the server would reject.
 const titleFormSchema = z.object({
-  title_status: z.enum(TITLE_STATUSES).optional(),
+  title_status: z.enum(TITLE_STATUSES).nullable().optional(),
   title_shipped_at: optionalTrimmedString,
   title_sent_at: optionalTrimmedString,
   title_present_at: optionalTrimmedString,
@@ -141,7 +143,7 @@ const TitleDetail = () => {
                   render={({ field }) => (
                     <Select
                       value={field.value ?? UNSET}
-                      onValueChange={(v) => field.onChange(v === UNSET ? undefined : v)}
+                      onValueChange={(v) => field.onChange(v === UNSET ? null : v)}
                     >
                       <SelectTrigger id="title_status">
                         <SelectValue placeholder="—" />
@@ -170,7 +172,7 @@ const TitleDetail = () => {
                   render={({ field }) => (
                     <Select
                       value={field.value ?? UNSET}
-                      onValueChange={(v) => field.onChange(v === UNSET ? undefined : v)}
+                      onValueChange={(v) => field.onChange(v === UNSET ? null : v)}
                     >
                       <SelectTrigger id="title_state">
                         <SelectValue placeholder="—" />

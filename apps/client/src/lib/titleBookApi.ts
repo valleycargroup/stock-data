@@ -146,8 +146,8 @@ export const titleBookApi = {
     if (!r.data.success) throw new Error(r.data.message ?? "Failed to load titles");
     return r.data.data;
   },
-  async cars(ids: string[]): Promise<{ total: number; cars: TitleCar[] }> {
-    const r = await api.post<Resp<{ total: number; cars: TitleCar[] }>>("/api/titles/cars", { ids });
+  async cars(ids: string[], q = ""): Promise<{ total: number; cars: TitleCar[] }> {
+    const r = await api.post<Resp<{ total: number; cars: TitleCar[] }>>("/api/titles/cars", { ids, q });
     if (!r.data.success) throw new Error(r.data.message ?? "Failed to list the cars");
     return r.data.data;
   },

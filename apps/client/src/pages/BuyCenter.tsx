@@ -43,7 +43,7 @@ const BuyCenter = () => {
   }, [toast, year]);
 
   const y = board?.year ?? year ?? new Date().getFullYear();
-  const open = (title: string, who: string, set: string) => setTarget({ title, load: () => bcBoardApi.cars(who, set, y) });
+  const open = (title: string, who: string, set: string) => setTarget({ title, load: (q) => bcBoardApi.cars(who, set, y, q) });
 
   const chCell = (r: BcBoardRow, key: "regular" | "fleet" | "driveway", channel: string, total: boolean) => {
     const c: ChannelCell = r[key];

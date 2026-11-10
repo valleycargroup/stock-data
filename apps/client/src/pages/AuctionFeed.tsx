@@ -8,8 +8,9 @@ import { useToast } from "@/hooks/use-toast";
 import StatTile from "@/components/dashboard/StatTile";
 import FeedChangesCard from "@/components/feeds/FeedChangesCard";
 import PingLine from "@/components/feeds/PingLine";
+import { useFeedRows } from "@/components/feeds/FeedRowFilter";
 import { PauseButton, PausedBanner } from "@/components/feeds/PauseControl";
-import { auctionFeedApi, type AuctionDifference, type AuctionFeedSummary } from "@/lib/api";
+import { auctionFeedApi, type AuctionDifference, type AuctionFeedSummary, type AuctionOnly } from "@/lib/api";
 
 function money(v: number | null): string {
   return v === null ? "—" : `$${Math.round(v).toLocaleString()}`;
@@ -19,45 +20,103 @@ function when(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString() : "never";
 }
 
-const DifferenceTable = ({ title, note, total, rows }: { title: string; note: string; total: number; rows: AuctionDifference[] }) => (
-  <Card>
-    <CardHeader>
-      <CardTitle className="text-sm font-semibold text-muted-foreground">
-        {title} ({total})
-      </CardTitle>
-    </CardHeader>
-    <CardContent>
-      <p className="mb-3 text-xs text-muted-foreground">{note}</p>
-      {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">None.</p>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>VIN</TableHead>
-              <TableHead>Car</TableHead>
-              <TableHead>The book says</TableHead>
-              <TableHead>The Auction says</TableHead>
-              <TableHead>Book value is</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.slice(0, 25).map((r) => (
-              <TableRow key={r.vin}>
-                <TableCell className="font-medium">{r.vin}</TableCell>
-                <TableCell>{r.car}</TableCell>
-                <TableCell>{r.book}</TableCell>
-                <TableCell>{r.auction}</TableCell>
-                <TableCell className="text-muted-foreground">{r.owner || "—"}</TableCell>
+const DifferenceTable = ({ title, note, total, rows }: { title: string; note: string; total: number; rows: AuctionDifference[] }) => {
+  const { box, shown, note: matchNote } = useFeedRows(rows, total, `feed-filter-${title.toLowerCase().replace(/[^a-z]+/g, "-")}`);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-sm font-semibold text-muted-foreground">
+          {title} ({total})
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="mb-3 text-xs text-muted-foreground">{note}</p>
+        {box}
+        {rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">None.</p>
+        ) : shown.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No row matches that.</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>VIN</TableHead>
+                <TableHead>Car</TableHead>
+                <TableHead>The book says</TableHead>
+                <TableHead>The Auction says</TableHead>
+                <TableHead>Book value is</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-      {total > 25 && <p className="mt-3 text-xs text-muted-foreground">Showing the first 25 of {total}.</p>}
-    </CardContent>
-  </Card>
-);
+            </TableHeader>
+            <TableBody>
+              {shown.map((r) => (
+                <TableRow key={r.vin}>
+                  <TableCell className="font-medium">{r.vin}</TableCell>
+                  <TableCell>{r.car}</TableCell>
+                  <TableCell>{r.book}</TableCell>
+                  <TableCell>{r.auction}</TableCell>
+                  <TableCell className="text-muted-foreground">{r.owner || "—"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        {matchNote && <p className="mt-3 text-xs text-muted-foreground">{matchNote}</p>}
+      </CardContent>
+    </Card>
+  );
+};
+
+const NotInBookCard = ({ rows, total }: { rows: AuctionOnly[]; total: number }) => {
+  const { box, shown, note: matchNote } = useFeedRows(rows, total, "feed-filter-not-in-book", 50);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-sm font-semibold text-muted-foreground">
+          Sold in the Auction, not in the book ({total})
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="mb-3 text-xs text-muted-foreground">
+          Our cars the Auction has sold that have no row in the book, so there is nothing to write the sale onto. The
+          purchase comes from the CRM. Newest first.
+        </p>
+        {box}
+        {rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">None.</p>
+        ) : shown.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No row matches that.</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>VIN</TableHead>
+                <TableHead>Car</TableHead>
+                <TableHead>Sold</TableHead>
+                <TableHead>Sale price</TableHead>
+                <TableHead>Buyer</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {shown.map((car) => (
+                <TableRow key={car.vin}>
+                  <TableCell className="font-medium">
+                    {car.vin}
+                    <span className="ml-2 text-xs text-muted-foreground">{car.stock ?? ""}</span>
+                  </TableCell>
+                  <TableCell>{car.car}</TableCell>
+                  <TableCell>{car.saleDate ?? "—"}</TableCell>
+                  <TableCell>{money(car.salePrice)}</TableCell>
+                  <TableCell>{car.buyer ?? "—"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        {matchNote && <p className="mt-3 text-xs text-muted-foreground">{matchNote}</p>}
+      </CardContent>
+    </Card>
+  );
+};
 
 // The Auction's sales, written into the book: a pull fills each of our cars' sale from the
 // Auction. The rules (what is written, and what is only listed) are in the server's
@@ -164,51 +223,7 @@ const AuctionFeed = () => {
         <StatTile label="Dealer to dealer" value={comparison.d2d.toLocaleString()} sublabel={`${comparison.pending} of ours not completed (pending or cancelled)`} />
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm font-semibold text-muted-foreground">
-            Sold in the Auction, not in the book ({comparison.counts.notInBook})
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="mb-3 text-xs text-muted-foreground">
-            Our cars the Auction has sold that have no row in the book, so there is nothing to write the sale onto. The
-            purchase comes from the CRM. Newest first.
-          </p>
-          {comparison.notInBook.length === 0 ? (
-            <p className="text-sm text-muted-foreground">None.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>VIN</TableHead>
-                  <TableHead>Car</TableHead>
-                  <TableHead>Sold</TableHead>
-                  <TableHead>Sale price</TableHead>
-                  <TableHead>Buyer</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {comparison.notInBook.slice(0, 50).map((car) => (
-                  <TableRow key={car.vin}>
-                    <TableCell className="font-medium">
-                      {car.vin}
-                      <span className="ml-2 text-xs text-muted-foreground">{car.stock ?? ""}</span>
-                    </TableCell>
-                    <TableCell>{car.car}</TableCell>
-                    <TableCell>{car.saleDate ?? "—"}</TableCell>
-                    <TableCell>{money(car.salePrice)}</TableCell>
-                    <TableCell>{car.buyer ?? "—"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-          {comparison.counts.notInBook > 50 && (
-            <p className="mt-3 text-xs text-muted-foreground">Showing the first 50 of {comparison.counts.notInBook}.</p>
-          )}
-        </CardContent>
-      </Card>
+      <NotInBookCard rows={comparison.notInBook} total={comparison.counts.notInBook} />
 
       <DifferenceTable
         title="Sale undone in the Auction"
