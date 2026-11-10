@@ -1,4 +1,5 @@
 import { needsCreateFirst, PhaseChip, stepPhases } from "@/components/testing/stepPhases";
+import { testingStepsApi } from "@/lib/testingApi";
 import ScreenshotsBox from "@/components/testing/ScreenshotsBox";
 import CaseHistory from "@/components/testing/CaseHistory";
 import FiguresCard from "@/components/testing/FiguresCard";
@@ -201,6 +202,34 @@ export default function Testing() {
     }
   }, []);
 
+  // ticks on walkthrough steps, per run: "caseId|stepIndex" -> ok / fail (with the step text it was given for)
+  const [ticks, setTicks] = useState<Map<string, { status: "ok" | "fail"; text: string }>>(new Map());
+  const loadTicks = useCallback(async (id: string | null) => {
+    if (!id) return setTicks(new Map());
+    try {
+      const rows = await testingStepsApi.list(id);
+      setTicks(new Map(rows.map((r) => [`${r.case_id}|${r.step}`, { status: r.status, text: r.step_text }])));
+    } catch {
+      setTicks(new Map());
+    }
+  }, []);
+  const tickOf = (c: TestCase, i: number) => {
+    const t = ticks.get(`${c.id}|${i}`);
+    return t && t.text === c.steps[i].do ? t.status : null; // a reworded step loses its old tick
+  };
+  const setTick = (c: TestCase, i: number, status: "ok" | "fail") => {
+    if (!runId) return;
+    const next = tickOf(c, i) === status ? null : status;
+    const key = `${c.id}|${i}`;
+    setTicks((m) => {
+      const n = new Map(m);
+      if (next) n.set(key, { status: next, text: c.steps[i].do });
+      else n.delete(key);
+      return n;
+    });
+    testingStepsApi.set(runId, c.id, i, next, c.steps[i].do).catch((e) => toast({ variant: "destructive", title: "Couldn't save the tick", description: errorText(e) }));
+  };
+
   const loadResults = useCallback(async (id: string | null) => {
     if (!id) return setResults(new Map());
     try {
@@ -218,7 +247,8 @@ export default function Testing() {
   useEffect(() => {
     if (runId) store.set("run", runId);
     void loadResults(runId);
-  }, [runId, loadResults]);
+    void loadTicks(runId);
+  }, [runId, loadResults, loadTicks]);
   useEffect(() => {
     store.set("case", caseId);
     setNote(results.get(caseId)?.note ?? "");
@@ -444,6 +474,11 @@ export default function Testing() {
               {busy === "clear-all" ? "Clearing..." : "Clear all test data"}
             </Button>
           </div>
+          <div className="text-xs text-muted-foreground">
+            "Clear all test data" also removes what you typed in by hand during a test case, in Stock Data only: every car whose VIN starts with
+            TEST (for example TESTADDV000000001 from Add Vehicle) with its costs, commissions and history, and every D2D deal whose VIN starts
+            with TEST or whose stock # starts with TD2D (for example TD2DA001). The last-clear line below counts them.
+          </div>
           {lastClear && (
             <div className="rounded-md border bg-muted/40 p-2 text-xs">
               Last clear: {countText(lastClear.counts)}
@@ -483,7 +518,18 @@ export default function Testing() {
                       className={`flex items-start justify-between gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted ${c.id === current?.id ? "bg-muted font-medium" : ""}`}
                     >
                       <span className="min-w-0">{c.title}</span>
-                      <Badge status={results.get(c.id)?.status ?? null} />
+                      <span className="flex shrink-0 flex-col items-end gap-0.5">
+                        <Badge status={results.get(c.id)?.status ?? null} />
+                        {(() => {
+                          const done = c.steps.filter((_, i) => tickOf(c, i)).length;
+                          const bad = c.steps.filter((_, i) => tickOf(c, i) === "fail").length;
+                          return done > 0 ? (
+                            <span className={`text-[11px] ${bad ? "text-red-700 dark:text-red-400" : "text-muted-foreground"}`}>
+                              {done}/{c.steps.length} steps{bad ? `, ${bad} failed` : ""}
+                            </span>
+                          ) : null;
+                        })()}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -592,6 +638,7 @@ export default function Testing() {
                       <TableHead className="w-8">#</TableHead>
                       <TableHead>Do this</TableHead>
                       <TableHead>You should see</TableHead>
+                      <TableHead className="w-24 text-center">Checked</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -606,6 +653,30 @@ export default function Testing() {
                           {st.do}
                         </TableCell>
                         <TableCell className="whitespace-pre-line align-top">{st.expect}</TableCell>
+                        <TableCell className="align-top">
+                          <div className="flex justify-center gap-1">
+                            <button
+                              type="button"
+                              disabled={!runId}
+                              title={runId ? "This step worked (click again to undo)" : "Start a run to tick steps"}
+                              aria-pressed={tickOf(current, i) === "ok"}
+                              onClick={() => setTick(current, i, "ok")}
+                              className={`h-8 w-8 rounded-md border text-base font-bold ${tickOf(current, i) === "ok" ? "border-green-700 bg-green-700 text-white" : "text-green-700 hover:bg-green-50 dark:hover:bg-green-950"}`}
+                            >
+                              ✓
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!runId}
+                              title={runId ? "This step failed (click again to undo)" : "Start a run to tick steps"}
+                              aria-pressed={tickOf(current, i) === "fail"}
+                              onClick={() => setTick(current, i, "fail")}
+                              className={`h-8 w-8 rounded-md border text-base font-bold ${tickOf(current, i) === "fail" ? "border-red-700 bg-red-700 text-white" : "text-red-700 hover:bg-red-50 dark:hover:bg-red-950"}`}
+                            >
+                              ✗
+                            </button>
+                          </div>
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

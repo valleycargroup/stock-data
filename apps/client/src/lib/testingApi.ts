@@ -92,3 +92,11 @@ export const testingHistoryApi = {
   get: async (runId: string, caseId: string) =>
     unwrap<{ status: ResultStatus; note: string | null; tester_email: string | null; at: string }[]>(await api.get(`/api/testing/runs/${runId}/history`, { params: { caseId } })),
 };
+
+// ticks on walkthrough steps (OK / failed), per run
+export const testingStepsApi = {
+  list: async (runId: string) =>
+    unwrap<{ case_id: string; step: number; status: "ok" | "fail"; step_text: string; tester_email: string | null; at: string }[]>(await api.get(`/api/testing/runs/${runId}/steps`)),
+  set: async (runId: string, caseId: string, step: number, status: "ok" | "fail" | null, text: string) =>
+    unwrap<unknown>(await api.put(`/api/testing/runs/${runId}/steps`, { caseId, step, status, text })),
+};

@@ -16,6 +16,7 @@ import {
   TestDataError,
 } from "../lib/testData";
 import multer from "multer";
+import { runSteps, setStep } from "../lib/testSteps";
 import { addScreenshot, deleteScreenshot, getScreenshot, listScreenshots, MAX_SCREENSHOT_BYTES } from "../lib/testAttachments";
 import { pullCrm } from "../lib/crmFeed";
 import { pullFleetCommand } from "../lib/fleetCommandFeed";
@@ -174,6 +175,28 @@ router.delete("/screenshots/:id", async (req, res) => {
   try {
     await deleteScreenshot(req.params.id);
     return res.json({ success: true });
+  } catch (e) {
+    return fail(res, e);
+  }
+});
+
+
+// Ticks on walkthrough steps (OK / failed), per run
+router.get("/runs/:id/steps", async (req, res) => {
+  try {
+    return res.json({ success: true, data: await runSteps(req.params.id) });
+  } catch (e) {
+    return fail(res, e);
+  }
+});
+router.put("/runs/:id/steps", async (req, res) => {
+  const parsed = z
+    .object({ caseId: z.string().trim().min(1).max(200), step: z.number().int().min(0).max(200), status: z.enum(["ok", "fail"]).nullable(), text: z.string().max(4000) })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ success: false, message: "caseId, step, status (ok, fail or null) and text are needed" });
+  try {
+    const b = parsed.data;
+    return res.json({ success: true, data: await setStep(req.params.id, b.caseId, b.step, b.status, b.text, who(req)) });
   } catch (e) {
     return fail(res, e);
   }
