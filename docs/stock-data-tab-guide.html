@@ -1,0 +1,635 @@
+<title>Stock Data Tab Guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: a ledger index. Sticky tab index on the left (top strip on phones), one entry per tab on the right:
+   summary + quick guide, then a status table of every feature Darren had, then what's new, then gaps. */
+:root {
+  --bg: #f6f8fb; --surface: #ffffff; --ink: #18212f; --muted: #5b6678; --line: #dde3ec;
+  --accent: #0b4aa2; --accent-soft: #e6eefa;
+  --kept: #1d6b45; --kept-soft: #e3f3ea;
+  --changed: #0b4aa2; --changed-soft: #e3ecfa;
+  --notyet: #8a5a12; --notyet-soft: #fbf0dc;
+  --removed: #a3352b; --removed-soft: #fbe9e7;
+  --then-soft: #fbf6ec;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f141c; --surface: #161d28; --ink: #e5ebf3; --muted: #9aa6b8; --line: #2a3442;
+    --accent: #7fb0ff; --accent-soft: #1a2a44;
+    --kept: #6fd3a0; --kept-soft: #15291f; --changed: #7fb0ff; --changed-soft: #1a2a44;
+    --notyet: #e3b56a; --notyet-soft: #2b2416; --removed: #f08b80; --removed-soft: #2e1a19; --then-soft: #1d1f22;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f141c; --surface: #161d28; --ink: #e5ebf3; --muted: #9aa6b8; --line: #2a3442;
+  --accent: #7fb0ff; --accent-soft: #1a2a44;
+  --kept: #6fd3a0; --kept-soft: #15291f; --changed: #7fb0ff; --changed-soft: #1a2a44;
+  --notyet: #e3b56a; --notyet-soft: #2b2416; --removed: #f08b80; --removed-soft: #2e1a19; --then-soft: #1d1f22;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.55; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 32px 64px; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 40px; }
+nav.index { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); align-self: start; display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
+nav.index .label { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 14px 0 6px; }
+nav.index a { text-decoration: none; color: var(--ink); padding: 5px 10px; border-radius: 6px; display: flex; justify-content: space-between; gap: 8px; }
+nav.index a:hover { background: var(--accent-soft); }
+nav.index a .who { font-size: 12px; color: var(--muted); }
+main { min-width: 0; display: flex; flex-direction: column; gap: 48px; }
+header.top h1 { font-family: var(--display); font-size: clamp(30px, 4.4vw, 44px); line-height: 1.1; margin: 0 0 10px; text-wrap: balance; }
+header.top p.lede { font-size: 18px; color: var(--muted); max-width: 70ch; margin: 0; }
+.meta { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+h2 { font-family: var(--display); font-size: 28px; margin: 0 0 14px; text-wrap: balance; }
+h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; margin: 0 0 8px; color: var(--muted); font-weight: 700; }
+p { margin: 0 0 10px; max-width: 75ch; }
+ul, ol { margin: 0 0 10px; padding-left: 22px; }
+li { margin: 3px 0; }
+.versions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.versions div { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; font-size: 15px; }
+.versions b { display: block; font-family: var(--display); font-size: 17px; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+code { font-family: var(--mono); font-size: 13px; background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; }
+.rule { border-left: 3px solid var(--accent); background: var(--surface); padding: 14px 18px; border-radius: 0 8px 8px 0; }
+.legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.legend div { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font-size: 15px; }
+.st { display: inline-block; font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+.st.kept { background: var(--kept-soft); color: var(--kept); }
+.st.changed { background: var(--changed-soft); color: var(--changed); }
+.st.notyet { background: var(--notyet-soft); color: var(--notyet); }
+.st.removed { background: var(--removed-soft); color: var(--removed); }
+.st.new { background: var(--kept-soft); color: var(--kept); }
+section.tab { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 26px 28px; scroll-margin-top: 16px; display: flex; flex-direction: column; gap: 20px; }
+.tab-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+.tab-head h2 { margin: 0; }
+.roles { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-family: var(--mono); font-size: 12px; padding: 3px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.summary { font-size: 17px; max-width: 75ch; margin: 0; }
+.tally { font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.guide { background: var(--accent-soft); border-radius: 8px; padding: 16px 18px 8px; }
+.then { background: var(--then-soft); border-radius: 8px; padding: 14px 18px 6px; }
+.feat td:first-child { width: 38%; }
+.feat td:nth-child(2) { width: 1%; white-space: nowrap; }
+.newlist { border-left: 3px solid var(--kept); padding: 4px 0 0 16px; }
+.gaps { border-left: 3px solid var(--notyet); background: var(--notyet-soft); padding: 14px 18px 6px; border-radius: 0 8px 8px 0; }
+.gaps h3 { color: var(--notyet); }
+.src { font-size: 14px; color: var(--muted); }
+footer { font-size: 14px; color: var(--muted); }
+@media (max-width: 900px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-block: 20px 48px; }
+  nav.index { position: static; flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  nav.index .label { width: 100%; margin: 6px 0 2px; }
+  nav.index a { background: var(--surface); border: 1px solid var(--line); padding: 4px 10px; }
+  nav.index a .who { display: none; }
+  .versions { grid-template-columns: minmax(0, 1fr); }
+  section.tab { padding: 20px 18px; }
+  .feat td:first-child { width: auto; }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+<div class="wrap">
+  <nav class="index" aria-label="Tabs">
+    <span class="label">Start here</span>
+    <a href="#overview">Overview</a>
+    <a href="#statuses">What the labels mean</a>
+    <a href="#removed">Removed on purpose</a>
+    <a href="#data-in">How data gets in</a>
+    <span class="label">The tabs</span>
+    <a href="#tab-dashboard">Dashboard <span class="who">admin</span></a>
+    <a href="#tab-vehicles">Vehicles <span class="who">admin · rep</span></a>
+    <a href="#tab-buyers">Buyers &amp; Sellers <span class="who">admin · rep</span></a>
+    <a href="#tab-buycenter">Buy Center <span class="who">admin</span></a>
+    <a href="#tab-payroll">Payroll <span class="who">admin · rep</span></a>
+    <a href="#tab-recon">Recon <span class="who">admin</span></a>
+    <a href="#tab-transport">Transport <span class="who">admin · transport</span></a>
+    <a href="#tab-dealers">Dealers <span class="who">admin</span></a>
+    <a href="#tab-d2d">Dealer to Dealer <span class="who">admin · D2D</span></a>
+    <a href="#tab-titles">Titles <span class="who">admin · title</span></a>
+    <a href="#tab-accounts">Accounts <span class="who">admin</span></a>
+    <a href="#tab-fleet">Fleet Command <span class="who">admin</span></a>
+    <a href="#tab-crm">CRM <span class="who">admin</span></a>
+    <a href="#tab-auction">Auction <span class="who">admin</span></a>
+    <a href="#tab-rules">Rules &amp; Data Check <span class="who">admin</span></a>
+    <a href="#tab-config">Settings <span class="who">tech support</span></a>
+    <span class="label">History</span>
+    <a href="#changelog">Change log</a>
+  </nav>
+
+  <main>
+    <header class="top" id="overview">
+      <h1>Stock Data, tab by tab</h1>
+      <p class="lede">For every tab: what it's for, how to use it, and what happened to each thing Darren's version had: kept, changed, not built yet, or removed on purpose.</p>
+      <div class="meta"><span>Last updated 10 Nov 2026</span><span>kept in the project as docs/stock-data-tab-guide.html</span><span>local only: not deployed yet</span></div>
+    </header>
+
+    <section aria-labelledby="h-overview">
+      <h2 id="h-overview">Overview</h2>
+      <p>Stock Data is the money book for every car Vehicle Buyers owns: what we paid and when, what it cost in recon, transport and pack, who we sold it to and for how much, whether the dealer has paid, and the commission each person earned. It also keeps titles, D2D deals, bank and CFAS balances and CFAS interest. The VIN ties each car to the CRM, Fleet Command and the Auction.</p>
+      <h3 style="margin-top:18px">"Darren's version" means three files</h3>
+      <div class="versions">
+        <div><b>4 Sept prototype</b>11 tabs, with the 7 Sept export built in.</div>
+        <div><b>17 Sept pack</b>15 tabs, the 24-file export and his 8 Sept notes on roles. The main reference.</div>
+        <div><b>30 Sept face</b>Same 15 tabs plus deposits and CFAS interest changes. His newest rules.</div>
+      </div>
+      <h3 style="margin-top:22px">The big differences</h3>
+      <ul>
+        <li><b>It saves.</b> Darren's file recalculated in the browser and saved nothing; values typed in were copied out by hand. The app keeps every edit with who made it.</li>
+        <li><b>Logins and roles.</b> Darren's five roles from his 8 Sept notes, enforced by the server. His files had no login.</li>
+        <li><b>Live feeds.</b> The CRM, Fleet Command and the Auction fill the book by themselves. His spreadsheet uploads still work beside them.</li>
+        <li><b>Most tabs are narrower.</b> Many of his panels haven't been rebuilt yet. Payroll's pay run, dealer statements and the Main tab's panels are the biggest.</li>
+      </ul>
+      <h3 style="margin-top:22px">Roles</h3>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Role</th><th>Darren's name</th><th>Tabs</th></tr></thead>
+        <tbody>
+          <tr><td><code>full_admin</code></td><td>Full admin (Darren, Michelle, Jen)</td><td>All tabs except Settings</td></tr>
+          <tr><td><code>tech_support</code></td><td>(new, not in Darren's list)</td><td>Everything a full admin has, plus Settings, which is theirs alone</td></tr>
+          <tr><td><code>wholesale_rep</code></td><td>Wholesale buyer / seller</td><td>Vehicles (own cars, plus look up any single car), Buyers &amp; Sellers (own page), Payroll (own row). Read only, never pack.</td></tr>
+          <tr><td><code>admin_title</code></td><td>Admin title</td><td>Titles, including the driveway chase list</td></tr>
+          <tr><td><code>transportation</code></td><td>Transportation</td><td>Transport</td></tr>
+          <tr><td><code>d2d_admin</code></td><td>D2D admin</td><td>Dealer to Dealer</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="statuses" aria-labelledby="h-statuses">
+      <h2 id="h-statuses">What the labels mean</h2>
+      <div class="legend">
+        <div><span class="st kept">Kept</span><p style="margin-top:6px">Works the way Darren's did.</p></div>
+        <div><span class="st changed">Changed</span><p style="margin-top:6px">Still there, but works or looks different. The note says how and why.</p></div>
+        <div><span class="st notyet">Not built yet</span><p style="margin-top:6px">Never carried over into the app. Nobody decided against it; it's still to do.</p></div>
+        <div><span class="st removed">Removed on purpose</span><p style="margin-top:6px">Left out by a decision. The note says whose and why.</p></div>
+      </div>
+      <p class="src" style="margin-top:12px">Nothing was deleted from Darren's own files; they're kept as they were. These labels compare his version with the app.</p>
+    </section>
+
+    <section id="removed" aria-labelledby="h-removed">
+      <h2 id="h-removed">Everything removed on purpose</h2>
+      <p>Only these were left out by a decision. Everything else that's missing is "not built yet".</p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>What</th><th>Where</th><th>Why, and whose call</th></tr></thead>
+        <tbody>
+          <tr><td>Holding out sales before 1 Feb 2026</td><td>Dashboard</td><td>The book starts with whatever is imported when people start using it (Michael, 10 Nov).</td></tr>
+          <tr><td>Editing transport costs by hand</td><td>Transport</td><td>Fleet Command owns transport; its costs now come in by themselves (VB-819).</td></tr>
+          <tr><td>Typing values into the browser and copying them out as CSV</td><td>Vehicles, D2D, Buy Center</td><td>Replaced by real editing that saves. Anything typed is kept with who typed it.</td></tr>
+          <tr><td>The CFAS month-by-month table</td><td>Dashboard</td><td>Darren removed it himself on 12 Sept.</td></tr>
+          <tr><td>The Buy Center rate-card check (VB-800)</td><td>Buy Center</td><td>It didn't exist in Darren's 17 Sept build, so there was nothing to carry over.</td></tr>
+          <tr><td>Paying sellers from CRM payouts</td><td>CRM</td><td>A CRM beta likely not kept; the CRM purchase price is the price of record (Michael, 7 Oct, confirmed 10 Nov).</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="data-in" aria-labelledby="h-data">
+      <h2 id="h-data">How data gets in</h2>
+      <div class="rule"><p><b>The rule every feed follows:</b> a blank in the book is filled; a value the same feed set before is kept up to date; a value from the spreadsheet or typed by hand is never overwritten (the difference is listed on the feed's tab). Every change is recorded with old value, new value and source.</p></div>
+      <h3 style="margin-top:20px">Live feeds</h3>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Feed</th><th>Writes into the book</th><th>Only lists</th></tr></thead>
+        <tbody>
+          <tr><td><b>CRM</b></td><td>Purchase price and stock #; purchase date where blank. With the switch on, adds new purchases as new cars.</td><td>CRM purchases not in the book; price, date or stock differences; VINs purchased twice</td></tr>
+          <tr><td><b>Fleet Command</b></td><td>Delivered date (a payroll gate). Recon and transport cost lines with approved / paid / check number.</td><td>Kicked and bought-back cars; delivered and sold disagreements; cars waiting for purchase details</td></tr>
+          <tr><td><b>Auction</b></td><td>Sale price (final + buy fee + transport when we move it), sale date, buy fee, sold to when blank. D2D sales into the D2D book.</td><td>Sales not in the book; undone sales; price, date or fee differences</td></tr>
+        </tbody>
+      </table></div>
+      <p style="margin-top:12px"><b>When:</b> every 15 minutes by itself (changeable in Settings), about 30 seconds after an app says something changed, or on <b>Pull now</b>. <b>Pause</b> stops one app completely.</p>
+      <h3 style="margin-top:20px">Spreadsheet uploads (still there)</h3>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Sheet tab</th><th>Button on</th><th>What it fills</th></tr></thead>
+        <tbody>
+          <tr><td>STOCK_DATA</td><td>Vehicles</td><td>Every car: purchase, location, channel, pack, sale, payroll gate dates, CFAS flag, buy fee</td></tr>
+          <tr><td>STOCK_DATA (commissions)</td><td>Buyers &amp; Sellers</td><td>Wholesale buyer / seller commission lines and paid dates</td></tr>
+          <tr><td>BUY_CENTER_COMM</td><td>Buy Center</td><td>Buy Center commission lines</td></tr>
+          <tr><td>PDI, RETAIL_PDI</td><td>Recon</td><td>Recon cost lines</td></tr>
+          <tr><td>IN_TRANS, OUT_TRANS, KICKED_TRANS</td><td>Transport</td><td>Transport cost lines</td></tr>
+          <tr><td>TITLES_SHIPPED, TITLE_PRESENT, TITLES_IN_HOUSE, DRIVEWAY</td><td>Titles</td><td>Title dates, numbers, state; the driveway register</td></tr>
+          <tr><td>AUCTION (Darren's D2D book)</td><td>Dealer to Dealer</td><td>D2D deals</td></tr>
+          <tr><td>BANK_ACCOUNTS, CFAS_BALANCES, CFAS_FUNDED, CFAS_SETTLED, CFAS_CAPITAL</td><td>Accounts</td><td>Accounts, daily balances, the CFAS registers</td></tr>
+        </tbody>
+      </table></div>
+      <p class="src" style="margin-top:10px"><span class="st notyet">Not built yet</span> uploads for LEAD_SOURCE, PAYROLL, BC_PAID, CHG_COLLECTED, CHECK_STATUS, ADJ_RULES, DELIVERED, GOODWILL_TP_ASSISTANCE and the four AUCTION_* files. TITLE_NOTES is held until append versus overwrite is decided.</p>
+    </section>
+
+    <!-- ===================== TABS ===================== -->
+
+    <section class="tab" id="tab-dashboard">
+      <div class="tab-head"><h2>Dashboard</h2><div class="roles"><span class="chip">full admin</span></div></div>
+      <p class="summary">The year at a glance: sales, revenue, gross and GPU, the channel mix, GPU by month and unsold stock. Darren called it "Main".</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li>Open Dashboard; it shows the latest year. Click another year to compare.</li>
+        <li>Read the six tiles. "With pack" adds the pack back into profit.</li>
+        <li>Hover a month in GPU by month for its GPU and number of cars.</li>
+        <li>Check Unsold inventory for what we still own and what it cost.</li>
+      </ol></div>
+      <div class="tablewrap"><table class="feat">
+        <thead><tr><th>Darren had</th><th>Status</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>Year buttons</td><td><span class="st kept">Kept</span></td><td></td></tr>
+          <tr><td>Tiles: sales, revenue, gross, gross with pack, GPU, GPU with pack</td><td><span class="st kept">Kept</span></td><td>Gross now takes off the buy fee, as his did (fixed 10 Nov).</td></tr>
+          <tr><td>Channel mix bar</td><td><span class="st kept">Kept</span></td><td></td></tr>
+          <tr><td>Month by month with a GPU chart</td><td><span class="st changed">Changed</span></td><td>The chart is there; clicking a month for its channel / market / buy fee breakdown isn't.</td></tr>
+          <tr><td>Clicking any tile to see the cars behind it</td><td><span class="st notyet">Not built yet</span></td><td>e.g. clicking "Unsold — we own it: 212" listed those 212 cars.</td></tr>
+          <tr><td>CFAS strips (owed to CFAS, cash in bank, lent to the company)</td><td><span class="st changed">Changed</span></td><td>Moved to Accounts.</td></tr>
+          <tr><td>CFAS interest ledger</td><td><span class="st changed">Changed</span></td><td>Moved to Accounts; matches his September figure to the cent.</td></tr>
+          <tr><td>Channel and market fold</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Money on the street (unsold, owed, over 30 days, exposure)</td><td><span class="st notyet">Not built yet</span></td><td>Only "unsold — we own it" is there.</td></tr>
+          <tr><td>Pipeline by location with over-age cars</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Buy fees: charged / collected / owed / tiers</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>D2D summary fold</td><td><span class="st notyet">Not built yet</span></td><td>D2D has its own tab.</td></tr>
+          <tr><td>Kicks and buybacks</td><td><span class="st notyet">Not built yet</span></td><td>Waiting on VB-859.</td></tr>
+          <tr><td>GPU + back-end tiles, retail second leg</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>CFAS month-by-month table</td><td><span class="st removed">Removed on purpose</span></td><td>Darren removed it on 12 Sept.</td></tr>
+          <tr><td>Sales before 1 Feb 2026 held out</td><td><span class="st removed">Removed on purpose</span></td><td>Starts with whatever is imported (Michael, 10 Nov).</td></tr>
+        </tbody>
+      </table></div>
+      <div class="newlist"><h3>New in the app</h3><ul><li>Unsold inventory tile with its cost.</li><li>Recon and transport now include Fleet Command's live costs.</li></ul></div>
+    </section>
+
+    <section class="tab" id="tab-vehicles">
+      <div class="tab-head"><h2>Vehicles</h2><div class="roles"><span class="chip">full admin</span><span class="chip">wholesale rep</span></div></div>
+      <p class="summary">The book itself: every car, each with its own page. Admins add, edit and upload. A rep sees their own cars and can look up any single car. Darren called it "Vehicle".</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li>Type a VIN or stock # in the search box, or pick a location, channel or title status from the lists.</li>
+        <li>Click the VIN to open the car. Admins: scroll to <b>Across the apps</b> for what the CRM, Fleet Command and the Auction say.</li>
+        <li>To correct a figure, press <b>Edit</b> and save. Your value now wins over every feed.</li>
+        <li>For a car bought at auction or traded in, open <b>cars in Fleet Command waiting for purchase details</b>, press <b>Add</b> and enter the price.</li>
+        <li>Reps: use <b>Look up any car</b> with a full VIN, stock # or the last six.</li>
+      </ol></div>
+      <div class="tablewrap"><table class="feat">
+        <thead><tr><th>Darren had</th><th>Status</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>Search by VIN, stock #, last six</td><td><span class="st changed">Changed</span></td><td>Admins search VIN or stock # (part of either). Reps' look-up takes the last six.</td></tr>
+          <tr><td>Search by dealer, make, model, buyer, seller, FROM</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Results columns: vehicle, sold to, cost, gross, delivered, title in house / sent, market</td><td><span class="st changed">Changed</span></td><td>The list shows VIN, stock, location, channel, purchase, sale, pack, title.</td></tr>
+          <tr><td>Record card: purchase, costs line by line, sale, commissions, title</td><td><span class="st kept">Kept</span></td><td>As separate cards on the car's page.</td></tr>
+          <tr><td>Money waterfall (gross → seller flat → split → buyer's half → BC comm)</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Missing fields shown in red</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Explanation when one VIN has several rows (buyback, repeat, keyed twice)</td><td><span class="st changed">Changed</span></td><td>Across the apps lists all rows of the car and links them (admins).</td></tr>
+          <tr><td>Bands for lead, adjustments, retail, buyback, kicked</td><td><span class="st notyet">Not built yet</span></td><td>Kicks show in Across the apps.</td></tr>
+          <tr><td>Typing bank account, lead source, payment method per car (browser only)</td><td><span class="st removed">Removed on purpose</span></td><td>Replaced by saved editing; these particular fields aren't on the edit form yet.</td></tr>
+          <tr><td>Add a Buy Center commission from the car (4 Sept, browser only)</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Rep: look up any single car (8 Sept notes)</td><td><span class="st kept">Kept</span></td><td>Built 10 Nov: exact VIN, stock # or last six; what we are in it (no pack) and whose it is.</td></tr>
+          <tr><td>Rep: never sees pack</td><td><span class="st kept">Kept</span></td><td>Built 10 Nov: the server leaves pack out for reps.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="newlist"><h3>New in the app</h3><ul>
+        <li>Real editing that saves, with who changed what; hand edits beat every feed.</li>
+        <li>Add Vehicle, with Bought from and channel; the STOCK_DATA upload button.</li>
+        <li>The pack-rule check ($250 Phoenix wholesale, $350 elsewhere, $0 D2D).</li>
+        <li>Cars in Fleet Command waiting for purchase details.</li>
+        <li>Across the apps on each car (admins).</li>
+        <li>Filters are pick-lists of the values in the book.</li>
+      </ul></div>
+      <div class="gaps"><h3>Open</h3><ul>
+        <li>Cars added automatically from the CRM come in as "BC regular"; fleet and driveway need changing by hand. Suggestion below the tabs.</li>
+      </ul></div>
+    </section>
+
+    <section class="tab" id="tab-buyers">
+      <div class="tab-head"><h2>Buyers &amp; Sellers</h2><div class="roles"><span class="chip">full admin</span><span class="chip">wholesale rep (own page)</span></div></div>
+      <p class="summary">The wholesale reps' board and a page per rep. A rep goes straight to their own page.</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li>Admins: open Buyers &amp; Sellers to see every rep ranked by commission; click a name for their cars.</li>
+        <li>Reps: the tab opens your own page: each car you bought or sold, your commission, and whether it's paid.</li>
+        <li>After a sheet export, press <b>Import STOCK_DATA CSV (commissions)</b> so new paid dates land.</li>
+      </ol></div>
+      <div class="tablewrap"><table class="feat">
+        <thead><tr><th>Darren had</th><th>Status</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>A board of reps with a button per rep</td><td><span class="st kept">Kept</span></td><td></td></tr>
+          <tr><td>Board columns: bought, sold</td><td><span class="st kept">Kept</span></td><td>As units bought and units sold.</td></tr>
+          <tr><td>Board ranked by GPU on buys and sales</td><td><span class="st changed">Changed</span></td><td>Ranks by commission dollars instead; no GPU columns. No recorded reason for the change.</td></tr>
+          <tr><td>Current year only</td><td><span class="st changed">Changed</span></td><td>All time, no year choice.</td></tr>
+          <tr><td>Open cars column (GPU greyed under 5 cars)</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>"Not on the board" fold with reasons</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Rep page tiles: bought, sold, gross on buys / sales, open cars</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Rep page: his cars by stage (inventory, inbound, on ground, sold, recon)</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Rep page: his commission (paid / next run / waiting on the gate)</td><td><span class="st changed">Changed</span></td><td>Shows each line's commission and paid date; no next-run or waiting split (Payroll has due / waiting).</td></tr>
+          <tr><td>Rep page: still coming in (not paid for, not delivered, title not sent)</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>GPU on buys by market and by month</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Kicks and buybacks per rep</td><td><span class="st notyet">Not built yet</span></td><td>Waiting on VB-859.</td></tr>
+          <tr><td>17 Sept: pack columns, totals, Phoenix against Dallas</td><td><span class="st notyet">Not built yet</span></td><td>Pack stays admin-only.</td></tr>
+          <tr><td>Name folding (one person, one row)</td><td><span class="st kept">Kept</span></td><td>Uses his 17 Sept table.</td></tr>
+          <tr><td>Rep sees only their own page</td><td><span class="st kept">Kept</span></td><td>Fixed 10 Nov: a rep used to see "Failed to load reps".</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section class="tab" id="tab-buycenter">
+      <div class="tab-head"><h2>Buy Center</h2><div class="roles"><span class="chip">full admin</span></div></div>
+      <p class="summary">Buy Center commission by person, with each person's lines. Not visible to Buy Center staff.</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li>Open Buy Center for each person's total; click a name for every car they were paid on.</li>
+        <li>After an export, press <b>Import BUY_CENTER_COMM</b>. It replaces the last upload; lines already tied to a payment are kept.</li>
+      </ol></div>
+      <div class="tablewrap"><table class="feat">
+        <thead><tr><th>Darren had</th><th>Status</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>Table by person with commission</td><td><span class="st kept">Kept</span></td><td>Lines and total.</td></tr>
+          <tr><td>Cars, GPU, regular / fleet / driveway split</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Leave out people with fewer than 3 cars</td><td><span class="st notyet">Not built yet</span></td><td>Everyone is shown.</td></tr>
+          <tr><td>Coverage line ("named on X of Y BC cars")</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>James Onken left off the board</td><td><span class="st kept">Kept</span></td><td>Still counted in Payroll.</td></tr>
+          <tr><td>Person page: tiles, month to date, by month</td><td><span class="st changed">Changed</span></td><td>A list of their lines with paid dates; no tiles or months.</td></tr>
+          <tr><td>Bonus ladder (15 cars $500, 21 cars $1,500)</td><td><span class="st notyet">Not built yet</span></td><td>His was marked "reference only".</td></tr>
+          <tr><td>Typing a commission in by hand (4 Sept, browser only)</td><td><span class="st notyet">Not built yet</span></td><td>VB-817.</td></tr>
+          <tr><td>Rate-card check (VB-800)</td><td><span class="st removed">Removed on purpose</span></td><td>Didn't exist in his 17 Sept build.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section class="tab" id="tab-payroll">
+      <div class="tab-head"><h2>Payroll</h2><div class="roles"><span class="chip">full admin</span><span class="chip">wholesale rep (own row)</span></div></div>
+      <p class="summary">What each person has earned, been paid, is due now, and is still waiting on.</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li>Open Payroll. <b>Due</b> can be paid now; <b>Waiting</b> is earned but its gate isn't met.</li>
+        <li>To see why a line waits, open the car and check delivered, sale paid and paid-for dates.</li>
+        <li>Pay outside Stock Data for now; the next sheet upload brings the paid dates in.</li>
+      </ol></div>
+      <div class="tablewrap"><table class="feat">
+        <thead><tr><th>Darren had</th><th>Status</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>Gates: wholesale = delivered and dealer paid; Buy Center = we paid for the car</td><td><span class="st kept">Kept</span></td><td>Delivered can now come from Fleet Command.</td></tr>
+          <tr><td>Retail lane (gate: funded)</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Totals per person</td><td><span class="st changed">Changed</span></td><td>Earned / paid / due / waiting per person, instead of pay sheets.</td></tr>
+          <tr><td>Pay date picker, "everything outstanding" / "this period", pay calendar</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Pay sheet per person with car lines</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Add bonus, charge it back</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Payment method, reference / check number, account, who to email</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Print / save all sheets, export</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Close the run</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Runs already paid, lookback, the payroll packet</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>$100 buyback chargebacks with waive</td><td><span class="st notyet">Not built yet</span></td><td>Waiting on VB-859.</td></tr>
+          <tr><td>Payroll as a separate permission on top of full admin</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+        </tbody>
+      </table></div>
+      <div class="gaps"><h3>Open</h3><ul><li>The pay run is the biggest thing not rebuilt. Also open: the weekend / holiday pay-date rule and retail commission.</li></ul></div>
+    </section>
+
+    <section class="tab" id="tab-recon">
+      <div class="tab-head"><h2>Recon</h2><div class="roles"><span class="chip">full admin</span></div></div>
+      <p class="summary">What we spend on reconditioning: totals, top vendors and the most expensive cars.</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li>Open Recon for totals and top vendors.</li>
+        <li>Click a VIN in Heaviest cars for its lines, including Fleet Command's with paid status.</li>
+        <li>While the sheet is in use, press <b>Import PDI</b> and <b>Import RETAIL_PDI</b> after each export.</li>
+      </ol></div>
+      <div class="tablewrap"><table class="feat">
+        <thead><tr><th>Darren had</th><th>Status</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>Tiles: spent, wholesale, retail</td><td><span class="st kept">Kept</span></td><td></td></tr>
+          <tr><td>Cars touched and $ a car</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Who was paid (top vendors)</td><td><span class="st kept">Kept</span></td><td>Top 15 (his showed 30).</td></tr>
+          <tr><td>Heaviest cars</td><td><span class="st changed">Changed</span></td><td>Top 20, without total cost and gross.</td></tr>
+          <tr><td>When the vendors were paid</td><td><span class="st notyet">Not built yet</span></td><td>Fleet Command's paid dates now reach each car's page.</td></tr>
+          <tr><td>Recon by month</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>What the money went on (kinds of work)</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Full line table</td><td><span class="st notyet">Not built yet</span></td><td>Lines show per car.</td></tr>
+          <tr><td>Link to lines with no matching car</td><td><span class="st changed">Changed</span></td><td>The upload message gives the count.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="newlist"><h3>New in the app</h3><ul><li>Fleet Command's completed recon jobs come in by themselves, with approved / paid / check number. Paying stays in Fleet Command. The sheet wins for a car that already has sheet recon.</li></ul></div>
+    </section>
+
+    <section class="tab" id="tab-transport">
+      <div class="tab-head"><h2>Transport</h2><div class="roles"><span class="chip">full admin</span><span class="chip">transportation</span></div></div>
+      <p class="summary">Transport spend in three books (inbound, outbound, kicked), each split Phoenix / Dallas / Other.</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li>Open Transport for each book's spend and its Phoenix / Dallas / Other rows.</li>
+        <li>While the sheet is in use, press each <b>Import</b> button with its file.</li>
+      </ol></div>
+      <div class="tablewrap"><table class="feat">
+        <thead><tr><th>Darren had</th><th>Status</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>Inbound, outbound, kicked books with dollars</td><td><span class="st kept">Kept</span></td><td></td></tr>
+          <tr><td>Loads and $ per load</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Phoenix and Dallas as separate tabs (his 8 Sept notes)</td><td><span class="st changed">Changed</span></td><td>A Phoenix / Dallas / Other split on one page.</td></tr>
+          <tr><td>When the haulers were paid</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Each leg month by month</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Haulers and lanes</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Line table</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Transportation role edits transport fields</td><td><span class="st removed">Removed on purpose</span></td><td>Fleet Command owns transport; the role views and uploads.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="newlist"><h3>New in the app</h3><ul><li>Fleet Command's inbound and outbound costs come in by themselves; transport from before a kick is kept as kicked transport.</li></ul></div>
+    </section>
+
+    <section class="tab" id="tab-dealers">
+      <div class="tab-head"><h2>Dealers</h2><div class="roles"><span class="chip">full admin</span></div></div>
+      <p class="summary">Every dealer who owes us for a car, how much, and how exposed we are.</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li>Open Dealers; look at <b>Fully exposed</b> first (car delivered, title sent, not paid).</li>
+        <li>Click a dealer for each car, days outstanding and delivered status.</li>
+        <li>Chase payment outside Stock Data; the sale paid date arrives with the next STOCK_DATA upload.</li>
+      </ol></div>
+      <div class="tablewrap"><table class="feat">
+        <thead><tr><th>Darren had</th><th>Status</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>Dealers owing and amount owed</td><td><span class="st kept">Kept</span></td><td></td></tr>
+          <tr><td>Fully exposed (car and title both gone)</td><td><span class="st kept">Kept</span></td><td>The title test was fixed 29 Sept.</td></tr>
+          <tr><td>Over 30 days tile, oldest</td><td><span class="st changed">Changed</span></td><td>Days outstanding shows per car; no over-30 tile.</td></tr>
+          <tr><td>Dealers in the book (all time)</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Find a dealer search</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Email this statement, copy as text</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Send a statement under three billing rules</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Michelle's chase notes (CHECK_STATUS)</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+        </tbody>
+      </table></div>
+      <div class="gaps"><h3>Open</h3><ul><li>"Dealer paid" comes only from the sheet; who keys it once the sheet goes away is open.</li></ul></div>
+    </section>
+
+    <section class="tab" id="tab-d2d">
+      <div class="tab-head"><h2>Dealer to Dealer</h2><div class="roles"><span class="chip">full admin</span><span class="chip">D2D admin</span></div></div>
+      <p class="summary">The D2D book: other dealers' cars sold through us, where we earn fees rather than a sale.</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li>Open Dealer to Dealer. Deals marked <b>Auction</b> came in by themselves.</li>
+        <li>If the banner says deals need a sale fee, open each, type the sale fee and goodwill, and save.</li>
+        <li>To add a deal by hand, press <b>Add Deal</b>.</li>
+      </ol></div>
+      <div class="tablewrap"><table class="feat">
+        <thead><tr><th>Darren had</th><th>Status</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>Deals table</td><td><span class="st kept">Kept</span></td><td></td></tr>
+          <tr><td>Tiles: deals, sale fees, buy fees</td><td><span class="st kept">Kept</span></td><td>Plus goodwill.</td></tr>
+          <tr><td>Gross (fees + transport − goodwill) and net, worked out</td><td><span class="st changed">Changed</span></td><td>Typed in on the deal, not worked out.</td></tr>
+          <tr><td>Value moved, not collected</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>10% of each fee to its side, with a match check</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Commission % picker</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>By dealer with the loss ratio; losing deals</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Unwinds</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Grouping by month, buying or selling dealer</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Goodwill entry against a car (copied out as CSV)</td><td><span class="st changed">Changed</span></td><td>Goodwill is a saved field on the deal.</td></tr>
+          <tr><td>Its own data check</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+        </tbody>
+      </table></div>
+      <div class="newlist"><h3>New in the app</h3><ul><li>Add and edit deals, with a D2D admin role.</li><li>Completed D2D sales on our Auction come in by themselves (date, seller, buyer, price, buy fee). Sheet and typed values are never overwritten.</li></ul></div>
+    </section>
+
+    <section class="tab" id="tab-titles">
+      <div class="tab-head"><h2>Titles</h2><div class="roles"><span class="chip">full admin</span><span class="chip">admin title</span></div></div>
+      <p class="summary">Where each sold car's title stands, the titles we owe, and the driveway chase list.</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li>Open Titles for the counts and Titles owed.</li>
+        <li>Find the car, pick the status (In Transit / In House / Clear), enter number, state and dates, add a note, save.</li>
+        <li>Work the Driveway chase list.</li>
+      </ol></div>
+      <div class="tablewrap"><table class="feat">
+        <thead><tr><th>Darren had</th><th>Status</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>Sold and still owed</td><td><span class="st kept">Kept</span></td><td>Titles owed list (first 200).</td></tr>
+          <tr><td>Only a person declares "in house"</td><td><span class="st kept">Kept</span></td><td>Editing is by the title role or full admin.</td></tr>
+          <tr><td>Paid for, no title in house</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Inbound by holder, with money waiting</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>In the post (shipped, from, to, tracking)</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Certificates of title held / numbers to query</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Driveway as its own tab</td><td><span class="st changed">Changed</span></td><td>A chase list inside Titles; his register tiles and "who sells driveway" aren't there.</td></tr>
+          <tr><td>Title notes (TITLE_NOTES)</td><td><span class="st changed">Changed</span></td><td>Notes can be typed per car; his notes file isn't loaded until append vs overwrite is decided.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="newlist"><h3>New in the app</h3><ul><li>Saved title editing with a locked status list (confirmed with Darren).</li><li>A buyback's certificate goes to its BB row (Darren, 30 Sept).</li></ul></div>
+    </section>
+
+    <section class="tab" id="tab-accounts">
+      <div class="tab-head"><h2>Accounts</h2><div class="roles"><span class="chip">full admin</span></div></div>
+      <p class="summary">Cash in each bank account, the CFAS facility and the 13% interest on it.</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li>Each morning, press <b>Import CFAS_BALANCES</b> with the day's file.</li>
+        <li>Read Cash on hand and Landing today; scroll to CFAS interest.</li>
+        <li>Check "Cash moved and the cars do not explain it".</li>
+      </ol></div>
+      <div class="tablewrap"><table class="feat">
+        <thead><tr><th>Darren had</th><th>Status</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>Cash on hand without deposits, Landing today (30 Sept)</td><td><span class="st kept">Kept</span></td><td></td></tr>
+          <tr><td>Of that CFAS</td><td><span class="st kept">Kept</span></td><td></td></tr>
+          <tr><td>Where the money is (latest balances)</td><td><span class="st kept">Kept</span></td><td></td></tr>
+          <tr><td>The register (bank accounts)</td><td><span class="st kept">Kept</span></td><td></td></tr>
+          <tr><td>CFAS interest ledger (was on Main)</td><td><span class="st changed">Changed</span></td><td>Moved here; rule for rule, $6,114.23 for September.</td></tr>
+          <tr><td>CFAS_FUNDED / CFAS_SETTLED / CFAS_CAPITAL registers and the cash-moved check</td><td><span class="st kept">Kept</span></td><td>Used in the interest, never written onto cars.</td></tr>
+          <tr><td>Daily balances grid (day × account)</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Overdrawn and days-of-balances tiles</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section class="tab" id="tab-fleet">
+      <div class="tab-head"><h2>Fleet Command</h2><div class="roles"><span class="chip">full admin</span></div></div>
+      <p class="summary">What Fleet Command says about each car (where it is, delivered, kicked, its costs) next to the book, and the cars that came back.</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li>Read <b>Came back</b> for kicked or bought-back cars; for a buyback marked ready, press <b>Create buyback record</b>.</li>
+        <li>Work "Delivered in Fleet Command, no delivered date in the book": those hold up commissions.</li>
+        <li>In an emergency, press <b>Pause sync</b>.</li>
+      </ol></div>
+      <p><span class="st new">New</span> Darren had no Fleet Command tab; this is all new. His notes asked for Fleet Command to feed recon and transport later, read-only, which it now does.</p>
+      <div class="gaps"><h3>Open</h3><ul><li>The page still describes the 12 Oct buyback assumption; Darren's 21 Oct call says kicks and buybacks are entered in Fleet Command (VB-859, not started).</li><li>Never run against real Fleet Command data.</li></ul></div>
+    </section>
+
+    <section class="tab" id="tab-crm">
+      <div class="tab-head"><h2>CRM</h2><div class="roles"><span class="chip">full admin</span></div></div>
+      <p class="summary">The cars the CRM bought, written onto the book, new purchases added if switched on, and what disagrees.</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li>Read Purchase price differs; the CRM price is the price of record.</li>
+        <li>To have new purchases appear by themselves, turn on <b>Add new purchases from the CRM</b> with a start date.</li>
+        <li>Check the channel of added cars.</li>
+      </ol></div>
+      <p><span class="st new">New</span> Darren had no CRM tab. His only CRM data was the LEAD_SOURCE file, which is <span class="st notyet">not built yet</span>.</p>
+      <div class="gaps"><h3>Open</h3><ul><li>About 1,534 CRM purchases aren't in the book, ~1,100 from May 2025 to Jan 2026. Ask Darren.</li><li>The CRM's purchase date is the last time a car was set to Purchased, not the true buy date.</li></ul></div>
+    </section>
+
+    <section class="tab" id="tab-auction">
+      <div class="tab-head"><h2>Auction</h2><div class="roles"><span class="chip">full admin</span></div></div>
+      <p class="summary">Every sale on our Auction, written onto our cars (and D2D sales into the D2D book), plus what disagrees.</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li>Read Sold in the Auction, not in the book: each needs its purchase added first.</li>
+        <li>Read Sale price differs and correct whichever side is wrong.</li>
+        <li>Check Sale undone; the kick or buyback belongs in Fleet Command.</li>
+      </ol></div>
+      <p><span class="st new">New</span> Darren had no Auction tab. His "AUCTION" sheet is his D2D book, not our Auction.</p>
+      <div class="gaps"><h3>Open</h3><ul><li>The four AUCTION_* files in his 17 Sept export (IN_TRANS, OUT_TRANS, KICK_TRANS, PDI) are probably the D2D book's own costs; nothing reads them. Ask Darren.</li></ul></div>
+    </section>
+
+    <section class="tab" id="tab-rules">
+      <div class="tab-head"><h2>Rules &amp; Data Check</h2><div class="roles"><span class="chip">full admin</span></div></div>
+      <p class="summary">Checks the app's sums against the sheet's own, data-quality counts, and the fleet audit.</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li>Open it after each upload. TOTAL COST and GROSS should match for nearly every car.</li>
+        <li>Look at Fleet audit for fleet values that need a ruling.</li>
+        <li>Duplicate VINs and Missing channel should be 0.</li>
+      </ol></div>
+      <div class="tablewrap"><table class="feat">
+        <thead><tr><th>Darren had</th><th>Status</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>Total cost, gross (with buy fee), net rules with hit rates</td><td><span class="st kept">Kept</span></td><td>Gross fixed 10 Nov: 3,510 of 3,844 local cars match.</td></tr>
+          <tr><td>Buyer commission = 50% of (gross − flat); $100 seller flat and exceptions</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>"What the build applies" and "Open — not ruled" folds</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+          <tr><td>Data check (~40 checks by 17 Sept)</td><td><span class="st changed">Changed</span></td><td>A handful: vehicles, duplicate VINs, missing origin / channel, sold without delivery or dealer-paid date.</td></tr>
+          <tr><td>"Every input, and when it was pulled"</td><td><span class="st changed">Changed</span></td><td>The Connections strip covers the feeds; no panel for upload times.</td></tr>
+          <tr><td>Fleet audit (its own tab)</td><td><span class="st changed">Changed</span></td><td>Merged into this tab.</td></tr>
+          <tr><td>Who is credited on fleet cars; lead source</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section class="tab" id="tab-config">
+      <div class="tab-head"><h2>Settings</h2><div class="roles"><span class="chip">tech support only</span></div></div>
+      <p class="summary">Every switch for how Stock Data gets its data, with a log of who changed what.</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li><b>Connections:</b> change how often each app is pulled (0 = off, at least 5 minutes) and Save, or Pause / Resume.</li>
+        <li><b>Adding cars:</b> pick a start date and turn on Add new purchases from the CRM.</li>
+        <li><b>Money from the other apps:</b> turn Fleet Command costs or Auction D2D on or off.</li>
+        <li>Check the change log at the bottom.</li>
+      </ol></div>
+      <p><span class="st new">New</span> Darren's file had no settings, only the bar for loading CSV files.</p>
+    </section>
+
+    <section aria-labelledby="h-suggest">
+      <h2 id="h-suggest">Suggestion: the channel of cars added from the CRM</h2>
+      <p>The channel decides the pack, which bonus ladder a car counts toward, and the Dashboard mix. In the sheet it comes from two columns: <b>FLEET BC</b> (United Rentals, EZ K Liquidators, Herc Rentals or Golf Cart Farm makes it BC fleet; DRIVEWAY makes it BC driveway) and <b>FROM</b>. The CRM doesn't send either today, so cars it adds come in as BC regular.</p>
+      <ol>
+        <li><b>Fleet:</b> have the CRM say which of the four fleet accounts sold us the car. They're companies, not private sellers, so this doesn't break the rule that customer details stay in the CRM.</li>
+        <li><b>Driveway:</b> Fleet Command already records a driveway delivery; when it does, set the car to BC driveway.</li>
+        <li>Until then, flag each auto-added car "check channel" on the CRM tab until someone confirms it.</li>
+      </ol>
+      <p class="src">Question for Darren: is the selling fleet account the only thing that makes a car "fleet"?</p>
+    </section>
+
+    <section id="changelog" aria-labelledby="h-changelog">
+      <h2 id="h-changelog">Change log</h2>
+      <p>Every change to the app that this guide describes, newest first, with the date it was made. Nothing here is deployed until it says so.</p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Date</th><th>Tab</th><th>Change</th></tr></thead>
+        <tbody>
+          <tr><td>10 Nov 2026</td><td>All</td><td>New <b>Tech Support</b> role: everything a full admin has, plus Settings. Settings is now Tech Support only.</td></tr>
+          <tr><td>10 Nov 2026</td><td>Vehicles</td><td>Reps can <b>look up any car</b> by full VIN, stock # or last six (Darren's 8 Sept carve-out).</td></tr>
+          <tr><td>10 Nov 2026</td><td>Vehicles</td><td><b>Pack hidden from reps</b> everywhere; a rep sees only their own commission line on a car.</td></tr>
+          <tr><td>10 Nov 2026</td><td>Vehicles</td><td>Location, channel and title status filters are <b>pick-lists</b> of the values in the book.</td></tr>
+          <tr><td>10 Nov 2026</td><td>Buyers &amp; Sellers</td><td>A rep goes straight to their own page (used to see "Failed to load reps").</td></tr>
+          <tr><td>10 Nov 2026</td><td>Dashboard, Rules, car page</td><td><b>Gross takes off the buy fee</b>, as the sheet's GROSS does.</td></tr>
+          <tr><td>10 Nov 2026</td><td>Dashboard</td><td>Decided: no hold-out of sales before 1 Feb 2026.</td></tr>
+          <tr><td>10 Nov 2026</td><td>CRM</td><td>Decided: CRM payouts are not read; the CRM purchase price is the price of record.</td></tr>
+          <tr><td>10 Nov 2026</td><td>Settings</td><td><b>Settings tab</b>: pull timing and pause per app, add new CRM purchases, Fleet Command costs, Auction D2D, change log.</td></tr>
+          <tr><td>10 Nov 2026</td><td>Recon, Transport</td><td><b>Fleet Command costs</b> come in by themselves, with approved / paid / check number; the sheet wins where it has the figure. A kick in Fleet Command now keeps the inbound transport cost.</td></tr>
+          <tr><td>10 Nov 2026</td><td>Dealer to Dealer</td><td><b>D2D sales from the Auction</b> come in by themselves (marked Auction); sale fee and goodwill typed in.</td></tr>
+          <tr><td>10 Nov 2026</td><td>Vehicles</td><td><b>Across the apps</b> on each car; <b>cars waiting in Fleet Command</b> for purchase details; Add Vehicle with Bought from and channel.</td></tr>
+          <tr><td>10 Nov 2026</td><td>CRM</td><td><b>Add new purchases from the CRM</b> switch (off by default).</td></tr>
+          <tr><td>10 Nov 2026</td><td>All</td><td><b>Connections strip</b> on every page; feeds pull every 15 minutes by default.</td></tr>
+          <tr><td>10 Nov 2026</td><td>—</td><td>Guide written.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <footer>Built from Darren's 4 Sept, 17 Sept and 30 Sept files and the Stock Data app. Kept in the project at docs/stock-data-tab-guide.html and updated with each change. Stock Data isn't deployed yet.</footer>
+  </main>
+</div>

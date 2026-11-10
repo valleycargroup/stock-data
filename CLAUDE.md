@@ -4,6 +4,16 @@ This file exists so a Claude Code session opened in this directory has full
 context without re-deriving it. Written 2026-09-17 by a session working out of
 `D:\websites\auction` that built this project from scratch this session.
 
+## Keep the tab guide current (Michael, 2026-11-10)
+
+`docs/stock-data-tab-guide.html` is the tab-by-tab guide for Darren and the admins: each tab's summary,
+quick guide, and every feature Darren's version had marked Kept / Changed / Not built yet / Removed on
+purpose, plus a dated **Change log** at the bottom. **Whenever a change affects what a tab does, update
+the guide in the same piece of work:** fix the tab's section and its status rows, add a change-log row
+(date, tab, change), and update "Last updated". Then republish it to the same shared page
+(https://claude.ai/artifact/Qk2zHuq5QkfvJHcMhhdLLh, Artifact publish with that `url`). Write it for
+non-technical readers.
+
 ## What this project is
 
 A new monorepo for "Stock Data" — the money side of a three-system
