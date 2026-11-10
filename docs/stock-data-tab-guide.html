@@ -113,6 +113,7 @@ footer { font-size: 13px; color: var(--muted); }
     <a href="#tab-auction">Auction <span class="who">admin</span></a>
     <a href="#tab-rules">Rules &amp; Data Check <span class="who">admin</span></a>
     <a href="#tab-config">Settings <span class="who">tech support</span></a>
+    <a href="#tab-testing">Testing <span class="who">tech support</span></a>
     <span class="label">History</span>
     <a href="#open">Still open</a>
     <a href="#changelog">Change log</a>
@@ -146,7 +147,7 @@ footer { font-size: 13px; color: var(--muted); }
         <thead><tr><th>Role</th><th>Darren's name</th><th>Tabs</th></tr></thead>
         <tbody>
           <tr><td><code>full_admin</code></td><td>Full admin (Darren, Michelle, Jen)</td><td>All tabs except Settings</td></tr>
-          <tr><td><code>tech_support</code></td><td>(new, not in Darren's list)</td><td>Everything a full admin has, plus Settings, which is theirs alone</td></tr>
+          <tr><td><code>tech_support</code></td><td>(new, not in Darren's list)</td><td>Everything a full admin has, plus Settings and Testing, which are theirs alone</td></tr>
           <tr><td><code>wholesale_rep</code></td><td>Wholesale buyer / seller</td><td>Vehicles (own cars, plus look up any single car), Buyers &amp; Sellers (own page), Payroll (own row). Read only, never pack.</td></tr>
           <tr><td><code>admin_title</code></td><td>Admin title</td><td>Titles, including the driveway chase list</td></tr>
           <tr><td><code>transportation</code></td><td>Transportation</td><td>Transport</td></tr>
@@ -594,6 +595,23 @@ footer { font-size: 13px; color: var(--muted); }
       <p><span class="st new">New</span> Darren's file had no settings, only the bar for loading CSV files.</p>
     </section>
 
+    <section class="tab" id="tab-testing">
+      <div class="tab-head"><h2>Testing</h2><div class="roles"><span class="chip">tech support only</span></div></div>
+      <p class="summary">The full test plan (95 cases) with step-by-step walkthroughs, the test data each case needs, and a record of each test run.</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li>Type a run name (e.g. "10 Nov full") and press <b>Start a new run</b>.</li>
+        <li>Pick a case on the left. If it needs test data, press <b>Create</b> on its scenario; for cases across apps, press <b>Pull now</b> when offered.</li>
+        <li>Follow the walkthrough: "Do this" and "You should see". <b>Go to the page</b> opens the tab; <b>What this tab does</b> opens this guide.</li>
+        <li>Mark it Pass, Fail, Blocked or Skip, with a note.</li>
+        <li>Press <b>Clear</b> on a scenario, or <b>Clear all test data</b>, before a test that needs a clean book. <b>Copy run results as text</b> to share.</li>
+      </ol></div>
+      <p><span class="st new">New</span> Test data is always marked: car VINs start with TEST, dealers and reps are named TEST. It is written into Stock Data and, where a case crosses apps, straight into the CRM, Fleet Command or Auction <b>local</b> databases, so nothing in those apps sends a message. Clearing removes exactly what was created (plus what the feeds wrote for those cars), undoes any pay run that held a test line, and puts settings back. It only works on a test server with test data switched on, never on a live one.</p>
+      <div class="gaps"><h3>Know before testing</h3><ul>
+        <li>Closing a pay run stamps every due line in its lane, not only test ones. Clearing the payroll test data undoes that whole run.</li>
+        <li>Upload cases need Darren's real files and are optional.</li>
+      </ul></div>
+    </section>
+
     <section id="open" aria-labelledby="h-open">
       <h2 id="h-open">Still not built, and decisions waiting</h2>
       <h3>Still not built</h3>
@@ -635,6 +653,7 @@ footer { font-size: 13px; color: var(--muted); }
       <div class="tablewrap"><table>
         <thead><tr><th>Date</th><th>Tab</th><th>Change</th></tr></thead>
         <tbody>
+          <tr><td>10 Nov 2026</td><td>Testing</td><td><b>Testing tab</b> (Tech Support only): 95-case test plan with walkthroughs, ten test-data scenarios across Stock Data, CRM, Fleet Command and Auction (local only), create / clear, run results.</td></tr>
           <tr><td>10 Nov 2026</td><td>Payroll</td><td><b>Pay run rebuilt</b>: lanes, pay calendar, pay sheets, bonuses and chargebacks, payment details, print / CSV / copy, Close the run, runs already paid, suggested buyback chargebacks, payroll access (switched in Settings).</td></tr>
           <tr><td>10 Nov 2026</td><td>Buyers &amp; Sellers, Buy Center</td><td><b>Boards and person pages rebuilt</b>: GPU, year, open cars, Not on the board, Phoenix against Dallas, cars by stage, commission states, bonus ladder, hand-entered BC commissions. Upload now loads negative buyer commissions.</td></tr>
           <tr><td>10 Nov 2026</td><td>Recon, Transport</td><td><b>Rebuilt</b>: payment runs, months, kinds of work, vendors / haulers / lanes, loads, line tables, Phoenix / Dallas picker. Upload keeps check number and payment date.</td></tr>
