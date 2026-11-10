@@ -4,6 +4,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { payrollApi, type PayrollSummaryEntry } from "@/lib/api";
+import { payrollRunsApi } from "@/lib/payrollRunsApi";
+import PayRun from "@/components/payroll/PayRun";
 
 function money(v: number): string {
   return `$${Math.round(v).toLocaleString()}`;
@@ -13,6 +15,7 @@ const Payroll = () => {
   const { toast } = useToast();
   const [rows, setRows] = useState<PayrollSummaryEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [access, setAccess] = useState<{ can_run_payroll: boolean; role: string } | null>(null);
 
   useEffect(() => {
     payrollApi
@@ -26,6 +29,10 @@ const Payroll = () => {
         });
       })
       .finally(() => setIsLoading(false));
+    payrollRunsApi
+      .access()
+      .then(setAccess)
+      .catch(() => setAccess({ can_run_payroll: false, role: "" }));
   }, [toast]);
 
   const totals = rows.reduce(
@@ -42,36 +49,25 @@ const Payroll = () => {
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Payroll</h1>
       <p className="text-sm text-muted-foreground">
-        Earned/paid/due/waiting per person, computed from the wholesale (delivered + dealer paid) and Buy Center (we
-        paid for the vehicle) gates. Pay calendar, a real payroll run workflow, and chargebacks/buybacks aren't built
-        yet (see VB-818).
+        Earned / paid / due / waiting per person. Each car pays in its lane: wholesale cars once delivered and the buying dealer has paid; Buy Center cars once we have paid for the car. Retail has no data in the book yet.
       </p>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Earned</div>
-            <div className="mt-1 text-2xl font-semibold">{money(totals.earned)}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Paid</div>
-            <div className="mt-1 text-2xl font-semibold">{money(totals.paid)}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Due</div>
-            <div className="mt-1 text-2xl font-semibold">{money(totals.due)}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Waiting</div>
-            <div className="mt-1 text-2xl font-semibold">{money(totals.waiting)}</div>
-          </CardContent>
-        </Card>
+        {(
+          [
+            ["Earned", totals.earned],
+            ["Paid", totals.paid],
+            ["Due", totals.due],
+            ["Waiting", totals.waiting],
+          ] as const
+        ).map(([label, value]) => (
+          <Card key={label}>
+            <CardContent className="p-4">
+              <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
+              <div className="mt-1 text-2xl font-semibold">{money(value)}</div>
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
       <Card>
@@ -121,6 +117,15 @@ const Payroll = () => {
           </Table>
         </CardContent>
       </Card>
+
+      {access?.can_run_payroll && <PayRun />}
+      {access && !access.can_run_payroll && access.role === "full_admin" && (
+        <Card>
+          <CardContent className="p-4 text-sm text-muted-foreground">
+            Pay runs need payroll access on top of full admin. Ask Tech Support to switch it on for you.
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 };
