@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -32,9 +32,13 @@ const RepsList = () => {
     });
   }
 
+  const isRep = user?.role === "wholesale_rep";
   useEffect(() => {
+    if (isRep) return; // a rep never gets the board (Darren, 8 Sept): they go straight to their own page
     refresh().finally(() => setIsLoading(false));
-  }, [toast]);
+  }, [toast, isRep]);
+
+  if (isRep) return <Navigate to="/reps/me" replace />;
 
   return (
     <div className="flex flex-col gap-4">

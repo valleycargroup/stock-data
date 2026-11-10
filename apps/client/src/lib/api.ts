@@ -1327,3 +1327,43 @@ export const settingsApi = {
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to save the setting");
   },
 };
+
+// A rep's one look at any car (Darren, 8 Sept): exact VIN, stock # or last six; what we are in it
+// (no pack) and whose it is. GET /api/vehicles/lookup/:query
+export interface VehicleLookup {
+  vin: string;
+  stock_number: string | null;
+  car: string | null;
+  location: string | null;
+  channel: string | null;
+  purchase_date: string | null;
+  in_it: number | null;
+  buyer: string | null;
+  seller: string | null;
+  sold: boolean;
+  sold_to: string | null;
+  title_status: string | null;
+}
+export interface VehicleFilterOptions {
+  locations: string[];
+  channels: string[];
+  titleStatuses: string[];
+}
+export const vehicleLookupApi = {
+  async find(query: string): Promise<VehicleLookup[]> {
+    try {
+      const response = await api.get<ApiResponse<VehicleLookup[]>>(`/api/vehicles/lookup/${encodeURIComponent(query)}`);
+      return response.data.success ? response.data.data : [];
+    } catch (error: unknown) {
+      const status = (error as { response?: { status?: number; data?: { message?: string } } })?.response?.status;
+      if (status === 404) return [];
+      const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      throw new Error(message || "Lookup failed");
+    }
+  },
+  async filterOptions(): Promise<VehicleFilterOptions> {
+    const response = await api.get<ApiResponse<VehicleFilterOptions>>("/api/vehicles/filter-options");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load filters");
+    return response.data.data;
+  },
+};

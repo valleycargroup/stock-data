@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import WaitingForPurchase from "@/components/vehicles/WaitingForPurchase";
+import RepCarLookup from "@/components/vehicles/RepCarLookup";
 import { Link } from "react-router-dom";
 import { Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -108,6 +109,8 @@ const VehiclesList = () => {
       </div>
 
       {canWrite && <WaitingForPurchase />}
+      {user?.role === "wholesale_rep" && <RepCarLookup />}
+      {user?.role === "wholesale_rep" && <h2 className="text-lg font-semibold">My cars</h2>}
 
       <VehicleControls
         search={searchInput}

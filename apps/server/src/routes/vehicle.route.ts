@@ -22,26 +22,76 @@ const WHOLESALE_COMMISSION_TYPES = ["wholesale_buyer", "wholesale_seller"];
 // (per the 8 Sept handoff and VB-829) without going through the row-filtered
 // GET /. Deliberately returns a narrow, non-financial field set - this is a
 // lookup carve-out, not a second way to see someone else's numbers.
+//
+// Darren, 8 Sept: a rep can "look up any vehicle in the system - by last six of the VIN, stock number,
+// or full VIN - and see what we are in it and whose it is", and it "must not become a query that can
+// be walked". So the match is EXACT (full VIN, stock #, or exactly the last six), never a partial
+// search, and the answer is that car only: what we are in it WITHOUT pack (pack never appears on a
+// rep's numbers), and whose it is (buyer and seller). No sale price, gross or commission amounts.
 router.get("/lookup/:query", async (req, res) => {
   try {
-    const q = req.params.query;
-    const vehicle = await db("vehicle")
-      .select("id", "vin", "stock_number", "location", "channel", "title_status")
-      .where((builder) => {
-        builder.whereILike("vin", `%${q}%`).orWhereILike("stock_number", `%${q}%`);
+    const q = String(req.params.query || "").trim().toUpperCase().replace(/\s+/g, "");
+    if (q.length < 5) return res.status(400).json({ success: false, message: "Enter a full VIN, a stock number, or the last six of the VIN" });
+    const rows = await db("vehicle")
+      .select("id", "vin", "stock_number", "location", "channel", "purchase_price", "purchase_date", "sale_date", "sold_to", "title_status")
+      .where((b) => {
+        b.whereRaw("upper(trim(vin)) = ?", [q]).orWhereRaw("upper(trim(stock_number)) = ?", [q]);
+        if (/^[A-Z0-9]{6}$/.test(q)) b.orWhereRaw("right(regexp_replace(upper(trim(vin)), '(BB)+$', ''), 6) = ?", [q]);
       })
-      .first();
+      .orderBy("purchase_date", "desc")
+      .limit(5);
+    if (!rows.length) return res.status(404).json({ success: false, message: "No car with that VIN, stock number or last six" });
 
-    if (!vehicle) {
-      return res.status(404).json({ success: false, message: "Vehicle not found" });
-    }
-
-    return res.json({ success: true, data: vehicle });
+    const ids = rows.map((r) => r.id);
+    const [costs, people, crmRows] = await Promise.all([
+      db("vehicle_cost_line").whereIn("vehicle_id", ids).whereNot("cost_type", "like", "%comm").select("vehicle_id").sum("amount as total").groupBy("vehicle_id"),
+      db("vehicle_commission").whereIn("vehicle_id", ids).whereIn("commission_type", WHOLESALE_COMMISSION_TYPES).select("vehicle_id", "commission_type", "staff_id"),
+      db("crm_vehicle").whereIn("base_vin", rows.map((r) => String(r.vin || "").toUpperCase().replace(/(BB)+$/, ""))).select("base_vin", "year", "make", "model").catch(() => []),
+    ]);
+    const costBy = new Map(costs.map((c) => [c.vehicle_id, Number(c.total) || 0]));
+    const carBy = new Map((crmRows as { base_vin: string; year: string; make: string; model: string }[]).map((c) => [c.base_vin, [c.year, c.make, c.model].filter(Boolean).join(" ")]));
+    const data = rows.map((r) => {
+      const who = (type: string) => Array.from(new Set(people.filter((p) => p.vehicle_id === r.id && p.commission_type === type).map((p) => foldName(p.staff_id)))).join(", ") || null;
+      return {
+        vin: r.vin,
+        stock_number: r.stock_number,
+        car: carBy.get(String(r.vin || "").toUpperCase().replace(/(BB)+$/, "")) || null,
+        location: r.location,
+        channel: r.channel,
+        purchase_date: r.purchase_date,
+        in_it: r.purchase_price === null ? null : Number(r.purchase_price) + (costBy.get(r.id) || 0),
+        buyer: who("wholesale_buyer"),
+        seller: who("wholesale_seller"),
+        sold: !!r.sale_date,
+        sold_to: r.sold_to,
+        title_status: r.title_status,
+      };
+    });
+    return res.json({ success: true, data });
   } catch (error) {
     console.error("Failed to look up vehicle", error);
     return res.status(500).json({ success: false, message: "Failed to look up vehicle" });
   }
 });
+
+// The values in the book for the Vehicles filters (picked from a list, not typed).
+router.get("/filter-options", async (_req, res) => {
+  try {
+    const distinct = async (col: string) =>
+      (await db("vehicle").whereNotNull(col).whereNot(col, "").distinct(col).orderBy(col)).map((r) => r[col] as string);
+    const [locations, channels, titleStatuses] = await Promise.all([distinct("location"), distinct("channel"), distinct("title_status")]);
+    return res.json({ success: true, data: { locations, channels, titleStatuses } });
+  } catch (error) {
+    console.error("Failed to load filter options", error);
+    return res.status(500).json({ success: false, message: "Failed to load filter options" });
+  }
+});
+
+// Pack is a company charge and never appears on a rep's numbers (Darren, 8 Sept).
+const withoutPack = <T extends Record<string, unknown>>(row: T) => {
+  const { pack_amount: _p, pack_override: _o, ...rest } = row;
+  return rest;
+};
 
 // Wholesale reps see only vehicles they're attached to as buyer or seller -
 // "scope server-side, never client-filtered" per the 8 Sept handoff. See
@@ -96,7 +146,7 @@ router.get("/", async (req, res) => {
 
     return res.json({
       success: true,
-      data: rows,
+      data: req.user!.role === "wholesale_rep" ? rows.map(withoutPack) : rows,
       meta: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) },
     });
   } catch (error) {
@@ -126,6 +176,12 @@ router.get("/:id", async (req, res) => {
       db("vehicle_commission").where({ vehicle_id: vehicle.id }).orderBy("created_at", "desc"),
     ]);
 
+    if (req.user!.role === "wholesale_rep") {
+      // a rep sees their own commission on the car, not the other person's, and no pack
+      const me = req.user!.staffId ?? "";
+      const mine = commissions.filter((c) => foldName(c.staff_id) === me);
+      return res.json({ success: true, data: { ...withoutPack(vehicle), costLines, commissions: mine } });
+    }
     return res.json({ success: true, data: { ...vehicle, costLines, commissions } });
   } catch (error) {
     console.error("Failed to load vehicle", error);

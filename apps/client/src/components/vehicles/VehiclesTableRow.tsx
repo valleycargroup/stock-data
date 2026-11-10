@@ -11,7 +11,7 @@ function formatMoney(value: string | null): string {
   return Number.isFinite(num) ? `$${num.toLocaleString()}` : "—";
 }
 
-const VehiclesTableRow = ({ vehicle }: { vehicle: Vehicle }) => {
+const VehiclesTableRow = ({ vehicle, showPack = true }: { vehicle: Vehicle; showPack?: boolean }) => {
   const { user } = useAuth();
   const mismatch = packMismatch(vehicle);
 
@@ -27,15 +27,17 @@ const VehiclesTableRow = ({ vehicle }: { vehicle: Vehicle }) => {
       <TableCell>{vehicle.channel ?? "—"}</TableCell>
       <TableCell>{formatMoney(vehicle.purchase_price)}</TableCell>
       <TableCell>{formatMoney(vehicle.sale_price)}</TableCell>
-      <TableCell>
-        {mismatch ? (
-          <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">
-            Pack mismatch
-          </span>
-        ) : (
-          <span className="text-xs text-muted-foreground">OK</span>
-        )}
-      </TableCell>
+      {showPack && (
+        <TableCell>
+          {mismatch ? (
+            <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">
+              Pack mismatch
+            </span>
+          ) : (
+            <span className="text-xs text-muted-foreground">OK</span>
+          )}
+        </TableCell>
+      )}
       <TableCell>{vehicle.title_status ?? "—"}</TableCell>
       <TableCell className="text-right">
         {user?.role === "full_admin" && (

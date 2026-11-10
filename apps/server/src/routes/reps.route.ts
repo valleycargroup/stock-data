@@ -92,7 +92,8 @@ router.get("/", async (req, res) => {
 // handoff's role spec (wholesale buyer/seller sees only their own cars).
 router.get("/:staffId", async (req, res) => {
   try {
-    const requestedFolded = foldName(req.params.staffId);
+    // "me" = the signed-in rep's own page (a rep's Buyers & Sellers tab opens straight onto it)
+    const requestedFolded = req.params.staffId === "me" && req.user!.staffId ? req.user!.staffId : foldName(req.params.staffId);
 
     // A wholesale_rep may only pull their own detail row - not anyone
     // else's, even by guessing/typing another staff_id. See VB-829.

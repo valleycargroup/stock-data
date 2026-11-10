@@ -65,7 +65,9 @@ const VehicleDetail = () => {
     return <p className="text-muted-foreground">Vehicle not found.</p>;
   }
 
-  const mismatch = packMismatch(vehicle);
+  // pack never appears on a rep's numbers (Darren, 8 Sept); the server leaves it out for them too
+  const isRep = user?.role === "wholesale_rep";
+  const mismatch = !isRep && packMismatch(vehicle);
 
   return (
     <div className="flex flex-col gap-6">
@@ -96,8 +98,8 @@ const VehicleDetail = () => {
           <Field label="Purchase price" value={formatMoney(vehicle.purchase_price)} />
           <Field label="Purchase date" value={vehicle.purchase_date ?? "—"} />
           <Field label="Origin" value={vehicle.origin ?? "—"} />
-          <Field label="Pack amount" value={formatMoney(vehicle.pack_amount)} />
-          <Field label="Pack override" value={vehicle.pack_override ? "Yes" : "No"} />
+          {!isRep && <Field label="Pack amount" value={formatMoney(vehicle.pack_amount)} />}
+          {!isRep && <Field label="Pack override" value={vehicle.pack_override ? "Yes" : "No"} />}
         </CardContent>
       </Card>
 
