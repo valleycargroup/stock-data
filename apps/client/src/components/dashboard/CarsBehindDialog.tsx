@@ -51,7 +51,7 @@ const CarsBehindDialog = ({ target, year, onClose }: { target: CarsTarget | null
         {data && (
           <Table>
             <TableHeader>
-              <TableRow>
+              <TableRow className="whitespace-nowrap">
                 <TableHead>VIN</TableHead>
                 <TableHead>Stock #</TableHead>
                 <TableHead>Market</TableHead>
