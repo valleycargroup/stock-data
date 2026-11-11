@@ -19,6 +19,8 @@ interface Pending {
   done: string; // the "Saved" message
   preview: AccessPreview;
   send: (extra: { reason: string; confirm?: string }) => Promise<AccessPreview>;
+  note?: string; // the small dialog's line in place of "Nobody loses access they have now." (Settings > Users)
+  onSaved?: (saved: AccessPreview) => void; // e.g. show the temporary password (Settings > Users)
 }
 
 const refusal = (e: unknown): AccessPreview | null => {
@@ -36,12 +38,12 @@ export function useAccessChange(onDone: () => void) {
 
   const failed = (e: unknown) => toast({ variant: "destructive", title: "Could not save", description: e instanceof Error ? e.message : undefined });
 
-  async function start(title: string, action: string, done: string, preview: () => Promise<AccessPreview>, send: Pending["send"]) {
+  async function start(title: string, action: string, done: string, preview: () => Promise<AccessPreview>, send: Pending["send"], more: Pick<Pending, "note" | "onSaved"> = {}) {
     setBusy(true);
     try {
       const p = await preview();
       setReason("");
-      setPending({ title, action, done, preview: p, send });
+      setPending({ title, action, done, preview: p, send, ...more });
     } catch (e) {
       failed(e);
     } finally {
@@ -57,12 +59,23 @@ export function useAccessChange(onDone: () => void) {
   const restore = (changeId: string, title: string) =>
     start(title, "Restore", "Put back", () => accessApi.restore(changeId, { preview: true }), (x) => accessApi.restore(changeId, x));
 
+  // any other change that goes through the same steps (Settings > Users: add, edit, reset password, turn off / on)
+  const custom = (
+    title: string,
+    action: string,
+    done: string,
+    preview: () => Promise<AccessPreview>,
+    send: Pending["send"],
+    more: Pick<Pending, "note" | "onSaved"> = {},
+  ) => start(title, action, done, preview, send, more);
+
   async function confirmed(why: string) {
     if (!pending) return;
     setBusy(true);
     try {
-      await pending.send({ reason: why, confirm: pending.preview.guarded ? pending.preview.word : undefined });
+      const saved = await pending.send({ reason: why, confirm: pending.preview.guarded ? pending.preview.word : undefined });
       toast({ title: "Saved", description: `${pending.done}. The reason is in the change log.` });
+      pending.onSaved?.(saved);
       setPending(null);
       onDone();
       void refresh(); // your own permissions may have changed
@@ -94,7 +107,7 @@ export function useAccessChange(onDone: () => void) {
         <DialogContent className="max-w-xl">
           <DialogHeader>
             <DialogTitle>{pending?.title}</DialogTitle>
-            <DialogDescription>Nobody loses access they have now.</DialogDescription>
+            <DialogDescription>{pending?.note ?? "Nobody loses access they have now."}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3 text-sm">
             {!!p?.impact.lines.length && (
@@ -122,5 +135,5 @@ export function useAccessChange(onDone: () => void) {
     </>
   );
 
-  return { change, restore, dialog, busy };
+  return { change, restore, custom, dialog, busy };
 }

@@ -6,6 +6,18 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
 import DevUserSwitcherSlot from "@/components/DevUserSwitcherSlot";
+import { SIGNED_OUT_KEY } from "@/lib/api";
+
+// why the last session ended (turned off, password reset), set by lib/api.ts; shown once
+function takeSignedOutReason(): string | null {
+  try {
+    const m = sessionStorage.getItem(SIGNED_OUT_KEY);
+    sessionStorage.removeItem(SIGNED_OUT_KEY);
+    return m;
+  } catch {
+    return null;
+  }
+}
 
 const Login = () => {
   const { login } = useAuth();
@@ -14,9 +26,11 @@ const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [ended] = useState(takeSignedOutReason);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const from = (location.state as { from?: string })?.from ?? "/dashboard";
+  // no page asked for: "/" sends each person to the first tab they may open (a rep cannot open the Dashboard)
+  const from = (location.state as { from?: string })?.from ?? "/";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -62,6 +76,7 @@ const Login = () => {
                 required
               />
             </div>
+            {ended && !error && <p className="text-sm text-muted-foreground">{ended}</p>}
             {error && <p className="text-sm text-destructive">{error}</p>}
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? "Signing in…" : "Sign in"}

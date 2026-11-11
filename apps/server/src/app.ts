@@ -28,6 +28,7 @@ import { getSetting } from "./lib/appSettings";
 import { clientBookConfig } from "./lib/bookConfig";
 import testingRouter from "./routes/testing.route";
 import accessRouter from "./routes/access.route";
+import usersRouter from "./routes/users.route";
 
 const app = express();
 
@@ -79,6 +80,8 @@ app.use("/api/auction-feed", requireAuth, requirePermission("auction_feed.view")
 app.use("/api/connections", requireAuth, connectionsRouter);
 // Settings > Access: its own permission, mounted ahead of Settings so it does not also need Open Settings
 app.use("/api/settings/access", requireAuth, requirePermission("settings.access"), accessRouter);
+// Settings > Users: adding a person means giving them a group, so it is the same permission as Access
+app.use("/api/settings/users", requireAuth, requirePermission("settings.access"), usersRouter);
 // Settings (Tech Support by default)
 app.use("/api/settings", requireAuth, requirePermission("settings.view"), settingsRouter);
 // whether the label explanations are on for everyone (any signed-in user may ask)

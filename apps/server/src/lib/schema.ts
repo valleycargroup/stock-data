@@ -129,6 +129,23 @@ export async function ensureUserTable() {
     -- role is the person's access group key (Settings > Access, lib/access.ts). The fixed list of six roles
     -- that used to be a CHECK here is now the access_group table (a foreign key added by lib/access.ts).
     ALTER TABLE app_user DROP CONSTRAINT IF EXISTS app_user_role_check;
+    -- Settings > Users (lib/accessChanges.ts, routes/users.route.ts):
+    --   must_change_password  a temporary password was set (new person, reset): choose your own at sign-in
+    --   token_version         in every session token; +1 on a reset, turning off or a password change, so
+    --                         older sessions stop working (middleware/requireAuth.ts)
+    --   last_login_at         set on each password sign-in
+    --   created_by            who added the person (email); null for accounts from the seed script
+    --   active_changed_*      the last turn off / on: when, by whom, why (the change log keeps every one)
+    ALTER TABLE app_user ADD COLUMN IF NOT EXISTS must_change_password boolean NOT NULL DEFAULT false;
+    ALTER TABLE app_user ADD COLUMN IF NOT EXISTS token_version integer NOT NULL DEFAULT 0;
+    ALTER TABLE app_user ADD COLUMN IF NOT EXISTS last_login_at timestamptz;
+    ALTER TABLE app_user ADD COLUMN IF NOT EXISTS password_changed_at timestamptz;
+    ALTER TABLE app_user ADD COLUMN IF NOT EXISTS created_by text;
+    ALTER TABLE app_user ADD COLUMN IF NOT EXISTS active_changed_at timestamptz;
+    ALTER TABLE app_user ADD COLUMN IF NOT EXISTS active_changed_by text;
+    ALTER TABLE app_user ADD COLUMN IF NOT EXISTS active_reason text;
+    -- an email is one person whatever its capitals (every write lower-cases it too)
+    CREATE UNIQUE INDEX IF NOT EXISTS app_user_email_lower_idx ON app_user (lower(email));
   `);
   userTableEnsured = true;
 }

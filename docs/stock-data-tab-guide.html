@@ -138,12 +138,12 @@ footer { font-size: 13px; color: var(--muted); }
       <h3 style="margin-top:22px">The big differences</h3>
       <ul>
         <li><b>It saves.</b> Darren's file recalculated in the browser and saved nothing; values typed in were copied out by hand. The app keeps every edit with who made it.</li>
-        <li><b>Logins and access.</b> Darren's five roles from his 8 Sept notes, enforced by the server. Since 10 Nov each role is a <b>group</b> of permissions that Tech Support can change in Settings &gt; Access. His files had no login.</li>
+        <li><b>Logins and access.</b> Darren's five roles from his 8 Sept notes, enforced by the server. Since 10 Nov each role is a <b>group</b> of permissions that Tech Support can change in Settings &gt; Access, and Tech Support adds people, resets passwords and turns people off in Settings &gt; Users. Stock Data has its own email-and-password sign-in (not the CRM's). His files had no login.</li>
         <li><b>Live feeds.</b> The CRM, Fleet Command and the Auction fill the book by themselves. His spreadsheet uploads still work beside them.</li>
         <li><b>Darren's panels are back.</b> On 10 Nov nearly everything his version had was rebuilt, tab by tab, from his own code. What's still missing is listed per tab and in "Still not built" below.</li>
       </ul>
       <h3 style="margin-top:22px">Roles (access groups)</h3>
-      <p>Each role is now a group in Settings &gt; Access, set up with exactly the access below. Tech Support can tick permissions on or off per group, add a group (or copy one), move a person to another group, and give one person an extra permission or take one away, each with a reason. Tech Support's own group always has everything and can't be changed.</p>
+      <p>Each role is now a group in Settings &gt; Access, set up with exactly the access below. Tech Support can tick permissions on or off per group, add a group (or copy one), move a person to another group, and give one person an extra permission or take one away, each with a reason. Tech Support's own group always has everything and can't be changed. People themselves (adding someone, their group and rep name, passwords, turning them off) are on the Users tab; a person in a group limited to their own cars and payroll row is tied to their buyer / seller name in the book.</p>
       <div class="tablewrap"><table>
         <thead><tr><th>Group</th><th>Darren's name</th><th>Tabs (as set up)</th></tr></thead>
         <tbody>
@@ -588,7 +588,7 @@ footer { font-size: 13px; color: var(--muted); }
 
     <section class="tab" id="tab-config">
       <div class="tab-head"><h2>Settings</h2><div class="roles"><span class="chip">tech support only</span></div></div>
-      <p class="summary">Every switch for how Stock Data gets its data, how the book is set up, who may see and do what, and a log of who changed what. Five tabs along the top; the open tab stays open on a reload or a shared link.</p>
+      <p class="summary">Every switch for how Stock Data gets its data, how the book is set up, who may see and do what, who can sign in, and a log of who changed what. Six tabs along the top; the open tab stays open on a reload or a shared link.</p>
       <div class="guide"><h3>Quick guide</h3><ol>
         <li><b>Connections</b> tab: change how often each app is pulled (0 = off, at least 5 minutes) and Save, or Pause / Resume; turn on Add new purchases from the CRM (pick a start date); turn Fleet Command costs or Auction D2D on or off.</li>
         <li><b>Book setup</b> tab: channels (name, what each counts as, colour), markets (label and other spellings), pack per channel and market, the rules that give an uploaded car its channel, fleet accounts, and the channel the apps add cars on. Set up exactly as before; "Reset to how it was set up" on each part.</li>
@@ -597,19 +597,29 @@ footer { font-size: 13px; color: var(--muted); }
           <ul>
             <li><b>Permissions</b>: one row per thing a person may see or do, grouped by tab (e.g. "Open Recon", "Upload the recon sheets", "Edit titles", "See a car's money"), one column per group with tick boxes. Tech Support's column is always all ticked and can't be changed. Rows marked <b>Limit</b> ("Only their own cars", "Only their own payroll row") narrow what people see instead of letting them do more. <b>Add a group</b> starts empty or copies another group's ticks; <b>rename</b> under each group.</li>
             <li><b>Open and close pay runs</b>: who can run payroll, with Turn on / Turn off (the old Payroll access switch).</li>
-            <li><b>People</b>: each person's group (change it from the list), any permission given to them or taken away from them with the reason, and <b>Show</b> for everything they end up with and where each comes from (group, given, Tech Support).</li>
+            <li><b>People</b>: now a button to the Users tab, where everything about one person is kept together.</li>
             <li>Every change asks why. A change that takes access away from someone who has it now shows the red warning first: who loses what. Nothing saves until you type the name shown and give the reason.</li>
             <li>Fixed rules: there is always at least one Tech Support person; nobody can take Manage access away from themselves; Tech Support can't be given or lose a single permission.</li>
           </ul></li>
+        <li><b>Users</b> tab (who can sign in; Stock Data's own email and password, not the CRM's sign-in):
+          <ul>
+            <li>The list: name and email, group, rep name, On / Off (with who turned them off, when and why), last sign-in, and who added them and when. A search box (name, email, group or rep name) and Everyone / On / Turned off.</li>
+            <li><b>Add a person</b>: name, email (one login per email, whatever the capitals) and group. For a group that sees only its own cars and payroll row (Wholesale rep), pick their <b>rep name</b> from the buyer / seller names in the book, each shown with its number of cars; a name can't be typed in. Stock Data then shows a <b>temporary password once</b> to copy (e.g. "kfmr-7twp-q3hx"). Nothing is emailed. The person signs in with it and must choose their own password (at least 10 characters) before anything else.</li>
+            <li><b>Edit</b>: name, email, group and rep name. <b>Show</b>: one small card per tab with a tick or a dash for every permission, a label only where it isn't simply the group's ("Given to this person", "Taken away from this person", "Tech Support: always"; hover for the reason, who and when), the limits in an amber box, "Show only what they have", and the form to give or take away one permission.</li>
+            <li><b>Reset password</b>: a new temporary password shown once; they are signed out everywhere and choose their own at the next sign-in.</li>
+            <li><b>Turn off / Turn on</b>: nobody is ever deleted. Turning someone off signs them out at once; signing in then says "This account is turned off". If they are the only person who is on (apart from Tech Support) with some permission, the red warning says which. The last Tech Support person can't be turned off, and nobody can turn themselves off.</li>
+            <li>Everyone has <b>Change my password</b> at the bottom of the sidebar (it signs them out anywhere else).</li>
+            <li>Every change asks why and is in the Change log with Restore (Restore of an added person turns them off). A password reset or change can't be put back; the log says so and never shows a password.</li>
+          </ul></li>
         <li><b>Help</b> tab: "Explanations on labels for everyone": labels such as GPU, Pack, Fully exposed and Due get a dotted underline that explains them on hover. Tech Support always sees them.</li>
-        <li><b>Change log</b> tab: who changed what and when; for Book setup, also why and how many cars; for Access, why and how many people lost access. <b>Restore</b> puts back what was there before a Book setup or Access change (with the same warning if it touches cars or takes access away).</li>
+        <li><b>Change log</b> tab: who changed what and when; for Book setup, also why and how many cars; for Access and Users, why and how many people lost access. <b>Restore</b> puts back what was there before a Book setup, Access or Users change (with the same warning if it touches cars or takes access away).</li>
       </ol></div>
       <p><span class="st new">New</span> Darren's file had no settings, only the bar for loading CSV files.</p>
     </section>
 
     <section class="tab" id="tab-testing">
       <div class="tab-head"><h2>Testing</h2><div class="roles"><span class="chip">tech support only</span></div></div>
-      <p class="summary">The full test plan (95 cases) with step-by-step walkthroughs, the test data each case needs, and a record of each test run.</p>
+      <p class="summary">The full test plan (100 cases) with step-by-step walkthroughs, the test data each case needs, and a record of each test run.</p>
       <div class="guide"><h3>Quick guide</h3><ol>
         <li>Type a run name (e.g. "10 Nov full") and press <b>Start a new run</b>.</li>
         <li>Pick a case on the left. If it needs test data, press <b>Create</b> on its scenario; for cases across apps, press <b>Pull now</b> when offered.</li>
@@ -620,7 +630,7 @@ footer { font-size: 13px; color: var(--muted); }
         <li>After a result the page offers to clear that case's test data, unless a case not run yet still needs it.</li>
         <li>Press <b>Clear</b> on a scenario, or <b>Clear all test data</b>, before a test that needs a clean book. <b>Copy run results as text</b> to share.</li>
       </ol></div>
-      <p><span class="st new">New</span> Test data is always marked: car VINs start with TEST, dealers and reps are named TEST. It is written into Stock Data and, where a case crosses apps, straight into the CRM, Fleet Command or Auction <b>local</b> databases, so nothing in those apps sends a message. Clearing removes exactly what was created (plus what the feeds wrote for those cars), undoes any pay run that held a test line, and puts settings back. It only works on a test server with test data switched on, never on a live one.</p>
+      <p><span class="st new">New</span> Test data is always marked: car VINs start with TEST, dealers and reps are named TEST. It is written into Stock Data and, where a case crosses apps, straight into the CRM, Fleet Command or Auction <b>local</b> databases, so nothing in those apps sends a message. Clearing removes exactly what was created (plus what the feeds wrote for those cars), undoes any pay run that held a test line, and puts settings back. Test logins (emails ending @test.stockdata.local) are turned off by Clear all, never deleted. It only works on a test server with test data switched on, never on a live one.</p>
       <div class="gaps"><h3>Know before testing</h3><ul>
         <li>Closing a pay run stamps every due line in its lane, not only test ones. Clearing the payroll test data undoes that whole run.</li>
         <li>Upload cases need Darren's real files and are optional.</li>
@@ -668,6 +678,7 @@ footer { font-size: 13px; color: var(--muted); }
       <div class="tablewrap"><table>
         <thead><tr><th>Date</th><th>Tab</th><th>Change</th></tr></thead>
         <tbody>
+          <tr><td>10 Nov 2026</td><td>Settings, all tabs</td><td><b>Users</b> tab in Settings: add a person (a temporary password shown once to copy, nothing emailed; they choose their own at first sign-in), edit name / email / group / rep name (reps picked from the names in the book with their car counts), reset a password, turn a person off or on (never deleted; turning off signs them out at once and sign-in says "This account is turned off"), last sign-in and who added them. Each person's permissions shown as one card per tab with ticks, and where a permission was given or taken away. <b>Change my password</b> for everyone in the sidebar. Every change in the change log with Restore where possible. People moved here from the Access tab. Checked: every existing role's access is unchanged.</td></tr>
           <tr><td>10 Nov 2026</td><td>Settings, all tabs</td><td><b>Access</b> tab in Settings, like the CRM's Security Groups: each role is a group of permissions (every tab, upload, edit and pay runs is its own permission) that Tech Support can tick per group, plus groups added or copied, a person's group changed, and one permission given to or taken from a person with a reason. Every change is in the change log with Restore; taking access away shows who loses what first. Replaces the Payroll access tab (full admins who had it keep pay runs). Checked: every page answers exactly as before for all six roles (810 checks), and the sidebar is the same.</td></tr>
           <tr><td>10 Nov 2026</td><td>Dealers</td><td><b>Dealer safety and reports</b>: a pull never removes a dealer link (it flags "Needs a check"); names two Auction dealers share are never linked by themselves; unlinking needs the exact name and a reason and can be restored; each dealer's Auction purchases shown; reports of possible duplicate dealers and dealers with no billing email.</td></tr>
           <tr><td>10 Nov 2026</td><td>Settings</td><td><b>Settings in tabs</b> (Connections, Book setup, Payroll access, Help, Change log). <b>Book setup changes that touch cars are warned</b>: cars affected, money owed, type the name and a reason; the change log keeps the reason and can <b>Restore</b> a change. Channels and markets with cars can only be switched off.</td></tr>

@@ -13,6 +13,8 @@ declare global {
   }
 }
 
+const MAY_BEFORE_CHANGE = ["/api/auth/", "/api/help-tips", "/api/book-config"];
+
 // A valid session, then the person's permissions (by the user id in the token, so a token issued before
 // Settings > Access existed still works; a change in Access applies within 30 seconds, at once on this server).
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
@@ -29,6 +31,18 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
   try {
     const access = await loadUserAccess(user.sub);
+    // Settings > Users: a person turned off, or a session from before a password reset / change or a turn off,
+    // ends at once (the access cache is cleared by every such change on this server)
+    if (!access.exists) return res.status(401).json({ success: false, message: "Invalid or expired session" });
+    if (!access.active) return res.status(401).json({ success: false, message: "This account is turned off" });
+    if (Number(user.tv ?? 0) !== access.tokenVersion) {
+      return res.status(401).json({ success: false, message: "Your session has ended (your password was changed or reset). Sign in again." });
+    }
+    // a temporary password: nothing but the person themselves and the two settings every page reads, until a
+    // new password is chosen (POST /api/auth/password)
+    if (access.mustChangePassword && !MAY_BEFORE_CHANGE.some((p) => req.originalUrl.split("?")[0].startsWith(p))) {
+      return res.status(403).json({ success: false, code: "must_change_password", message: "Choose a new password first" });
+    }
     // the group comes from the database, so a group change in Access applies to an existing session
     req.user = { ...user, role: access.group || user.role };
     req.access = access;

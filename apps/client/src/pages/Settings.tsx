@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { api, can, settingsApi, type SettingChange, type SettingUpdate, type SettingsFeed, type StockDataSettings } from "@/lib/api";
 import AccessCard from "@/components/settings/AccessCard";
+import UsersCard from "@/components/settings/UsersCard";
 import { useAccessChange } from "@/components/settings/useAccessChange";
 import { useAuth } from "@/contexts/AuthContext";
 import BookSetupCard from "@/components/settings/BookSetupCard";
@@ -23,6 +24,8 @@ const TABS = [
   { id: "book", label: "Book setup" },
   // who may see and do what (Manage access); it took over the old Payroll access tab
   { id: "access", label: "Access" },
+  // Stock Data's own logins: add a person, edit, reset a password, turn off / on (Manage access, like Access)
+  { id: "users", label: "Users" },
   { id: "help", label: "Help" },
   { id: "log", label: "Change log" },
 ] as const;
@@ -47,6 +50,11 @@ const NAMES: Record<string, string> = {
   access_group_delete: "Access: group removed",
   access_user_group: "Access: a person's group",
   access_user_override: "Access: a permission given or taken away",
+  access_user_add: "Users: person added",
+  access_user_update: "Users: person edited",
+  access_user_active: "Users: turned off / on",
+  access_user_password: "Users: password reset",
+  access_user_own_password: "Users: changed their own password",
 };
 const shown = (v: unknown) => (v === null || v === undefined ? "server default" : v === true ? "on" : v === false ? "off" : v === 0 ? "off" : `${v}`);
 
@@ -135,7 +143,7 @@ const Settings = () => {
   const reloadBook = useReloadBookConfig();
   const [params, setParams] = useSearchParams();
   const { user } = useAuth();
-  const tabs = TABS.filter((t) => t.id !== "access" || can(user, "settings.access"));
+  const tabs = TABS.filter((t) => (t.id !== "access" && t.id !== "users") || can(user, "settings.access"));
   const asked = params.get("tab") === "payroll" ? "access" : params.get("tab"); // the old Payroll access tab lives in Access now
   const tab: TabId = tabs.find((t) => t.id === asked)?.id ?? "connections";
   const openTab = (id: TabId) => {
@@ -304,6 +312,8 @@ const Settings = () => {
 
       {tab === "access" && <AccessCard />}
 
+      {tab === "users" && <UsersCard />}
+
       {tab === "log" && (
       <Section title="Change log" note="The latest 30 changes. A Book setup change keeps why it was made, how many cars it touched and what was there before; Restore puts that back (with the same warning if it touches cars).">
         {data.changes.length === 0 ? (
@@ -338,6 +348,9 @@ const Settings = () => {
                   </TableCell>
                   <TableCell className="align-top">{c.changed_by || "—"}</TableCell>
                   <TableCell className="text-right align-top">
+                    {(c.key === "access_user_password" || c.key === "access_user_own_password") && (
+                      <span className="text-xs text-muted-foreground">A password change can't be put back</span>
+                    )}
                     {c.can_restore && (!c.key.startsWith("access_") || can(user, "settings.access")) && (
                       <Button size="sm" variant="outline" disabled={guard.busy || access.busy} onClick={() => restore(c)}>
                         Restore

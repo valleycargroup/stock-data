@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Link } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { HelpTerm } from "@/components/HelpTerm";
 import { accessApi, type AccessData, type AccessGroup, type AccessPermission, type AccessUser } from "@/lib/api";
@@ -93,8 +94,6 @@ const AccessCard = () => {
   const { toast } = useToast();
   const [data, setData] = useState<AccessData | null>(null);
   const [groupDialog, setGroupDialog] = useState<{ group: AccessGroup | null } | null>(null);
-  const [openUser, setOpenUser] = useState<string | null>(null);
-  const [addPerm, setAddPerm] = useState<{ permission: string; effect: "grant" | "remove" }>({ permission: "", effect: "grant" });
 
   const load = useCallback(() => {
     accessApi.get().then(setData).catch((e) => toast({ variant: "destructive", title: "Failed to load access", description: e instanceof Error ? e.message : undefined }));
@@ -219,7 +218,7 @@ const AccessCard = () => {
 
       <Section
         title={<HelpTerm text="Open and close pay runs" />}
-        note="Who can run payroll. Payroll is its own permission on top of seeing the payroll totals (Darren, 8 Sept); this replaces the old Payroll access tab."
+        note="Who can open and close pay runs. It is a separate right on top of seeing the payroll totals, as Darren's 8 Sept notes asked. Each full admin is off until someone turns them on here; Tech Support always has it. This replaces the old Payroll access tab."
       >
         <Table>
           <TableHeader>
@@ -269,179 +268,12 @@ const AccessCard = () => {
         </Table>
       </Section>
 
-      <Section
-        title="People"
-        note="Each person's group, any permission given to them or taken away from them (with why), and what they end up with. Show lists every permission and where it comes from."
-      >
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Person</TableHead>
-              <TableHead>
-                <HelpTerm text="Group" />
-              </TableHead>
-              <TableHead>
-                <HelpTerm text="Extra permission" /> / <HelpTerm text="Taken away" />
-              </TableHead>
-              <TableHead className="text-right">
-                <HelpTerm text="Permissions" />
-              </TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {data.users.map((u) => {
-              const isTs = u.group === "tech_support";
-              const open = openUser === u.id;
-              return (
-                <Fragment key={u.id}>
-                  <TableRow className={u.active ? "" : "opacity-60"}>
-                    <TableCell className="align-top">
-                      <div className="font-medium">
-                        {name(u)}
-                        {u.id === data.me && <span className="ml-1 text-xs text-muted-foreground">(you)</span>}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {u.email}
-                        {!u.active && " · switched off"}
-                      </div>
-                    </TableCell>
-                    <TableCell className="align-top">
-                      <select
-                        className={SELECT}
-                        value={u.group}
-                        disabled={ch.busy}
-                        aria-label={`${name(u)}'s group`}
-                        onChange={(e) =>
-                          void ch.change({ type: "user_group", userId: u.id, group: e.target.value }, `Move ${name(u)} to ${groupLabel(e.target.value)}`, "Move", `${name(u)} is now in ${groupLabel(e.target.value)}`)
-                        }
-                      >
-                        {data.groups.map((g) => (
-                          <option key={g.key} value={g.key}>
-                            {g.label}
-                          </option>
-                        ))}
-                      </select>
-                    </TableCell>
-                    <TableCell className="align-top">
-                      {u.overrides.length === 0 ? (
-                        <span className="text-muted-foreground">—</span>
-                      ) : (
-                        <div className="flex flex-col gap-1">
-                          {u.overrides.map((o) => (
-                            <div key={o.permission} className="flex items-start gap-2 text-sm">
-                              <span className={o.effect === "grant" ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}>{o.effect === "grant" ? "+" : "−"}</span>
-                              <span title={`${o.reason} — ${o.created_by ?? ""} ${new Date(o.created_at).toLocaleDateString()}`}>
-                                {label(o.permission)}
-                                <span className="block text-xs text-muted-foreground">{o.reason}</span>
-                              </span>
-                              <button
-                                className="text-xs underline"
-                                disabled={ch.busy}
-                                onClick={() =>
-                                  void ch.change(
-                                    { type: "user_override", userId: u.id, permission: o.permission, effect: null },
-                                    `Clear "${label(o.permission)}" for ${name(u)} (back to what the group says)`,
-                                    "Clear",
-                                    `${name(u)}: ${label(o.permission)} as the group says`,
-                                  )
-                                }
-                              >
-                                clear
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right align-top tabular-nums">{isTs ? "all" : u.effective.length}</TableCell>
-                    <TableCell className="text-right align-top">
-                      <Button size="sm" variant="outline" onClick={() => setOpenUser(open ? null : u.id)}>
-                        {open ? "Hide" : "Show"}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                  {open && (
-                    <TableRow>
-                      <TableCell colSpan={5} className="bg-muted/30">
-                        <div className="grid gap-4 md:grid-cols-2">
-                          <div>
-                            <div className="mb-1 text-sm font-semibold">
-                              What {name(u)} has (<HelpTerm text="where it comes from" />)
-                            </div>
-                            {headings.map((h) => {
-                              const mine = h.rows.filter((x) => u.effective.some((e) => e.key === x.key));
-                              if (!mine.length) return null;
-                              return (
-                                <div key={h.heading} className="mb-1 text-sm">
-                                  <span className="text-xs font-semibold uppercase text-muted-foreground">{h.heading}: </span>
-                                  {mine.map((x, i) => (
-                                    <span key={x.key}>
-                                      {i > 0 && ", "}
-                                      {x.label} <span className="text-xs text-muted-foreground">({FROM[u.effective.find((e) => e.key === x.key)!.from]})</span>
-                                    </span>
-                                  ))}
-                                </div>
-                              );
-                            })}
-                            {u.effective.length === 0 && <p className="text-sm text-muted-foreground">Nothing: this person cannot open any tab.</p>}
-                          </div>
-                          <div className="flex flex-col gap-2 text-sm">
-                            <div className="font-semibold">Give or take away one permission</div>
-                            {isTs ? (
-                              <p className="text-muted-foreground">Tech Support always has every permission. Move them to another group to limit them.</p>
-                            ) : (
-                              <>
-                                <select className={SELECT} value={addPerm.permission} onChange={(e) => setAddPerm({ ...addPerm, permission: e.target.value })} aria-label="Permission">
-                                  <option value="">Pick a permission</option>
-                                  {headings.map((h) => (
-                                    <optgroup key={h.heading} label={h.heading}>
-                                      {h.rows.map((x) => (
-                                        <option key={x.key} value={x.key}>
-                                          {x.label}
-                                          {x.kind === "limit" ? " (limit)" : ""}
-                                        </option>
-                                      ))}
-                                    </optgroup>
-                                  ))}
-                                </select>
-                                <div className="flex gap-3">
-                                  <label className="flex items-center gap-1">
-                                    <input type="radio" name={`effect-${u.id}`} checked={addPerm.effect === "grant"} onChange={() => setAddPerm({ ...addPerm, effect: "grant" })} /> give it
-                                  </label>
-                                  <label className="flex items-center gap-1">
-                                    <input type="radio" name={`effect-${u.id}`} checked={addPerm.effect === "remove"} onChange={() => setAddPerm({ ...addPerm, effect: "remove" })} /> take it away
-                                  </label>
-                                </div>
-                                <div>
-                                  <Button
-                                    size="sm"
-                                    disabled={ch.busy || !addPerm.permission}
-                                    onClick={() =>
-                                      void ch.change(
-                                        { type: "user_override", userId: u.id, permission: addPerm.permission, effect: addPerm.effect },
-                                        addPerm.effect === "grant" ? `Give ${name(u)} "${label(addPerm.permission)}"` : `Take "${label(addPerm.permission)}" away from ${name(u)}`,
-                                        addPerm.effect === "grant" ? "Give" : "Take away",
-                                        `${name(u)}: ${label(addPerm.permission)} ${addPerm.effect === "grant" ? "given" : "taken away"}`,
-                                      )
-                                    }
-                                  >
-                                    Next
-                                  </Button>
-                                </div>
-                                <p className="text-xs text-muted-foreground">You give the reason on the next step; it is shown here and kept in the change log.</p>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </Fragment>
-              );
-            })}
-          </TableBody>
-        </Table>
+      <Section title="People" note="Each person's group, permissions given to them or taken away from them, sign-in, password and on / off are on the Users tab: one place per person.">
+        <div>
+          <Button asChild size="sm" variant="outline">
+            <Link to="/settings?tab=users">Open the Users tab</Link>
+          </Button>
+        </div>
       </Section>
     </div>
   );

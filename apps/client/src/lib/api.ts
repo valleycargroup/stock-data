@@ -21,9 +21,25 @@ api.interceptors.response.use(
   (error) => {
     const message = error?.response?.data?.message;
     if (typeof message === "string" && message.trim() && error instanceof Error) error.message = message;
+    // Settings > Users: a person turned off, or a session ended by a password reset / change, is answered 401
+    // on every call. Drop the session and go to the sign-in page, which shows why (not on the sign-in or
+    // change-password calls themselves, whose refusals are shown where they happen).
+    const url = String(error?.config?.url ?? "");
+    if (error?.response?.status === 401 && localStorage.getItem(TOKEN_STORAGE_KEY) && !/\/api\/auth\/(login|password|dev\/)/.test(url)) {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+      try {
+        sessionStorage.setItem(SIGNED_OUT_KEY, typeof message === "string" && message.trim() ? message : "Your session has ended. Sign in again.");
+      } catch {
+        /* private window: the sign-in page just shows no reason */
+      }
+      if (window.location.pathname !== "/login") window.location.assign("/login");
+    }
     return Promise.reject(error);
   },
 );
+
+// why the last session ended (shown once on the sign-in page)
+export const SIGNED_OUT_KEY = "stockdata_signed_out";
 
 // The person's access group key (Settings > Access). The built-in ones are full_admin, tech_support, wholesale_rep,
 // admin_title, transportation and d2d_admin; Tech Support can add more. Pages never decide anything on it: they ask
@@ -40,6 +56,8 @@ export interface AuthUser {
   // what this person may do: their group's permissions + extra ones − ones taken away (Tech Support: all)
   permissions?: string[];
   permission_sources?: Record<string, "tech_support" | "group" | "grant">;
+  // signed in with a temporary password (new person, reset): only the change-password screen until it is changed
+  must_change_password?: boolean;
 }
 
 // Whether the signed-in person has a permission (the server checks it too; this only decides what is shown)
@@ -58,6 +76,12 @@ export const authApi = {
   async me(): Promise<AuthUser> {
     const response = await api.get<{ success: boolean; data: AuthUser; message?: string }>("/api/auth/me");
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load current user");
+    return response.data.data;
+  },
+  // Change my password / the forced change: ends every other session and hands back a new one for this browser
+  async changePassword(current: string, next: string): Promise<{ token: string; user: AuthUser }> {
+    const response = await api.post<{ success: boolean; data: { token: string; user: AuthUser }; message?: string }>("/api/auth/password", { current, next });
+    if (!response.data.success) throw new Error(response.data.message ?? "Could not change the password");
     return response.data.data;
   },
 };
@@ -1489,6 +1513,9 @@ export interface AccessPreview {
   impact: AccessImpact;
   guarded: boolean;
   word: string;
+  // Settings > Users: the person's id, and the temporary password (only once, when an add or reset is saved)
+  userId?: string | null;
+  temporaryPassword?: string;
 }
 export const accessApi = {
   async get(): Promise<AccessData> {
@@ -1503,6 +1530,61 @@ export const accessApi = {
   },
   async restore(changeId: string, extra: { preview?: boolean; reason?: string; confirm?: string }): Promise<AccessPreview> {
     const r = await api.post<ApiResponse<AccessPreview>>(`/api/settings/access/restore/${changeId}`, extra);
+    return r.data.data;
+  },
+};
+
+// ---------------------------------------------------------------- Settings > Users
+export interface UserRow {
+  id: string;
+  email: string;
+  full_name: string | null;
+  group: string;
+  staff_id: string | null;
+  active: boolean;
+  created_at: string | null;
+  created_by: string | null;
+  last_login_at: string | null;
+  must_change_password: boolean;
+  password_changed_at: string | null;
+  active_changed_at: string | null;
+  active_changed_by: string | null;
+  active_reason: string | null;
+  overrides: AccessOverride[];
+  effective: { key: string; from: "tech_support" | "group" | "grant" }[];
+}
+export interface UsersData {
+  users: UserRow[];
+  // limited: the group has "Only their own cars" or "Only their own payroll row", so its people need a rep name
+  groups: { key: string; label: string; description: string; limited: boolean }[];
+  permissions: AccessPermission[];
+  me: string;
+}
+export interface RepName {
+  staff_id: string;
+  cars: number;
+  bought: number;
+  sold: number;
+  used_by: string[];
+}
+export type UserAction =
+  | { type: "user_add"; email: string; full_name: string; group: string; staff_id: string | null }
+  | { type: "user_update"; userId: string; email?: string; full_name?: string; group?: string; staff_id?: string | null }
+  | { type: "user_active"; userId: string; active: boolean }
+  | { type: "user_password"; userId: string };
+export const usersApi = {
+  async get(): Promise<UsersData> {
+    const r = await api.get<ApiResponse<UsersData>>("/api/settings/users");
+    if (!r.data.success) throw new Error(r.data.message ?? "Failed to load users");
+    return r.data.data;
+  },
+  async repNames(): Promise<RepName[]> {
+    const r = await api.get<ApiResponse<RepName[]>>("/api/settings/users/rep-names");
+    return r.data.data;
+  },
+  // preview: what it does, nothing saved; saved add / reset answers with the temporary password, once
+  async change(action: UserAction, extra: { preview?: boolean; reason?: string; confirm?: string }): Promise<AccessPreview> {
+    const r = await api.post<ApiResponse<AccessPreview>>("/api/settings/users/change", { action, ...extra });
     return r.data.data;
   },
 };

@@ -151,6 +151,9 @@ export interface UserAccess {
   active: boolean;
   isTechSupport: boolean;
   permissions: Map<string, Source>;
+  exists: boolean; // false: no such person (a deleted row or a token from another database)
+  tokenVersion: number; // app_user.token_version: a session token carrying another number has ended
+  mustChangePassword: boolean; // a temporary password: nothing but choosing a new one until done
 }
 
 const CACHE_MS = 30_000;
@@ -164,11 +167,12 @@ export async function loadUserAccess(userId: string): Promise<UserAccess> {
   const hit = cache.get(userId);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.access;
   await ensureAccessTables();
-  const user = await db("app_user").where({ id: userId }).first("id", "role", "active");
+  const user = await db("app_user").where({ id: userId }).first("id", "role", "active", "token_version", "must_change_password");
+  const extra = { exists: !!user, tokenVersion: Number(user?.token_version ?? 0), mustChangePassword: !!user?.must_change_password };
   let access: UserAccess;
   if (!user || !user.active) {
     // an unknown or switched-off account has no access (the old payroll check already refused them)
-    access = { userId, group: user?.role ?? "", active: false, isTechSupport: false, permissions: new Map() };
+    access = { userId, group: user?.role ?? "", active: false, isTechSupport: false, permissions: new Map(), ...extra };
   } else {
     const [groupRows, overrides] = await Promise.all([
       db("access_group_permission").where({ group_key: user.role, enabled: true }).select("permission"),
@@ -180,6 +184,7 @@ export async function loadUserAccess(userId: string): Promise<UserAccess> {
       active: true,
       isTechSupport: user.role === TECH_SUPPORT,
       permissions: effectivePermissions(user.role, groupRows.map((r) => r.permission as string), overrides as Override[]),
+      ...extra,
     };
   }
   cache.set(userId, { at: Date.now(), access });
@@ -200,5 +205,7 @@ export async function sessionUser(user: { id: string; email: string; full_name: 
     group_label: group?.label ?? user.role,
     permissions: [...access.permissions.keys()],
     permission_sources: Object.fromEntries(access.permissions),
+    // a temporary password (new person, reset): the client shows only the change-password screen
+    must_change_password: access.mustChangePassword,
   };
 }

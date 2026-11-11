@@ -477,7 +477,8 @@ export default function Testing() {
           <div className="text-xs text-muted-foreground">
             "Clear all test data" also removes what you typed in by hand during a test case, in Stock Data only: every car whose VIN starts with
             TEST (for example TESTADDV000000001 from Add Vehicle) with its costs, commissions and history, and every D2D deal whose VIN starts
-            with TEST or whose stock # starts with TD2D (for example TD2DA001). The last-clear line below counts them.
+            with TEST or whose stock # starts with TD2D (for example TD2DA001). Test logins (Settings &gt; Users, emails ending @test.stockdata.local) are
+            turned off, never deleted. The last-clear line below counts them.
           </div>
           {lastClear && (
             <div className="rounded-md border bg-muted/40 p-2 text-xs">

@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { visibleNav } from "@/lib/nav";
 import DevUserSwitcherSlot from "@/components/DevUserSwitcherSlot";
+import { ChangePasswordButton } from "@/components/ChangePassword";
 
 const Sidebar = () => {
   const { user, logout } = useAuth();
@@ -35,6 +36,7 @@ const Sidebar = () => {
       <div className="border-t border-border p-2">
         <DevUserSwitcherSlot className="mb-2" />
         {user && <div className="truncate px-3 py-1 text-xs text-muted-foreground">{user.email}</div>}
+        <ChangePasswordButton />
         <Button variant="ghost" size="sm" className="w-full justify-start gap-2" onClick={logout}>
           <LogOut className="h-4 w-4" />
           Log out

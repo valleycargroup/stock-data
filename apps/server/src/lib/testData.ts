@@ -21,6 +21,8 @@ import { clearSetting, ensureAppSettingTables, setSetting, SETTINGS, type Settin
 import { setFeedPaused, type PausableFeed } from "./feedPause";
 import { SCENARIOS, SYSTEM_LABEL, scenarioById, type ScenarioCtx, type ScenarioDef, type ScenarioId, type SystemId } from "./testScenarios";
 import { bookFigures, type Figure } from "./testFigures";
+import { AccessRefused, runAccessChange } from "./accessChanges";
+import { ensureAccessTables } from "./access";
 
 // THE TESTING TAB'S TEST DATA (Tech Support only; routes/testing.route.ts).
 //
@@ -686,7 +688,28 @@ export async function clearAllTestData(): Promise<ClearResult> {
   const had = (await db("test_data_scenario").select("scenario")).map((r) => r.scenario as string);
   const ok = await clearOne(null, counts, problems);
   if (ok) await restoreSnapshot(counts);
+  await turnOffTestPeople(counts, problems);
   return { cleared: had, counts, problems, settingsPutBack: ok };
+}
+
+// Test logins (Settings > Users, the settings-users case) have emails ending @test.stockdata.local. Clear all turns
+// them off, never deletes them: a person is never deleted (their changes and sign-ins stay in the log), and an
+// email that existed stays taken. Each turn-off is in the change log like any other, with Restore.
+export const TEST_EMAIL_DOMAIN = "@test.stockdata.local";
+async function turnOffTestPeople(counts: Counts, problems: string[]) {
+  await ensureAccessTables();
+  const people = await db("app_user").where({ active: true }).whereRaw("lower(email) like ?", [`%${TEST_EMAIL_DOMAIN}`]).select("id", "email");
+  for (const p of people) {
+    try {
+      await runAccessChange(
+        { type: "user_active", userId: p.id, active: false },
+        { by: "test data cleared", actorId: null, reason: "Clear all test data: test logins are turned off, never deleted", force: true },
+      );
+      bump(counts, "Test logins turned off (Settings > Users)", 1);
+    } catch (e) {
+      problems.push(`Test login ${p.email}: ${e instanceof AccessRefused ? e.message : e instanceof Error ? e.message : String(e)}`);
+    }
+  }
 }
 
 // ------------------------------------------------------------------------------------------------

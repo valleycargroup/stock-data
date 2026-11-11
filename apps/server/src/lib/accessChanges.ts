@@ -1,5 +1,7 @@
 import type { Knex } from "knex";
+import { randomUUID } from "node:crypto";
 import db from "./db";
+import { foldName } from "./nameFold";
 import { clearAccessCache, ensureAccessTables } from "./access";
 import { ACCESS_PERMISSION, ALLOW_KEYS, BUILT_IN_GROUPS, PERMISSIONS, TECH_SUPPORT, effectivePermissions, permissionDef, type Override, type Source } from "./permissions";
 
@@ -20,7 +22,17 @@ export type AccessAction =
   | { type: "group_update"; group: string; label?: string; description?: string }
   | { type: "group_delete"; group: string }
   | { type: "user_group"; userId: string; group: string }
-  | { type: "user_override"; userId: string; permission: string; effect: "grant" | "remove" | null };
+  | { type: "user_override"; userId: string; permission: string; effect: "grant" | "remove" | null }
+  // Settings > Users (routes/users.route.ts). passwordHash is set by the route (from a temporary password it shows
+  // once); it is never logged and never part of the undo.
+  | { type: "user_add"; userId?: string; email: string; full_name: string; group: string; staff_id: string | null; passwordHash: string }
+  | { type: "user_update"; userId: string; email?: string; full_name?: string; group?: string; staff_id?: string | null }
+  | { type: "user_active"; userId: string; active: boolean }
+  | { type: "user_password"; userId: string; passwordHash: string };
+
+// the limits that narrow a person to their own rows; anyone with one needs a rep name from the book
+export const REP_LIMITS = ["vehicles.own_only", "payroll.own_row_only"];
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface GroupRow {
   key: string;
@@ -181,6 +193,60 @@ function apply(s: AccessState, a: AccessAction): void {
       else m.set(a.permission, { effect: a.effect, reason: "", created_by: null, created_at: new Date().toISOString() });
       return;
     }
+    case "user_add": {
+      const email = a.email.trim().toLowerCase();
+      const name = a.full_name.trim();
+      if (name.length < 2) throw new AccessRefused("Give the person's name");
+      if (!EMAIL_RE.test(email)) throw new AccessRefused("That is not an email address");
+      if ([...s.users.values()].some((u) => u.email.toLowerCase() === email)) {
+        throw new AccessRefused(`${email} already has a login (people who are turned off are still listed: turn them back on instead)`);
+      }
+      needGroup(a.group);
+      a.email = email;
+      a.full_name = name;
+      a.staff_id = a.staff_id || null;
+      a.userId = a.userId ?? randomUUID(); // the log and the undo need the id it got
+      s.users.set(a.userId, { id: a.userId, email, full_name: name, role: a.group, active: true, staff_id: a.staff_id });
+      return;
+    }
+    case "user_update": {
+      needUser(a.userId);
+      const u = s.users.get(a.userId)!;
+      const next = { ...u };
+      if (a.full_name !== undefined) {
+        a.full_name = a.full_name.trim();
+        if (a.full_name.length < 2) throw new AccessRefused("Give the person's name");
+        next.full_name = a.full_name;
+      }
+      if (a.email !== undefined) {
+        a.email = a.email.trim().toLowerCase();
+        if (!EMAIL_RE.test(a.email)) throw new AccessRefused("That is not an email address");
+        const taken = a.email;
+        if ([...s.users.values()].some((x) => x.id !== u.id && x.email.toLowerCase() === taken)) throw new AccessRefused(`${taken} already has a login`);
+        next.email = a.email;
+      }
+      if (a.group !== undefined) {
+        needGroup(a.group);
+        next.role = a.group;
+      }
+      if (a.staff_id !== undefined) {
+        a.staff_id = a.staff_id || null;
+        next.staff_id = a.staff_id;
+      }
+      if (next.full_name === u.full_name && next.email === u.email && next.role === u.role && next.staff_id === u.staff_id) throw new AccessRefused("Nothing to change");
+      s.users.set(u.id, next);
+      return;
+    }
+    case "user_active": {
+      needUser(a.userId);
+      const u = s.users.get(a.userId)!;
+      if (u.active === a.active) throw new AccessRefused("Nothing to change");
+      u.active = a.active;
+      return;
+    }
+    case "user_password":
+      needUser(a.userId);
+      return; // nobody's access changes; persist() sets the new hash and ends the person's sessions
   }
 }
 
@@ -201,7 +267,28 @@ function inverse(before: AccessState, a: AccessAction): AccessAction | null {
       return { type: "user_group", userId: a.userId, group: before.users.get(a.userId)!.role };
     case "user_override":
       return { type: "user_override", userId: a.userId, permission: a.permission, effect: before.overrides.get(a.userId)?.get(a.permission)?.effect ?? null };
+    case "user_add":
+      // nobody is ever deleted: putting an added person back means turning them off
+      return a.userId ? { type: "user_active", userId: a.userId, active: false } : null;
+    case "user_update": {
+      const u = before.users.get(a.userId)!;
+      const back: AccessAction = { type: "user_update", userId: a.userId };
+      if (a.full_name !== undefined) back.full_name = u.full_name ?? "";
+      if (a.email !== undefined) back.email = u.email;
+      if (a.group !== undefined) back.group = u.role;
+      if (a.staff_id !== undefined) back.staff_id = u.staff_id;
+      return back;
+    }
+    case "user_active":
+      return { type: "user_active", userId: a.userId, active: !a.active };
+    case "user_password":
+      return null; // the old password is gone (only its hash was kept, and that is replaced)
   }
+}
+
+// a person in plain words for the log: "Jo Smith <jo@x.com> · Wholesale rep · rep JO SMITH"
+function personLine(s: AccessState, u: { full_name: string | null; email: string; role: string; staff_id: string | null }) {
+  return `${u.full_name || u.email} <${u.email}> · ${groupLabel(s, u.role)}${u.staff_id ? ` · rep ${u.staff_id}` : ""}`;
 }
 
 const effectWord = (e: "grant" | "remove" | null, k: string) =>
@@ -227,6 +314,31 @@ function describe(before: AccessState, a: AccessAction): { key: string; old: str
       const u = before.users.get(a.userId)!;
       const cur = before.overrides.get(a.userId)?.get(a.permission)?.effect ?? null;
       return { key: "access_user_override", old: `${who(u)} · ${permLabel(a.permission)}: ${effectWord(cur, a.permission)}`, next: effectWord(a.effect, a.permission), word: u.email };
+    }
+    case "user_add":
+      return { key: "access_user_add", old: null, next: personLine(before, { full_name: a.full_name, email: a.email, role: a.group, staff_id: a.staff_id }), word: a.email };
+    case "user_update": {
+      const u = before.users.get(a.userId)!;
+      const was: string[] = [];
+      const now: string[] = [];
+      const field = (label: string, from: string | null, to: string | null) => {
+        if ((from ?? "") === (to ?? "")) return;
+        was.push(`${label}: ${from || "—"}`);
+        now.push(`${label}: ${to || "—"}`);
+      };
+      if (a.full_name !== undefined) field("Name", u.full_name, a.full_name);
+      if (a.email !== undefined) field("Email", u.email, a.email);
+      if (a.group !== undefined) field("Group", groupLabel(before, u.role), groupLabel(before, a.group));
+      if (a.staff_id !== undefined) field("Rep name", u.staff_id, a.staff_id ?? null);
+      return { key: "access_user_update", old: `${who(u)} · ${was.join("; ")}`, next: now.join("; "), word: u.email };
+    }
+    case "user_active": {
+      const u = before.users.get(a.userId)!;
+      return { key: "access_user_active", old: `${who(u)} <${u.email}>: ${a.active ? "off" : "on"}`, next: a.active ? "on" : "off (signed out, cannot sign in)", word: u.email };
+    }
+    case "user_password": {
+      const u = before.users.get(a.userId)!;
+      return { key: "access_user_password", old: `${who(u)} <${u.email}>`, next: "temporary password; must choose a new one at sign-in; signed out everywhere", word: u.email };
     }
   }
 }
@@ -273,6 +385,48 @@ function checkSafety(after: AccessState, actorId: string | null) {
   }
 }
 
+// Settings > Users: the person changed must not be left narrowed to "their own" rows without a rep name, and a
+// rep name newly set must be one in the book (folded buyer / seller names on the commission lines). Free text
+// is never taken for them: a typo would show the person nobody's cars.
+export interface BookRepName {
+  staff_id: string;
+  cars: number;
+  bought: number;
+  sold: number;
+}
+export async function listBookRepNames(q: Knex | Knex.Transaction = db): Promise<BookRepName[]> {
+  const rows: { staff_id: string; vehicle_id: string; commission_type: string }[] = await q("vehicle_commission")
+    .whereIn("commission_type", ["wholesale_buyer", "wholesale_seller"])
+    .distinct("staff_id", "vehicle_id", "commission_type");
+  const by = new Map<string, { cars: Set<string>; bought: Set<string>; sold: Set<string> }>();
+  for (const r of rows) {
+    if (!r.staff_id || !r.staff_id.trim()) continue;
+    const k = foldName(r.staff_id);
+    if (!by.has(k)) by.set(k, { cars: new Set(), bought: new Set(), sold: new Set() });
+    const e = by.get(k)!;
+    e.cars.add(r.vehicle_id);
+    (r.commission_type === "wholesale_buyer" ? e.bought : e.sold).add(r.vehicle_id);
+  }
+  return [...by]
+    .map(([staff_id, e]) => ({ staff_id, cars: e.cars.size, bought: e.bought.size, sold: e.sold.size }))
+    .sort((x, y) => x.staff_id.localeCompare(y.staff_id));
+}
+
+async function checkRepName(q: Knex.Transaction, before: AccessState, after: AccessState, a: AccessAction) {
+  if (!["user_add", "user_update", "user_group", "user_override", "user_active"].includes(a.type)) return;
+  const id = (a as { userId?: string }).userId;
+  const u = id ? after.users.get(id) : undefined;
+  if (!u || !u.active) return;
+  const eff = effectiveFor(after, u.id);
+  if (!REP_LIMITS.some((k) => eff.has(k))) return;
+  if (!u.staff_id) {
+    throw new AccessRefused(`Pick ${who(u)}'s rep name: with "Only their own cars" or "Only their own payroll row" they see only the cars and payroll row under that name.`);
+  }
+  if (before.users.get(u.id)?.staff_id === u.staff_id) return; // unchanged (e.g. a rep moved between groups)
+  const names = new Set((await listBookRepNames(q)).map((r) => r.staff_id));
+  if (!names.has(u.staff_id)) throw new AccessRefused(`"${u.staff_id}" is not a buyer or seller name in the book; pick one from the list`);
+}
+
 // ------------------------------------------------------------------ writing it
 
 async function persist(trx: Knex.Transaction, a: AccessAction, after: AccessState, by: string | null, reason: string) {
@@ -300,6 +454,41 @@ async function persist(trx: Knex.Transaction, a: AccessAction, after: AccessStat
       return;
     case "user_group":
       await trx("app_user").where({ id: a.userId }).update({ role: a.group });
+      return;
+    case "user_add":
+      await trx("app_user").insert({
+        id: a.userId,
+        email: a.email,
+        full_name: a.full_name,
+        role: a.group,
+        staff_id: a.staff_id,
+        password_hash: a.passwordHash,
+        must_change_password: true,
+        active: true,
+        created_by: by,
+      });
+      return;
+    case "user_update": {
+      const u = after.users.get(a.userId)!;
+      await trx("app_user").where({ id: a.userId }).update({ full_name: u.full_name, email: u.email, role: u.role, staff_id: u.staff_id });
+      return;
+    }
+    case "user_active":
+      await trx("app_user")
+        .where({ id: a.userId })
+        .update({
+          active: a.active,
+          active_changed_at: trx.fn.now(),
+          active_changed_by: by,
+          active_reason: reason,
+          // turning off ends every session at once (turning back on does not bring them back)
+          ...(a.active ? {} : { token_version: trx.raw("token_version + 1") }),
+        });
+      return;
+    case "user_password":
+      await trx("app_user")
+        .where({ id: a.userId })
+        .update({ password_hash: a.passwordHash, must_change_password: true, password_changed_at: trx.fn.now(), token_version: trx.raw("token_version + 1") });
       return;
     case "user_override":
       if (a.effect === null) await trx("app_user_permission_override").where({ user_id: a.userId, permission: a.permission }).del();
@@ -339,17 +528,54 @@ export async function runAccessChange(action: AccessAction, opts: RunOptions): P
     await trx.raw("LOCK TABLE access_group_permission IN SHARE ROW EXCLUSIVE MODE"); // one change at a time
     const before = await loadAccessState(trx);
     const after = cloneState(before);
+    if (opts.actorId && a.type === "user_active" && !a.active && a.userId === opts.actorId) throw new AccessRefused("You cannot turn yourself off");
+    if (opts.actorId && a.type === "user_password" && a.userId === opts.actorId) {
+      throw new AccessRefused("For your own password use Change my password, at the bottom of the left sidebar");
+    }
     apply(after, a);
     checkSafety(after, opts.actorId);
+    await checkRepName(trx, before, after, a);
     const impact = computeImpact(before, after);
     const d = describe(before, a);
-    const guarded = impact.users > 0;
+    let guarded = impact.users > 0;
+    let refusal = `This takes access away from ${impact.users} ${impact.users === 1 ? "person" : "people"}. Type ${d.word} to confirm.`;
+    if (a.type === "user_active" && !a.active) {
+      // turning someone off always takes everything they have; the red warning is for when nobody else who is on,
+      // apart from Tech Support (who always has everything), has one of their permissions: e.g. the last full
+      // admin who can open and close pay runs, or a Tech Support person (the last one is refused outright)
+      const u = before.users.get(a.userId)!;
+      const others = [...after.users.values()].filter((x) => x.active && x.id !== a.userId && x.role !== TECH_SUPPORT).map((x) => effectiveFor(after, x.id));
+      const sole = [...effectiveFor(before, a.userId).keys()].filter((k) => !isLimit(k) && !others.some((o) => o.has(k)));
+      guarded = sole.length > 0;
+      impact.lines = [
+        `${who(u)} is signed out at once and cannot sign in until turned back on. Nothing they did is removed.`,
+        ...(sole.length ? [`Nobody else who is on, apart from Tech Support, can: ${sole.map((k) => `"${permLabel(k)}"`).join(", ")}`] : []),
+      ];
+      refusal = `${who(u)} is the only person who is on, apart from Tech Support, with ${sole.length === 1 ? "a permission" : "some permissions"}. Type ${d.word} to confirm.`;
+    } else if (a.type === "user_add") {
+      // a new person loses nothing (their group's limits are where they start, not something taken away)
+      guarded = false;
+      impact.users = 0;
+      impact.lost = [];
+      const n = effectiveFor(after, a.userId!).size;
+      impact.lines = [`${a.full_name} can sign in with the temporary password shown next, and gets the ${n} permission${n === 1 ? "" : "s"} of ${groupLabel(after, a.group)}.`];
+    } else if (a.type === "user_password") {
+      const u = before.users.get(a.userId)!;
+      impact.lines = [`${who(u)} is signed out everywhere and must choose a new password the next time they sign in.`];
+    } else if (a.type === "user_active" && a.active) {
+      // turning on gives back their access (their limits come back with it; that is not a loss)
+      guarded = false;
+      impact.users = 0;
+      impact.lost = [];
+      const u = before.users.get(a.userId)!;
+      impact.lines = [`${who(u)} can sign in again, with the password they had (use Reset password if they no longer have it).`];
+    }
     const result: RunResult = { impact, guarded, word: d.word, saved: false, action: a };
     if (opts.preview) return result;
     const reason = String(opts.reason ?? "").trim();
     if (reason.length < 5) throw new AccessRefused("Give a reason (5 characters or more); it is kept in the change log.", 400, impact, d.word);
     if (guarded && !opts.force && norm(opts.confirm) !== norm(d.word)) {
-      throw new AccessRefused(`This takes access away from ${impact.users} ${impact.users === 1 ? "person" : "people"}. Type ${d.word} to confirm.`, 409, impact, d.word);
+      throw new AccessRefused(refusal, 409, impact, d.word);
     }
     await persist(trx, a, after, opts.by, reason);
     const undo = inverse(before, a);
@@ -373,6 +599,9 @@ export async function restoreAccessChange(changeId: string, opts: RunOptions): P
   await ensureAccessTables();
   const row = await db("app_setting_change").where({ id: changeId }).first("id", "key", "snapshot");
   if (!row || !String(row.key).startsWith("access_")) throw new AccessRefused("That is not an Access change", 404);
+  if (row.key === "access_user_password" || row.key === "access_user_own_password") {
+    throw new AccessRefused("A password change cannot be put back: the old password is gone. Use Reset password on the Users tab if needed.");
+  }
   const undo = (row.snapshot as { access?: AccessAction } | null)?.access;
   if (!undo) throw new AccessRefused("That change cannot be put back");
   return runAccessChange(undo, { ...opts, restoredFrom: row.id });

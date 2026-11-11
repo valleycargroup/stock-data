@@ -120,7 +120,7 @@ router.post("/login", async (req, res) => {
       return res.status(404).json({ success: false, message: "User not found" });
     }
 
-    const token = signToken({ sub: user.id, email: user.email, role: user.role, staffId: user.staff_id ?? null });
+    const token = signToken({ sub: user.id, email: user.email, role: user.role, staffId: user.staff_id ?? null, tv: Number(user.token_version ?? 0) });
     return res.json({
       success: true,
       data: {

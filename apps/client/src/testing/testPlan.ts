@@ -1563,7 +1563,7 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s(
         'Open Settings and click the "Access" tab at the top.',
-        'The address ends ?tab=access. Three cards: "Permissions", "Open and close pay runs" and "People".\n• Permissions: one column per group (Tech Support, Full admin, Wholesale rep, Title admin, Transportation, D2D admin), each with how many people are in it; rows grouped under the tab names (Dashboard, Vehicles … Help) with a short explanation under each\n• Tech Support’s column is ticked all the way down and greyed out ("always all"); its Limit rows show —\n• "Only their own cars" and "Only their own payroll row" carry a yellow "Limit" label and are ticked only for Wholesale rep',
+        'The address ends ?tab=access. Three cards: "Permissions", "Open and close pay runs" and "People" (only a button "Open the Users tab": people are managed on the Users tab).\n• Permissions: one column per group (Tech Support, Full admin, Wholesale rep, Title admin, Transportation, D2D admin), each with how many people are in it; rows grouped under the tab names (Dashboard, Vehicles … Help) with a short explanation under each\n• Tech Support’s column is ticked all the way down and greyed out ("always all"); its Limit rows show —\n• "Only their own cars" and "Only their own payroll row" carry a yellow "Limit" label and are ticked only for Wholesale rep',
       ),
       s(
         'In the Full admin column untick "Open Recon".',
@@ -1604,16 +1604,117 @@ export const TEST_PLAN: TestCase[] = [
         'The "Pay run" section is there. Then sign back in as "Tech Support — Dev Tech Support".',
       ),
       s(
-        'On Settings > Access, in "People", press "Show" on Dev D2D Admin. Pick "Open Recon" under "Give or take away one permission", leave "give it", press "Next", give a reason (e.g. "covering recon this week") and press "Give".',
-        'Toast "Saved". The row shows "+ Open Recon" with the reason under it and a "clear" link; "What Dev D2D Admin has" lists "Open Recon (given)" under RECON and the rest "(group)".',
+        'Open Settings and click the "Users" tab at the top. Press "Show" on the Dev Admin row.',
+        'Under the row, "What Dev Admin may do" and the line "Ticks without a label come from the group: Full admin." Then one small card per tab (DASHBOARD, VEHICLES, BUYERS & SELLERS, BUY CENTER, PAYROLL …), every permission of that tab on its own line with a green ✓ or a grey —.\n• PAYROLL card: "✓ See payroll totals" with no label, and "✓ Open and close pay runs" with a green "Given to this person" label\n• Hovering that green label shows the reason you gave, your email and today’s date\n• No permission line shows "(group)" after it',
+      ),
+      s(
+        'Tick "Show only what they have" (top right of the cards).',
+        'The lines with — disappear; the PAYROLL card keeps both its lines. Untick it again.',
+      ),
+      s(
+        'Press "Hide" on Dev Admin and "Show" on Dev D2D Admin. Under "Give or take away one permission" pick "Open Recon", leave "give it", press "Next", give a reason (e.g. "covering recon this week") and press "Give".',
+        'Toast "Saved". "Extra permission / Taken away" shows "+ Open Recon" with the reason under it and a "clear" link; the RECON card shows "✓ Open Recon" with a green "Given to this person" label and "— Upload the recon sheets". The Group column says "1 permission changed for them".',
       ),
       s(
         'Press "clear" next to "+ Open Recon", type d2d@stockdata.local and a reason in the red warning, and press "Clear".',
-        'Toast "Saved"; the row shows — again. Change log: two "Access: a permission given or taken away" rows with who and why.',
+        'Toast "Saved"; "None: exactly what the group says." again, and the RECON card shows — on both lines. Change log: two "Access: a permission given or taken away" rows with who and why.',
       ),
       s(
-        'In "People", change Dev Tech Support’s group to Full admin.',
-        'Refused before anything is saved: a red toast "Could not save" with "There must always be at least one active Tech Support person". The group stays Tech Support.',
+        'On the Users tab press "Show" on Casey Aragon (dev).',
+        'An amber box above the cards: "Limited: sees only their own cars (and their own rep page) and their own payroll row."',
+      ),
+      s(
+        'Press "Edit" on Dev Tech Support (you), change Group to Full admin and press "Next".',
+        'Refused before anything is saved: a red toast "Could not save" with "There must always be at least one active Tech Support person". The Group column still says Tech Support.',
+      ),
+    ],
+  },
+
+  {
+    id: "settings-users",
+    tab: "Settings",
+    title: "Users: add a person, the temporary password, first sign-in, reset, turn off and on",
+    scenarios: [],
+    steps: [
+      s(
+        'Signed in as Tech Support, open Settings (left sidebar) and click the "Users" tab at the top.',
+        'The address ends ?tab=users. A card "Users" with a search box ("Find by name, email, group or rep name"), a drop-down "Everyone (…)" / "On (…)" / "Turned off (…)" and a blue "Add a person" button. Columns:\n• Name / email: e.g. Dev Admin, admin@stockdata.local under it\n• Group: Full admin\n• Rep name: — (Casey Aragon (dev) shows CASEY ARAGON)\n• On: a green On\n• Last sign-in / added: "never signed in" or a date and time, and under it "added 9/25/2026 (set up locally)"\n• Buttons: Edit, Reset password, Turn off, Show (on your own row only Edit and Show)',
+      ),
+      s(
+        'Type casey in the search box.',
+        'Only Casey Aragon (dev) is listed. Clear the box again.',
+      ),
+      s(
+        'Press "Add a person". Type Name: Test Rep Users, Email: rep1@test.stockdata.local. Pick Group "Wholesale rep (only their own cars / payroll row)".',
+        'A fourth box "Rep name" appears with a list of the buyer / seller names in the book, each with its cars, e.g.:\n• CASEY ARAGON — 955 cars (720 bought, 235 sold) · already: Casey Aragon (dev)\n• BRANDEN BURCH — 11 cars (0 bought, 11 sold)\n"Next" stays greyed out until a rep name is picked (you cannot type one).',
+      ),
+      s(
+        'Pick BRANDEN BURCH and press "Next". Type the reason "testing Users" and press "Add".',
+        'The small dialog said "Nobody loses access. Next you see their temporary password, once." and "Test Rep Users can sign in with the temporary password shown next, and gets the 6 permissions of Wholesale rep." Then a box "Test Rep Users can sign in now": Email rep1@test.stockdata.local and a Temporary password of three groups of four letters and numbers, e.g. "kfmr-7twp-q3hx", with "Shown this once only. Nothing is emailed: give it to them yourself."',
+      ),
+      s(
+        'Press "Copy password", paste it somewhere you can read it (e.g. Notepad), then press "Done, I have it".',
+        'The box closes. The new row: Test Rep Users, rep1@test.stockdata.local, Wholesale rep, BRANDEN BURCH, On, "never signed in", "added <today> by support@stockdata.local", and the amber line "temporary password: must choose their own". Pressing "Add a person" again with the same email (any capitals) is refused: "rep1@test.stockdata.local already has a login …".',
+      ),
+      s(
+        'Open a private window (Ctrl+Shift+N in Chrome or Edge) and go to the same site. Sign in with Email rep1@test.stockdata.local and the password you copied.',
+        'Not the app: a card "Choose your own password" ("You signed in as rep1@test.stockdata.local with a temporary password …") with three boxes: "Temporary password (the one you just signed in with)", "New password", "New password again", and "Save my new password".',
+      ),
+      s(
+        'Type the temporary password, then "short" in both new-password boxes.',
+        '"Save my new password" stays greyed out (at least 10 characters). Typing two different new passwords shows "Not the same as the new password" in red.',
+      ),
+      s(
+        'Type testrep-password-1 in both new-password boxes and press "Save my new password".',
+        'The app opens on Vehicles; the sidebar has only Vehicles, Buyers & Sellers and Payroll, and at the bottom "Change my password" above "Log out". Vehicles lists only BRANDEN BURCH’s cars (11 on the local copy).',
+      ),
+      s(
+        'Back in the Tech Support window, reload Settings > Users.',
+        'Test Rep Users: Last sign-in is now today’s date and time; the amber "temporary password" line is gone.',
+      ),
+      s(
+        'Press "Reset password" on Test Rep Users, give a reason (e.g. "testing a reset") and press "Reset password".',
+        'The small dialog said "Test Rep Users is signed out everywhere and must choose a new password the next time they sign in." Then the box "New temporary password for Test Rep Users" with a new password (different from the first). Press "Done, I have it".',
+      ),
+      s(
+        'In the private window click Buyers & Sellers in the sidebar.',
+        'You are sent to the sign-in page with "Your session has ended (your password was changed or reset). Sign in again." Signing in with testrep-password-1 now says "Invalid email or password"; the new temporary password works and shows "Choose your own password" again. Choose testrep-password-2.',
+      ),
+      s(
+        'In the Tech Support window press "Turn off" on Test Rep Users.',
+        'A small dialog (not the red warning: other people who are on have the same permissions): "Only this person is affected." and "Test Rep Users is signed out at once and cannot sign in until turned back on. Nothing they did is removed." Give the reason "testing turn off" and press "Turn off".',
+      ),
+      s(
+        'In the private window click any tab in the sidebar.',
+        'Sent to the sign-in page with "This account is turned off". Signing in with testrep-password-2 shows in red "This account is turned off". A wrong password still says "Invalid email or password".',
+      ),
+      s(
+        'In the Tech Support window read the Test Rep Users row, and the "Local dev: sign in as" list at the bottom of the sidebar.',
+        'The row is faded and moved to the bottom: On column "Off", today’s date "by support@stockdata.local" and “testing turn off”. Test Rep Users is not in the "Local dev: sign in as" list.',
+      ),
+      s(
+        'Press "Turn on" on Test Rep Users, give a reason and press "Turn on". Sign in again in the private window with testrep-password-2.',
+        'The small dialog said "Test Rep Users can sign in again, with the password they had (use Reset password if they no longer have it)." The private window signs in and opens Vehicles.',
+      ),
+      s(
+        'Press "Edit" on Test Rep Users, change Name to Test Rep Renamed and press "Next", give a reason and press "Save". Then press "Edit" again, pick Group "Transportation" and press "Next".',
+        'The first edit saves: toast "Saved" with "Test Rep Users saved. The reason is in the change log." The second opens the red warning (they lose Vehicles, Buyers & Sellers and Payroll, e.g. "1 person loses "Open the Vehicles tab": Test Rep Renamed") and asks you to type rep1@test.stockdata.local. Press Cancel: nothing changes.',
+      ),
+      s(
+        'Look at your own row, Dev Tech Support (you).',
+        'There is no "Turn off" or "Reset password" on your own row. Use "Change my password" at the bottom of the sidebar for your own password.',
+      ),
+      s(
+        'Click the "Change log" tab.',
+        'Rows for each step, newest first, all By support@stockdata.local except the two by rep1@test.stockdata.local:\n• Users: person edited, From "Test Rep Users · Name: Test Rep Users", To "Name: Test Rep Renamed", with Restore\n• Users: turned off / on (twice), with Restore\n• Users: password reset, To "temporary password; must choose a new one at sign-in; signed out everywhere", with "A password change can’t be put back" instead of Restore\n• Users: changed their own password (twice), the same grey words\n• Users: person added, To "Test Rep Users <rep1@test.stockdata.local> · Wholesale rep · rep BRANDEN BURCH", with Restore\nNo row shows a password.',
+      ),
+      s(
+        'Press "Restore" on the "Users: person edited" row, give a reason and press "Restore".',
+        'Toast "Saved". The Users tab shows the name Test Rep Users again.',
+      ),
+      s(
+        'On this Testing page press the red "Clear all test data" and OK. Then open Settings > Users.',
+        'The clear toast counts "Test logins turned off (Settings > Users): 1". Test Rep Users is Off, “Clear all test data: test logins are turned off, never deleted” by "test data cleared"; nobody is deleted. (To run this case again use a new email, e.g. rep2@test.stockdata.local: an email that existed stays taken.)',
       ),
     ],
   },
