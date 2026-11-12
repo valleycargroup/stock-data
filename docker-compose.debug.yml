@@ -8,7 +8,9 @@ services:
       CHOKIDAR_USEPOLLING: "true"
       CHOKIDAR_INTERVAL: "300"
       TS_NODE_DEV_POLL: "true"
+    # Only the debugger port: docker-compose.yml already publishes SERVER_PORT on 127.0.0.1, and
+    # publishing it again here on every address makes Docker refuse the second binding ("address
+    # already in use"), which leaves the server with no network and unable to reach the db.
     ports:
-      - "${SERVER_PORT}:${SERVER_PORT}"
-      - "9233:9233"
+      - "127.0.0.1:9233:9233"
 # docker compose -f docker-compose.yml -f docker-compose.debug.yml up --build
