@@ -1,0 +1,512 @@
+// "About this test" for every case in testPlan.ts, shown at the top of the case on the Testing page: what is
+// being tested, what it should do, and why we test it, in plain words for a non-technical tester.
+// Every case in TEST_PLAN needs an entry here; add one with each new case.
+
+export interface CaseAbout {
+  feature: string; // what is being tested and where, as it appears on screen
+  does: string; // what it is supposed to do
+  why: string; // why we test it: what it's used for, what goes wrong if it breaks
+}
+
+export const CASE_ABOUT: Record<string, CaseAbout> = {
+  "dashboard-year-tiles": {
+    feature: "The year buttons and the six headline tiles at the top of the Dashboard.",
+    does: "The year buttons pick which year the whole Dashboard shows. The six tiles give that year's totals: \"Sales\" (cars sold), \"Revenue\" (money taken for them), \"Gross\" (profit after the car's costs), \"Gross with pack\" (the same profit with the pack, the company's fixed $250 or $350 charge per car, added back), and \"GPU\" and \"GPU with pack\" (gross per unit: the profit per car sold).",
+    why: "These are the first numbers the owners look at to judge how the year is going. If a tile adds up wrong or a year button shows the wrong year, decisions get made on the wrong profit.",
+  },
+  "dashboard-test-sales-move-tiles": {
+    feature: "The headline tiles on the Dashboard, checked against a few known test sales.",
+    does: "When new sold cars land in the book, the \"Sales\", \"Revenue\", \"Gross\" and \"Gross with pack\" tiles should go up by exactly those cars' count, sale prices, profit and pack. \"See the cars\" on the Sales tile lists the cars behind the number.",
+    why: "This proves the tiles count every sale once, with the right money. If a sale were missed or counted twice, the year's totals the owners rely on would be wrong.",
+  },
+  "dashboard-tile-cars": {
+    feature: "The \"See the cars\" list behind the tiles on the Dashboard.",
+    does: "Clicking \"See the cars\" on a tile opens a list of exactly the cars that make up that number, with their VIN, stock number, market, channel, dates, buyer, cost, sale price, gross and days waiting. Clicking a VIN opens that car's own page.",
+    why: "When a number looks odd, people need to see which cars are behind it and check them. If the list didn't match the tile, nobody could trust or explain the figure.",
+  },
+  "dashboard-channel-mix-gpu-month": {
+    feature: "The \"Channel mix\" bar and the \"GPU by month\" chart on the Dashboard.",
+    does: "The \"Channel mix\" bar splits the year's sales by how the car was sold (Wholesale, the Buy Center's regular, fleet and driveway cars, and Trade), with each part's number of cars and share. \"GPU by month\" shows the profit per car sold (GPU, gross per unit) for each month, and how many cars sold. A year with no sales says so instead of showing a broken chart.",
+    why: "The owners use these to see where the business comes from and whether profit per car is rising or falling. Wrong shares or monthly figures would point them at the wrong part of the business.",
+  },
+  "dashboard-street-owed": {
+    feature: "The \"Owed to us\", \"Owed over 30 days\" and \"Fully exposed\" tiles in \"Money on the street\" on the Dashboard.",
+    does: "\"Owed to us\" lists cars we sold that the dealer hasn't paid for yet. \"Owed over 30 days\" is the part of those that has been waiting more than 30 days. \"Fully exposed\" is the riskiest group: the dealer has the car and its title but still hasn't paid.",
+    why: "This is the money dealers owe the company, and the list used to chase it. If a car were missing or a paid car still listed, unpaid money could be forgotten or a dealer chased for nothing.",
+  },
+  "dashboard-street-unsold": {
+    feature: "The \"Unsold — we own it\" tile in \"Money on the street\" on the Dashboard.",
+    does: "It counts the cars we have bought and not yet sold, and what they cost us (purchase price plus pack). Its list shows each car and how many days since it was bought. Once a car's sale comes in from the Auction, it leaves this tile.",
+    why: "This is how much of the company's money is tied up in stock. If a sold car stayed here, or an unsold one were missing, the owners would misjudge cash and could lose track of a car.",
+  },
+  "dashboard-channel-market-months": {
+    feature: "The \"By channel\", \"By market\" and \"Month by month\" cards on the Dashboard.",
+    does: "They break the year's sales down by channel (how the car was sold), by market (city, such as PHOENIX or DALLAS) and by month, each with number of cars, revenue, gross and GPU (profit per car). Clicking a channel or a month opens the cars behind it, and a month's box splits that month by channel and market.",
+    why: "Owners use these to compare cities, channels and months. If the breakdowns didn't add up to the year's total, cars would be missing or counted twice and comparisons would mislead.",
+  },
+  "dashboard-pipeline": {
+    feature: "The \"Pipeline\" card on the Dashboard.",
+    does: "For each market it shows how many unsold cars we have and how old they are: \"0–30 days\", \"31–60 days\" and \"Over 60 days\" since the purchase date, plus what they cost. Old cars show in red, and each number opens its list of cars.",
+    why: "Cars that sit too long cost money and lose value, so this is how aging stock gets spotted and moved. If a car landed in the wrong age group or market, it could sit unnoticed.",
+  },
+  "dashboard-buy-fees": {
+    feature: "The \"Buy fees\" card on the Dashboard.",
+    does: "The buy fee is what the buying dealer pays us on top of the car's price. The card shows the year's buy fees \"Charged\", \"Collected\" and still \"Owed\" (Charged = Collected + Owed), and \"Tiers\" chips counting sales at each fee amount, which open their list of cars.",
+    why: "Buy fees are real income, and unpaid ones need chasing. If they were counted wrong, the company would misstate its income or miss fees still owed.",
+  },
+  "dashboard-kicks-d2d": {
+    feature: "The \"Kicks and buybacks\" and \"Dealer to dealer\" cards on the Dashboard.",
+    does: "\"Kicks and buybacks\" counts the year's kicks (a dealer sent the car back before paying) and buybacks (we took a car back after the dealer paid). \"Dealer to dealer\" sums the year's D2D deals (cars sold between two other dealers through us): number of deals, sale fees, buy fees and goodwill. A deal that was undone is not counted as a deal, and the deal count matches the Dealer to Dealer tab.",
+    why: "Kicks and buybacks are deals that came apart and cost money, and D2D fees are separate income. Wrong counts would hide problems or misstate what D2D brings in.",
+  },
+  "dashboard-gross-buy-fee": {
+    feature: "How gross is worked out for a sold car, shown on the car's page from the Vehicles tab.",
+    does: "Gross on a car is the sale price, less the total cost (purchase price plus pack and other costs), less the buy fee. The \"What the company made\" card shows each step and what the company keeps.",
+    why: "Gross must take off the buy fee the same way the owner's own sheet does. If it didn't, every gross and GPU figure in the app would be too high and wouldn't match the owner's numbers.",
+  },
+  "vehicles-search": {
+    feature: "The search box on the Vehicles tab.",
+    does: "It finds cars by VIN or stock number (any part of either). Admins can also search by dealer, make, model, buyer, seller or FROM (where the car came from), which needs 3 letters or more; a tip says so when fewer are typed.",
+    why: "This is how anyone finds a car in the book. If search missed cars or showed the wrong ones, people would edit or report on the wrong car.",
+  },
+  "vehicles-filters": {
+    feature: "The \"Location\", \"Channel\" and \"Title status\" drop-downs and the page controls on the Vehicles tab.",
+    does: "The drop-downs narrow the car list to one location, one channel (how the car is sold, such as BC fleet, BC meaning Buy Center) or one title status, and only offer values that are in the book. \"Rows per page\" and the page buttons move through the list without changing the total.",
+    why: "People use these to pull up a group of cars, such as all Phoenix cars with the title in house. If a filter let other cars through or dropped some, work and counts based on that list would be wrong.",
+  },
+  "vehicles-car-page": {
+    feature: "A car's own page, opened from the Vehicles tab.",
+    does: "It shows everything about one car in cards: Purchase, Location & channel, Sale, Cost lines, Commissions, \"What the company made\" and \"Across the apps\". Any important field the book has no value for shows \"missing\" in red, for example delivered date or date the dealer paid us on a sold car.",
+    why: "This page is where the full record of a car is checked. If values were wrong or gaps weren't shown in red, missing dates that hold up payments or commissions would go unnoticed.",
+  },
+  "vehicles-waterfall": {
+    feature: "The \"What the company made\" card (the money waterfall) on a car's page.",
+    does: "It walks the money down step by step: sale price, less total cost, less buy fee, gives the gross; less the seller's fixed $100 \"seller flat\"; the rest is split, less the buyer's half; ending with what \"The company keeps\". Each commission shows who it's for and whether it has been paid on a pay run. A red box warns when a commission doesn't match the rule.",
+    why: "This shows exactly how a car's profit is shared between the company and the reps. If it were wrong, or a broken rule weren't flagged, reps could be overpaid or underpaid.",
+  },
+  "vehicles-edit-wins": {
+    feature: "The \"Edit\" button on a car's page and the \"History\" card.",
+    does: "Edit lets an admin correct a car's figures and save them; the VIN can't be changed. Every change is kept in the car's \"History\" card with the old value, the new value, and who made it. A value typed by hand wins over anything the live feeds send later.",
+    why: "Corrections must stick and must be traceable. If an edit didn't save, or wasn't logged, the book could be changed with no record of who did it or why.",
+  },
+  "vehicles-add": {
+    feature: "The \"Add Vehicle\" page on the Vehicles tab.",
+    does: "It adds a new car to the book by hand: VIN, stock number, location, channel, where it was bought from, purchase price and date, sale details and pack. A VIN is required. While typing it shows the expected pack, and an emptied box saves as empty.",
+    why: "Some cars don't come in from the other systems and must be entered by hand. If a car couldn't be added, or blanks or dates were saved wrong, a car would be missing from the book or carry false figures.",
+  },
+  "vehicles-pack-rule": {
+    feature: "The pack-rule check on the Edit and Add Vehicle pages and the \"Pack\" column on the Vehicles list.",
+    does: "Pack is the company's fixed charge per car: $250 on Phoenix wholesale cars, $350 everywhere else, $0 on dealer-to-dealer deals. If a car's pack doesn't match that rule, a red warning shows on the form and on the car's page, and the list says \"Pack mismatch\". Ticking \"Pack override\" marks a different amount as on purpose.",
+    why: "Pack changes every car's gross and the reps' commissions. A wrong pack typed by mistake would quietly change profit and pay unless it's flagged.",
+  },
+  "vehicles-waiting-fc": {
+    feature: "The \"cars in Fleet Command waiting for purchase details\" card on the Vehicles tab.",
+    does: "It lists cars that Fleet Command (the reconditioning system) has but the book doesn't yet, usually cars bought at auction or traded in. Each row shows the car, VIN, stock number, where it came from, date and status, and \"Add\" opens Add Vehicle already filled in. Once added, the car leaves the card.",
+    why: "Without this, cars bought outside the CRM could be worked on and sold without ever being in the money book. It makes sure every car gets its purchase details.",
+  },
+  "vehicles-add-bc-commission": {
+    feature: "The \"Add Buy Center commission\" button on a car's Commissions card.",
+    does: "It opens a box to add a Buy Center commission to that car, with the car already picked. A person's name is required; once saved, the commission appears on the car's Commissions card.",
+    why: "Buy Center staff are paid commission per car, and some lines have to be added by hand. If this saved to the wrong car or allowed a line with no person, staff could be paid wrongly or not at all.",
+  },
+  "vehicles-across-apps": {
+    feature: "The \"Across the apps\" section and the \"History\" card on a car's page.",
+    does: "It shows the same car as the other company systems see it: where it was bought, its reconditioning and transport in Fleet Command (each cost, vendor, amount and whether it's paid), its sale on the Auction (buyer, price, buy fee, transport, purchase order status), and the money that ends up in the book. History shows which values the Auction filled in.",
+    why: "This is where someone checks that the book agrees with the other systems for a car. If costs or sale details didn't come across, a car's profit would be wrong without anyone knowing why.",
+  },
+  "vehicles-story-bands": {
+    feature: "The \"Kicked\" and \"Buyback\" bands on a car's page.",
+    does: "A \"Kicked\" band shows when a dealer sent the car back before paying: who kicked it, when, and the transport cost that was lost. A \"Buyback\" band shows when we took a car back after the dealer paid: the original sale it undid (with a link), who it was sold to, the seller and the commissions on that original sale.",
+    why: "These deals cost money and can affect commission already paid. If the bands were wrong or missing, losses would be hidden and commission might not be clawed back.",
+  },
+  "vehicles-import-button": {
+    feature: "The \"Import STOCK_DATA CSV\" button on the Vehicles tab.",
+    does: "It loads the cars from an export of the owner's STOCK_DATA spreadsheet into the book: purchase, location, channel, pack, sale and related dates. A car already in the book is updated, never added twice.",
+    why: "The spreadsheet is still a way data comes in, so admins need the button. If it were missing, or added cars twice, the book would fall behind or double-count cars.",
+  },
+  "reps-board": {
+    feature: "\"The board\" on the Buyers & Sellers tab.",
+    does: "It lists the wholesale reps for the chosen year with the cars each bought and sold, the GPU (profit per car) on their buys and sales with and without pack, the pack on their buys, and open cars. GPU is greyed when fewer than 5 cars are behind it. Clicking a rep's name opens their own page.",
+    why: "Owners use the board to see what each rep's buying and selling brings in. If a rep's cars or GPU were counted wrong, their results and pay decisions would be based on false numbers.",
+  },
+  "reps-not-on-board": {
+    feature: "The \"Not on the board\" fold and the \"Phoenix against Dallas\" card on the Buyers & Sellers tab.",
+    does: "\"Not on the board\" names people who sold 5 or more cars this year but have no commission on any of them, so they are left off the board. \"Phoenix against Dallas\" compares the two markets on wholesale cars only: cars bought and sold, GPU (profit per car) and pack, where the gap comes from, and buyers who buy in both. Its numbers open the cars behind them.",
+    why: "These show who might be missing from the board and why one market makes more per car than the other. Wrong lists would hide people or cars and lead to the wrong conclusions about each market.",
+  },
+  "reps-rep-page": {
+    feature: "A single rep's page, opened by clicking a rep's name on the Buyers & Sellers board.",
+    does: "It shows one wholesale rep's year: how many cars they bought and sold, the gross profit on those buys and sales, and their open cars. The \"Still coming in\" row shows money not yet collected (sold but not paid for, not delivered, or owed with the title not sent), and \"His commission\" splits his commission into paid to date, due on the next pay run, and waiting until the car is delivered and the dealer has paid. Further down it lists his cars by month and every commission line as buyer and as seller.",
+    why: "Admins use this page to see what a rep has earned and what is still outstanding, and a rep sees it as their own page. If it is wrong, a rep could be told the wrong commission, or money owed on their cars could go unnoticed.",
+  },
+  "reps-commission-upload": {
+    feature: "The \"Import STOCK_DATA CSV (commissions)\" button at the top right of Buyers & Sellers.",
+    does: "It loads the commission lines from an export of the company's stock spreadsheet into Stock Data. It adds new lines, updates ones it already has, counts rows it could not match to a car, and also loads negative commissions (losses charged back to a buyer).",
+    why: "While the spreadsheet is still in use, this upload is how rep commissions get into the app, and the board, rep pages and Payroll all read from it. If it is missing or broken, reps' commission and pay figures would be out of date or wrong.",
+  },
+  "bc-board": {
+    feature: "The \"By person\" board on the Buy Center tab.",
+    does: "It lists each Buy Center person with their number of cars, GPU (gross profit per unit) with and without pack (a set amount added to each car's cost), how many were regular, fleet or driveway cars, and their commission. The grey box explains where the numbers come from and who is held off the board (people with fewer than 3 cars, and a manager named on almost every car who is not a buyer), and a line under the table says how many Buy Center cars have a person named on them. Clicking a number lists the cars behind it.",
+    why: "Managers use it to compare Buy Center people and check their commission. If people are counted wrongly or left off by mistake, results and commission would be judged on the wrong numbers.",
+  },
+  "bc-person-page": {
+    feature: "A Buy Center person's own page, opened by clicking their name on the Buy Center board.",
+    does: "It shows that person's tiles (cars, gross, GPU (gross profit per unit), GPU with pack, commission, and month to date), a table of their cars by the month each sold, and a \"Bonus ladder\" for reference (15 cars in a month pays $500, 21 pays $1,500, fleet left out). It also lists every commission line for them in every year with whether it is paid, due or waiting and how it was entered; a person with fewer than 3 cars still has a page, with a note saying why they are not on the board.",
+    why: "It is where someone checks one person's results and every commission line behind their pay. If it is wrong, a person could be paid the wrong amount or miss a bonus they earned.",
+  },
+  "bc-add-remove-commission": {
+    feature: "The \"Add a commission\" button on Buy Center, and the \"Remove\" button on hand-typed commission lines.",
+    does: "It lets an admin type a single Buy Center commission in by hand: pick the car (by VIN, stock number or last six), the person, an amount that is not zero, an optional paid date and a note. The line is saved with who added it and when, and only lines typed in by hand can be removed; uploaded lines cannot.",
+    why: "It is used to correct or add a commission the upload missed. If it accepted the wrong car or a zero amount, or let uploaded lines be deleted, people's pay would be wrong and there would be no record of who changed it.",
+  },
+  "payroll-summary": {
+    feature: "The tiles and the \"By person\" table at the top of the Payroll tab.",
+    does: "For each person it shows commission \"Earned\" (all of it), \"Paid\" (already paid), \"Due\" (the condition for paying it has been met but it is not paid yet) and \"Waiting\" (that condition is not met yet). The tiles at the top give the same four totals for everyone.",
+    why: "This is the quick view of what the company owes its people in commission. If the split is wrong, someone could be paid too early, paid twice, or not paid at all.",
+  },
+  "payroll-wholesale-gate": {
+    feature: "The \"Wholesale\" lane of the Pay run on the Payroll tab.",
+    does: "It builds a pay sheet for each wholesale rep with only the commission lines whose car has been delivered and whose buying dealer has paid (the \"gate\"). Lines that have not met the gate are listed in the \"Waiting\" card with what they are waiting on, and lines already paid do not appear at all. Wholesale pays on the 1st and the 15th.",
+    why: "The company only pays wholesale commission once the deal is truly done. If the gate is wrong, reps could be paid on cars the dealer never paid for, or not paid on cars that are finished.",
+  },
+  "payroll-bc-lane": {
+    feature: "The \"Buy Center\" and \"Retail\" lanes of the Pay run on the Payroll tab.",
+    does: "The Buy Center lane pays a commission once we have paid for the car, whether or not it has been sold, on a two-week cycle (Wednesday to Tuesday, paid the Friday). Lines where we have not paid for the car yet sit in \"Waiting\". The Retail lane shows a note that there is nothing to pay yet, because the book has no retail sales loaded.",
+    why: "Buy Center people are paid by a different rule and calendar from wholesale reps. If the lanes are mixed up, Buy Center people could be paid too early or too late.",
+  },
+  "payroll-pay-date": {
+    feature: "The \"Pay date\" box and the \"Include\" choice in the Pay run on the Payroll tab.",
+    does: "Picking a pay date sets which pay period the run covers, shown on the Cycle line. \"This period only\" keeps just the lines that became payable inside that period, and \"Everything outstanding\" shows all unpaid lines. A payday that falls on a weekend moves to the Monday after, and a date that is not a payday is flagged.",
+    why: "Pay runs must cover the right period. If the dates are wrong, lines could be paid in the wrong run, missed, or paid twice, and people could be told the wrong payday.",
+  },
+  "payroll-bonus-chargeback": {
+    feature: "The Bonus and Chargeback rows on each person's pay sheet in the Pay run.",
+    does: "A bonus adds money to a person's sheet and needs a reason, which prints on the sheet. A chargeback takes money back for a car the person was already paid on, also needs a reason, and is refused for a car they were never paid on. Each one changes the sheet's \"Pays this period\" total and can be removed before the run is closed.",
+    why: "These are the hand adjustments to someone's pay. If reasons were not required, or a chargeback could hit a car never paid on, people would be paid the wrong amount with no explanation on their sheet.",
+  },
+  "payroll-buyback-suggestion": {
+    feature: "The \"$100 buyback chargebacks\" card in the Wholesale Pay run.",
+    does: "When we take a car back after the dealer had paid (a buyback), the seller's $100 flat commission on it should come back off his pay. The card suggests each one, with the original car, the dealer, the buyback date and the amount. \"Take it\" puts the -$100 on the seller's sheet, \"Waive\" skips it with an optional reason, and \"undo\" puts it back to a suggestion.",
+    why: "It stops sellers keeping commission on deals that were reversed, while letting a manager waive it when that is fair. If it is wrong, money could be taken from someone by mistake, or a buyback could be missed.",
+  },
+  "payroll-payment-details-close": {
+    feature: "The payment details on each pay sheet, the Print / Export CSV / Copy as text buttons, and \"Close the run\" on Payroll.",
+    does: "Each person's sheet needs \"How they're paid\" (Pay Velocity, ACH or Check) with a reference or check number, date and account before the run can close. The run can be printed, exported or copied. \"Close the run\" refuses while anything is missing; once closed, it marks every due line in that lane as paid on the pay date and saves the run, which then shows under \"Runs already paid\".",
+    why: "Closing the run is what records that people have been paid. If it closed with details missing, or marked the wrong lines as paid, the company could lose track of who was paid, pay twice, or skip someone.",
+  },
+  "payroll-past-runs": {
+    feature: "The \"Runs already paid\" card on the Payroll tab.",
+    does: "It lists past pay dates with how many lines were paid, the amount paid out, and whether the run was closed in Stock Data. Clicking a date rebuilds that run's people and car lines from the commission paid dates. Bonuses and chargebacks only show for runs closed in Stock Data, because ones paid outside it are not in the book.",
+    why: "It is how anyone checks what was paid to whom on a past payday, for example when a person asks about their pay. If it is wrong, there is no reliable record to answer pay questions.",
+  },
+  "recon-tiles-market": {
+    feature: "The tiles, the market buttons and the \"Cars touched\" list on the Recon tab.",
+    does: "Recon is reconditioning work done on a car before it is sold. The tiles show total recon spent, split into wholesale and retail, and how many cars had recon with the average per car. The Phoenix, Dallas, Other and \"All markets\" buttons change every number to that market, and clicking \"Cars touched\" lists every car with recon, its total cost and its gross.",
+    why: "It shows how much the company spends getting cars ready and in which market. If the totals or the market split are wrong, managers would misjudge recon costs and profit per car.",
+  },
+  "recon-narrow-lines": {
+    feature: "The filters on the \"Every recon line\" table on the Recon tab.",
+    does: "Clicking a month, a vendor, a kind of work or a payment run elsewhere on the page narrows the line table to just those lines, shown as a grey chip that can be cleared. A new click replaces the earlier one. Three drop-downs (wholesale or retail, paid or not paid, the spreadsheet or Fleet Command) narrow it further and combine with each other.",
+    why: "This is how someone finds the exact recon lines behind a number, for example a vendor's bill or a month's spend. If the filters are wrong, the shown lines would not match the totals and costs could be missed.",
+  },
+  "recon-fc-lines": {
+    feature: "Recon lines that come in from Fleet Command, shown on the Recon tab with an \"FC\" tag.",
+    does: "Recon jobs finished in Fleet Command (the recon management app) come into Stock Data by themselves, with the amount, whether the vendor was paid, the paid date and the check number. Unpaid jobs show \"not paid\" in red. If the spreadsheet already has a recon line for that car, the spreadsheet's line is used instead of Fleet Command's.",
+    why: "It means recon costs reach the book without anyone retyping them. If the feed were wrong, a car's cost could be counted twice or left out, and its profit would be wrong.",
+  },
+  "transport-legs": {
+    feature: "The tiles, market buttons and filters on the Transport tab.",
+    does: "It shows transport spend in three separate groups: inbound (bringing a car to us), outbound (taking it to the buyer) and kicked (transport on deals where the dealer sent the car back before paying). Each tile shows the number of loads and the cost per load, every number follows the market picked, and clicking a month, hauler or lane narrows the \"Every load\" table.",
+    why: "Transport is a big cost on every car, and kicked loads are money lost on deals that fell apart. If the groups are mixed up or the filters are wrong, managers would misread what transport is costing and where.",
+  },
+  "transport-fc-lines": {
+    feature: "Transport loads that come in from Fleet Command, on the Transport tab.",
+    does: "Fleet Command's inbound and outbound transport costs come into Stock Data by themselves, tagged FC. When a car was kicked (the dealer sent it back before paying), the transport from before the kick is kept as kicked transport, which also shows in the card \"Kicked transport: what the unwinds cost\".",
+    why: "It gets transport costs into the book without retyping and keeps the cost of failed deals visible. If it is wrong, transport could be missing from a car's cost, or the cost of a kick could be lost.",
+  },
+  "dealers-tiles": {
+    feature: "The tiles and the \"By dealer\" table on the Dealers tab.",
+    does: "It shows every dealer who owes us for cars they bought: how much, on how many cars, and the oldest debt in days. \"Fully exposed\" means the car and its title have both gone to the dealer and they still have not paid, and \"Over 30 days\" means owed for more than 30 days. Clicking a tile lists its cars, and the search box finds cars by VIN, stock number or dealer.",
+    why: "This is where the company sees who owes it money and which debts are most at risk. If it is wrong, an unpaid car could be missed and the money never chased.",
+  },
+  "dealers-search-detail": {
+    feature: "The \"Find a dealer\" box and a dealer's own page on the Dealers tab.",
+    does: "The box finds a dealer by name. A dealer's page shows what they owe, how much is over 30 days, how much is on cars where the car and title are both gone, their oldest debt and their all-time cars and revenue. Its \"Owed\" table lists each unpaid car with the days owed, whether it was delivered, the title status and any chase note; paid cars are not listed.",
+    why: "It is used before calling a dealer about money they owe. If the page shows the wrong cars or amounts, the company could chase the wrong debt or miss one.",
+  },
+  "dealers-statement": {
+    feature: "The \"Send a statement\" card on a dealer's page on the Dealers tab.",
+    does: "It builds a statement of what the dealer owes under one of three rules: cars delivered with the title sent, cars delivered, or everything sold. \"Copy as text\" copies it including the chase notes; \"Email text\" shows a subject and body to paste into your own email, without the internal chase notes. Stock Data never sends anything itself.",
+    why: "Statements are how the company asks dealers to pay. If the wrong cars or totals appear, or internal notes end up in the email, a dealer could be billed wrongly or see notes meant only for staff.",
+  },
+  "dealers-chase-notes": {
+    feature: "The chase notes card (CHECK_STATUS) and the \"Import CHECK_STATUS\" button on the Dealers tab.",
+    does: "Chase notes are the notes kept on chasing a dealer's payment, uploaded from the CHECK_STATUS file. Each upload replaces the last one, and the card says when it was uploaded and by whom. The notes show per car, as a count in the \"Chase notes\" column, and on copied statements.",
+    why: "They let everyone see what has already been done to collect each debt. If the upload failed or matched notes to the wrong car, someone could chase a dealer with the wrong story or repeat a call already made.",
+  },
+  "d2d-tiles": {
+    feature: "The tiles and the \"Where the money comes from\" card on the Dealer to Dealer tab.",
+    does: "D2D (dealer to dealer) is when we move one dealer's car to another dealer and earn fees; an unwind is a deal that was reversed. The tiles show the number of deals, unwinds, gross, net, the value of cars moved, and the losing deals, and each opens a list of its deals. \"Where the money comes from\" shows that gross = sale fees + buy fees + transport margin − goodwill (money given up on a deal).",
+    why: "It shows whether the D2D side of the business makes money. If the tiles are wrong, losing deals could be hidden and profit overstated or understated.",
+  },
+  "d2d-periods-grouping-pct": {
+    feature: "The period pills, the \"Grouped\" card and the commission rate picker on the Dealer to Dealer tab.",
+    does: "\"All deals\", \"Year to date\" and \"Month to date\" change every figure to that period, counted by sale date. \"Grouped\" shows deals by month, by buying dealer or by selling dealer, leaving unwinds out. \"Who gets paid, and on what\" shows each rep's commission at 10% of their fee, and the % picker lets you try another rate without saving it.",
+    why: "Managers use these to compare periods, see which dealers bring in the business, and work out rep commission. If periods or groups are wrong, or a trial rate were saved by accident, reps could be paid the wrong amount.",
+  },
+  "d2d-by-dealer-unwind": {
+    feature: "The \"By dealer, and the loss ratio\" card, the \"Unwinds\" card and a deal's own page on the Dealer to Dealer tab.",
+    does: "\"By dealer\" lists each dealer's D2D deals and the loss ratio (the share of their deals that lost money), and its box finds a dealer by name or by one of their deals. \"Unwinds\" lists reversed deals, each matched to the original deal it reverses and left out of the D2D totals as a reversal, not a loss. A deal's page works out its fees, gross, both reps' commissions and net.",
+    why: "It shows which dealers cost us money and makes sure a reversed deal is not counted as a loss or counted twice. If unwinds are not matched, totals and commissions would be wrong.",
+  },
+  "d2d-add-edit-deal": {
+    feature: "The \"Add Deal\" button and the deal page on the Dealer to Dealer tab.",
+    does: "It lets you type in a D2D (dealer to dealer) deal by hand: a car we took from one dealer and sold to another, with its fees, transport, goodwill and commissions. The page works out the money for you: gross is the sale fee plus the buy fee plus the transport margin, minus goodwill; each side's commission is 10% of its own fee; net is gross minus both commissions. You can then change the deal, including setting or clearing the \"Collected\" date (the day the sale was paid).",
+    why: "D2D deals are real income, and some never come in by themselves, so people need to add and correct them. If the sums or the saving were wrong, the D2D book would show the wrong profit and commissions, or a deal would look collected when it isn't.",
+  },
+  "d2d-data-check": {
+    feature: "The \"Data check: the D2D book against itself\" card at the bottom of the Dealer to Dealer tab.",
+    does: "It checks every D2D deal against the D2D rules and counts the ones that break them: gross or net that don't add up, a commission that isn't 10% of its fee, deals with no sale fee or no dealer we took the car from, and unwinds (a deal reversed, with the dealers swapped) that can't be matched to their original deal. A green count means nothing is wrong; amber means there are deals to look at.",
+    why: "It is how mistakes in the D2D book are found before anyone relies on the totals. If it missed problems, wrong fees or commissions would go unnoticed, and an unwind left unmatched could be counted as a loss.",
+  },
+  "titles-tiles": {
+    feature: "The four tiles at the top of the Titles tab: \"Paid for, no title\", \"Sold and still owed\", \"Unsold\" and \"Inbound\".",
+    does: "They count the cars we have paid for but whose title (the ownership paper) is not yet in our hands, with the money tied up in them. \"Sold and still owed\" is the part of those already sold where the dealer still owes us, \"Unsold\" is the part still in stock, and \"Inbound\" is cars whose title someone has told us is on its way (sitting at the auction or in the post). Clicking a tile lists its cars.",
+    why: "Without a title we cannot pass a car on cleanly or get paid for it, so these tiles are the title team's daily chase list. If they were wrong, a car with a missing title could be forgotten while its money sits unpaid.",
+  },
+  "titles-in-post-certificates": {
+    feature: "The \"In the post\", \"Sitting at the auction\" and \"Certificates of title held\" sections on the Titles tab.",
+    does: "\"In the post\" lists titles that have been shipped to us, with the ship date, how many days ago, who sent it, where it was addressed and the tracking number; rows over 7 days are shown in pink. \"Sitting at the auction\" lists titles still held at an auction and for how long. \"Certificates of title held\" counts the titles we have on file and lets you find one car among them.",
+    why: "These lists tell the title team which titles to track down and which are safely in hand. If they were wrong, a lost title in the post or one left at an auction could go unchased, holding up the sale or the dealer's payment.",
+  },
+  "titles-find-edit": {
+    feature: "The \"Find a vehicle\" search and a car's \"Title information\" page on the Titles tab.",
+    does: "You search for a car by VIN or stock number and open its title page. There you set the title status, title number, state, the day the title was sent to the dealer, shipped to us or received in house, and notes, then save. Marking a title as in house takes the car off the \"Paid for, no title\" list.",
+    why: "Only a person can say a title has actually arrived, so this page is where the title team records it. If saving failed or the lists did not update, cars would stay on the chase list after their title came in, or drop off it before it did.",
+  },
+  "titles-mark-sent-exposed": {
+    feature: "The \"Title sent to the dealer\" date on a car's title page, and how it changes the \"Fully exposed\" tile on the Dealers tab.",
+    does: "\"Title sent to the dealer\" is the day we posted the title to the dealer who bought the car. A car counts as \"fully exposed\" when the dealer has the car (delivered) and its title (sent) but has not paid us yet. Setting or clearing the sent date moves the car into or out of the Fully exposed amount.",
+    why: "Fully exposed money is the riskiest money we are owed, because the dealer already has everything and we have nothing to hold back. If the sent date were not saved or ignored, the company would misjudge how much is at risk and which dealers to chase first.",
+  },
+  "titles-driveway": {
+    feature: "The \"Driveway\" section on the Titles tab: the register tiles, \"Not picked up\", \"Gone, but still open on the register\", \"The register against the book\" and \"Who sells driveway, and how fast they move\".",
+    does: "Driveway deals are Buy Center cars the buying dealer collects straight from the seller's driveway; the register is the sheet that tracks them. This section shows how many are on the register, still standing or gone, lists cars not yet picked up and how many days they have waited, cars gone but still open on the register, register cars the book has no record of, and each seller's driveway deals and how many are still standing.",
+    why: "A car left sitting on a seller's driveway is money and a customer waiting on us. If this section were wrong, cars could be left uncollected, the register and the book would drift apart, and deals missing from the book would go unnoticed.",
+  },
+  "titles-imports": {
+    feature: "The four upload buttons at the top right of the Titles tab: \"Import TITLES_SHIPPED\", \"Import TITLE_PRESENT\", \"Import TITLES_IN_HOUSE\" and \"Import DRIVEWAY\".",
+    does: "Each button loads one spreadsheet into the book: titles shipped to us (with sender, address and tracking), titles sitting at the auction, titles in house, and the driveway register. After loading, a message says how many rows matched a car in the book.",
+    why: "These sheets are how most title and driveway information gets into Stock Data. If an upload were missing or failed quietly, the title lists would be out of date and cars would be chased, or not chased, for the wrong reasons.",
+  },
+  "accounts-cash": {
+    feature: "The cash tiles, \"Latest balances\", \"Bank accounts\" and \"Daily balances\" on the Accounts tab.",
+    does: "\"Cash on hand\" adds up the latest balance of every bank account; \"CFAS cash in bank\" is the part held in the CFAS accounts (CFAS is the lender that funds car purchases). \"Landing today\" shows deposits not yet in a balance, \"Days of balances\" how many days of balance figures are loaded, and \"Overdrawn\" any account below zero. The daily grid shows each account's balance day by day, red when below zero, and \"—\" when there is no figure for that day.",
+    why: "This is where the company sees how much money it actually has to buy cars with. If the figures were wrong, someone could spend money that isn't there or miss an overdrawn account.",
+  },
+  "accounts-cfas-interest": {
+    feature: "The \"CFAS interest\" section and the \"Cash moved and the cars do not explain it\" card on the Accounts tab.",
+    does: "CFAS is the lender that funds car purchases, and it charges interest every day on everything in the facility: cash in the CFAS accounts plus cars it funded that have not been paid back. This section shows this month's interest, what is in the facility today, how much is out in cars and how much is cash, and a month-by-month table. The second card lists times the CFAS cash moved by more than the cars paid back and money put in can explain.",
+    why: "Interest is a real cost the company pays the lender, so it has to be right to the cent. The cash-moved check catches money that moved without a matching car, such as a payment nobody recorded.",
+  },
+  "fc-tiles-pull": {
+    feature: "The \"Pull now\" button, the four tiles and the \"Written by the Fleet Command feed\" card on the Fleet Command tab.",
+    does: "\"Pull now\" reads every car from Fleet Command (the recon and transport app) straight away. The tiles show when the last pull worked, how many cars Fleet Command has and how many of those are in the book, how many are in Fleet Command only, and how many came back (kicked or bought back). The bottom card lists what the pull changed in the book, mainly the delivered date, with the old and new value.",
+    why: "The delivered date is one of the conditions for paying a commission, so it has to reach the book. If the pull or its record were wrong, commissions could be held up or paid early, and cars missing from the book would go unseen.",
+  },
+  "fc-came-back": {
+    feature: "The \"Came back\" card on the Fleet Command tab.",
+    does: "It lists sold cars that Fleet Command shows as kicked (sent back by the dealer). The book decides what kind of return it is: if the dealer had already paid us, it is a buyback and gets its own record (the VIN with BB on the end); if not, it is a kick and nothing new is created. The \"Where it stands\" column says which, and a \"Create buyback record\" button appears only for buybacks that are ready.",
+    why: "A returned car changes what we are owed and what the car is worth to us. If kicks and buybacks were mixed up, the book could record money paid back that never was, or miss a refund we owe.",
+  },
+  "fc-differences": {
+    feature: "The difference lists on the Fleet Command tab, such as \"Delivered in Fleet Command, no delivered date in the book\" and \"Delivered date differs\".",
+    does: "They put the book next to Fleet Command and list every car where the two disagree: delivered in one but not the other, a different delivered date, or sold in one but not the other. Each row shows what the book says and what Fleet Command says, and a filter box finds a car by VIN, stock number or name.",
+    why: "The delivered date decides when commissions can be paid, and a sale missing on either side means the book is incomplete. If these lists were wrong, staff would not know which cars to fix, and pay or money owed would be held up.",
+  },
+  "fc-pause": {
+    feature: "The \"Pause sync\" and \"Resume sync\" buttons on the Fleet Command tab, and the Connections strip at the top of the page.",
+    does: "\"Pause sync\" stops Fleet Command from changing the book at all until someone resumes it. While paused, the page shows red text saying who paused it and when, \"Pull now\" is greyed out, and the Connections strip shows a red dot with \"paused\". \"Resume sync\" turns it back on.",
+    why: "It is the emergency stop if Fleet Command starts sending bad data. If it did not really stop the feed, bad dates or costs could keep flowing into the book; if it did not show clearly, people might not know the book has stopped updating.",
+  },
+  "crm-tiles-not-in-book": {
+    feature: "The \"Pull now\" button, the tiles, \"Bought in the CRM, not in the book\" and \"Purchase date differs\" on the CRM tab.",
+    does: "A pull reads every car the CRM (where the buyers record what they buy) marks as Purchased. It fills in a blank purchase price, stock number or purchase date in the book, but never replaces a date already there. The tiles count cars bought in the CRM, those found in the book, those not in the book, and those where the price, date or stock number disagree; the lists name the cars.",
+    why: "The CRM's purchase price is the price of record, so the book needs it to work out profit. If the pull or lists were wrong, cars could be missing from the book or carry the wrong purchase price, and every figure built on them would be off.",
+  },
+  "crm-auto-add": {
+    feature: "The \"Add new purchases from the CRM\" card on the CRM tab.",
+    does: "When it is off, the CRM only updates cars already in the book. When turned on with a start date, every car the CRM buys from that date on is added to the book as a new car on the next pull, with its price, purchase date, buy center and channel, and shown in a table under the card. \"Turn off\" stops it.",
+    why: "It saves people typing new purchases into the book by hand. If it added the wrong cars, added cars from before the start date, or kept adding after being turned off, the book would fill with cars that shouldn't be there.",
+  },
+  "crm-price-differs": {
+    feature: "The \"Purchase price differs\" list and related difference lists on the CRM tab.",
+    does: "When a purchase price in the book was typed in by hand or came from the spreadsheet, the CRM never overwrites it. Instead the car is listed under \"Purchase price differs\" with both prices and where the book's value came from (e.g. \"edited by hand\"). Other lists show stock numbers that differ, CRM purchases with no price or date, and cars purchased more than once in the CRM.",
+    why: "A person's correction must not be silently undone by a feed, but the disagreement still has to be seen and settled. If the feed overwrote hand edits, or the list hid the difference, the book's cost of a car, and so its profit, could be wrong without anyone knowing.",
+  },
+  "crm-pause": {
+    feature: "The \"Pause sync\" and \"Resume sync\" buttons on the CRM tab.",
+    does: "\"Pause sync\" stops the CRM from changing the book at all, including the automatic pulls and adding new purchases, until someone resumes it. While paused the page shows red text saying who paused it and when, \"Pull now\" is greyed out, and the Connections strip shows the CRM as paused. After \"Resume sync\", pulls work again.",
+    why: "It is the emergency stop if the CRM starts sending bad data. If a paused CRM still added or changed cars, wrong purchases could reach the book while everyone believes it is stopped.",
+  },
+  "auction-sale-written": {
+    feature: "The \"Pull now\" button on the Auction tab, and the sale it writes onto a car's page.",
+    does: "A pull reads every completed sale on our Auction and writes it onto our car in the book: the sale price (the final price plus the buy fee plus transport when we move the car), the sale date, the buy fee and the dealer it was sold to. Each change is shown in the car's \"History\" card with the source \"Auction\".",
+    why: "This is how sales reach the book without being typed in, and the sale price drives profit, commissions and what the dealer owes us. If it were wrong, the book would show the wrong profit and the wrong amount to collect.",
+  },
+  "auction-differences": {
+    feature: "The tiles and difference lists on the Auction tab, such as \"Sale price differs\", \"Sale undone in the Auction\", \"Sale date differs\" and \"Buy fee differs\".",
+    does: "The tiles count our cars sold on the Auction, sales not in the book, and D2D (dealer to dealer) sales. When the book's sale price came from the spreadsheet or was typed by hand, the Auction does not overwrite it; it fills only blanks such as the buy fee, and lists the car under \"Sale price differs\" with both prices. The other lists show sales undone in the Auction and dates or fees that disagree.",
+    why: "People need to see and settle every disagreement without the feed undoing their work. If these lists were wrong, a mistaken sale price could stay in the book and give the wrong profit, commission or amount owed.",
+  },
+  "rules-money": {
+    feature: "The card \"The money — re-checked against the book\" on the Rules & Data Check tab.",
+    does: "It takes each money rule, such as total cost, gross, net and the buyer and seller commissions, works it out again for every car and compares the result with what the book holds. Each row shows how many cars match, the hit rate (shown in red below 90%) and a count of the cars that miss, which you can click to list them. Below it, \"What the build applies\" lists the rules in use and \"Open — not ruled\" lists questions not yet decided.",
+    why: "It proves the book's money follows the agreed rules. If it were wrong, cars with the wrong gross or commission would not be caught and people could be paid the wrong amount.",
+  },
+  "rules-data-check": {
+    feature: "The \"Data check\" card on the Rules & Data Check tab.",
+    does: "It runs a set of checks on the book, grouped under Money, Buybacks and kicks, Delivery and driveway, Costs and vendors, Titles, Dates, Lead source, Accounts and Keys, for example cars \"Delivered and still unpaid\". Each check has a green, amber or red count, and clicking the count lists the cars. A note says which checks are left out because the sheet they need is not loaded.",
+    why: "It is the main way to find gaps and mistakes in the book before they cost money. If a check counted wrong or missed cars, problems such as unpaid delivered cars or missing dates would go unnoticed.",
+  },
+  "rules-fleet-lead": {
+    feature: "The \"Who is credited on Buy Center fleet cars\", \"Where the Buy Center cars came from\" and \"All FLEET BC values\" cards on the Rules & Data Check tab.",
+    does: "The first card shows, for one year, each person credited on Buy Center fleet cars (cars bought direct from fleet accounts) with their number of cars, gross, GPU (gross profit per unit) and commission, plus how many fleet cars name nobody. The second shows where Buy Center cars came from (a fleet account or a lead source), with cars, share, sold, amount paid, gross and GPU, and has a button to upload the lead source sheet. The last lists every value found in the book's FLEET BC column and how each one is counted.",
+    why: "These show who gets credit and commission for fleet cars and which sources bring in profitable cars. If they were wrong, credit or commission could go to the wrong person, and money could be spent on sources that do not pay.",
+  },
+  "settings-pull-timing": {
+    feature: "The \"Pull every\" box for each app in the \"Connections\" card, on the Connections tab of Settings.",
+    does: "It sets how often Stock Data automatically reads the CRM, Fleet Command and the Auction, in minutes (at least 5). Typing 0 turns automatic pulls off, so the app is read only on request or when it signals a change, and \"use the server's\" goes back to the standard timing. Each change is recorded in the \"Change log\" tab with who made it.",
+    why: "This controls how fresh the book is. If the setting did not take effect, the book could fall behind the other apps without anyone knowing, or changes could be made with no record of who made them.",
+  },
+  "settings-pause": {
+    feature: "The \"Pause\" and \"Resume\" buttons for each app on the Connections tab of Settings.",
+    does: "They do the same as the pause button on each app's own page: \"Pause\" stops that app from changing the book at all and shows who paused it, and \"Resume\" turns it back on. The app's own page then shows the red paused text and a greyed-out \"Pull now\".",
+    why: "Support staff need one place to stop a feed that is sending bad data. If pausing here did not really stop the feed, or the app's page did not show it, bad data could keep reaching the book.",
+  },
+  "settings-crm-auto-add": {
+    feature: "The \"Add new purchases from the CRM\" switch, in the \"Adding cars to the book\" card on the Settings \"Connections\" tab.",
+    does: "When it is turned on with a \"From\" date, every car marked Purchased in the CRM on or after that date is added to the book as a new car on its own. When it is off (the normal setting), CRM purchases are only listed on the CRM page, not added. The CRM page's own card shows the same On / Off state.",
+    why: "This decides whether new purchases reach the book without anyone typing them in. If it ignored the switch or the date, cars could be missed from the book, or old purchases could pour in as duplicates.",
+  },
+  "settings-fc-costs-switch": {
+    feature: "The \"Recon and transport costs from Fleet Command\" switch, in \"Money from the other apps\" on the Settings \"Connections\" tab.",
+    does: "When on, each pull copies the repair (recon) and transport costs recorded in Fleet Command onto the matching cars in the book, with whether each one is approved or paid. The \"Now:\" line counts those cost lines, the cars and the total. Turning it off stops new lines coming in but keeps the lines already written.",
+    why: "Recon and transport costs come straight off each car's profit. If the switch did not work, costs could be missing (profit looks too high) or cost lines could vanish from cars that already had them.",
+  },
+  "settings-auction-d2d-switch": {
+    feature: "The \"D2D sales from the Auction\" switch, on the Settings \"Connections\" tab.",
+    does: "When on, D2D (dealer to dealer) deals done on our Auction, where one dealer sells to another and the car is not our stock, are copied into the Dealer to Dealer book, marked \"Auction\". The \"Now:\" line counts those deals and how many still need a sale fee typed in. Turning it off stops new deals coming in but keeps the ones already there.",
+    why: "The D2D book is how the company tracks its fee income and commission on these deals. If the switch failed, deals could be missing from the D2D book or keep arriving when someone has turned them off.",
+  },
+  "settings-access-grid": {
+    feature: "The \"Permissions\" grid on the Settings \"Access\" tab.",
+    does: "It shows every thing a person may see or do, grouped by tab, with one column of tick boxes per group (Tech Support, Full admin, Wholesale rep and so on). Ticking or unticking a box changes it for everyone in that group. Before access is taken away, a red warning names who loses it, and nothing saves until the group name and a reason are typed; the change is logged and can be restored.",
+    why: "This is what controls who can see the company's money. If it were wrong, people could see figures they should not, or lose a tab they need without warning.",
+  },
+  "settings-access-people": {
+    feature: "\"Open and close pay runs\" on the Settings \"Access\" tab, and one person's permissions under \"Show\" on the \"Users\" tab.",
+    does: "\"Open and close pay runs\" lists who may run payroll, with Turn on / Turn off; Tech Support always has it. \"Show\" on a person lists every permission they have, marking the ones \"Given to this person\" or taken away from them beyond their group, and lets Tech Support give or take away one permission with a reason. Some rules are fixed: there is always at least one Tech Support person, and reps' limits (\"only their own cars\" and \"only their own payroll row\") are shown in an amber box.",
+    why: "Pay runs pay real commission money, so only the right people should open or close them. If one-person changes or the fixed rules failed, someone could get payroll or another tab by mistake, or the company could be left with nobody able to manage access.",
+  },
+  "settings-users": {
+    feature: "The \"Users\" tab in Settings.",
+    does: "It is the list of everyone who can sign in to Stock Data, with their group, rep name, On / Off and last sign-in. Tech Support can add a person (who gets a temporary password shown once and must choose their own at first sign-in), reset a password, edit a person, and turn a person off or on; nobody is ever deleted. A rep is tied to their buyer / seller name in the book so they only see their own cars, and every change asks why and goes in the Change log.",
+    why: "This is the front door to the company's money book. If it failed, a person who has left could still sign in, a rep could be tied to the wrong name and see someone else's cars, or a new person could not get in at all.",
+  },
+  "x-crm-purchase-to-book": {
+    feature: "A car bought in the CRM reaching the book, seen on the CRM page, Vehicles and the car's \"Across the apps\" card.",
+    does: "A car marked Purchased in the CRM is first listed as \"Bought in the CRM, not in the book\". With \"Add new purchases from the CRM\" turned on, the next pull adds it to the book with the CRM's purchase price, date, buy center and lead source. The CRM price is the price of record and is labelled \"Purchase price (CRM)\".",
+    why: "The CRM is where purchases start, so this is how the book learns what we paid. If it broke, bought cars would be missing from the book or carry the wrong purchase price, and every profit figure for them would be wrong.",
+  },
+  "x-fc-costs-sheet-wins": {
+    feature: "Recon and transport costs from Fleet Command reaching each car's cost lines (the Cost lines card and \"Across the apps\" on a car's page).",
+    does: "Each pull copies the car's finished or approved repair jobs and its inbound, outbound and kicked (returned car) transport from Fleet Command onto the car as cost lines. Jobs still in progress are left out. Where the uploaded spreadsheet already has that cost, the spreadsheet's figure is kept and Fleet Command's is not added (\"the sheet wins\"), and pulling again never adds a line twice.",
+    why: "These costs come off each car's profit and decide commissions. If they were missed, doubled or overwrote the spreadsheet's figures, gross profit and the money paid out to reps would be wrong.",
+  },
+  "x-fc-delivered-date": {
+    feature: "The \"Delivered\" date from Fleet Command reaching the book, shown on the car's Sale card and in Rules & Data Check.",
+    does: "When Fleet Command records that a car has been delivered to the dealer, the next pull writes that date into the car's \"Delivered\" field in the book where it is blank, and the car's History shows it came from Fleet Command. Rules & Data Check counts how many delivered dates Fleet Command has written.",
+    why: "The delivered date is one of the checks that must pass before wholesale commission is paid. If it did not come through, reps' commission would be held up for cars that were really delivered.",
+  },
+  "x-auction-own-sale": {
+    feature: "A sale of one of our cars on the Auction reaching the book and the Dealers tab.",
+    does: "When one of our cars is sold on our Auction, the next pull writes the sale price, sale date, buy fee and the buying dealer onto that car in the book. The buying dealer then shows on Dealers with the cars it owes us for and the amount owed.",
+    why: "This is how the book knows a car is sold and who owes us for it. If it failed, sold cars would look unsold and dealers who owe us money would be missing from the chase list.",
+  },
+  "x-auction-d2d": {
+    feature: "A D2D (dealer to dealer) sale on the Auction reaching the Dealer to Dealer page, never Vehicles.",
+    does: "When one dealer sells a car to another dealer on our Auction, the next pull adds it to \"Every deal\" on Dealer to Dealer, tagged \"Auction\", with the buy fee, commission and net worked out. The sale fee is typed in by hand and a later pull keeps what was typed. Such a car is never added to our own stock on Vehicles.",
+    why: "The company earns fees on these deals but never owns the car. If it went wrong, deals would be missing from the D2D book, a typed sale fee could be wiped out, or a car we don't own would appear as our stock.",
+  },
+  "x-pings": {
+    feature: "Fleet Command telling Stock Data when a car changes, shown in the grey line under the Fleet Command page's description.",
+    does: "When a car is changed in Fleet Command, Fleet Command tells Stock Data straight away and Stock Data pulls the new details about 30 seconds later, without waiting for the usual every-15-minutes pull. The grey line shows when it was last told. While the feed is paused, nothing is pulled until it is resumed.",
+    why: "This keeps the book up to date within a minute of a change in Fleet Command. If it broke, the book would lag behind; if it ignored a pause, data would keep flowing when someone had stopped it on purpose.",
+  },
+  "x-connections-strip": {
+    feature: "The \"Connections\" strip at the very top of every page.",
+    does: "It shows the three feeds, CRM, Fleet Command and Auction, each with a coloured dot (green is fine, red means a problem or paused) and when it last updated. The right end says \"Automatic\" when all is well or \"Needs attention\". Hovering a name explains how it updates, and clicking it opens that feed's page.",
+    why: "It is the quick way to tell whether the book's figures are fresh. If it showed green when a feed was paused or stuck, people would trust out-of-date numbers.",
+  },
+  "x-clear-all": {
+    feature: "The red \"Clear all test data\" button on the Testing page.",
+    does: "It removes every piece of test data from Stock Data and from the local copies of the CRM, Fleet Command and Auction, including test cars and D2D deals typed in by hand (VIN starting TEST, or D2D stock number starting TD2D). It also puts back any settings the test data changed, and turns off (never deletes) test logins. A toast counts what was removed.",
+    why: "Testing must leave the book exactly as it was. If test cars, dealers or settings were left behind, they would mix into real totals and lists.",
+  },
+  "role-login-landing": {
+    feature: "Signing in, and the first tab each role lands on.",
+    does: "After signing in, each person is taken to the first tab their group may open: Dashboard for Full admin, Vehicles for a Wholesale rep, Titles for Title admin, Transport for Transportation, and Dealer to Dealer for D2D admin. A wrong password shows \"Invalid email or password\" and does not let them in.",
+    why: "People need to land somewhere they are allowed to be. If it broke, people could be stuck on a refused page, or a wrong password could get someone in.",
+  },
+  "role-tech-support": {
+    feature: "What the Tech Support group sees in the left sidebar.",
+    does: "Tech Support sees every tab, including Settings and Testing, and always has the \"Pay run\" section on Payroll. Its access is fixed and can't be reduced.",
+    why: "Tech Support has to be able to fix any problem and manage everyone else's access. If any tab were missing, nobody could repair access or settings.",
+  },
+  "role-full-admin": {
+    feature: "What the Full admin group can open.",
+    does: "A Full admin sees every working tab from Dashboard to Rules & Data Check, but not Settings or Testing. Typing the address of Settings or Testing directly is refused with \"Not permitted\", and nothing there can be changed.",
+    why: "Admins run the business day to day but should not change how the system is set up or create test data. If those pages opened for them, settings and access could be changed by the wrong people.",
+  },
+  "role-rep-vehicles": {
+    feature: "What a Wholesale rep sees on Vehicles and on a car's page.",
+    does: "A rep sees only the Vehicles, Buyers & Sellers and Payroll tabs. On Vehicles, \"My cars\" lists only cars they bought or sold, with no pack (an extra fixed amount the company adds to a car's cost), no edit or upload buttons, and only their own commission line on a car. \"Look up any car\" finds any single car by VIN, stock number or last six digits and shows what we are in it (no pack) and whose it is, but they cannot open another rep's car.",
+    why: "Reps need to check cars without seeing the company's internal margins or other reps' pay. If this leaked, a rep could see pack, another rep's commission, or change cars they should only read.",
+  },
+  "role-rep-reps-payroll": {
+    feature: "What a Wholesale rep sees on Buyers & Sellers and on Payroll.",
+    does: "On Buyers & Sellers a rep goes straight to their own page, with figures at cost (no pack) and no board of other reps; even typing another rep's address shows their own figures. On Payroll they see only their own row (earned, due and waiting) and no \"Pay run\" section.",
+    why: "Pay is private. If this failed, a rep could see other reps' commission or the company's pack, or touch a pay run.",
+  },
+  "role-title-admin": {
+    feature: "What the Title admin group can open.",
+    does: "A Title admin sees only the Titles tab. There they see sale prices and money at stake on title cases and can save title notes, but the driveway table hides gross profit. Other pages such as Vehicles and Dashboard are refused with \"Not permitted\" if the address is typed.",
+    why: "The titles team needs enough to chase titles and no more. If the limits failed, they could see company-wide profit and other figures they don't need.",
+  },
+  "role-transportation": {
+    feature: "What the Transportation group can open.",
+    does: "A Transportation user sees only the Transport tab, read only: every transport leg, hauler, lane and load, including costs from Fleet Command, with nothing that edits a transport cost by hand. Other pages such as Recon and Vehicles are refused with \"Not permitted\".",
+    why: "The transport team needs to see loads and costs, not the rest of the book. If the limits failed, they could see car profits or change cost figures.",
+  },
+  "role-d2d-admin": {
+    feature: "What the D2D admin group can open.",
+    does: "A D2D admin sees only the Dealer to Dealer tab and can use all of it, including adding and editing deals with \"Add Deal\". Other pages such as Dealers and Payroll are refused with \"Not permitted\".",
+    why: "The D2D desk runs dealer-to-dealer deals and should not see what dealers owe us or what reps are paid. If the limits failed, they would see money they shouldn't, or be unable to do their own work.",
+  },
+  "role-permission-change": {
+    feature: "A change to a group's tick boxes on Settings > Access taking effect for the people in that group.",
+    does: "When Tech Support gives a group a permission (for example \"Open Transport\" for Title admin), the people in that group get that tab the next time they sign in; taking it away removes it again. Giving access says who gains it; taking it away first shows a red warning naming who loses it.",
+    why: "Access must follow the grid exactly. If a change didn't take effect, people could keep access that was removed, or not get access they were just given.",
+  },
+  "settings-book-setup": {
+    feature: "The \"Book setup\" tab in Settings.",
+    does: "It holds how the book is organised: channels (the kind of sale, such as Wholesale or BC driveway), markets (PHOENIX, DALLAS), pack (a fixed amount added to each car's cost, per channel and market), the rules that give an uploaded car its channel, fleet accounts, and the channel the apps add cars on. A change that touches cars already in the book first shows a red warning with how many cars and how much is owed on them, and needs the name typed and a reason. Every change is in the Change log and can be restored; a channel with cars can only be switched off, not deleted.",
+    why: "These settings feed every profit, pack and channel figure in the book. A careless change could silently alter thousands of cars, so the warning, the log and Restore must all work.",
+  },
+  "dealers-from-auction": {
+    feature: "Dealers copied from the Auction, the \"On the Auction\" card on a dealer's page, \"Match dealer names\" and \"Dealer reports\" on the Dealers tab.",
+    does: "Each pull copies the Auction's list of dealers, so a dealer's page shows its Auction city, phone, billing email and purchases. Names in the spreadsheet that exactly match an Auction dealer are linked on their own; close spellings are only linked by a person on \"Match dealer names\" (Link, Skip, \"Keep as local dealer\", Unlink with a warning and a reason, Restore), and two Auction dealers sharing one name are flagged for a check, never guessed. \"Dealer reports\" list possible duplicate dealers and dealers with no billing email; statements are only shown as text to copy and use only the billing email.",
+    why: "What a dealer owes must be added up under the right dealer. If names were linked wrongly, money owed would show against the wrong dealer, or a statement could go to the wrong address.",
+  },
+};

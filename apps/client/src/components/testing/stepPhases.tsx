@@ -26,8 +26,16 @@ const STYLE: Record<Phase, string> = {
   "after-clear": "border border-red-600 text-red-800 dark:text-red-300",
 };
 
-const says = (text: string, word: string) =>
-  new RegExp(`press(?:es)?\\s+(?:"|“)?${word}`, "i").test(text) && !new RegExp(`(do not|don't|never)\\s+press(?:\\s+any)?\\s+(?:"|“)?${word}`, "i").test(text);
+// What the step itself tells you to do: words in brackets are side notes ("if it was already pulled, press
+// Clear and Create again") and don't make the step a Clear or Create step.
+const mainText = (text: string) => text.replace(/\([^)]*\)/g, " ");
+
+const says = (raw: string, word: string) => {
+  const text = mainText(raw);
+  // "Create Payroll if needed …", "Create both scenarios …": a step that starts with Create creates the test data
+  if (word === "Create" && (/^\s*create\b/i.test(text) || /(^|[.!?]\s+|then\s+)create\b[^.]*\bon this Testing page/i.test(text))) return true;
+  return new RegExp(`press(?:es)?\\s+(?:"|“)?${word}`, "i").test(text) && !new RegExp(`(do not|don't|never)\\s+press(?:\\s+any)?\\s+(?:"|“)?${word}`, "i").test(text);
+};
 
 export function stepPhases(c: TestCase): (Phase | null)[] {
   if (!c.scenarios.length) return c.steps.map(() => null);
@@ -54,6 +62,33 @@ export function stepPhases(c: TestCase): (Phase | null)[] {
 export function PhaseChip({ phase }: { phase: Phase | null }) {
   if (!phase) return null;
   return <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${STYLE[phase]}`}>{LABEL[phase]}</span>;
+}
+
+// Which feeds a step pulls, from its own words ("Pull now: Auction", "Open Fleet Command and press Pull now").
+// Empty when it doesn't say: the case's own feeds are meant then.
+export function stepFeeds(raw: string): ("crm" | "fleet_command" | "auction")[] {
+  const text = mainText(raw);
+  const out: ("crm" | "fleet_command" | "auction")[] = [];
+  if (/\bCRM\b/.test(text)) out.push("crm");
+  if (/Fleet Command/i.test(text)) out.push("fleet_command");
+  if (/\bAuction\b/.test(text)) out.push("auction");
+  return out;
+}
+
+// true when the step itself presses Create (it may also be a Pull step)
+export const stepCreates = (raw: string) => says(raw, "Create");
+
+// The steps (1-based) that expect the test data not pulled yet: from the start up to the first "Pull now" step,
+// in a case that has a Pull step or says "do not pull … yet". Empty when the case never pulls.
+export function stepsBeforePull(c: TestCase): number[] {
+  const phases = stepPhases(c);
+  const firstPull = phases.indexOf("pull");
+  const saysNotYet = c.steps.some((st) => /(do not|don't)\s+pull\b/i.test(mainText(st.do)));
+  if (firstPull < 0 && !saysNotYet) return [];
+  const end = firstPull < 0 ? c.steps.length : firstPull;
+  const out: number[] = [];
+  for (let i = 0; i < end; i++) if (phases[i] === "create" || phases[i] === "after-create" || phases[i] === "before") out.push(i + 1);
+  return out;
 }
 
 // true when the case needs test data but none of its steps creates it: create it before step 1

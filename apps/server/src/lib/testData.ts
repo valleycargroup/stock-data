@@ -204,6 +204,9 @@ export interface ScenarioStatus {
   available: boolean;
   unavailable: string | null;
   created: { at: string; by: string | null; dataDate: string | null; counts: Record<string, number>; notes: string[] } | null;
+  // the feeds this scenario offers "Pull now" for that have been pulled since it was created (by hand or by the
+  // schedule): steps that say "do not pull yet" are spoilt then, and the Testing page says so
+  pulledSince: { feed: string; at: string; by: string | null }[];
 }
 
 export async function testDataStatus() {
@@ -216,6 +219,16 @@ export async function testDataStatus() {
   } as Record<External, { connected: boolean; problem: string | null }>;
   const created = new Map((await db("test_data_scenario").select("*")).map((r) => [r.scenario as string, r]));
   const snapshot = await db("test_data_snapshot").where({ id: 1 }).first("taken_at");
+  // each feed's last good pull (feed_run: one row per pull, scheduled or "Pull now")
+  const lastPull = new Map(
+    (
+      await db("feed_run")
+        .distinctOn("source")
+        .where({ ok: true })
+        .orderBy([{ column: "source" }, { column: "started_at", order: "desc" }])
+        .select("source", "started_at", "triggered_by")
+    ).map((r) => [r.source as string, r]),
+  );
   const scenarios: ScenarioStatus[] = SCENARIOS.map((s) => {
     const missing = s.systems.filter((x): x is External => x !== "stock_data" && !systems[x as External].connected);
     const row = created.get(s.id);
@@ -241,6 +254,14 @@ export async function testDataStatus() {
             notes: row.notes || [],
           }
         : null,
+      pulledSince: row
+        ? s.pulls.flatMap((feed) => {
+            const run = lastPull.get(feed);
+            return run && new Date(run.started_at) > new Date(row.created_at)
+              ? [{ feed, at: new Date(run.started_at).toISOString(), by: run.triggered_by ?? null }]
+              : [];
+          })
+        : [],
     };
   });
   return {

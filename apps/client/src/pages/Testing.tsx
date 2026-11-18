@@ -1,4 +1,6 @@
-import { needsCreateFirst, PhaseChip, stepPhases } from "@/components/testing/stepPhases";
+import { needsCreateFirst, PhaseChip, stepCreates, stepFeeds, stepPhases, stepsBeforePull } from "@/components/testing/stepPhases";
+import { CASE_ABOUT } from "@/testing/caseAbout";
+import { ExpectText, StepText } from "@/components/testing/StepText";
 import { testingStepsApi } from "@/lib/testingApi";
 import ScreenshotsBox from "@/components/testing/ScreenshotsBox";
 import CaseHistory from "@/components/testing/CaseHistory";
@@ -81,6 +83,13 @@ const store = {
 };
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const FEED_SUBJECT: Record<FeedId, string> = { crm: "The CRM", fleet_command: "Fleet Command", auction: "The Auction" };
+// "Created ✓" with when, beside the walkthrough's Create step once the case's test data exists
+const CreatedChip = ({ at }: { at: string | null }) => (
+  <span className="inline-block whitespace-nowrap rounded-full border border-green-600 px-2 py-0.5 text-[11px] font-semibold text-green-800 dark:text-green-300">
+    Created ✓{at ? ` ${when(at)}` : ""}
+  </span>
+);
 const countText = (c: Record<string, number>) =>
   Object.entries(c)
     .map(([k, n]) => `${k}: ${n}`)
@@ -262,6 +271,19 @@ export default function Testing() {
   const current = TEST_PLAN.find((c) => c.id === caseId) ?? TEST_PLAN[0];
   const scenarioById = useMemo(() => new Map((status?.scenarios || []).map((s) => [s.id, s])), [status]);
   const run = runs.find((r) => r.id === runId) ?? null;
+  // the walkthrough's live state: is this case's test data created, and was a feed pulled since
+  const dataState = (() => {
+    const list = current.scenarios.map((id) => scenarioById.get(id)).filter((s): s is NonNullable<typeof s> => Boolean(s));
+    const created = list.filter((s) => s.created);
+    return {
+      allCreated: list.length > 0 && created.length === list.length,
+      createdAt: created.map((s) => s.created!.at).sort().slice(-1)[0] ?? null,
+      missing: list.filter((s) => !s.created).map((s) => s.label),
+      feeds: [...new Set(list.flatMap((s) => s.pulls))] as FeedId[],
+      pulled: list.flatMap((s) => s.pulledSince ?? []).filter((p, i, all) => all.findIndex((q) => q.feed === p.feed) === i),
+      beforePull: stepsBeforePull(current),
+    };
+  })();
 
   const tally = useMemo(() => {
     const t = { pass: 0, fail: 0, blocked: 0, skipped: 0, resolved: 0, none: 0 };
@@ -626,10 +648,41 @@ export default function Testing() {
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground">Walkthrough</CardTitle>
-                {needsCreateFirst(current) && (
-                  <p className="text-sm">
-                    <PhaseChip phase="create" /> Before step 1: press "Create" on the test data above (if it doesn't already say Created).
-                  </p>
+                {/* what is being tested, what it should do, and why it matters, in plain words (testing/caseAbout.ts) */}
+                {CASE_ABOUT[current.id] && (
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-md border bg-muted/40 p-3 text-sm">
+                    <dt className="font-semibold">What we're testing</dt>
+                    <dd>{CASE_ABOUT[current.id].feature}</dd>
+                    <dt className="font-semibold">What it should do</dt>
+                    <dd>{CASE_ABOUT[current.id].does}</dd>
+                    <dt className="font-semibold">Why we test it</dt>
+                    <dd>{CASE_ABOUT[current.id].why}</dd>
+                  </dl>
+                )}
+                {needsCreateFirst(current) &&
+                  (dataState.allCreated ? (
+                    <p className="text-sm text-green-700 dark:text-green-400">
+                      <CreatedChip at={dataState.createdAt} /> The test data for this case is created; start at step 1.
+                    </p>
+                  ) : (
+                    <p className="text-sm">
+                      <PhaseChip phase="create" /> Before step 1: press "Create" on {dataState.missing.length === 1 ? dataState.missing[0] : "the test data"} above.
+                    </p>
+                  ))}
+                {dataState.pulled.length > 0 && dataState.beforePull.length > 0 && (
+                  <div className="mt-1 rounded-md border border-amber-500 bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-200">
+                    {dataState.pulled.map((p) => (
+                      <div key={p.feed}>
+                        {FEED_SUBJECT[p.feed]} was pulled {when(p.at)} ({p.by === "schedule" ? "by the automatic schedule" : "with Pull now"}), after this
+                        test data was created.
+                      </div>
+                    ))}
+                    <div>
+                      Step{dataState.beforePull.length === 1 ? "" : "s"} {dataState.beforePull.join(", ")} expect{dataState.beforePull.length === 1 ? "s" : ""} it
+                      not pulled yet: if you haven't done {dataState.beforePull.length === 1 ? "it" : "them"}, press "Clear" and then "Create" on the test data
+                      above first.
+                    </div>
+                  </div>
                 )}
               </CardHeader>
               <CardContent className="overflow-x-auto">
@@ -650,10 +703,37 @@ export default function Testing() {
                           {/* where the step sits: before / Create / after Create / Pull now / after Pull */}
                           <div className="mb-1">
                             <PhaseChip phase={stepPhases(current)[i]} />
+                            {/* the Create step says whether it's already done (also a Pull step that creates first) */}
+                            {(stepPhases(current)[i] === "create" || (stepPhases(current)[i] === "pull" && stepCreates(st.do))) &&
+                              (dataState.allCreated ? (
+                                <span className="ml-1">
+                                  <CreatedChip at={dataState.createdAt} />
+                                </span>
+                              ) : (
+                                <span className="ml-1 text-xs text-muted-foreground">not created yet</span>
+                              ))}
+                            {/* the Pull step says whether that feed was pulled since the test data was created */}
+                            {stepPhases(current)[i] === "pull" &&
+                              dataState.allCreated &&
+                              (() => {
+                                const named = stepFeeds(st.do);
+                                const feeds = named.length ? named : dataState.feeds;
+                                const done = feeds.map((f) => dataState.pulled.find((p) => p.feed === f)).filter(Boolean) as { feed: FeedId; at: string; by: string | null }[];
+                                return done.length === feeds.length && feeds.length ? (
+                                  <span className="ml-1">
+                                    <span className="inline-block whitespace-nowrap rounded-full border border-blue-600 px-2 py-0.5 text-[11px] font-semibold text-blue-800 dark:text-blue-300">
+                                      Pulled ✓ {when(done.map((d) => d.at).sort().slice(-1)[0])}
+                                      {done.every((d) => d.by === "schedule") ? " (automatic)" : ""}
+                                    </span>
+                                  </span>
+                                ) : (
+                                  <span className="ml-1 text-xs text-muted-foreground">not pulled yet</span>
+                                );
+                              })()}
                           </div>
-                          {st.do}
+                          <StepText text={st.do} />
                         </TableCell>
-                        <TableCell className="whitespace-pre-line align-top">{st.expect}</TableCell>
+                        <TableCell className="whitespace-pre-line align-top"><ExpectText text={st.expect} /></TableCell>
                         <TableCell className="align-top">
                           <div className="flex justify-center gap-1">
                             <button

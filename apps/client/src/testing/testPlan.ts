@@ -75,7 +75,7 @@ const ONLY = (name: string) =>
 const ADDR = (path: string) =>
   `click the browser's address bar at the very top of the window, change the end of the address (everything after the site name, e.g. after "localhost:5173") to ${path} and press Enter`;
 const CREATE = (label: string) =>
-  `On this Testing page, under "Test data for this case", press "Create" on ${label}. If it already says Created, press "Clear" first and then "Create", so the Before figures are fresh.`;
+  `Press "Create" on ${label} above (if it already says Created, press "Clear" and then "Create", so the Before figures are fresh).`;
 
 export const TEST_PLAN: TestCase[] = [
   // ───────────────────────────── Dashboard ─────────────────────────────
@@ -200,7 +200,7 @@ export const TEST_PLAN: TestCase[] = [
         'One car: TESTAOWN000000001 (Stock # TAOWN001), Cost $16,250, Days Waiting 15 (days since it was bought). TAOWN002 is not listed: the book already has it sold.',
       ),
       s(
-        'Come back to this Testing page. On the scenario\'s box press "Pull now: Auction", then press "Refresh" in the "Before and now" box. Open Dashboard again and repeat the Unsold search.',
+        'Come back to this Testing page. On the scenario\'s box press "Pull now: Auction", then press "Refresh" (top right of the "Before and now" box, just above this walkthrough). Open Dashboard again and repeat the Unsold search.',
         'Toast "Pulled from Auction". In the box, the Unsold cars and Unsold at cost rows have gone (no change any more; "Show every figure" shows them at $0 / 0): TAOWN001 is now sold. On Dashboard the Unsold list finds no TAOWN car.',
       ),
     ],
@@ -247,8 +247,8 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: ["auction-own-sale"],
     steps: [
       s(
-        `${CREATE("Auction sale of our car")} Then press "Pull now: Auction" on its box, and press "Refresh" in the "Before and now: Auction sale of our car" box.`,
-        'Change column:\n• Dashboard 2026 · Buy fees charged +$700 (TAOWN001 and TAOWN002, $350 each; the buy fee is what the buying dealer pays us on top of the price)\n• Dashboard 2026 · Buy fees owed +$700, because neither dealer has paid\nBuy fees collected does not change (press "Show every figure" to see it).',
+        `${CREATE("Auction sale of our car")} Then press "Pull now: Auction" on its box. Then, in the "Before and now: Auction sale of our car" box just above this walkthrough, press "Refresh" (top right of that box).`,
+        'Change column:\n• Dashboard 2026 · Buy fees charged +$700 (TAOWN001 and TAOWN002, $350 each; the buy fee is what the buying dealer pays us on top of the price)\n• Dashboard 2026 · Buy fees owed +$700, because neither dealer has paid\n• Buy fees collected: no change (it shows only after you press "Show every figure")',
       ),
       s('Open Dashboard and find the "Buy fees" card (bottom row, left).', "Three figures side by side: Charged, Collected, Owed. Charged = Collected + Owed."),
       s(

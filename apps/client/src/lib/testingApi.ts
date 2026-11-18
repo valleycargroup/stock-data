@@ -17,6 +17,8 @@ export interface ScenarioStatus {
   available: boolean;
   unavailable: string | null;
   created: { at: string; by: string | null; dataDate: string | null; counts: Record<string, number>; notes: string[] } | null;
+  // feeds this scenario pulls that were pulled (by hand or the schedule) after it was created
+  pulledSince: { feed: FeedId; at: string; by: string | null }[];
 }
 
 export interface TestingStatus {

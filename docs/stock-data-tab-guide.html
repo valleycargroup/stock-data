@@ -123,7 +123,7 @@ footer { font-size: 13px; color: var(--muted); }
     <header class="top" id="overview">
       <h1>Stock Data, tab by tab</h1>
       <p class="lede">For every tab: what it's for, how to use it, and what happened to each thing Darren's version had: kept, changed, not built yet, or removed on purpose.</p>
-      <div class="meta"><span>Last updated 10 Nov 2026</span><span>kept in the project as docs/stock-data-tab-guide.html</span><span>local only: not deployed yet</span></div>
+      <div class="meta"><span>Last updated 18 Nov 2026</span><span>kept in the project as docs/stock-data-tab-guide.html</span><span>local only: not deployed yet</span></div>
     </header>
 
     <section aria-labelledby="h-overview">
@@ -565,7 +565,7 @@ footer { font-size: 13px; color: var(--muted); }
 
     <section class="tab" id="tab-rules">
       <div class="tab-head"><h2>Rules &amp; Data Check</h2><div class="roles"><span class="chip">full admin</span></div></div>
-      <p class="summary">Darren's money and commission rules with hit rates, 43 data checks, fleet credit and where Buy Center cars came from. Every count opens its cars.</p>
+      <p class="summary">Darren's money and commission rules with hit rates, 42 data checks, fleet credit and where Buy Center cars came from. Every count opens its cars.</p>
       <div class="guide"><h3>Quick guide</h3><ol>
         <li>Open it after each upload. Every rule should match nearly every car; click a miss count to see the cars.</li>
         <li>Work the data checks group by group; each count opens its cars.</li>
@@ -577,7 +577,7 @@ footer { font-size: 13px; color: var(--muted); }
           <tr><td>Total cost, gross (with buy fee), net rules</td><td><span class="st kept">Kept</span></td><td></td></tr>
           <tr><td>Buyer commission = (gross − seller comm) ÷ 2; $100 seller flat and exceptions</td><td><span class="st kept">Kept</span></td><td>All pass on local data and on his 17 Sept file.</td></tr>
           <tr><td>"What the build applies" and "Open — not ruled"</td><td><span class="st kept">Kept</span></td><td></td></tr>
-          <tr><td>Data check (~40 checks)</td><td><span class="st changed">Changed</span></td><td>43 checks in 9 groups. Checks that need PAYROLL, BC_PAID, CHG_COLLECTED, ADJ_RULES or retail data are left out; the page lists them.</td></tr>
+          <tr><td>Data check (~40 checks)</td><td><span class="st changed">Changed</span></td><td>42 checks in 9 groups. Checks that need PAYROLL, BC_PAID, CHG_COLLECTED, ADJ_RULES or retail data are left out; the page lists them.</td></tr>
           <tr><td>"Every input, and when it was pulled"</td><td><span class="st changed">Changed</span></td><td>The Connections strip covers the feeds; there's no panel for upload times yet.</td></tr>
           <tr><td>Fleet audit (its own tab)</td><td><span class="st changed">Changed</span></td><td>Merged into this tab.</td></tr>
           <tr><td>Who is credited on fleet cars; lead source</td><td><span class="st kept">Kept</span></td><td>New LEAD_SOURCE upload.</td></tr>
@@ -623,9 +623,10 @@ footer { font-size: 13px; color: var(--muted); }
       <div class="guide"><h3>Quick guide</h3><ol>
         <li>Type a run name (e.g. "10 Nov full") and press <b>Start a new run</b>.</li>
         <li>Pick a case on the left. If it needs test data, press <b>Create</b> on its scenario; for cases across apps, press <b>Pull now</b> when offered.</li>
-        <li>Follow the walkthrough: "Do this" and "You should see". <b>Go to the page</b> opens the tab; <b>What this tab does</b> opens this guide.</li>
+        <li>Read <b>About this test</b> at the top of the walkthrough: what is being tested, what it should do and why it matters.</li>
+        <li>Follow the walkthrough: "Do this" and "You should see", one action or check per line with the button names in bold. <b>Go to the page</b> opens the tab; <b>What this tab does</b> opens this guide.</li>
         <li>For steps that say "up by", read the <b>Before and now</b> box: it saved the headline figures when the test data was created and shows the change. Press Refresh after a Pull now.</li>
-        <li>Each step has a chip saying where it sits (Before Create, Create test data, After Create, Pull now, After Pull now). Tick ✓ or ✗ on each step as you go; ticks are saved, so a half-done case can be finished later.</li>
+        <li>Each step has a chip saying where it sits (Before Create, Create test data, After Create, Pull now, After Pull now). Create and Pull steps say whether that was done: <b>Created ✓</b> or <b>Pulled ✓</b> with the time ("automatic" when the schedule pulled), or "not created yet" / "not pulled yet". A yellow warning shows when a feed was pulled after the test data was created, on the steps that expect it not pulled yet. Tick ✓ or ✗ on each step as you go; ticks are saved, so a half-done case can be finished later.</li>
         <li>Mark the case Pass, Fail, Blocked or Skip, with a note, and add screenshots (paste, drop or Add screenshot). A case that failed and was fixed later gets <b>Resolved</b>; its history shows both.</li>
         <li>After a result the page offers to clear that case's test data, unless a case not run yet still needs it.</li>
         <li>Press <b>Clear</b> on a scenario, or <b>Clear all test data</b>, before a test that needs a clean book. <b>Copy run results as text</b> to share.</li>
@@ -678,6 +679,8 @@ footer { font-size: 13px; color: var(--muted); }
       <div class="tablewrap"><table>
         <thead><tr><th>Date</th><th>Tab</th><th>Change</th></tr></thead>
         <tbody>
+          <tr><td>18 Nov 2026</td><td>Testing</td><td><b>About this test</b> in every walkthrough (what is tested, what it should do, why). Create and Pull steps show Created ✓ / Pulled ✓ with the time, and a warning when a feed was pulled after the test data was made. Steps and "You should see" split one action per line, button names in bold, side notes in grey; steps say where the "Before and now" Refresh button is.</td></tr>
+          <tr><td>18 Nov 2026</td><td>Rules &amp; Data Check</td><td>Guide corrected: there are 42 data checks, not 43.</td></tr>
           <tr><td>10 Nov 2026</td><td>Settings, all tabs</td><td><b>Users</b> tab in Settings: add a person (a temporary password shown once to copy, nothing emailed; they choose their own at first sign-in), edit name / email / group / rep name (reps picked from the names in the book with their car counts), reset a password, turn a person off or on (never deleted; turning off signs them out at once and sign-in says "This account is turned off"), last sign-in and who added them. Each person's permissions shown as one card per tab with ticks, and where a permission was given or taken away. <b>Change my password</b> for everyone in the sidebar. Every change in the change log with Restore where possible. People moved here from the Access tab. Checked: every existing role's access is unchanged.</td></tr>
           <tr><td>10 Nov 2026</td><td>Settings, all tabs</td><td><b>Access</b> tab in Settings, like the CRM's Security Groups: each role is a group of permissions (every tab, upload, edit and pay runs is its own permission) that Tech Support can tick per group, plus groups added or copied, a person's group changed, and one permission given to or taken from a person with a reason. Every change is in the change log with Restore; taking access away shows who loses what first. Replaces the Payroll access tab (full admins who had it keep pay runs). Checked: every page answers exactly as before for all six roles (810 checks), and the sidebar is the same.</td></tr>
           <tr><td>10 Nov 2026</td><td>Dealers</td><td><b>Dealer safety and reports</b>: a pull never removes a dealer link (it flags "Needs a check"); names two Auction dealers share are never linked by themselves; unlinking needs the exact name and a reason and can be restored; each dealer's Auction purchases shown; reports of possible duplicate dealers and dealers with no billing email.</td></tr>
