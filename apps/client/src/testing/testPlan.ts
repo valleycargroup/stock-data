@@ -133,7 +133,7 @@ export const TEST_PLAN: TestCase[] = [
         'Open Dashboard. On the SALES tile (top left), click the blue words "See the cars".',
         'A list opens over the page, titled e.g. "Sales in 2026". Under the title the number of cars, e.g. "3,727 cars … Click a VIN to open the car." That number equals the SALES tile.',
       ),
-      s("Read the list's column headings.", "VIN, Stock #, Market, Channel, Bought, Sold, Sold to, Cost, Sale, Gross, Days Waiting, each heading on one line."),
+      s("Read the list's column headings.", "VIN, Stock #, Market, Channel, Bought, Sold, Sold to, Cost, Sale, Buy fee, Gross, Days Waiting, each heading on one line."),
       s("Click any VIN in the first column (e.g. 1FTFW1E50MFA12345).", "The list closes and that car's own page opens, with the VIN as its heading."),
     ],
   },
@@ -253,11 +253,11 @@ export const TEST_PLAN: TestCase[] = [
       s('Open Dashboard and find the "Buy fees" card (bottom row, left).', "Three figures side by side: Charged, Collected, Owed. Charged = Collected + Owed."),
       s(
         'Under "Tiers" in that card, click the round chip that starts "$325 ×". Type TAOWN in the list\'s "Find a car" box.',
-        'A list "2026 sales with a $325 buy fee" that includes TAOWN001 and not TAOWN002.',
+        'A list "2026 sales with a $325 buy fee" saying "1 car" with TAOWN001 only (not TAOWN002). Its row reads across: Cost $16,250, Sale $20,575, Buy fee $325, Gross $4,000 (20,575 − 16,250 − 325).',
       ),
       s(
         'Close it, click the chip that starts "$400 ×" and type TAOWN in its "Find a car" box.',
-        'A list "2026 sales with a $400 buy fee" that includes TAOWN002 and not TAOWN001.',
+        'A list "2026 sales with a $400 buy fee" with TAOWN002 only (not TAOWN001): Cost $17,250, Sale $19,000, Buy fee $400, Gross $1,350 (19,000 − 17,250 − 400).',
       ),
     ],
   },

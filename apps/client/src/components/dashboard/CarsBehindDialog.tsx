@@ -40,7 +40,7 @@ const CarsBehindDialog = ({ target, year, onClose }: { target: CarsTarget | null
       <DialogContent className="max-h-[85vh] w-[95vw] max-w-[95vw] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{target?.title}</DialogTitle>
-          <DialogDescription>{data ? `${data.total.toLocaleString()} cars${data.total > data.cars.length ? `, first ${data.cars.length} shown` : ""}. Click a VIN to open the car.` : "Loading…"}</DialogDescription>
+          <DialogDescription>{data ? `${data.total.toLocaleString()} ${data.total === 1 ? "car" : "cars"}${data.total > data.cars.length ? `, first ${data.cars.length} shown` : ""}. Click a VIN to open the car.` : "Loading…"}</DialogDescription>
         </DialogHeader>
         <Input
           id="cars-behind-search"
@@ -67,6 +67,8 @@ const CarsBehindDialog = ({ target, year, onClose }: { target: CarsTarget | null
                 {owedList && <TableHead>Dealer paid</TableHead>}
                 <TableHead className="text-right">Cost</TableHead>
                 <TableHead className="text-right">Sale</TableHead>
+                {/* gross = sale − cost − buy fee, so the fee sits between them and the row adds up across */}
+                <TableHead className="text-right">Buy fee</TableHead>
                 <TableHead className="text-right">Gross</TableHead>
                 <TableHead className="text-right">Days Waiting</TableHead>
               </TableRow>
@@ -90,6 +92,7 @@ const CarsBehindDialog = ({ target, year, onClose }: { target: CarsTarget | null
                   {owedList && <TableCell className="whitespace-nowrap">{c.dealer_paid_at || "not paid"}</TableCell>}
                   <TableCell className="text-right tabular-nums">{money(c.cost)}</TableCell>
                   <TableCell className="text-right tabular-nums">{money(c.sale_price)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{c.buy_fee ? money(c.buy_fee) : "—"}</TableCell>
                   <TableCell className={`text-right tabular-nums ${c.gross !== null && c.gross < 0 ? "text-destructive" : ""}`}>{money(c.gross)}</TableCell>
                   <TableCell className="text-right tabular-nums">{c.days ?? "—"}</TableCell>
                 </TableRow>
