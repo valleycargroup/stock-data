@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { verifyToken, type AuthTokenPayload } from "../lib/auth";
 import { loadUserAccess, type UserAccess } from "../lib/access";
+import { recordUserActivity } from "../lib/activityLog";
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -46,6 +47,8 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     // the group comes from the database, so a group change in Access applies to an existing session
     req.user = { ...user, role: access.group || user.role };
     req.access = access;
+    // Activity: who is using Stock Data now (throttled, never awaited; lib/activityLog.ts)
+    recordUserActivity(req, user.sub);
     return next();
   } catch (error) {
     console.error("Failed to load the person's access", error);

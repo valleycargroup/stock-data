@@ -50,6 +50,7 @@ const TAB_INFO: Record<string, { page?: string; anchor: string }> = {
   Auction: { page: "/auction-feed", anchor: "tab-auction" },
   "Rules & Data Check": { page: "/rules", anchor: "tab-rules" },
   Settings: { page: "/settings", anchor: "tab-config" },
+  Activity: { page: "/activity", anchor: "tab-activity" },
   "Cross-app": { anchor: "data-in" },
   Roles: { anchor: "overview" },
 };

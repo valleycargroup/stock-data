@@ -8,6 +8,10 @@ import { ensureD2dAuctionColumns } from "../lib/auctionD2d";
 import { buildD2dBook, ensureD2dBookColumns, toDeal, type D2dPeriod } from "../lib/d2dBook";
 
 import { requirePermission } from "../middleware/requireAuth";
+import { carLabel, diffFields, noteChange } from "../lib/activityLog";
+
+const dealLabel = (d: { vin?: string | null; stock_number?: string | null; year?: unknown; make?: string | null; model?: string | null; from_dealer?: string | null; sold_to?: string | null }) =>
+  [carLabel(d), d.from_dealer && d.sold_to ? `${d.from_dealer} → ${d.sold_to}` : null].filter(Boolean).join(" · ") || null;
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -129,6 +133,7 @@ router.post("/", requirePermission("d2d.edit"), async (req, res) => {
   try {
     await ensureD2dBookColumns();
     const [deal] = await db("d2d_deal").insert(parsed.data).returning("*");
+    noteChange(req, { recordType: "d2d_deal", recordId: deal.id, recordLabel: dealLabel(deal), changes: diffFields(null, deal, Object.keys(parsed.data)) });
     return res.status(201).json({ success: true, data: deal });
   } catch (error) {
     console.error("Failed to create D2D deal", error);
@@ -152,6 +157,7 @@ router.put("/:id", requirePermission("d2d.edit"), async (req, res) => {
     if (!deal) {
       return res.status(404).json({ success: false, message: "Deal not found" });
     }
+    noteChange(req, { recordType: "d2d_deal", recordId: deal.id, recordLabel: dealLabel(deal), changes: diffFields(before, deal, edited) });
     return res.json({ success: true, data: deal });
   } catch (error) {
     console.error("Failed to update D2D deal", error);

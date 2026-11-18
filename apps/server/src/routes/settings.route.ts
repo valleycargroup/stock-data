@@ -12,6 +12,7 @@ import { costLineSummary } from "../lib/fleetCommandCosts";
 import { ensureD2dAuctionColumns } from "../lib/auctionD2d";
 import { ensureFleetCommandTables } from "../lib/schema";
 import bookConfigRouter from "./book-config.route";
+import { diffFields, noteChange } from "../lib/activityLog";
 
 // Settings (full admin, the mount gate in app.ts): everything about how Stock Data gets its data, in one
 // place. Each feed's page still has its own pause button and pull button; these are the same switches.
@@ -66,12 +67,46 @@ const body = z.discriminatedUnion("setting", [
   z.object({ setting: z.literal("crmAutoAdd"), enabled: z.boolean(), fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish() }),
 ]);
 
+type SettingBody = z.infer<typeof body>;
+const feedLabel = (f: string) => FEEDS.find((x) => x.feed === f)?.label ?? f;
+const settingKey = (b: SettingBody) => ("feed" in b ? `${b.setting}:${b.feed}` : b.setting);
+const SETTING_LABEL = (b: SettingBody): string => {
+  switch (b.setting) {
+    case "pullMinutes": return `${feedLabel(b.feed)}: minutes between pulls`;
+    case "paused": return `${feedLabel(b.feed)}: sync paused`;
+    case "fcCostLines": return "Fleet Command costs into the book";
+    case "auctionD2d": return "D2D sales from the Auction";
+    case "helpTipsEveryone": return "Explanations on labels for everyone";
+    case "crmAutoAdd": return "Add new purchases from the CRM";
+  }
+};
+// The setting as it stands, in the words the Settings page uses, for the change log's before / after.
+async function settingNow(b: SettingBody): Promise<Record<string, unknown>> {
+  switch (b.setting) {
+    case "pullMinutes": {
+      const t = await pullMinutesFor(b.feed);
+      return { minutes: t.minutes, from: t.from };
+    }
+    case "paused":
+      return { paused: (await feedPauseState(b.feed)).paused };
+    case "fcCostLines":
+    case "auctionD2d":
+    case "helpTipsEveryone":
+      return { enabled: await getSetting(b.setting) };
+    case "crmAutoAdd": {
+      const s = await crmAutoAddState();
+      return { enabled: s.enabled, from_date: s.fromDate ?? null };
+    }
+  }
+}
+
 router.put("/", async (req, res) => {
   const parsed = body.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ success: false, message: parsed.error.message });
   const by = req.user?.email ?? "full_admin";
   const b = parsed.data;
   try {
+    const before = await settingNow(b);
     switch (b.setting) {
       case "pullMinutes": {
         const name = FEEDS.find((f) => f.feed === b.feed)!.minutesSetting;
@@ -92,6 +127,9 @@ router.put("/", async (req, res) => {
         await setCrmAutoAdd(b.enabled, by, b.fromDate ?? null);
         break;
     }
+    // Activity > Change log: the setting before and after
+    const after = await settingNow(b);
+    noteChange(req, { recordType: "setting", recordId: settingKey(b), recordLabel: SETTING_LABEL(b), changes: diffFields(before, after) });
     return res.json({ success: true });
   } catch (error) {
     console.error("Failed to save setting", error);

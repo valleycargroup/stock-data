@@ -82,6 +82,8 @@ export const PERMISSIONS: PermissionDef[] = [
 
   p("testing.view", "Testing", "Open Testing", "The test plan, results, screenshots and test data."),
 
+  p("activity.view", "Activity", "Open Activity", "Who is using Stock Data now, each person's sign-ins (with IP address, browser and rough location) and the change log of everything people and the feeds changed."),
+
   p("help.tips_always", "Help", "Always see label explanations", "The dotted-underline explanations on labels, even when Settings > Help has them off for everyone."),
 ];
 
@@ -106,7 +108,7 @@ export const BUILT_IN_GROUPS: { key: string; label: string; description: string;
     key: "full_admin",
     label: "Full admin",
     description: "Every tab except Settings and Testing. Pay runs only for people given Open and close pay runs.",
-    permissions: ALLOW_KEYS.filter((k) => !["settings.view", "settings.access", "testing.view", "help.tips_always", "payroll.run"].includes(k)),
+    permissions: ALLOW_KEYS.filter((k) => !["settings.view", "settings.access", "testing.view", "help.tips_always", "payroll.run", "activity.view"].includes(k)),
   },
   {
     key: "wholesale_rep",

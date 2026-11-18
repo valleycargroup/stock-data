@@ -15,6 +15,7 @@ import {
   type Sweep,
 } from "../lib/payrollRuns";
 import { foldName } from "../lib/nameFold";
+import { diffFields, noteChange } from "../lib/activityLog";
 import { can, requirePermission } from "../middleware/requireAuth";
 import { setPayrollRunGrant } from "../lib/accessChanges";
 import { loadUserAccess } from "../lib/access";
@@ -176,6 +177,12 @@ router.post("/adjustments", async (req, res) => {
         created_by: who(req),
       })
       .returning("*");
+    noteChange(req, {
+      recordType: "pay_adjustment",
+      recordId: row.id,
+      recordLabel: [row.staff_id, row.kind, row.stock_number || row.vin].filter(Boolean).join(" · "),
+      changes: diffFields(null, { staff_id: row.staff_id, lane: row.lane, kind: row.kind, amount: row.amount, reason: row.reason, vin: row.vin }),
+    });
     return res.json({ success: true, data: row });
   } catch (error) {
     console.error("Failed to add the adjustment", error);
@@ -187,8 +194,16 @@ router.post("/adjustments", async (req, res) => {
 router.delete("/adjustments/:id", async (req, res) => {
   try {
     await ensurePayrollRunTables();
+    const line = await db("pay_adjustment").where({ id: req.params.id }).first();
     const n = await db("pay_adjustment").where({ id: req.params.id }).whereNull("pay_run_id").whereNull("removed_at").update({ removed_at: db.fn.now(), removed_by: who(req) });
     if (!n) return res.status(400).json({ success: false, message: "That line is already paid or removed" });
+    // Activity > Change log: the line that was taken off
+    noteChange(req, {
+      recordType: "pay_adjustment",
+      recordId: line.id,
+      recordLabel: [line.staff_id, line.kind, line.stock_number || line.vin].filter(Boolean).join(" · "),
+      changes: diffFields({ staff_id: line.staff_id, lane: line.lane, kind: line.kind, amount: line.amount, reason: line.reason, vin: line.vin }, null),
+    });
     return res.json({ success: true });
   } catch (error) {
     console.error("Failed to remove the adjustment", error);

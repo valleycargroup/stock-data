@@ -11,6 +11,8 @@ api.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  // the page the person is on, for Activity ("last seen on Dashboard")
+  config.headers["X-Stock-Data-Page"] = window.location.pathname;
   return config;
 });
 
@@ -1585,6 +1587,108 @@ export const usersApi = {
   // preview: what it does, nothing saved; saved add / reset answers with the temporary password, once
   async change(action: UserAction, extra: { preview?: boolean; reason?: string; confirm?: string }): Promise<AccessPreview> {
     const r = await api.post<ApiResponse<AccessPreview>>("/api/settings/users/change", { action, ...extra });
+    return r.data.data;
+  },
+};
+
+// ---- Activity (apps/server/src/routes/activity.route.ts): who is on now, people, sign-ins, the change log
+export interface ActivityVisit {
+  id: string;
+  occurred_at: string;
+  ip_address: string | null;
+  user_agent: string | null;
+  city: string | null;
+  region: string | null;
+  country: string | null;
+  page: string | null;
+}
+export interface ActivitySummary {
+  onNowMinutes: number;
+  onNow: { id: string; full_name: string | null; email: string; group_label: string | null; last_seen_at: string; last_event: Omit<ActivityVisit, "id"> | null }[];
+  signedInToday: number;
+  failedToday: number;
+  changesToday: number;
+  people: number;
+}
+export interface ActivityPerson {
+  id: string;
+  full_name: string | null;
+  email: string;
+  active: boolean;
+  group_label: string | null;
+  last_seen_at: string | null;
+  last_login_at: string | null;
+  activity_count: number;
+  sign_in_count: number;
+  failed_count: number;
+  change_count: number;
+  on_now: boolean;
+}
+export interface ActivitySignIn {
+  id: string;
+  occurred_at: string;
+  kind: "signed_in" | "dev_sign_in" | "failed" | "signed_out" | "password_changed";
+  reason: string | null;
+  email: string | null;
+  user_id: string | null;
+  full_name: string | null;
+  ip_address: string | null;
+  user_agent: string | null;
+  city: string | null;
+  region: string | null;
+  country: string | null;
+}
+export interface ActivityChange {
+  kind: "person" | "feed";
+  id: string;
+  occurred_at: string;
+  user_id: string | null;
+  user_name: string | null;
+  user_email: string | null;
+  area: string;
+  action: string;
+  record_type: string | null;
+  record_id: string | null;
+  record_label: string | null;
+  summary: string | null;
+  reason: string | null;
+  changes: { field: string; label: string; from: string | null; to: string | null }[];
+  detail: {
+    sent?: Record<string, unknown>;
+    file?: { name: string | null; bytes: number | null };
+    result?: Record<string, number>;
+    params?: Record<string, string>;
+    source?: string;
+  };
+  ip_address: string | null;
+}
+type Paged<T> = { rows: T[]; total: number; page: number; pageSize: number };
+const qs = (o: Record<string, unknown>) =>
+  Object.entries(o)
+    .filter(([, v]) => v !== "" && v !== undefined && v !== null && v !== false)
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v === true ? "1" : String(v))}`)
+    .join("&");
+export const activityApi = {
+  async summary(): Promise<ActivitySummary> {
+    const r = await api.get<ApiResponse<ActivitySummary>>("/api/activity/summary");
+    return r.data.data;
+  },
+  async people(f: { search?: string; from?: string; to?: string }): Promise<{ people: ActivityPerson[]; throttleMinutes: number }> {
+    const r = await api.get<ApiResponse<{ people: ActivityPerson[]; throttleMinutes: number }>>(`/api/activity/people?${qs(f)}`);
+    return r.data.data;
+  },
+  async visits(userId: string): Promise<ActivityVisit[]> {
+    const r = await api.get<ApiResponse<ActivityVisit[]>>(`/api/activity/people/${userId}/events`);
+    return r.data.data;
+  },
+  async signIns(f: { search?: string; kind?: string; from?: string; to?: string; userId?: string; page?: number }): Promise<Paged<ActivitySignIn>> {
+    const r = await api.get<ApiResponse<Paged<ActivitySignIn>>>(`/api/activity/sign-ins?${qs(f)}`);
+    return r.data.data;
+  },
+  async changes(f: { search?: string; area?: string; from?: string; to?: string; userId?: string; feeds?: boolean; page?: number }): Promise<
+    Paged<ActivityChange> & { areas: string[]; people: { id: string; name: string }[] }
+  > {
+    const r = await api.get<ApiResponse<Paged<ActivityChange> & { areas: string[]; people: { id: string; name: string }[] }>>(`/api/activity/changes?${qs(f)}`);
     return r.data.data;
   },
 };

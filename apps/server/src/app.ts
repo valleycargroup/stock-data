@@ -29,11 +29,15 @@ import { clientBookConfig } from "./lib/bookConfig";
 import testingRouter from "./routes/testing.route";
 import accessRouter from "./routes/access.route";
 import usersRouter from "./routes/users.route";
+import activityRouter from "./routes/activity.route";
+import { changeLogMiddleware } from "./lib/activityLog";
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
+// Activity > Change log: every write a signed-in person makes is logged after it succeeds (lib/activityLog.ts)
+app.use(changeLogMiddleware);
 
 app.use("/api/health", healthRouter);
 // The apps' "something changed, pull me" pings (VB-811, lib/feedPings.ts): no session, each app
@@ -101,6 +105,8 @@ app.get("/api/book-config", requireAuth, async (_req, res) => {
 // The Testing tab: test plan results and test data (Tech Support by default; creating test data also needs
 // TEST_DATA_ENABLED=true and a non-production server)
 app.use("/api/testing", requireAuth, requirePermission("testing.view"), testingRouter);
+// Activity: who is on now, sign-ins, each person's use, and the change log (read-only)
+app.use("/api/activity", requireAuth, requirePermission("activity.view"), activityRouter);
 
 // TODO: /api/cost-lines, /api/commissions, /api/payments, /api/events (the
 // CRM-in / Fleet-Command-out webhook endpoints, gated by their own

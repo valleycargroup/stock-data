@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { authApi, type AuthUser } from "@/lib/api";
+import { api, authApi, type AuthUser } from "@/lib/api";
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -42,6 +42,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function logout() {
+    // tell the server first (Activity > Sign-ins; the person stops showing as On now), then drop the session
+    // whatever it answers
+    const token = localStorage.getItem(authApi.tokenStorageKey);
+    if (token) void api.post("/api/auth/logout").catch(() => undefined);
     localStorage.removeItem(authApi.tokenStorageKey);
     setUser(null);
   }

@@ -4,6 +4,7 @@ import { baseVin } from "../lib/vin";
 import { foldName } from "../lib/nameFold";
 import { ensureVehicleChangeTables } from "../lib/schema";
 import { recordChanges, sameValue, type Change } from "../lib/vehicleChanges";
+import { carLabel, diffFields, fieldLabel, noteChange, valueText } from "../lib/activityLog";
 import { can, requirePermission } from "../middleware/requireAuth";
 import { carMoney } from "../lib/rulesBook";
 import { activeMarkets, foldLocation, loadBookConfig, marketLocations } from "../lib/bookConfig";
@@ -291,6 +292,7 @@ router.post("/", requirePermission("vehicles.add"), async (req, res) => {
   try {
     // created_by: who added it by hand (the CRM feed writes "crm feed", the sheet upload leaves it empty)
     const [vehicle] = await db("vehicle").insert({ ...parsed.data, created_by: req.user?.email ?? "hand" }).returning("*");
+    noteChange(req, { recordType: "vehicle", recordId: vehicle.id, recordLabel: carLabel(vehicle), changes: diffFields(null, vehicle, Object.keys(parsed.data)) });
     return res.status(201).json({ success: true, data: vehicle });
   } catch (error) {
     if (isUniqueViolation(error)) {
@@ -323,6 +325,13 @@ router.put("/:id", requirePermission("vehicles.edit"), async (req, res) => {
         .filter(([field, value]) => value !== undefined && !sameValue(before[field], value))
         .map(([field, value]) => ({ vehicleId: before.id, field, oldValue: before[field], newValue: value, source: "hand", by: req.user?.email ?? null }));
       await recordChanges(trx, changes);
+      // Activity > Change log: the same fields, before and after
+      noteChange(req, {
+        recordType: "vehicle",
+        recordId: before.id,
+        recordLabel: carLabel(updated),
+        changes: changes.map((c) => ({ field: c.field, label: fieldLabel(c.field), from: valueText(c.oldValue), to: valueText(c.newValue) })),
+      });
       return updated;
     });
 

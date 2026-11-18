@@ -8,6 +8,7 @@ import { ingestTitlePresentCsv, ingestTitlesInHouseCsv, ingestTitlesShippedCsv }
 import { buildTitleBook, titleCarsByIds } from "../lib/titleBook";
 
 import { requirePermission } from "../middleware/requireAuth";
+import { carLabel, diffFields, noteChange } from "../lib/activityLog";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -208,6 +209,7 @@ router.put("/:id", requirePermission("titles.edit"), async (req, res) => {
 
   try {
     await ensureVehicleTitleColumns();
+    const before = await db("vehicle").select(TITLE_FIELDS).where({ id: req.params.id }).first();
     const [vehicle] = await db("vehicle")
       .where({ id: req.params.id })
       .update({ ...parsed.data, updated_at: db.fn.now() })
@@ -216,6 +218,8 @@ router.put("/:id", requirePermission("titles.edit"), async (req, res) => {
     if (!vehicle) {
       return res.status(404).json({ success: false, message: "Vehicle not found" });
     }
+    // Activity > Change log: each title field before and after
+    noteChange(req, { recordType: "title", recordId: vehicle.id, recordLabel: carLabel(vehicle), changes: diffFields(before, vehicle, Object.keys(parsed.data)) });
 
     return res.json({ success: true, data: vehicle });
   } catch (error) {

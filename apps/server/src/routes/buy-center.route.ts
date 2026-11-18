@@ -6,6 +6,7 @@ import { foldName, BC_EXCLUDE } from "../lib/nameFold";
 import { ingestBuyCenterCommCsv } from "../lib/ingestBuyCenterComm";
 import { z } from "zod";
 import { requirePermission } from "../middleware/requireAuth";
+import { carLabel, diffFields, noteChange } from "../lib/activityLog";
 import { carRow, pickYear, salesYears } from "../lib/reps";
 import { addBcEntry, bcBoard, bcCars, bcPerson, findCarForEntry, knownBcNames, removeBcEntry } from "../lib/buyCenter";
 
@@ -134,6 +135,14 @@ router.post("/entry", requirePermission("buy_center.hand_entry"), async (req, re
       { vehicleId: car.id, person, amount: parsed.data.amount, paidAt: parsed.data.paidAt || null, note: parsed.data.note || null },
       { name: me?.full_name || me?.email || req.user!.email, email: me?.email || req.user!.email },
     );
+    const v = await db("vehicle").where({ id: car.id }).first("vin", "stock_number");
+    noteChange(req, {
+      recordType: "vehicle",
+      recordId: car.id,
+      recordLabel: carLabel(v),
+      summary: `Buy Center commission typed in: ${person} ${parsed.data.amount}`,
+      changes: diffFields(null, { person, amount: parsed.data.amount, paid_at: parsed.data.paidAt || null, note: parsed.data.note || null }),
+    });
     return res.json({ success: true, data: { id, person } });
   } catch (error) {
     console.error("Failed to add a Buy Center commission", error);
@@ -143,8 +152,22 @@ router.post("/entry", requirePermission("buy_center.hand_entry"), async (req, re
 
 router.delete("/entry/:id", requirePermission("buy_center.hand_entry"), async (req, res) => {
   try {
+    // what is being removed, for Activity > Change log
+    const line = await db("vehicle_commission as c")
+      .leftJoin("vehicle as v", "v.id", "c.vehicle_id")
+      .where("c.id", req.params.id)
+      .first("c.staff_id as person", "c.amount", "v.id as vehicle_id", "v.vin", "v.stock_number");
     const ok = await removeBcEntry(req.params.id);
     if (!ok) return res.status(404).json({ success: false, message: "Only a line typed in by hand, not yet in a payment, can be removed here" });
+    if (line) {
+      noteChange(req, {
+        recordType: "vehicle",
+        recordId: line.vehicle_id,
+        recordLabel: carLabel(line),
+        summary: `Buy Center commission removed: ${line.person} ${line.amount}`,
+        changes: diffFields({ person: line.person, amount: line.amount }, null),
+      });
+    }
     return res.json({ success: true });
   } catch (error) {
     console.error("Failed to remove a Buy Center commission", error);

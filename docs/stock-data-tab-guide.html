@@ -114,6 +114,7 @@ footer { font-size: 13px; color: var(--muted); }
     <a href="#tab-rules">Rules &amp; Data Check <span class="who">admin</span></a>
     <a href="#tab-config">Settings <span class="who">tech support</span></a>
     <a href="#tab-testing">Testing <span class="who">tech support</span></a>
+    <a href="#tab-activity">Activity <span class="who">tech support</span></a>
     <span class="label">History</span>
     <a href="#open">Still open</a>
     <a href="#changelog">Change log</a>
@@ -619,7 +620,7 @@ footer { font-size: 13px; color: var(--muted); }
 
     <section class="tab" id="tab-testing">
       <div class="tab-head"><h2>Testing</h2><div class="roles"><span class="chip">tech support only</span></div></div>
-      <p class="summary">The full test plan (100 cases) with step-by-step walkthroughs, the test data each case needs, and a record of each test run.</p>
+      <p class="summary">The full test plan (106 cases) with step-by-step walkthroughs, the test data each case needs, and a record of each test run.</p>
       <div class="guide"><h3>Quick guide</h3><ol>
         <li>Type a run name (e.g. "10 Nov full") and press <b>Start a new run</b>.</li>
         <li>Pick a case on the left. If it needs test data, press <b>Create</b> on its scenario; for cases across apps, press <b>Pull now</b> when offered.</li>
@@ -636,6 +637,19 @@ footer { font-size: 13px; color: var(--muted); }
         <li>Closing a pay run stamps every due line in its lane, not only test ones. Clearing the payroll test data undoes that whole run.</li>
         <li>Upload cases need Darren's real files and are optional.</li>
       </ul></div>
+    </section>
+
+    <section class="tab" id="tab-activity">
+      <div class="tab-head"><h2>Activity</h2><div class="roles"><span class="chip">tech support (others when given "Open Activity")</span></div></div>
+      <p class="summary">Who is using Stock Data now, every sign-in, and a change log of everything that was changed and by whom, like the CRM's and the Auction's Activity Log.</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li><b>On now</b>: everyone who used Stock Data in the last 5 minutes and has not signed out, with their group, the page they are on, their browser, IP address and rough place. Tiles for signed in today, failed sign-ins today and changes today. Updates every minute.</li>
+        <li><b>People</b>: everyone who can sign in, most recently on first: last on, last sign-in, visits, sign-ins, failed sign-ins and changes (for the dates chosen). Click a person for each visit; click their sign-ins or changes number to open just theirs.</li>
+        <li><b>Sign-ins</b>: every sign-in, failed sign-in (with the email typed and why: wrong password, no one has this email, account turned off), sign-out and password change. A password is never kept. Find box, kind, dates.</li>
+        <li><b>Change log</b>: every change a person made (saves, uploads, Pull now, settings, access, test data), newest first: when, who, tab, what, the record (click to open the car, title or deal). Click a row for each field before and after, the file and what it did, and the reason given. Find by person, VIN, stock #, field or value; narrow by tab, person and dates.</li>
+        <li>Tick <b>What the feeds wrote</b> to add what the CRM, Fleet Command and Auction feeds and the STOCK_DATA upload wrote onto each car, field by field (one row per car per pull).</li>
+      </ol></div>
+      <p><span class="st new">New</span> Darren's file had no activity or change log. Tech Support has it; give it to anyone else in Settings &gt; Access ("Open Activity"). Sign-ins and visits are kept two years; the change log is kept for good and is never cleared, not even by Clear all test data. A visit is counted at most once every 15 minutes per person, as in the CRM and the Auction.</p>
     </section>
 
     <section id="open" aria-labelledby="h-open">
@@ -679,6 +693,7 @@ footer { font-size: 13px; color: var(--muted); }
       <div class="tablewrap"><table>
         <thead><tr><th>Date</th><th>Tab</th><th>Change</th></tr></thead>
         <tbody>
+          <tr><td>18 Nov 2026</td><td>Activity (new)</td><td><b>Activity</b> page (Tech Support; "Open Activity" in Settings &gt; Access for anyone else): On now, People with each visit, Sign-ins (failed ones with the reason, sign-outs, password changes; IP address, browser, rough place) and a detailed Change log of every save, upload, Pull now and setting with each field before and after, plus what the feeds wrote onto cars. Six new test cases on the Testing tab.</td></tr>
           <tr><td>18 Nov 2026</td><td>Testing</td><td><b>About this test</b> in every walkthrough (what is tested, what it should do, why). Create and Pull steps show Created ✓ / Pulled ✓ with the time, and a warning when a feed was pulled after the test data was made. Steps and "You should see" split one action per line, button names in bold, side notes in grey; steps say where the "Before and now" Refresh button is. The "Auction sale of our car" test data no longer types the buy fee on the purchase order: the Auction works it out as for a real sale, from the buying dealership's own fee ($325, TAOWN001) or the car's own fee ($400, TAOWN002), and the expected figures in its cases were updated.</td></tr>
           <tr><td>18 Nov 2026</td><td>Rules &amp; Data Check</td><td>Guide corrected: there are 42 data checks, not 43.</td></tr>
           <tr><td>10 Nov 2026</td><td>Settings, all tabs</td><td><b>Users</b> tab in Settings: add a person (a temporary password shown once to copy, nothing emailed; they choose their own at first sign-in), edit name / email / group / rep name (reps picked from the names in the book with their car counts), reset a password, turn a person off or on (never deleted; turning off signs them out at once and sign-in says "This account is turned off"), last sign-in and who added them. Each person's permissions shown as one card per tab with ticks, and where a permission was given or taken away. <b>Change my password</b> for everyone in the sidebar. Every change in the change log with Restore where possible. People moved here from the Access tab. Checked: every existing role's access is unchanged.</td></tr>

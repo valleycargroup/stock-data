@@ -4,6 +4,7 @@ import db from "../lib/db";
 import { ensureUserTable } from "../lib/schema";
 import { signToken } from "../lib/auth";
 import { ensureAccessTables, sessionUser } from "../lib/access";
+import { recordSignIn } from "../lib/activityLog";
 
 // LOCAL DEVELOPMENT ONLY: sign in as any user without a password, so roles
 // can be switched quickly while testing. This hands out a real session for
@@ -120,6 +121,7 @@ router.post("/login", async (req, res) => {
       return res.status(404).json({ success: false, message: "User not found" });
     }
 
+    await recordSignIn(req, { kind: "dev_sign_in", userId: user.id, email: user.email, reason: "Local \"sign in as\" picker" });
     const token = signToken({ sub: user.id, email: user.email, role: user.role, staffId: user.staff_id ?? null, tv: Number(user.token_version ?? 0) });
     return res.json({
       success: true,

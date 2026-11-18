@@ -509,4 +509,34 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
     does: "Each pull copies the Auction's list of dealers, so a dealer's page shows its Auction city, phone, billing email and purchases. Names in the spreadsheet that exactly match an Auction dealer are linked on their own; close spellings are only linked by a person on \"Match dealer names\" (Link, Skip, \"Keep as local dealer\", Unlink with a warning and a reason, Restore), and two Auction dealers sharing one name are flagged for a check, never guessed. \"Dealer reports\" list possible duplicate dealers and dealers with no billing email; statements are only shown as text to copy and use only the billing email.",
     why: "What a dealer owes must be added up under the right dealer. If names were linked wrongly, money owed would show against the wrong dealer, or a statement could go to the wrong address.",
   },
+  "activity-on-now": {
+    feature: "The \"On now\" and \"People\" tabs of the Activity page (last item in the sidebar).",
+    does: "\"On now\" lists everyone who used Stock Data in the last 5 minutes and has not signed out: their group, when they were last seen, the page they were on, their browser, IP address and rough place. \"People\" lists everyone who can sign in with when they were last on, their last sign-in, how many visits, sign-ins, failed sign-ins and changes; clicking a person shows each visit.",
+    why: "The owners want to see who is in the system and when, as they can in the CRM and the Auction. If it were wrong, someone could be using Stock Data unseen, or a person could look active when they are not.",
+  },
+  "activity-sign-ins": {
+    feature: "The \"Sign-ins\" tab of the Activity page.",
+    does: "Every sign-in, failed sign-in, sign-out and password change is kept with the time, the person (or the email typed), why a sign-in failed (wrong password, no one has this email, account turned off), the browser, IP address and rough place. A password is never kept. It can be narrowed to one kind, one person, a search or dates.",
+    why: "Failed sign-ins are how someone guessing passwords would show up, and sign-ins show who had access when. If they were not kept, nobody could tell after the fact who got in or who tried to.",
+  },
+  "activity-change-log-car": {
+    feature: "The \"Change log\" tab of the Activity page, for a car edited by hand on the Vehicles tab.",
+    does: "Every save is listed with when, who, the tab, what they did and the car. Clicking it shows each field that changed with its value before and after. It can be searched by VIN, stock number, person, field or value, and narrowed by tab, person and dates. The log is never cleared, even when the car is removed.",
+    why: "The book holds the money, so every change to it must be traceable to a person, with what it was before. Without it, a wrong price could not be traced or put back.",
+  },
+  "activity-change-log-title-setting": {
+    feature: "The Activity change log for a title edit on the Titles tab and a switch in Settings.",
+    does: "A title edit is listed with each title field before and after; a setting is listed by its name on the Settings page, with its value before and after.",
+    why: "Title details and settings change how cars are tracked and counted. Each change must show who made it and what it was before, so a mistake can be found and undone.",
+  },
+  "activity-change-log-feeds-uploads": {
+    feature: "The Activity change log for Pull now and uploads, and the \"What the feeds wrote\" tick box.",
+    does: "A Pull now or an upload is listed with who did it and what it did (rows read, cars updated, the file name and size). With \"What the feeds wrote\" ticked, the values the Auction, CRM and Fleet Command feeds and the STOCK_DATA upload wrote onto each car are listed too, field by field, marked as a feed.",
+    why: "Much of the book now arrives from the other apps without anyone typing it. Seeing exactly what each feed changed, and when, is how a wrong number from another app is traced back to where it came from.",
+  },
+  "activity-access": {
+    feature: "Who can open the Activity page: the \"Open Activity\" permission in Settings > Access.",
+    does: "Only Tech Support has it at first. Anyone else sees no Activity item in the sidebar, and going to the page's address shows \"Not permitted\" instead of anyone's activity. Tech Support can give it to a group or one person in Settings > Access.",
+    why: "Activity shows people's sign-ins, IP addresses and where they sign in from, which is private. It must only be shown to the people it was given to.",
+  },
 };

@@ -16,6 +16,7 @@ import {
   Gavel,
   Settings,
   FlaskConical,
+  Activity,
 } from "lucide-react";
 import { can, type AuthUser } from "@/lib/api";
 
@@ -39,6 +40,7 @@ export const NAV_ITEMS: { to: string; label: string; icon: typeof LayoutDashboar
   { to: "/rules", label: "Rules & Data Check", icon: ShieldCheck, permission: "rules.view" },
   { to: "/settings", label: "Settings", icon: Settings, permission: "settings.view" },
   { to: "/testing", label: "Testing", icon: FlaskConical, permission: "testing.view" },
+  { to: "/activity", label: "Activity", icon: Activity, permission: "activity.view" },
 ];
 
 export const visibleNav = (user: AuthUser | null | undefined) => NAV_ITEMS.filter((item) => can(user, item.permission));

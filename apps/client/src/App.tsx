@@ -32,6 +32,7 @@ import AuctionFeed from "@/pages/AuctionFeed";
 import Rules from "@/pages/Rules";
 import Settings from "@/pages/Settings";
 import Testing from "@/pages/Testing";
+import Activity from "@/pages/Activity";
 import { HelpTipsProvider } from "@/components/HelpTerm";
 import { BookConfigProvider } from "@/lib/bookConfig";
 
@@ -80,6 +81,7 @@ function App() {
               <Route path="rules" element={<Rules />} />
               <Route path="settings" element={<Settings />} />
               <Route path="testing" element={<Testing />} />
+              <Route path="activity" element={<Activity />} />
             </Route>
           </Route>
         </Routes>

@@ -5,6 +5,7 @@ import { ensureUserTable } from "../lib/schema";
 import { hashPassword, passwordProblem, signToken, verifyPassword } from "../lib/auth";
 import { requireAuth } from "../middleware/requireAuth";
 import { clearAccessCache, ensureAccessTables, sessionUser } from "../lib/access";
+import { ensureActivityTables, recordSignIn } from "../lib/activityLog";
 
 const router = Router();
 
@@ -16,6 +17,9 @@ const loginSchema = z.object({
 router.post("/login", async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
+    // Activity > Sign-ins keeps failed attempts too (the email typed, never the password)
+    const typed = typeof req.body?.email === "string" ? req.body.email : null;
+    await recordSignIn(req, { kind: "failed", email: typed, reason: "No email or password typed" });
     return res.status(400).json({ success: false, message: "Email and password are required" });
   }
 
@@ -25,19 +29,28 @@ router.post("/login", async (req, res) => {
     await ensureAccessTables();
     const user = await db("app_user").whereRaw("lower(email) = ?", [parsed.data.email.toLowerCase()]).first();
     if (!user) {
+      await recordSignIn(req, { kind: "failed", email: parsed.data.email, reason: "No one has this email" });
       return res.status(401).json({ success: false, message: "Invalid email or password" });
     }
 
     const valid = await verifyPassword(parsed.data.password, user.password_hash);
     if (!valid) {
+      await recordSignIn(req, { kind: "failed", userId: user.id, email: user.email, reason: "Wrong password" });
       return res.status(401).json({ success: false, message: "Invalid email or password" });
     }
     // said only after the right password, so the message never tells a stranger which emails exist
     if (!user.active) {
+      await recordSignIn(req, { kind: "failed", userId: user.id, email: user.email, reason: "Account turned off" });
       return res.status(403).json({ success: false, message: "This account is turned off" });
     }
 
     await db("app_user").where({ id: user.id }).update({ last_login_at: db.fn.now() });
+    await recordSignIn(req, {
+      kind: "signed_in",
+      userId: user.id,
+      email: user.email,
+      reason: user.must_change_password ? "With a temporary password" : null,
+    });
     const token = signToken({ sub: user.id, email: user.email, role: user.role, staffId: user.staff_id ?? null, tv: Number(user.token_version ?? 0) });
     return res.json({
       success: true,
@@ -100,12 +113,32 @@ router.post("/password", requireAuth, async (req, res) => {
       });
     });
     clearAccessCache();
+    await recordSignIn(req, {
+      kind: "password_changed",
+      userId: user.id,
+      email: user.email,
+      reason: forced ? "Chose their own after a temporary password" : "Change my password",
+    });
     const fresh = await db("app_user").where({ id: user.id }).first();
     const token = signToken({ sub: fresh.id, email: fresh.email, role: fresh.role, staffId: fresh.staff_id ?? null, tv });
     return res.json({ success: true, data: { token, user: await sessionUser(fresh) } });
   } catch (error) {
     console.error("Failed to change the password", error);
     return res.status(500).json({ success: false, message: "Failed to change the password" });
+  }
+});
+
+// Sign out (the sidebar button): the browser drops its session either way; this records it for Activity, so the
+// person stops showing as "On now" at once.
+router.post("/logout", requireAuth, async (req, res) => {
+  try {
+    await ensureActivityTables();
+    await recordSignIn(req, { kind: "signed_out", userId: req.user!.sub, email: req.user!.email });
+    await db("app_user").where({ id: req.user!.sub }).update({ last_seen_at: null });
+    return res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to record the sign-out", error);
+    return res.status(500).json({ success: false, message: "Failed to sign out" });
   }
 });
 
