@@ -270,8 +270,9 @@ const UsersCard = () => {
         title="Users"
         note={
           <>
-            Everyone who can sign in to Stock Data, with their own email and password (not the CRM&apos;s sign-in). Nobody is ever deleted: turn a person off and they are signed out at once and
-            cannot sign in. What each group may do is on the{" "}
+            Everyone with a Stock Data login, with their own email and password (not the CRM&apos;s sign-in). &quot;Can sign in&quot; says whether the login is on:
+            Turn off signs them out at once and stops them signing in (nothing of theirs is removed); Turn on lets them sign in again. Nobody is ever deleted.
+            What each group may do is on the{" "}
             <Link to="/settings?tab=access" className="underline">
               Access
             </Link>{" "}
@@ -285,11 +286,12 @@ const UsersCard = () => {
         }
       >
         <div className="flex flex-wrap items-center gap-3">
-          <Input id="users-search" className="h-9 w-72" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find by name, email, group or rep name" />
+          {/* a search box, not a sign-in: password managers must not offer to fill it */}
+          <Input id="users-search" className="h-9 w-72" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find by name, email, group or rep name" autoComplete="off" name="users-search" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" />
           <select className={SELECT} value={show} onChange={(e) => setShow(e.target.value as "all" | "on" | "off")} aria-label="Show">
             <option value="all">Everyone ({data.users.length})</option>
-            <option value="on">On ({data.users.length - offCount})</option>
-            <option value="off">Turned off ({offCount})</option>
+            <option value="on">Can sign in ({data.users.length - offCount})</option>
+            <option value="off">Turned off: cannot sign in ({offCount})</option>
           </select>
         </div>
         <div className="overflow-x-auto">
@@ -303,7 +305,7 @@ const UsersCard = () => {
                 <TableHead>
                   <HelpTerm text="Rep name" />
                 </TableHead>
-                <TableHead>On</TableHead>
+                <TableHead title="Whether this login can sign in to Stock Data. Turn off stops it at once (nothing of theirs is removed); Turn on lets them sign in again.">Can sign in</TableHead>
                 <TableHead>Last sign-in / added</TableHead>
                 <TableHead />
               </TableRow>
@@ -342,10 +344,10 @@ const UsersCard = () => {
                       <TableCell className="align-top">{u.staff_id || "—"}</TableCell>
                       <TableCell className="align-top">
                         {u.active ? (
-                          <span className="font-semibold text-green-700 dark:text-green-400">On</span>
+                          <span className="font-semibold text-green-700 dark:text-green-400">Yes</span>
                         ) : (
                           <span title={u.active_reason ?? ""} className="block max-w-[9rem] [overflow-wrap:anywhere]">
-                            <span className="font-semibold">Off</span>
+                            <span className="font-semibold">No, turned off</span>
                             <span className="block text-xs text-muted-foreground">
                               {day(u.active_changed_at)}
                               {u.active_changed_by ? ` by ${u.active_changed_by}` : ""}

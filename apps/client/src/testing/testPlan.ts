@@ -1642,7 +1642,7 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s(
         'Signed in as Tech Support, open Settings (left sidebar) and click the "Users" tab at the top.',
-        'The address ends ?tab=users. A card "Users" with a search box ("Find by name, email, group or rep name"), a drop-down "Everyone (…)" / "On (…)" / "Turned off (…)" and a blue "Add a person" button. Columns:\n• Name / email: e.g. Dev Admin, admin@stockdata.local under it\n• Group: Full admin\n• Rep name: — (Casey Aragon (dev) shows CASEY ARAGON)\n• On: a green On\n• Last sign-in / added: "never signed in" or a date and time, and under it "added 9/25/2026 (set up locally)"\n• Buttons: Edit, Reset password, Turn off, Show (on your own row only Edit and Show)',
+        'The address ends ?tab=users. A card "Users" with a search box ("Find by name, email, group or rep name"), a drop-down "Everyone (…)" / "Can sign in (…)" / "Turned off: cannot sign in (…)" and a blue "Add a person" button. Columns:\n• Name / email: e.g. Dev Admin, admin@stockdata.local under it\n• Group: Full admin\n• Rep name: — (Casey Aragon (dev) shows CASEY ARAGON)\n• Can sign in: a green Yes (a turned-off login says "No, turned off" with the date, who and why)\n• Last sign-in / added: "never signed in" or a date and time, and under it "added 9/25/2026 (set up locally)"\n• Buttons: Edit, Reset password, Turn off, Show (on your own row only Edit and Show)',
       ),
       s(
         'Type casey in the search box.',
@@ -1694,7 +1694,7 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s(
         'In the Tech Support window read the Test Rep Users row, and the "Local dev: sign in as" list at the bottom of the sidebar.',
-        'The row is faded and moved to the bottom: On column "Off", today’s date "by support@stockdata.local" and “testing turn off”. Test Rep Users is not in the "Local dev: sign in as" list.',
+        'The row is faded and moved to the bottom: "Can sign in" column "No, turned off", today’s date "by support@stockdata.local" and “testing turn off”. Test Rep Users is not in the "Local dev: sign in as" list.',
       ),
       s(
         'Press "Turn on" on Test Rep Users, give a reason and press "Turn on". Sign in again in the private window with testrep-password-2.',
