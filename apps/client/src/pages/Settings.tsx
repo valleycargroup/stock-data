@@ -35,6 +35,7 @@ const NAMES: Record<string, string> = {
   fc_cost_lines: "Recon and transport costs from Fleet Command",
   auction_d2d: "D2D sales from the Auction",
   help_tips_everyone: "Explanations on labels for everyone",
+  apps_beat_sheet: "The apps win over the spreadsheet",
   crm_pull_minutes: "CRM pull timing",
   auction_pull_minutes: "Auction pull timing",
   fleet_command_pull_minutes: "Fleet Command pull timing",
@@ -266,6 +267,28 @@ const Settings = () => {
 
       <Section title="Money from the other apps">
         <Toggle
+          label="The apps win over the spreadsheet"
+          busy={busy}
+          on={data.appsBeatSheet}
+          onChange={(on) =>
+            save(
+              { setting: "appsBeatSheet", enabled: on },
+              on ? "The apps win: the next pull of each app puts its values in place of the spreadsheet's" : "The spreadsheet wins again (the old rule) from the next pull and upload",
+            )
+          }
+          help={
+            <>
+              Who wins when an app and the spreadsheet upload disagree. On (recommended): the app where it happens wins, the Auction for the sale
+              (price, date, buy fee, sold to), the CRM for the purchase price and stock number, Fleet Command for the delivered date and the recon
+              and transport costs. The spreadsheet only fills what the apps do not have (older cars, costs outside Fleet Command). A change typed
+              by a person in Stock Data always wins over both. Every value replaced is in the car's History and in Activity &gt; Change log, and the
+              spreadsheet's cost lines are set aside, never deleted (they come back if Fleet Command stops sending that cost). Off: the old rule,
+              where the spreadsheet won. Set aside now: {data.setAside.lines.toLocaleString()} spreadsheet cost {data.setAside.lines === 1 ? "line" : "lines"} on{" "}
+              {data.setAside.cars.toLocaleString()} {data.setAside.cars === 1 ? "car" : "cars"}, ${Math.round(data.setAside.total).toLocaleString()}.
+            </>
+          }
+        />
+        <Toggle
           label="Recon and transport costs from Fleet Command"
           busy={busy}
           on={data.fcCostLines}
@@ -273,8 +296,9 @@ const Settings = () => {
           help={
             <>
               Completed recon jobs (wholesale and retail) and inbound / outbound transport, including transport from before a kick, with
-              whether each job is approved and paid. Paying stays in Fleet Command. Where the spreadsheet already has that kind of cost for a car,
-              the spreadsheet wins. Now: {data.costs.lines.toLocaleString()} lines on {data.costs.cars.toLocaleString()} cars, $
+              whether each job is approved and paid. Paying stays in Fleet Command. Where the spreadsheet also has that kind of cost for a car,
+              {data.appsBeatSheet ? " Fleet Command's lines are used and the spreadsheet's are set aside (see above)." : " the spreadsheet wins."} Now:{" "}
+              {data.costs.lines.toLocaleString()} lines on {data.costs.cars.toLocaleString()} cars, $
               {Math.round(data.costs.total).toLocaleString()}; {data.costs.paid} paid, {data.costs.approved_unpaid} approved and not paid yet.
             </>
           }

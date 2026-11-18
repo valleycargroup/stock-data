@@ -188,7 +188,8 @@ const CrmFeed = () => {
         The cars the CRM bought, written onto their rows in the book: the purchase price and stock number (a blank is
         filled and a value the CRM set before is kept up to date), and the purchase date only where the book has none,
         because the CRM's date is the last time the car was set to Purchased, not always the day it was bought. A value
-        keyed in the sheet or edited here is never overwritten and is listed below instead. Cars the book does not
+        from the spreadsheet is replaced by the CRM's price and stock number; a value edited here by a person is never
+        overwritten and is listed below instead. Cars the book does not
         have are listed (unless "Add new purchases" below is on).{" "}
         {status.pullMinutes ? `Pulled automatically every ${status.pullMinutes} minutes.` : "Pulled only when you press Pull now."}
       </p>
@@ -230,7 +231,7 @@ const CrmFeed = () => {
 
       <DifferenceTable
         title="Purchase price differs"
-        note="Not overwritten, because the book's price was keyed in the sheet or edited here. The CRM's purchase price is the price of record, so each of these is worth a look. A dollar either way is treated as rounding."
+        note="Not overwritten, because the book's price was edited here by a person (or Settings has the spreadsheet winning). The CRM's purchase price is the price of record, so each of these is worth a look. A dollar either way is treated as rounding."
         total={comparison.counts.priceDiffers}
         rows={comparison.priceDiffers}
       />

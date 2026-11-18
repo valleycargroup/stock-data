@@ -253,8 +253,8 @@ const Recon = () => {
       </div>
 
       <p className="text-xs text-muted-foreground">
-        From the PDI and RETAIL PDI uploads ({count(report.sources.sheet)} lines) and Fleet Command ({count(report.sources.fleetCommand)} lines; the sheet wins for a car that has
-        sheet recon). Lines whose stock number matches no car in the book are not kept, so they are not counted here; each upload's message gives that count. The
+        From the PDI and RETAIL PDI uploads ({count(report.sources.sheet)} lines) and Fleet Command ({count(report.sources.fleetCommand)} lines). Where both have a car's recon, Fleet Command's
+        lines are used and the sheet's are set aside, not counted (Settings &gt; Connections). Lines whose stock number matches no car in the book are not kept, so they are not counted here; each upload's message gives that count. The
         retail sheet has no payment-run column, so its lines show as not paid. The vehicle description comes from Fleet Command or the CRM where they have the car.
       </p>
 

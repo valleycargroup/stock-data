@@ -211,7 +211,7 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
   },
   "recon-fc-lines": {
     feature: "Recon lines that come in from Fleet Command, shown on the Recon tab with an \"FC\" tag.",
-    does: "Recon jobs finished in Fleet Command (the recon management app) come into Stock Data by themselves, with the amount, whether the vendor was paid, the paid date and the check number. Unpaid jobs show \"not paid\" in red. If the spreadsheet already has a recon line for that car, the spreadsheet's line is used instead of Fleet Command's.",
+    does: "Recon jobs finished in Fleet Command (the recon management app) come into Stock Data by themselves, with the amount, whether the vendor was paid, the paid date and the check number. Unpaid jobs show \"not paid\" in red. If the spreadsheet also has a recon line for that car, Fleet Command's lines are used and the spreadsheet's are set aside (kept, not counted), because Fleet Command is where the recon is done.",
     why: "It means recon costs reach the book without anyone retyping them. If the feed were wrong, a car's cost could be counted twice or left out, and its profit would be wrong.",
   },
   "transport-legs": {
@@ -341,7 +341,7 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
   },
   "crm-price-differs": {
     feature: "The \"Purchase price differs\" list and related difference lists on the CRM tab.",
-    does: "When a purchase price in the book was typed in by hand or came from the spreadsheet, the CRM never overwrites it. Instead the car is listed under \"Purchase price differs\" with both prices and where the book's value came from (e.g. \"edited by hand\"). Other lists show stock numbers that differ, CRM purchases with no price or date, and cars purchased more than once in the CRM.",
+    does: "A purchase price from the spreadsheet is replaced by the CRM's, where the purchase happens. One typed in by a person in Stock Data is never overwritten; instead the car is listed under \"Purchase price differs\" with both prices and where the book's value came from (e.g. \"edited by hand\"). Other lists show stock numbers that differ, CRM purchases with no price or date, and cars purchased more than once in the CRM.",
     why: "A person's correction must not be silently undone by a feed, but the disagreement still has to be seen and settled. If the feed overwrote hand edits, or the list hid the difference, the book's cost of a car, and so its profit, could be wrong without anyone knowing.",
   },
   "crm-pause": {
@@ -356,7 +356,7 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
   },
   "auction-differences": {
     feature: "The tiles and difference lists on the Auction tab, such as \"Sale price differs\", \"Sale undone in the Auction\", \"Sale date differs\" and \"Buy fee differs\".",
-    does: "The tiles count our cars sold on the Auction, sales not in the book, and D2D (dealer to dealer) sales. When the book's sale price came from the spreadsheet or was typed by hand, the Auction does not overwrite it; it fills only blanks such as the buy fee, and lists the car under \"Sale price differs\" with both prices. The other lists show sales undone in the Auction and dates or fees that disagree.",
+    does: "The tiles count our cars sold on the Auction, sales not in the book, and D2D (dealer to dealer) sales. A sale price from the spreadsheet is replaced by the Auction's, where the sale happens. One typed by a person in Stock Data is not overwritten; the Auction fills only blanks such as the buy fee, and lists the car under \"Sale price differs\" with both prices. The other lists show sales undone in the Auction and dates or fees that disagree.",
     why: "People need to see and settle every disagreement without the feed undoing their work. If these lists were wrong, a mistaken sale price could stay in the book and give the wrong profit, commission or amount owed.",
   },
   "rules-money": {
@@ -421,8 +421,8 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
   },
   "x-fc-costs-sheet-wins": {
     feature: "Recon and transport costs from Fleet Command reaching each car's cost lines (the Cost lines card and \"Across the apps\" on a car's page).",
-    does: "Each pull copies the car's finished or approved repair jobs and its inbound, outbound and kicked (returned car) transport from Fleet Command onto the car as cost lines. Jobs still in progress are left out. Where the uploaded spreadsheet already has that cost, the spreadsheet's figure is kept and Fleet Command's is not added (\"the sheet wins\"), and pulling again never adds a line twice.",
-    why: "These costs come off each car's profit and decide commissions. If they were missed, doubled or overwrote the spreadsheet's figures, gross profit and the money paid out to reps would be wrong.",
+    does: "Each pull copies the car's finished or approved repair jobs and its inbound, outbound and kicked (returned car) transport from Fleet Command onto the car as cost lines. Jobs still in progress are left out. Where the uploaded spreadsheet also has that kind of cost for the car, Fleet Command's lines are used and the spreadsheet's are set aside (kept, not counted, and put back if Fleet Command stops sending that cost). Pulling again never adds a line twice. The switch \"The apps win over the spreadsheet\" in Settings puts the old rule back, where the spreadsheet won.",
+    why: "These costs come off each car's profit and decide commissions. Stock Data is replacing the spreadsheet, so the costs should come from Fleet Command, where the work is done. If they were missed or counted twice, gross profit and the money paid out to reps would be wrong.",
   },
   "x-fc-delivered-date": {
     feature: "The \"Delivered\" date from Fleet Command reaching the book, shown on the car's Sale card and in Rules & Data Check.",

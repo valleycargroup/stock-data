@@ -9,9 +9,13 @@ import { getSetting } from "./appSettings";
 //   - a line seen before is updated in place (amount, vendor, date, approved / paid / check number);
 //   - a new line is added;
 //   - a Fleet Command line no longer sent is removed (the job was undone or re-priced away there).
-// THE SHEET WINS, as with every other feed: when a car already has lines of a kind from the spreadsheet
-// upload (PDI / RETAIL PDI / IN TRANS / OUT TRANS / KICKED TRANS), Fleet Command's lines of that kind are
-// not written for that car, so nothing is counted twice. They are counted as "sheet has it" instead.
+// FLEET COMMAND WINS (lib/vehicleChanges.ts, Michael 2026-11-18): it is where recon and transport happen. When it
+// sends a car's lines of a kind (recon, inbound, outbound, kicked transport), the spreadsheet upload's lines of that
+// kind for that car are SET ASIDE: moved to vehicle_cost_line_set_aside, not counted, never deleted. If Fleet Command
+// later stops sending that kind for the car, they are put back. The sheet still carries every car Fleet Command does
+// not have (older cars, costs outside Fleet Command). Nothing is counted twice either way.
+// Settings "When an app and the sheet disagree" switched to the sheet: the old rule, where a car's sheet lines kept
+// Fleet Command's lines of that kind out ("sheet has it"); every set-aside line is put back first.
 // Paying stays in Fleet Command (its Payment Queue); here a line only shows whether it is paid.
 // Settings > "Recon and transport costs from Fleet Command" turns this off (on by default).
 
@@ -43,7 +47,59 @@ export interface CostPullResult {
   updated: number;
   removed: number;
   sheetHasIt: number;
+  // sheet lines set aside this pull because Fleet Command now has that car's costs of that kind, and set-aside
+  // lines put back because it no longer does
+  sheetSetAside: number;
+  sheetPutBack: number;
   noBookRow: number;
+}
+
+let setAsideEnsured = false;
+export async function ensureCostSetAsideTable(q: Knex | Knex.Transaction = db): Promise<void> {
+  if (setAsideEnsured) return;
+  await q.raw(`
+    CREATE TABLE IF NOT EXISTS vehicle_cost_line_set_aside (LIKE vehicle_cost_line INCLUDING DEFAULTS);
+    ALTER TABLE vehicle_cost_line_set_aside ADD COLUMN IF NOT EXISTS set_aside_at timestamptz NOT NULL DEFAULT now();
+    ALTER TABLE vehicle_cost_line_set_aside ADD COLUMN IF NOT EXISTS set_aside_reason text;
+    CREATE INDEX IF NOT EXISTS idx_cost_set_aside_vehicle ON vehicle_cost_line_set_aside (vehicle_id);
+  `);
+  setAsideEnsured = true;
+}
+
+const GROUP_WORDS: Record<string, string> = { recon: "recon", transport_in: "inbound transport", transport_out: "outbound transport", kicked: "kicked transport" };
+export const setAsideReason = (group: string) => `Fleet Command has this car's ${GROUP_WORDS[group] ?? group} costs`;
+
+// the columns a cost line has (both tables share them; the set-aside one has two more)
+async function costColumns(trx: Knex | Knex.Transaction): Promise<string[]> {
+  const cols: { column_name: string }[] = await trx("information_schema.columns").where({ table_name: "vehicle_cost_line" }).select("column_name");
+  return cols.map((c) => c.column_name);
+}
+
+// move lines between the book and the set-aside table, by id
+export async function setAsideLines(trx: Knex | Knex.Transaction, ids: string[], reason: (id: string) => string): Promise<number> {
+  if (!ids.length) return 0;
+  const cols = await costColumns(trx);
+  const list = cols.map((c) => `"${c}"`).join(", ");
+  let n = 0;
+  for (let i = 0; i < ids.length; i += 500) {
+    const chunk = ids.slice(i, i + 500);
+    await trx.raw(`INSERT INTO vehicle_cost_line_set_aside (${list}) SELECT ${list} FROM vehicle_cost_line WHERE id = ANY(?::uuid[])`, [chunk]);
+    for (const id of chunk) await trx("vehicle_cost_line_set_aside").where({ id }).update({ set_aside_reason: reason(id) });
+    n += await trx("vehicle_cost_line").whereIn("id", chunk).del();
+  }
+  return n;
+}
+export async function putBackLines(trx: Knex | Knex.Transaction, ids: string[]): Promise<number> {
+  if (!ids.length) return 0;
+  const cols = await costColumns(trx);
+  const list = cols.map((c) => `"${c}"`).join(", ");
+  let n = 0;
+  for (let i = 0; i < ids.length; i += 500) {
+    const chunk = ids.slice(i, i + 500);
+    await trx.raw(`INSERT INTO vehicle_cost_line (${list}) SELECT ${list} FROM vehicle_cost_line_set_aside WHERE id = ANY(?::uuid[])`, [chunk]);
+    n += await trx("vehicle_cost_line_set_aside").whereIn("id", chunk).del();
+  }
+  return n;
 }
 
 // the book's cost_type for each kind, and the group the sheet-wins check looks at
@@ -61,7 +117,7 @@ const GROUP: Record<FcLine["kind"], string> = {
   transport_out: "transport_out",
   kicked_transport: "kicked",
 };
-const sheetGroup = (costType: string, description: string | null): string | null => {
+export const sheetGroup = (costType: string, description: string | null): string | null => {
   if (costType === "pdi" || costType === "retail_pdi") return "recon";
   if (costType === "transport_in" || costType === "transport_out") return costType;
   if (costType === "other" && (description || "").startsWith("[KICKED]")) return "kicked";
@@ -117,18 +173,51 @@ async function bookRowFinder(trx: Knex.Transaction) {
   };
 }
 
-export async function writeCostLines(trx: Knex.Transaction, cars: FcCar[]): Promise<Omit<CostPullResult, "skipped">> {
-  const result = { cars: cars.length, linesSent: 0, added: 0, updated: 0, removed: 0, sheetHasIt: 0, noBookRow: 0 };
+export async function writeCostLines(trx: Knex.Transaction, cars: FcCar[], appsWin = true): Promise<Omit<CostPullResult, "skipped">> {
+  const result = { cars: cars.length, linesSent: 0, added: 0, updated: 0, removed: 0, sheetHasIt: 0, sheetSetAside: 0, sheetPutBack: 0, noBookRow: 0 };
+  await ensureCostSetAsideTable(trx);
   const findRow = await bookRowFinder(trx);
 
-  // which kinds of cost each car already has from the sheet
-  const sheetLines: { vehicle_id: string; cost_type: string; description: string | null }[] = await trx("vehicle_cost_line")
+  // the old rule (Settings: the sheet wins): everything set aside goes back first
+  if (!appsWin) {
+    const all: { id: string }[] = await trx("vehicle_cost_line_set_aside").select("id");
+    result.sheetPutBack = await putBackLines(trx, all.map((r) => r.id));
+  }
+
+  // which kinds of cost Fleet Command sends for each book car
+  const fcHas = new Set<string>();
+  if (appsWin) {
+    for (const car of cars) {
+      const lines = Array.isArray(car.lines) ? car.lines : [];
+      if (!lines.length) continue;
+      const vehicleId = findRow(car);
+      if (!vehicleId) continue;
+      for (const line of lines) if (line?.id && GROUP[line.kind]) fcHas.add(`${vehicleId}|${GROUP[line.kind]}`);
+    }
+  }
+
+  // which kinds of cost each car already has from the sheet; with Fleet Command winning, the ones it now has are set
+  // aside, and set-aside ones it no longer has are put back
+  const sheetLines: { id: string; vehicle_id: string; cost_type: string; description: string | null }[] = await trx("vehicle_cost_line")
     .whereNull("source_event_id")
-    .select("vehicle_id", "cost_type", "description");
+    .select("id", "vehicle_id", "cost_type", "description");
   const sheetHas = new Set<string>();
+  const toSetAside: { id: string; group: string }[] = [];
   for (const l of sheetLines) {
     const g = sheetGroup(l.cost_type, l.description);
-    if (g) sheetHas.add(`${l.vehicle_id}|${g}`);
+    if (!g) continue;
+    if (appsWin && fcHas.has(`${l.vehicle_id}|${g}`)) toSetAside.push({ id: l.id, group: g });
+    else sheetHas.add(`${l.vehicle_id}|${g}`);
+  }
+  if (appsWin) {
+    const groupOf = new Map(toSetAside.map((x) => [x.id, x.group]));
+    result.sheetSetAside = await setAsideLines(trx, toSetAside.map((x) => x.id), (id) => setAsideReason(groupOf.get(id)!));
+    const aside: { id: string; vehicle_id: string; cost_type: string; description: string | null }[] = await trx("vehicle_cost_line_set_aside").select("id", "vehicle_id", "cost_type", "description");
+    const back = aside.filter((l) => {
+      const g = sheetGroup(l.cost_type, l.description);
+      return !g || !fcHas.has(`${l.vehicle_id}|${g}`);
+    });
+    result.sheetPutBack = await putBackLines(trx, back.map((l) => l.id));
   }
 
   const existing: { id: string; vehicle_id: string; source_event_id: string }[] = await trx("vehicle_cost_line")
@@ -148,7 +237,7 @@ export async function writeCostLines(trx: Knex.Transaction, cars: FcCar[]): Prom
     }
     for (const line of lines) {
       if (!line?.id || !COST_TYPE[line.kind]) continue;
-      if (sheetHas.has(`${vehicleId}|${GROUP[line.kind]}`)) {
+      if (!appsWin && sheetHas.has(`${vehicleId}|${GROUP[line.kind]}`)) {
         result.sheetHasIt += 1;
         continue;
       }
@@ -184,11 +273,12 @@ export async function writeCostLines(trx: Knex.Transaction, cars: FcCar[]): Prom
 }
 
 export async function pullFleetCommandCosts(baseUrl: string, apiKey: string): Promise<CostPullResult> {
-  const empty = { cars: 0, linesSent: 0, added: 0, updated: 0, removed: 0, sheetHasIt: 0, noBookRow: 0 };
+  const empty = { cars: 0, linesSent: 0, added: 0, updated: 0, removed: 0, sheetHasIt: 0, sheetSetAside: 0, sheetPutBack: 0, noBookRow: 0 };
   if (!(await getSetting("fcCostLines"))) return { skipped: "turned off in Settings", ...empty };
   const cars = await fetchCostLines(baseUrl, apiKey);
   if (!cars) return { skipped: "this Fleet Command does not send costs yet", ...empty };
-  const written = await db.transaction((trx) => writeCostLines(trx, cars));
+  const appsWin = await getSetting("appsBeatSheet");
+  const written = await db.transaction((trx) => writeCostLines(trx, cars, appsWin));
   return { skipped: null, ...written };
 }
 

@@ -60,24 +60,55 @@ export async function recordChanges(trx: Knex | Knex.Transaction, changes: Chang
   }
 }
 
-// The one rule every feed follows when it wants a field to hold `next` and the book has `current`:
+// WHO WINS (Michael, 2026-11-18: Stock Data replaces the spreadsheet; the data "should come from this app or
+// Fleet Command"). Each field has one app that owns it, the system where it happens: the Auction the sale (price,
+// date, buy fee, sold to), the CRM the purchase (price, stock number), Fleet Command the delivery and the recon /
+// transport costs. Highest first:
+//   1. a person's edit in Stock Data (recorded with their name): never overwritten; a feed lists its own value
+//      beside it instead, for someone to look at;
+//   2. the app that owns the field;
+//   3. the spreadsheet upload: only fills what the app has not, and keeps up to date what the sheet itself set.
+// Every change any of them makes is in vehicle_change (old value, new value, who), so nothing is lost.
+// Settings > Connections "When an app and the sheet disagree" (appsBeatSheet, on by default) is the switch back to
+// the old order, where the sheet beat the apps.
+//
+// The rule a feed follows when it wants a field to hold `next` and the book has `current`:
 //   - a blank is filled;
 //   - a value this same feed set before is kept up to date;
-//   - anything else (keyed in the sheet, edited by hand, set by another feed) is left alone and
-//     the feed's page lists the difference instead.
-// blankOnly: fill a blank and nothing more, not even a correction to the feed's own earlier value
-// (for a field the feed is not trusted to keep current, e.g. the CRM's purchase date).
+//   - a value that came from the sheet (or nobody claimed: the first load came from the sheet) is replaced, when
+//     appsWin (the setting above);
+//   - a hand edit, or a value another feed set, is left alone and the feed's page lists the difference.
+// blankOnly: fill a blank and nothing more, not even a correction (for a field the feed is not trusted to keep
+// current, e.g. the CRM's purchase date, which is the last time the car was set to Purchased).
 export function feedMayWrite(
   current: unknown,
   next: unknown,
   owner: string | undefined,
   source: ChangeSource,
-  opts: { blankOnly?: boolean } = {},
+  opts: { blankOnly?: boolean; appsWin?: boolean } = {},
 ): boolean {
   if (next === null || next === undefined || sameValue(current, next)) return false;
   const blank = current === null || current === undefined || current === "";
   if (blank) return true;
-  return !opts.blankOnly && owner === source;
+  if (opts.blankOnly) return false;
+  if (owner === source) return true;
+  return !!opts.appsWin && (owner === undefined || owner === "csv");
+}
+
+// Fields the sheet upload may still overwrite even when an app set them: the CRM's purchase date is only a
+// blank-fill (see blankOnly above), so a date keyed in the sheet is better than the CRM's.
+export const SHEET_BEATS_APP: Partial<Record<string, ChangeSource>> = { purchase_date: "crm" };
+const APP_SOURCES = new Set<string>(["auction", "crm", "fleet_command"]);
+
+// The sheet upload's side of the same rule: may the sheet put `next` over `current`, owned by `owner`?
+export function sheetMayWrite(current: unknown, next: unknown, owner: string | undefined, field: string, appsWin: boolean): boolean {
+  if (next === null || next === undefined) return false; // a blank cell never wipes a value
+  if (sameValue(current, next)) return false;
+  if (owner === "hand") return false; // a person's edit stays
+  const blank = current === null || current === undefined || current === "";
+  if (blank) return true; // nothing there yet: the sheet fills it
+  if (appsWin && owner && APP_SOURCES.has(owner) && SHEET_BEATS_APP[field] !== owner) return false; // the app owns it
+  return true;
 }
 
 export const OWNER_LABEL: Record<string, string> = {

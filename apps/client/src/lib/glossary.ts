@@ -96,7 +96,7 @@ const G: Record<string, string> = {
   // feeds
   "last good pull": "The last time Stock Data read this app successfully.",
   "not in the book": "The app has the car, but Stock Data's book doesn't.",
-  "book value is": "Where the book's value came from: the sheet, typed in by hand, or this feed. A hand or sheet value is never overwritten.",
+  "book value is": "Where the book's value came from: the sheet, typed in by hand, or this feed. A value typed in by hand is never overwritten; a sheet value is replaced by the app that owns it (Settings > Connections).",
   "the book says": "What Stock Data's book has for this car.",
   "came back": "Cars Fleet Command shows as kicked or bought back.",
   // D2D

@@ -13,6 +13,10 @@ export const SETTINGS = {
   fcCostLines: { key: "fc_cost_lines", default: true },
   // write the Auction's D2D (dealer to dealer) sales into the D2D book (lib/auctionD2d.ts)
   auctionD2d: { key: "auction_d2d", default: true },
+  // when an app (CRM, Fleet Command, Auction) and the spreadsheet upload disagree, the app wins (lib/vehicleChanges.ts).
+  // Off = the old rule, where the sheet won: kept as a switch for the move off the spreadsheet, so it can be put
+  // back at once without a release if something surprising shows up.
+  appsBeatSheet: { key: "apps_beat_sheet", default: true },
   // hover explanations on labels (GPU, pack …) for everyone; Tech Support always sees them
   helpTipsEveryone: { key: "help_tips_everyone", default: false },
   // minutes between automatic pulls per feed; 0 = off. No row = the server's .env / 15 minutes.

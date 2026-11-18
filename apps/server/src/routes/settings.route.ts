@@ -8,7 +8,7 @@ import { crmAutoAddState, setCrmAutoAdd } from "../lib/crmAutoAdd";
 import { crmConfig } from "../lib/crmFeed";
 import { auctionConfig } from "../lib/auctionFeed";
 import { fleetCommandConfig } from "../lib/fleetCommandFeed";
-import { costLineSummary } from "../lib/fleetCommandCosts";
+import { costLineSummary, ensureCostSetAsideTable } from "../lib/fleetCommandCosts";
 import { ensureD2dAuctionColumns } from "../lib/auctionD2d";
 import { ensureFleetCommandTables } from "../lib/schema";
 import bookConfigRouter from "./book-config.route";
@@ -37,10 +37,13 @@ router.get("/", async (_req, res) => {
         return { feed: f.feed, label: f.label, page: f.page, configured: f.configured(), minutes: timing.minutes, minutesFrom: timing.from, serverMinutes: envPullMinutes(f.feed), pause };
       }),
     );
-    const [fcCostLines, auctionD2d, helpTipsEveryone, crmAutoAdd, costs, d2d, changes] = await Promise.all([
+    await ensureCostSetAsideTable();
+    const [fcCostLines, auctionD2d, helpTipsEveryone, appsBeatSheet, setAside, crmAutoAdd, costs, d2d, changes] = await Promise.all([
       getSetting("fcCostLines"),
       getSetting("auctionD2d"),
       getSetting("helpTipsEveryone"),
+      getSetting("appsBeatSheet"),
+      db("vehicle_cost_line_set_aside").first(db.raw("count(*)::int as lines"), db.raw("count(distinct vehicle_id)::int as cars"), db.raw("coalesce(sum(amount),0)::float as total")),
       crmAutoAddState(),
       costLineSummary(),
       db("d2d_deal").first(
@@ -51,7 +54,7 @@ router.get("/", async (_req, res) => {
     ]);
     // a Book setup row's snapshot (what was there before) stays on the server; the page only needs to know Restore is possible
     const log = changes.map(({ snapshot, ...c }: { snapshot?: unknown }) => ({ ...c, can_restore: !!snapshot }));
-    return res.json({ success: true, data: { feeds, fcCostLines, auctionD2d, helpTipsEveryone, crmAutoAdd, costs, d2d, changes: log } });
+    return res.json({ success: true, data: { feeds, fcCostLines, auctionD2d, helpTipsEveryone, appsBeatSheet, setAside, crmAutoAdd, costs, d2d, changes: log } });
   } catch (error) {
     console.error("Failed to load settings", error);
     return res.status(500).json({ success: false, message: "Failed to load settings" });
@@ -64,6 +67,7 @@ const body = z.discriminatedUnion("setting", [
   z.object({ setting: z.literal("fcCostLines"), enabled: z.boolean() }),
   z.object({ setting: z.literal("auctionD2d"), enabled: z.boolean() }),
   z.object({ setting: z.literal("helpTipsEveryone"), enabled: z.boolean() }),
+  z.object({ setting: z.literal("appsBeatSheet"), enabled: z.boolean() }),
   z.object({ setting: z.literal("crmAutoAdd"), enabled: z.boolean(), fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish() }),
 ]);
 
@@ -77,6 +81,7 @@ const SETTING_LABEL = (b: SettingBody): string => {
     case "fcCostLines": return "Fleet Command costs into the book";
     case "auctionD2d": return "D2D sales from the Auction";
     case "helpTipsEveryone": return "Explanations on labels for everyone";
+    case "appsBeatSheet": return "The apps win over the spreadsheet";
     case "crmAutoAdd": return "Add new purchases from the CRM";
   }
 };
@@ -92,6 +97,7 @@ async function settingNow(b: SettingBody): Promise<Record<string, unknown>> {
     case "fcCostLines":
     case "auctionD2d":
     case "helpTipsEveryone":
+    case "appsBeatSheet":
       return { enabled: await getSetting(b.setting) };
     case "crmAutoAdd": {
       const s = await crmAutoAddState();
@@ -121,6 +127,7 @@ router.put("/", async (req, res) => {
       case "fcCostLines":
       case "auctionD2d":
       case "helpTipsEveryone":
+      case "appsBeatSheet":
         await setSetting(b.setting, b.enabled, by);
         break;
       case "crmAutoAdd":

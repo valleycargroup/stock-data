@@ -301,6 +301,18 @@ Same branch, `feature/vb-811-feeds-write-book`. Michael: "maybe both" (timer + i
   on the local DB with a mock CRM; DB restored (drop `feed_setting` too before restoring).
   Each app's sender has unit tests. Not run with all four apps together, not in a browser.
 
+### Update 2026-11-18 — the apps win over the spreadsheet (Michael: "should come from this app or Fleet Command")
+
+Same branch. The feed rule above ("a value from the sheet is never overwritten") is REVERSED. Order, highest first
+(header of `lib/vehicleChanges.ts`): a person's edit in Stock Data → the app that owns the field (Auction: sale
+price / date / buy fee / sold to; CRM: purchase price, stock #; Fleet Command: delivered date, recon and transport
+costs) → the spreadsheet upload (fills what the apps lack). Exception: the CRM's purchase date stays blank-only and
+the sheet's date beats it. Recon / transport: where Fleet Command sends a car's lines of a kind, the sheet's lines
+of that kind move to `vehicle_cost_line_set_aside` (not counted, never deleted, put back if Fleet Command stops
+sending them; `lib/fleetCommandCosts.ts`, `lib/ingestCostLines.ts`). Switch: Settings > Connections "The apps win over
+the spreadsheet" (`appsBeatSheet`, on by default; off = the old rule, set-aside lines put back on the next pull).
+Rehearsed in a rolled-back transaction (22 checks). Test data: TAOWN002's $19,000 is now a hand edit.
+
 ## The prototype review and fixes
 
 A full review of `prototype/stockdataface0904.html` against Darren's original

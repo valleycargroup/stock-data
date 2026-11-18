@@ -180,8 +180,8 @@ const Transport = () => {
       </div>
 
       <p className="text-xs text-muted-foreground">
-        From the IN_TRANS, OUT_TRANS and KICKED_TRANS uploads ({count(report.sources.sheet)} loads) and Fleet Command ({count(report.sources.fleetCommand)} loads; the sheet wins
-        for a car that has sheet lines of that leg). Fleet Command's loads carry no lane. Loads whose stock number matches no car in the book are not kept, so they
+        From the IN_TRANS, OUT_TRANS and KICKED_TRANS uploads ({count(report.sources.sheet)} loads) and Fleet Command ({count(report.sources.fleetCommand)} loads). Where both
+        have a car's loads of one leg, Fleet Command's are used and the sheet's are set aside, not counted (Settings &gt; Connections). Fleet Command's loads carry no lane. Loads whose stock number matches no car in the book are not kept, so they
         are not counted here; each upload's message gives that count. Market is the car's market in the book.
       </p>
     </div>

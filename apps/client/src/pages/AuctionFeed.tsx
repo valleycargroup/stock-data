@@ -185,8 +185,9 @@ const AuctionFeed = () => {
       <p className="text-sm text-muted-foreground">
         Every sale in the Auction, written onto our cars in the book: the sale price (the dealer's price plus the buy fee,
         plus transport when we move the car), the sale date, the buy fee, and the buying dealer when the book has none. A
-        blank is filled and a value the Auction set before is kept up to date; a value keyed in the sheet or edited here
-        is never overwritten, and is listed below instead. Another dealer's car sold through the Auction is counted, not
+        blank is filled, a value from the spreadsheet is replaced (the Auction is where the sale happens) and a value the
+        Auction set before is kept up to date; a value edited here by a person is never overwritten, and is listed below
+        instead. Another dealer's car sold through the Auction is counted, not
         written.{" "}
         {status.pullMinutes ? `Pulled automatically every ${status.pullMinutes} minutes.` : "Pulled only when you press Pull now."}
       </p>
@@ -233,7 +234,7 @@ const AuctionFeed = () => {
       />
       <DifferenceTable
         title="Sale price differs"
-        note="Not overwritten, because the book's price was keyed in the sheet or edited here. The Auction's figure is shown with how it is built."
+        note="Not overwritten, because the book's price was edited here by a person (or Settings has the spreadsheet winning). The Auction's figure is shown with how it is built."
         total={comparison.counts.priceDiffers}
         rows={comparison.priceDiffers}
       />

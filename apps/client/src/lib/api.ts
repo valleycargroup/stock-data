@@ -1362,6 +1362,9 @@ export interface StockDataSettings {
   fcCostLines: boolean;
   auctionD2d: boolean;
   helpTipsEveryone: boolean;
+  appsBeatSheet: boolean;
+  // spreadsheet cost lines set aside because Fleet Command has those cars' costs
+  setAside: { lines: number; cars: number; total: number };
   crmAutoAdd: CrmAutoAdd;
   costs: { lines: number; cars: number; total: number; paid: number; approved_unpaid: number };
   d2d: { from_auction: number; missing_fee: number };
@@ -1373,6 +1376,7 @@ export type SettingUpdate =
   | { setting: "fcCostLines"; enabled: boolean }
   | { setting: "auctionD2d"; enabled: boolean }
   | { setting: "helpTipsEveryone"; enabled: boolean }
+  | { setting: "appsBeatSheet"; enabled: boolean }
   | { setting: "crmAutoAdd"; enabled: boolean; fromDate?: string | null };
 export const settingsApi = {
   async get(): Promise<StockDataSettings> {

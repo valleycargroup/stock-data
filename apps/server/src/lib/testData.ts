@@ -583,6 +583,10 @@ async function clearStockData(
   bump(counts, "Stock Data: vehicle_commission", await each("vehicle_commission"));
   bump(counts, "Stock Data: vehicle_change", await each("vehicle_change"));
   bump(counts, "Stock Data: vehicle_field_source", await each("vehicle_field_source"));
+  // sheet cost lines set aside for Fleet Command (lib/fleetCommandCosts.ts) have no foreign key: removed by hand
+  if ((await trx.raw(`SELECT to_regclass('public.vehicle_cost_line_set_aside') AS t`)).rows[0]?.t) {
+    bump(counts, "Stock Data: vehicle_cost_line_set_aside", await trx("vehicle_cost_line_set_aside").whereIn("vehicle_id", idList).del());
+  }
   bump(counts, "Stock Data: vehicle", await trx("vehicle").whereIn("id", idList).del());
 
   for (const table of ["d2d_deal", "driveway_register", "dealer_chase_note", "lead_source", "cfas_funded", "cfas_settled", "crm_vehicle", "fleet_command_vehicle", "auction_sale"]) {

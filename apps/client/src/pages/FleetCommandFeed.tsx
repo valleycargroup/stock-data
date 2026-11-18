@@ -171,8 +171,8 @@ const FleetCommandFeed = () => {
       <p className="text-sm text-muted-foreground">
         Where Fleet Command says each car is, read straight from Fleet Command and set beside the book. A pull writes
         one thing into the book: the delivered date, from the day Fleet Command marked outbound transport delivered. A
-        blank is filled and a date Fleet Command set before is kept up to date; a date keyed in the sheet is never
-        overwritten. It is not written when the car has been kicked since, is on its way back, or has no sale in the
+        blank is filled, a date from the spreadsheet is replaced and a date Fleet Command set before is kept up to date; a
+        date edited here by a person is never overwritten. It is not written when the car has been kicked since, is on its way back, or has no sale in the
         book. The delivered date is one of the commission gates, so filling it can make a commission payable. Sales
         come from the Auction; the lists below are where the two disagree.{" "}
         {status.pullMinutes ? `Pulled automatically every ${status.pullMinutes} minutes.` : "Pulled only when you press Pull now."}
@@ -273,7 +273,7 @@ const FleetCommandFeed = () => {
       />
       <DifferenceTable
         title="Delivered date differs"
-        note="Not overwritten, because the book's date was keyed in the sheet."
+        note="Not overwritten, because the book's date was edited here by a person (or Settings has the spreadsheet winning)."
         total={comparison.counts.deliveredDateDiffers}
         rows={comparison.deliveredDateDiffers}
         showOwner

@@ -1,7 +1,8 @@
 import { parse } from "csv-parse/sync";
 import db from "./db";
 import { classifyStockDataRow, loadBookConfig } from "./bookConfig";
-import { fieldSources, recordChanges, sameValue, type Change } from "./vehicleChanges";
+import { fieldSources, recordChanges, sameValue, sheetMayWrite, type Change } from "./vehicleChanges";
+import { getSetting } from "./appSettings";
 import {
   ensureAuctionFeedTables,
   ensureCfasTables,
@@ -59,6 +60,7 @@ export interface IngestResult {
   rawRows: number;
   uniqueVehicles: number;
   processed: number;
+  keptFromApps?: number;
 }
 
 export async function ingestStockDataCsv(csvText: string): Promise<IngestResult> {
@@ -155,21 +157,21 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
   }
   await recordChanges(db, csvChanges);
 
-  return { rawRows: rows.length, uniqueVehicles: byVin.size, processed: values.length };
+  // keptFromApps: values in the sheet that differ from what an app (or a person) set, left as the book has them
+  return { rawRows: rows.length, uniqueVehicles: byVin.size, processed: values.length, keptFromApps: csvChanges.keptFromApps };
 }
 
 // The fields the apps' feeds write: the sale from the Auction (lib/auctionFeed.ts), the purchase
 // from the CRM (lib/crmFeed.ts) and the delivered date from Fleet Command (lib/fleetCommandFeed.ts).
 // The sheet is still uploaded while the feeds take over, so for these the upload follows the
-// feeds' rule instead of overwriting everything:
-//   - a blank cell in the sheet never wipes a value already in the book (one a feed filled in
-//     before anyone keyed it in the sheet);
+// order in lib/vehicleChanges.ts (a person, then the app that owns the field, then the sheet):
+//   - a blank cell in the sheet never wipes a value already in the book;
 //   - a field edited by hand in Stock Data stays as it is;
-//   - a value the sheet does change is logged, and is the sheet's from then on, so the feed lists
-//     a later difference instead of overwriting the sheet's correction.
+//   - a value an app set stays (counted as keptFromApps), unless Settings has the sheet winning;
+//   - any other value the sheet changes is logged, and is the sheet's until an app sends its own.
 const APP_FIELDS = ["sale_price", "sale_date", "sold_to", "buy_fee", "purchase_price", "purchase_date", "stock_number", "delivered_at"] as const;
 
-async function keepSaleFieldsFromApps(values: Array<Record<string, unknown> & { vin: string }>): Promise<Change[]> {
+async function keepSaleFieldsFromApps(values: Array<Record<string, unknown> & { vin: string }>): Promise<Change[] & { keptFromApps: number }> {
   await ensureVehicleChangeTables();
   await ensureAuctionFeedTables();
   const existing: Array<Record<string, unknown> & { id: string; vin: string }> = await db("vehicle").select(
@@ -186,21 +188,23 @@ async function keepSaleFieldsFromApps(values: Array<Record<string, unknown> & { 
   );
   const byVin = new Map(existing.map((row) => [row.vin, row]));
   const sources = await fieldSources(db, [...APP_FIELDS]);
+  const appsWin = await getSetting("appsBeatSheet");
 
   const changes: Change[] = [];
+  let keptFromApps = 0;
   for (const value of values) {
     const row = byVin.get(value.vin);
     if (!row) continue;
     for (const field of APP_FIELDS) {
       const owner = sources.get(row.id)?.get(field);
-      if (owner === "hand" || value[field] === null) {
+      if (!sheetMayWrite(row[field], value[field], owner, field, appsWin)) {
+        // what the book has stays: a hand edit, an app's value (lib/vehicleChanges.ts), or a blank cell
+        if (value[field] !== null && !sameValue(row[field], value[field]) && owner && owner !== "hand") keptFromApps += 1;
         value[field] = row[field] ?? null;
         continue;
       }
-      if (!sameValue(row[field], value[field])) {
-        changes.push({ vehicleId: row.id, field, oldValue: row[field], newValue: value[field], source: "csv", by: "sheet upload" });
-      }
+      changes.push({ vehicleId: row.id, field, oldValue: row[field], newValue: value[field], source: "csv", by: "sheet upload" });
     }
   }
-  return changes;
+  return Object.assign(changes, { keptFromApps });
 }

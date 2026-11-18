@@ -1,6 +1,8 @@
 import { parse } from "csv-parse/sync";
 import db from "./db";
 import { claimCsvImportKey, hashRow } from "./idempotency";
+import { getSetting } from "./appSettings";
+import { ensureCostSetAsideTable, setAsideReason, sheetGroup } from "./fleetCommandCosts";
 
 // Real ingestion path for the recon/transport line-item feeds (PDI,
 // RETAIL_PDI, IN_TRANS, OUT_TRANS, KICKED_TRANS), replacing
@@ -81,6 +83,8 @@ export interface CostLineResult {
   skippedDuplicate: number;
   // Lines from the previous upload of this feed that this upload replaced.
   replaced: number;
+  // Lines for cars whose costs of this kind come from Fleet Command: kept, set aside, not counted.
+  setAsideForFleetCommand: number;
 }
 
 export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): Promise<CostLineResult> {
@@ -105,12 +109,29 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
   // feed's own CSV-loaded lines are cleared - anything carrying a
   // source_event_id came from another system, not from this file.
   let replaced = 0;
+  await ensureCostSetAsideTable();
+  const appsWin = await getSetting("appsBeatSheet");
   if (validRows.length) {
     const existing = db("vehicle_cost_line").where({ cost_type: costType }).whereNull("source_event_id");
     if (feed === "kicked_trans") existing.where("description", "like", "[KICKED]%");
     replaced = await existing.del();
+    // the last upload's lines that were set aside for Fleet Command go too: this upload replaces them
+    const aside = db("vehicle_cost_line_set_aside").where({ cost_type: costType }).whereNull("source_event_id");
+    if (feed === "kicked_trans") aside.where("description", "like", "[KICKED]%");
+    replaced += await aside.del();
     await db("idempotency_key").where({ source_system: "csv_import", event_type: `cost_line_${feed}` }).del();
   }
+
+  // the cars Fleet Command already has this kind of cost for (lib/fleetCommandCosts.ts: it wins)
+  const group = sheetGroup(costType, kicked ? "[KICKED]" : null);
+  const fcHas = new Set<string>();
+  if (appsWin && group) {
+    const fcLines: { vehicle_id: string; cost_type: string; description: string | null }[] = await db("vehicle_cost_line")
+      .where("source_event_id", "like", "fc:%")
+      .select("vehicle_id", "cost_type", "description");
+    for (const l of fcLines) if (sheetGroup(l.cost_type, l.description) === group) fcHas.add(l.vehicle_id);
+  }
+  let setAsideForFleetCommand = 0;
 
   let unmatchedVehicle = 0;
   let inserted = 0;
@@ -137,7 +158,11 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
       continue;
     }
 
-    await db("vehicle_cost_line").insert({
+    // Fleet Command has this car's costs of this kind: the sheet's line is kept, set aside, not counted
+    const setAside = fcHas.has(vehicleId);
+    if (setAside) setAsideForFleetCommand += 1;
+    await db(setAside ? "vehicle_cost_line_set_aside" : "vehicle_cost_line").insert({
+      ...(setAside ? { set_aside_reason: setAsideReason(group!) } : {}),
       vehicle_id: vehicleId,
       payment_id: null,
       cost_type: costType,
@@ -151,14 +176,16 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
       paid_date: paidDateOf(row["PAID DATE"]),
       source_event_id: null,
     });
-    inserted += 1;
-    sheetCars.add(vehicleId);
+    if (!setAside) {
+      inserted += 1;
+      sheetCars.add(vehicleId);
+    }
   }
 
-  // The sheet wins over Fleet Command's live cost lines (lib/fleetCommandCosts.ts): a car this upload
-  // gave lines of this kind loses Fleet Command's lines of the same kind, so nothing is counted twice.
-  // The next Fleet Command pull sees the sheet's lines and leaves that kind alone for the car.
-  const ids = Array.from(sheetCars);
+  // Settings "When an app and the sheet disagree" set to the sheet (the old rule): a car this upload gave lines of
+  // this kind loses Fleet Command's lines of the same kind, so nothing is counted twice. With the apps winning (the
+  // default) nothing of Fleet Command's is touched: the sheet's lines for those cars were set aside above.
+  const ids = appsWin ? [] : Array.from(sheetCars);
   const fcTypes = costType === "pdi" || costType === "retail_pdi" ? ["pdi", "retail_pdi"] : [costType];
   for (let i = 0; i < ids.length; i += 500) {
     const q = db("vehicle_cost_line").whereIn("vehicle_id", ids.slice(i, i + 500)).where("source_event_id", "like", "fc:%").whereIn("cost_type", fcTypes);
@@ -167,5 +194,5 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
     await q.del();
   }
 
-  return { feed, rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, inserted, skippedDuplicate, replaced };
+  return { feed, rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, inserted, skippedDuplicate, replaced, setAsideForFleetCommand };
 }

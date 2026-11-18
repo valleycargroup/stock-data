@@ -1,6 +1,7 @@
 import { pullMinutesFor, startFeedSchedule } from "./pullMinutes";
 import { pullD2dFromAuctionCopy, type D2dWriteResult } from "./auctionD2d";
 import type { Knex } from "knex";
+import { getSetting } from "./appSettings";
 import db from "./db";
 import { ensureAuctionFeedTables } from "./schema";
 import { baseVin } from "./vin";
@@ -311,6 +312,7 @@ async function writeSalesToBook(trx: Knex.Transaction, runId: string, by: string
   const sales = await loadSales(trx);
   const book = await loadBook(trx);
   const sources = await fieldSources(trx, [...WRITTEN_FIELDS]);
+  const appsWin = await getSetting("appsBeatSheet");
 
   const changes: Change[] = [];
   let carsUpdated = 0;
@@ -325,8 +327,8 @@ async function writeSalesToBook(trx: Knex.Transaction, runId: string, by: string
     for (const field of WRITTEN_FIELDS) {
       const next = want[field];
       const current = row[field];
-      // keyed in the sheet or by a person: listed, never overwritten
-      if (!feedMayWrite(current, next, owners?.get(field), "auction")) continue;
+      // the Auction owns the sale: it replaces the sheet's value; a person's edit is listed, never overwritten
+      if (!feedMayWrite(current, next, owners?.get(field), "auction", { appsWin })) continue;
       update[field] = next;
       changes.push({ vehicleId: row.id, field, oldValue: current, newValue: next, source: "auction", by: `auction feed (${by})`, runId });
     }

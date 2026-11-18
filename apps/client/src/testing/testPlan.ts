@@ -853,10 +853,10 @@ export const TEST_PLAN: TestCase[] = [
       s('Create Fleet Command costs. Open Fleet Command and press "Pull now".', 'Toast "Pulled from Fleet Command".'),
       s(
         `Open Recon. In "Every recon line" type TEST VENDOR DETAIL in the search box (grey hint "Stock #, VIN, vendor, check, invoice…"). ("Who was paid" only lists the top vendors by spend, so use the search.) Dates count back from ${TD}.`,
-        'One line: Stock TFCCO001 tagged FC, Amount $300, Check TEST1001, Vendor paid 2026-09-24 (6 days before). TFCCO002\'s $250 Detail is NOT there: the sheet already has a recon (PDI) line for that car, and the sheet wins.',
+        'Two lines:\n• Stock TFCCO001 tagged FC, Amount $300, Check TEST1001, Vendor paid 2026-09-24 (6 days before)\n• Stock TFCCO002 tagged FC, Amount $250, Vendor paid "not paid" in red (Fleet Command wins over the sheet for this car\'s recon)',
       ),
       s("Replace the search with TEST VENDOR MECH.", 'Two lines on TFCCO001:\n• Amount $400, Vendor paid "not paid" in red\n• Amount $100, tagged RETAIL, Vendor paid "not paid" in red'),
-      s('Set the third drop-down to "Sheet only" and search TEST SHEET VENDOR.', 'One line: Stock TFCCO002, Amount $200, Vendor paid "not paid".'),
+      s('Set the third drop-down to "Sheet only" and search TEST SHEET VENDOR.', 'No lines: the sheet\'s $200 PDI line on TFCCO002 is set aside (kept, not counted) because Fleet Command has that car\'s recon.'),
       s('Press "Clear filters" and search TFCCO001.', 'The count line reads "3 lines on 1 cars, $800".'),
       s(
         'Scroll up, make sure "All markets" is picked, click the CARS TOUCHED tile and type TFCCO001 in the box "Find a car: VIN, stock # or dealer".',
@@ -1419,7 +1419,7 @@ export const TEST_PLAN: TestCase[] = [
       s("Open TESTAOWN000000002 (Vehicles, search).", "Sale price still $19,000 (as typed in); Buy fee $400, filled in by the Auction (the car's own buy fee on the Auction, which beats the dealership's $325)."),
       s(
         'On Auction find the card "Sale price differs" and type TESTAOWN in its box "Filter: VIN, stock # or car" (the table shows its first 25 rows; the box searches all the rows the server sent).',
-        'The grey line under the table starts "1 of the" and ends "matches "TESTAOWN"". One row:\n• TESTAOWN000000002: The book says $19,000, The Auction says $21,650 (with how it is built: $21,000 + fee $400 + transport $250), Book value is "from the sheet upload"',
+        'The grey line under the table starts "1 of the" and ends "matches "TESTAOWN"". One row:\n• TESTAOWN000000002: The book says $19,000, The Auction says $21,650 (with how it is built: $21,000 + fee $400 + transport $250), Book value is "edited by hand" (a person\'s edit is never overwritten; a value from the sheet would have been replaced by the Auction\'s)',
       ),
       s(
         'Read "Sale undone in the Auction", "Sale date differs" and "Buy fee differs"; in each card that has a "Filter: VIN, stock # or car" box, type TESTAOWN.',
@@ -1748,7 +1748,7 @@ export const TEST_PLAN: TestCase[] = [
   {
     id: "x-fc-costs-sheet-wins",
     tab: "Cross-app",
-    title: "Fleet Command costs → book, and the sheet wins",
+    title: "Fleet Command costs → book; Fleet Command wins over the sheet, and the switch back",
     scenarios: ["fc-costs"],
     steps: [
       s(
@@ -1761,9 +1761,21 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s(
         "Open TFCCO002.",
-        "The sheet's $200 PDI line stays and Fleet Command's $250 Detail is NOT added (the sheet wins). Added:\n• Inbound transport $350\n• Outbound transport $225\n• Kicked transport $300 and $200 (from before the kick)",
+        "Fleet Command's $250 Detail is added and the sheet's $200 PDI line is gone from the cost lines (set aside: kept, not counted, because Fleet Command has this car's recon). Also added:\n• Inbound transport $350\n• Outbound transport $225\n• Kicked transport $300 and $200 (from before the kick)",
       ),
-      s('Press "Pull now" on Fleet Command again and reopen both cars.', "Same number of cost lines: nothing is added twice."),
+      s('Press "Pull now" on Fleet Command again and reopen both cars.', "Same number of cost lines: nothing is added twice, and the $200 is still set aside."),
+      s(
+        'Open Settings > Connections and read the first switch under "Money from the other apps".',
+        '"The apps win over the spreadsheet" is on. Its text ends "Set aside now:" with at least 1 spreadsheet cost line and $200 or more (TFCCO002\'s $200 among them).',
+      ),
+      s(
+        'Turn "The apps win over the spreadsheet" off. Open Fleet Command, press "Pull now", then open TFCCO002.',
+        "The old rule is back: the sheet's $200 PDI line (TEST SHEET VENDOR) is back in the cost lines and Fleet Command's $250 Detail is gone. The transport lines are unchanged.",
+      ),
+      s(
+        'Turn "The apps win over the spreadsheet" back on, press "Pull now" on Fleet Command again and reopen TFCCO002.',
+        "Fleet Command's $250 Detail is back and the $200 is set aside again. Leave the switch on.",
+      ),
     ],
   },
   {

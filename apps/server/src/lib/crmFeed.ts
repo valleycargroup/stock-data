@@ -1,6 +1,7 @@
 import { pullMinutesFor, startFeedSchedule } from "./pullMinutes";
 import { addNewCrmPurchases } from "./crmAutoAdd";
 import type { Knex } from "knex";
+import { getSetting } from "./appSettings";
 import db from "./db";
 import {
   ensureCrmFeedTables,
@@ -308,6 +309,7 @@ async function writePurchasesToBook(trx: Knex.Transaction, runId: string, by: st
   const book = await loadOriginals(trx);
   const sources = await fieldSources(trx, [...WRITTEN_FIELDS]);
   const counts = purchaseCounts(crmRows);
+  const appsWin = await getSetting("appsBeatSheet");
 
   const changes: Change[] = [];
   let carsUpdated = 0;
@@ -320,7 +322,7 @@ async function writePurchasesToBook(trx: Knex.Transaction, runId: string, by: st
     const update: Record<string, unknown> = {};
     for (const field of WRITTEN_FIELDS) {
       const current = row[field];
-      if (!feedMayWrite(current, want[field], owners?.get(field), "crm", { blankOnly: BLANK_ONLY.has(field) })) continue;
+      if (!feedMayWrite(current, want[field], owners?.get(field), "crm", { blankOnly: BLANK_ONLY.has(field), appsWin })) continue;
       update[field] = want[field];
       changes.push({ vehicleId: row.id, field, oldValue: current, newValue: want[field], source: "crm", by: `crm feed (${by})`, runId });
     }
