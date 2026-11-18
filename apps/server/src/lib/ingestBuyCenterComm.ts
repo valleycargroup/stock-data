@@ -1,4 +1,5 @@
 import { parse } from "csv-parse/sync";
+import { carMatcher } from "./vin";
 import db from "./db";
 import { claimCsvImportKey, hashRow } from "./idempotency";
 import { ensureBcEntryTable } from "./buyCenter";
@@ -21,8 +22,8 @@ import { ensureBcEntryTable } from "./buyCenter";
 //
 // Same limitations as the original script (see VB-817): commission_type is
 // always 'bc_buyer' (no booker/buyer distinction in the feed), staff_id is
-// the raw typed name, matched to `vehicle` by stock_number (this feed
-// carries no VIN).
+// the raw typed name, matched to `vehicle` by VIN when the sheet has a VIN
+// column, otherwise by stock number with the fallbacks in lib/vin.ts.
 
 function money(v: string | undefined): number | null {
   if (!v) return null;
@@ -45,17 +46,19 @@ export interface BuyCenterCommResult {
   skippedDuplicate: number;
   // Lines from the previous upload that this upload replaced.
   replaced: number;
+  // of the unmatched: a stock number that could be more than one car, left unmatched rather than guessed
+  ambiguousStock: number;
+  // how each kept row found its car: the sheet's VIN, its stock number, or the stock number read from a VIN's last 8
+  matchedBy: { vin: number; stock: number; stockFromVin: number };
 }
 
 export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenterCommResult> {
   const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
-  const validRows = rows.filter((r) => (r["STOCK"] || "").trim() && (r["COMMISSIONS"] || "").trim());
-
-  const stockNumbers = Array.from(new Set(validRows.map((r) => r["STOCK"].trim())));
-  const vehicles = stockNumbers.length
-    ? await db("vehicle").whereIn("stock_number", stockNumbers).select("id", "stock_number")
-    : [];
-  const vehicleByStock = new Map(vehicles.map((v) => [v.stock_number, v.id]));
+  // a row needs a VIN or a stock number, and a name; the VIN is used first when the sheet has one (lib/vin.ts)
+  const validRows = rows.filter((r) => ((r["VIN"] || "").trim() || (r["STOCK"] || "").trim()) && (r["COMMISSIONS"] || "").trim());
+  const matcher = await carMatcher();
+  const matchedBy = { vin: 0, stock: 0, stockFromVin: 0 };
+  let ambiguousStock = 0;
 
   // AN UPLOAD IS THE WHOLE FEED, so it replaces what the last upload left -
   // same reasoning as ingestCostLines.ts: the hash below only recognises a
@@ -81,16 +84,21 @@ export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenter
   let skippedDuplicate = 0;
 
   for (const row of validRows) {
-    const vehicleId = vehicleByStock.get(row["STOCK"].trim());
-    if (!vehicleId) {
+    const m = matcher.match({ vin: row["VIN"], stock: row["STOCK"] });
+    if (!m.id) {
       unmatchedVehicle += 1;
+      if ("why" in m && m.why === "ambiguous") ambiguousStock += 1;
       continue;
     }
+    const vehicleId = m.id;
+    if (m.by === "vin") matchedBy.vin += 1;
+    else if (m.by === "stock") matchedBy.stock += 1;
+    else matchedBy.stockFromVin += 1;
 
     const amount = money(row["AMOUNT"]) ?? 0;
     const paidAt = dateOf(row["DATE PAID"]);
     const key = hashRow([
-      row["STOCK"].trim(),
+      (row["STOCK"] || row["VIN"] || "").trim(),
       row["COMMISSIONS"].trim(),
       amount,
       row["CHECK #"]?.trim() || "",
@@ -116,5 +124,5 @@ export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenter
     inserted += 1;
   }
 
-  return { rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, inserted, skippedDuplicate, replaced };
+  return { rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, ambiguousStock, matchedBy, inserted, skippedDuplicate, replaced };
 }

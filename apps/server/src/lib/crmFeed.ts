@@ -103,7 +103,12 @@ export interface CrmPullResult {
 
 const WRITTEN_FIELDS = ["purchase_price", "stock_number", "purchase_date"] as const;
 type WrittenField = (typeof WRITTEN_FIELDS)[number];
-const BLANK_ONLY: ReadonlySet<WrittenField> = new Set(["purchase_date"]);
+// Fields the CRM only fills when the book has nothing. The stock number too (Michael 2026-11-18: "use the consistent
+// VIN, but also record the stock numbers"): every car is keyed by VIN; stock numbers are typed by hand in each app and
+// drift (on production 27 of 33,159 CRM stock numbers are not the VIN's last 8: typos, trim text, 6 digits; the
+// Auction adds a "D" to 558 of 3,001). The CRM's own stock number stays in its copy (crm_vehicle) and a different one
+// is listed under "Stock number differs"; it never replaces the book's.
+const BLANK_ONLY: ReadonlySet<WrittenField> = new Set(["purchase_date", "stock_number"]);
 
 let pulling = false;
 

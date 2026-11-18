@@ -185,11 +185,12 @@ const CrmFeed = () => {
       </div>
       <PausedBanner app="CRM" pause={summary.pause} />
       <p className="text-sm text-muted-foreground">
-        The cars the CRM bought, written onto their rows in the book: the purchase price and stock number (a blank is
-        filled and a value the CRM set before is kept up to date), and the purchase date only where the book has none,
-        because the CRM's date is the last time the car was set to Purchased, not always the day it was bought. A value
-        from the spreadsheet is replaced by the CRM's price and stock number; a value edited here by a person is never
-        overwritten and is listed below instead. Cars the book does not
+        The cars the CRM bought, written onto their rows in the book, matched by VIN: the purchase price (a blank is
+        filled, a price from the spreadsheet is replaced and a price the CRM set before is kept up to date); the purchase
+        date only where the book has none, because the CRM's date is the last time the car was set to Purchased, not
+        always the day it was bought; and the stock number only where the book has none, because stock numbers are typed
+        by hand and sometimes differ between the apps (a different one is listed below). A value edited here by a person is
+        never overwritten and is listed below instead. Cars the book does not
         have are listed (unless "Add new purchases" below is on).{" "}
         {status.pullMinutes ? `Pulled automatically every ${status.pullMinutes} minutes.` : "Pulled only when you press Pull now."}
       </p>

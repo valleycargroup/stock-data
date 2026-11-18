@@ -316,6 +316,10 @@ export interface BuyCenterCommResult {
   inserted: number;
   skippedDuplicate: number;
   replaced: number;
+  // how rows found their car (VIN first, stock number as the backup) and the stock numbers that could be more than one car
+  matchedBy?: { vin: number; stock: number; stockFromVin: number };
+  ambiguousStock?: number;
+  setAsideForFleetCommand?: number;
 }
 
 export const buyCenterApi = {
@@ -390,6 +394,10 @@ export interface CostLineResult {
   inserted: number;
   skippedDuplicate: number;
   replaced: number;
+  // how rows found their car (VIN first, stock number as the backup) and the stock numbers that could be more than one car
+  matchedBy?: { vin: number; stock: number; stockFromVin: number };
+  ambiguousStock?: number;
+  setAsideForFleetCommand?: number;
 }
 
 export const reconApi = {
@@ -1696,3 +1704,17 @@ export const activityApi = {
     return r.data.data;
   },
 };
+
+// The second sentence of an upload's message: how the rows found their cars (lib/vin.ts on the server: the VIN when
+// the sheet has one, otherwise the stock number) and what was set aside for Fleet Command.
+export function matchNote(r: { matchedBy?: { vin: number; stock: number; stockFromVin: number }; ambiguousStock?: number; setAsideForFleetCommand?: number }): string {
+  const parts: string[] = [];
+  if (r.matchedBy) {
+    const m = r.matchedBy;
+    const by = [m.vin ? `${m.vin.toLocaleString()} by VIN` : "", m.stock ? `${m.stock.toLocaleString()} by stock number` : "", m.stockFromVin ? `${m.stockFromVin.toLocaleString()} by the VIN's last 8 (the stock number was typed differently)` : ""].filter(Boolean);
+    if (by.length) parts.push(`Matched ${by.join(", ")}.`);
+  }
+  if (r.ambiguousStock) parts.push(`${r.ambiguousStock.toLocaleString()} stock numbers could be more than one car and were left out (add a VIN column to match them).`);
+  if (r.setAsideForFleetCommand) parts.push(`${r.setAsideForFleetCommand.toLocaleString()} lines set aside: Fleet Command has those cars' costs.`);
+  return parts.length ? " " + parts.join(" ") : "";
+}

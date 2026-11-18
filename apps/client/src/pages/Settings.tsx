@@ -279,7 +279,7 @@ const Settings = () => {
           help={
             <>
               Who wins when an app and the spreadsheet upload disagree. On (recommended): the app where it happens wins, the Auction for the sale
-              (price, date, buy fee, sold to), the CRM for the purchase price and stock number, Fleet Command for the delivered date and the recon
+              (price, date, buy fee, sold to), the CRM for the purchase price, Fleet Command for the delivered date and the recon
               and transport costs. The spreadsheet only fills what the apps do not have (older cars, costs outside Fleet Command). A change typed
               by a person in Stock Data always wins over both. Every value replaced is in the car's History and in Activity &gt; Change log, and the
               spreadsheet's cost lines are set aside, never deleted (they come back if Fleet Command stops sending that cost). Off: the old rule,

@@ -1,6 +1,6 @@
 import type { Knex } from "knex";
 import db from "./db";
-import { baseVin } from "./vin";
+import { baseVin, cleanStock } from "./vin";
 import { getSetting } from "./appSettings";
 
 // Recon and transport costs from Fleet Command into the book (VB-811). Runs as the second half of every
@@ -162,14 +162,17 @@ async function bookRowFinder(trx: Knex.Transaction) {
     const date = r.purchase_date ? String(r.purchase_date) : "";
     const seen = byBase.get(base);
     if (base && (!seen || date > seen.date)) byBase.set(base, { id: r.id, date });
-    if (r.stock_number) byStock.set(r.stock_number.trim().toUpperCase(), r.id);
+    if (r.stock_number) byStock.set(cleanStock(r.stock_number), r.id);
   }
   return (car: FcCar): string | null => {
     const vin = (car.vin || "").trim().toUpperCase();
     if (vin && byVin.has(vin)) return byVin.get(vin)!;
     if (vin && byBase.has(baseVin(vin))) return byBase.get(baseVin(vin))!.id;
-    const stock = (car.stockNumber || "").trim().toUpperCase();
-    return stock && byStock.has(stock) ? byStock.get(stock)! : null;
+    // no VIN match: the stock number is the backup (cleaned, and without a Dallas "D" suffix if that is what differs)
+    const stock = cleanStock(car.stockNumber);
+    if (stock && byStock.has(stock)) return byStock.get(stock)!;
+    const noD = stock.replace(/^(.{8})D$/, "$1");
+    return noD && byStock.has(noD) ? byStock.get(noD)! : null;
   };
 }
 

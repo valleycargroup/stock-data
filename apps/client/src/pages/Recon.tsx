@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { reconApi, type CostLineResult } from "@/lib/api";
+import { reconApi, type CostLineResult, matchNote } from "@/lib/api";
 import { reconReportApi, type LineFilters, type Market, type ReconCar, type ReconReport } from "@/lib/costReportsApi";
 import StatTile from "@/components/dashboard/StatTile";
 import FindCarBox, { carsCount, useFind } from "@/components/FindCarBox";
@@ -17,7 +17,7 @@ import { bookConfigNow, locationLabel } from "@/lib/bookConfig";
 // RETAIL PDI sheets, plus Fleet Command's recon where the sheet has none for the car.
 
 function describeCostLineImport(result: CostLineResult): string {
-  return `${result.inserted} lines loaded, replacing the ${result.replaced} from the last upload. ${result.skippedDuplicate} identical lines in the file counted once; ${result.unmatchedVehicle} rows had no matching vehicle.`;
+  return `${result.inserted} lines loaded, replacing the ${result.replaced} from the last upload. ${result.skippedDuplicate} identical lines in the file counted once; ${result.unmatchedVehicle} rows had no matching vehicle.${matchNote(result)}`;
 }
 
 const num = "text-right tabular-nums";

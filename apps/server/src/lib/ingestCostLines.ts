@@ -3,6 +3,7 @@ import db from "./db";
 import { claimCsvImportKey, hashRow } from "./idempotency";
 import { getSetting } from "./appSettings";
 import { ensureCostSetAsideTable, setAsideReason, sheetGroup } from "./fleetCommandCosts";
+import { carMatcher } from "./vin";
 
 // Real ingestion path for the recon/transport line-item feeds (PDI,
 // RETAIL_PDI, IN_TRANS, OUT_TRANS, KICKED_TRANS), replacing
@@ -17,8 +18,8 @@ import { ensureCostSetAsideTable, setAsideReason, sheetGroup } from "./fleetComm
 // 'kicked_trans' value - kicked transport lines are stored as cost_type
 // 'other' with a "[KICKED]" description prefix (see VB-819).
 //
-// Matched to `vehicle` by stock_number, same caveat as BC commissions:
-// these feeds carry no VIN column.
+// Matched to `vehicle` by VIN when the sheet has a VIN column, otherwise by its stock number with the
+// fallbacks in lib/vin.ts carMatcher (today's sheets carry no VIN column; Darren is being asked to add one).
 
 export type CostLineFeed = "pdi" | "retail_pdi" | "transport_in" | "transport_out" | "kicked_trans";
 
@@ -85,19 +86,21 @@ export interface CostLineResult {
   replaced: number;
   // Lines for cars whose costs of this kind come from Fleet Command: kept, set aside, not counted.
   setAsideForFleetCommand: number;
+  // of the unmatched: a stock number that could be more than one car, left unmatched rather than guessed
+  ambiguousStock: number;
+  // how each kept row found its car: the sheet's VIN, its stock number, or the stock number read from a VIN's last 8
+  matchedBy: { vin: number; stock: number; stockFromVin: number };
 }
 
 export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): Promise<CostLineResult> {
   const { costType, descCol, kicked } = FEEDS[feed];
   const rawRows: Record<string, string>[] = parse(csvText, { columns: headerNames, skip_empty_lines: true, relax_column_count: true });
   const rows = rawRows.map(normalizeKeys);
-  const validRows = rows.filter((r) => (r["STOCK"] || "").trim() && money(r["AMOUNT"]) !== null);
-
-  const stockNumbers = Array.from(new Set(validRows.map((r) => r["STOCK"].trim())));
-  const vehicles = stockNumbers.length
-    ? await db("vehicle").whereIn("stock_number", stockNumbers).select("id", "stock_number")
-    : [];
-  const vehicleByStock = new Map(vehicles.map((v) => [v.stock_number, v.id]));
+  // a row needs a VIN or a stock number, and an amount; the VIN is used first when the sheet has one (lib/vin.ts)
+  const validRows = rows.filter((r) => ((r["VIN"] || "").trim() || (r["STOCK"] || "").trim()) && money(r["AMOUNT"]) !== null);
+  const matcher = await carMatcher();
+  const matchedBy = { vin: 0, stock: 0, stockFromVin: 0 };
+  let ambiguousStock = 0;
 
   // AN UPLOAD IS THE WHOLE FEED, so it replaces what the last upload left.
   // The hash below only recognises a line that is identical to one already
@@ -139,11 +142,16 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
   const sheetCars = new Set<string>();
 
   for (const row of validRows) {
-    const vehicleId = vehicleByStock.get(row["STOCK"].trim());
-    if (!vehicleId) {
+    const m = matcher.match({ vin: row["VIN"], stock: row["STOCK"] });
+    if (!m.id) {
       unmatchedVehicle += 1;
+      if ("why" in m && m.why === "ambiguous") ambiguousStock += 1;
       continue;
     }
+    const vehicleId = m.id;
+    if (m.by === "vin") matchedBy.vin += 1;
+    else if (m.by === "stock") matchedBy.stock += 1;
+    else matchedBy.stockFromVin += 1;
 
     const amount = money(row["AMOUNT"]);
     const rawDesc = (row[descCol] || "").trim() || null;
@@ -151,7 +159,7 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
     const invoice = row["INVOICE #"]?.trim() || null;
     const lineDate = dateOf(row["DATE"]);
 
-    const key = hashRow([row["STOCK"].trim(), costType, rawDesc, amount, vendor, invoice, lineDate]);
+    const key = hashRow([(row["STOCK"] || row["VIN"] || "").trim(), costType, rawDesc, amount, vendor, invoice, lineDate]);
     const claimed = await claimCsvImportKey(`cost_line_${feed}`, key);
     if (!claimed) {
       skippedDuplicate += 1;
@@ -194,5 +202,5 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
     await q.del();
   }
 
-  return { feed, rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, inserted, skippedDuplicate, replaced, setAsideForFleetCommand };
+  return { feed, rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, ambiguousStock, matchedBy, inserted, skippedDuplicate, replaced, setAsideForFleetCommand };
 }

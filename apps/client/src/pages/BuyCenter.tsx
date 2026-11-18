@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { buyCenterApi, type BuyCenterCommResult } from "@/lib/api";
+import { buyCenterApi, type BuyCenterCommResult, matchNote } from "@/lib/api";
 import { bcBoardApi, type BcBoard, type BcBoardRow, type ChannelCell } from "@/lib/buyCenterApi";
 import CsvUploadButton from "@/components/CsvUploadButton";
 import CarListDialog, { CarsButton, money, type CarListTarget } from "@/components/reps/CarListDialog";
@@ -13,7 +13,7 @@ import BcEntryDialog from "@/components/buyCenter/BcEntryDialog";
 import { kindLabel, useBookConfig } from "@/lib/bookConfig";
 
 function describeBcImport(result: BuyCenterCommResult): string {
-  return `${result.inserted} lines loaded, replacing the ${result.replaced} from the last upload. ${result.skippedDuplicate} identical lines in the file counted once; ${result.unmatchedVehicle} rows had no matching vehicle. Lines typed in by hand are kept.`;
+  return `${result.inserted} lines loaded, replacing the ${result.replaced} from the last upload. ${result.skippedDuplicate} identical lines in the file counted once; ${result.unmatchedVehicle} rows had no matching vehicle.${matchNote(result)} Lines typed in by hand are kept.`;
 }
 
 // Darren's 17 Sept Buy Center board (renderBC). Full admin only; "not visible to them".

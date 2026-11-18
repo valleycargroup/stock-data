@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { transportApi, type CostLineResult } from "@/lib/api";
+import { transportApi, type CostLineResult, matchNote } from "@/lib/api";
 import { transportReportApi, type Leg, type LineFilters, type Market, type TransportReport } from "@/lib/costReportsApi";
 import CsvUploadButton from "@/components/CsvUploadButton";
 import { Bar, Fold, GroupTable, LineTable, MarketPicker, PayRunTable, count, money, useScrollTo } from "@/components/costs/CostParts";
@@ -13,7 +13,7 @@ import { Bar, Fold, GroupTable, LineTable, MarketPicker, PayRunTable, count, mon
 // earned nothing). A load is one transport line.
 
 function describeCostLineImport(result: CostLineResult): string {
-  return `${result.inserted} lines loaded, replacing the ${result.replaced} from the last upload. ${result.skippedDuplicate} identical lines in the file counted once; ${result.unmatchedVehicle} rows had no matching vehicle.`;
+  return `${result.inserted} lines loaded, replacing the ${result.replaced} from the last upload. ${result.skippedDuplicate} identical lines in the file counted once; ${result.unmatchedVehicle} rows had no matching vehicle.${matchNote(result)}`;
 }
 
 const num = "text-right tabular-nums";

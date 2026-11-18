@@ -305,13 +305,20 @@ Same branch, `feature/vb-811-feeds-write-book`. Michael: "maybe both" (timer + i
 
 Same branch. The feed rule above ("a value from the sheet is never overwritten") is REVERSED. Order, highest first
 (header of `lib/vehicleChanges.ts`): a person's edit in Stock Data → the app that owns the field (Auction: sale
-price / date / buy fee / sold to; CRM: purchase price, stock #; Fleet Command: delivered date, recon and transport
+price / date / buy fee / sold to; CRM: purchase price; Fleet Command: delivered date, recon and transport
 costs) → the spreadsheet upload (fills what the apps lack). Exception: the CRM's purchase date stays blank-only and
 the sheet's date beats it. Recon / transport: where Fleet Command sends a car's lines of a kind, the sheet's lines
 of that kind move to `vehicle_cost_line_set_aside` (not counted, never deleted, put back if Fleet Command stops
 sending them; `lib/fleetCommandCosts.ts`, `lib/ingestCostLines.ts`). Switch: Settings > Connections "The apps win over
 the spreadsheet" (`appsBeatSheet`, on by default; off = the old rule, set-aside lines put back on the next pull).
 Rehearsed in a rolled-back transaction (22 checks). Test data: TAOWN002's $19,000 is now a hand edit.
+
+**VIN first, stock number as the backup** (Michael, same day): every match is by VIN. The three sheets with no VIN
+column (recon / transport `ingestCostLines.ts`, Buy Center commission `ingestBuyCenterComm.ts`) use `carMatcher()` in
+`lib/vin.ts`: a VIN column if the file has one, else the stock number (cleaned, Dallas "D" dropped), else the VIN's
+last 8; ambiguous = unmatched, never guessed. The CRM's stock number is blank-fill only (`BLANK_ONLY` in crmFeed.ts).
+Production read-only 2026-11-18: CRM 27 of 33,159 stock numbers not the VIN's last 8; Auction 558 of 3,001 end in "D".
+Michael is asking Darren to add a VIN column to those sheets. Rehearsal: 13 checks, rolled back.
 
 ## The prototype review and fixes
 
