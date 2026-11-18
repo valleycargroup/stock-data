@@ -2051,6 +2051,18 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
   {
+    id: "role-add-remove-group",
+    tab: "Roles",
+    title: "Add a group and remove it again",
+    scenarios: [],
+    steps: [
+      s('Open Settings > Access. Press "Add a group" (top right of Permissions), name it Test Group, start it empty and save with the reason "Test of groups".', 'A new column "Test Group", "0 people", with "rename" and a red "remove" under its name. The six built-in groups say "built in" and have no remove.'),
+      s('Under Full admin, look for "remove".', 'There is none: a built-in group cannot be removed.'),
+      s('Under Test Group press "remove", give the reason "Test of groups" and confirm.', 'Toast "Test Group removed"; the column is gone. The Change log tab has "Access: group added" and "Access: group removed" rows with your reason.'),
+      s('(Optional) Add a group again, move one test login into it on the Users tab (Edit), then come back.', 'Its "remove" is greyed out; hovering says to move the person to another group first. Move them back, and remove works again.'),
+    ],
+  },
+  {
     id: "role-permission-change",
     tab: "Roles",
     title: "A group’s access follows its permissions",

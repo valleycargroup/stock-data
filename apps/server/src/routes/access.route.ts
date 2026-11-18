@@ -42,6 +42,8 @@ const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("group_perm"), group: z.string().min(1), permission: z.string().min(1), enabled: z.boolean() }),
   z.object({ type: z.literal("group_add"), label: z.string().trim().min(2).max(60), description: z.string().max(300).optional(), copyFrom: z.string().nullish() }),
   z.object({ type: z.literal("group_update"), group: z.string().min(1), label: z.string().trim().min(2).max(60).optional(), description: z.string().max(300).optional() }),
+  // remove a group someone added, once nobody is in it (lib/accessChanges.ts refuses a built-in or non-empty group)
+  z.object({ type: z.literal("group_delete"), group: z.string().min(1) }),
   z.object({ type: z.literal("user_group"), userId: z.string().uuid(), group: z.string().min(1) }),
   z.object({ type: z.literal("user_override"), userId: z.string().uuid(), permission: z.string().min(1), effect: z.enum(["grant", "remove"]).nullable() }),
 ]);

@@ -1517,6 +1517,8 @@ export type AccessAction =
   | { type: "group_perm"; group: string; permission: string; enabled: boolean }
   | { type: "group_add"; label: string; description?: string; copyFrom?: string | null }
   | { type: "group_update"; group: string; label?: string; description?: string }
+  // a group someone added, once nobody is in it (built-in groups cannot be removed)
+  | { type: "group_delete"; group: string }
   | { type: "user_group"; userId: string; group: string }
   | { type: "user_override"; userId: string; permission: string; effect: "grant" | "remove" | null };
 export interface AccessImpact {

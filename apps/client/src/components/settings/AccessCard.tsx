@@ -166,6 +166,18 @@ const AccessCard = () => {
                         rename
                       </button>
                     )}
+                    {/* a group someone added can be removed once nobody is in it; the six built-in groups stay */}
+                    {!g.built_in && !g.locked && (
+                      <button
+                        className="ml-2 text-xs font-normal text-red-700 underline disabled:text-muted-foreground disabled:no-underline"
+                        disabled={ch.busy || g.users > 0}
+                        title={g.users > 0 ? `Move the ${g.users} ${g.users === 1 ? "person" : "people"} in ${g.label} to another group first (Users tab, Edit)` : `Remove the group ${g.label}`}
+                        onClick={() => void ch.change({ type: "group_delete", group: g.key }, `Remove the group ${g.label}`, "Remove", `${g.label} removed`)}
+                      >
+                        remove
+                      </button>
+                    )}
+                    {g.built_in && !g.locked && <div className="text-xs font-normal text-muted-foreground">built in</div>}
                     {g.locked && <div className="text-xs font-normal">always all</div>}
                   </TableHead>
                 ))}

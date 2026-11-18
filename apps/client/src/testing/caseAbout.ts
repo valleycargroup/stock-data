@@ -509,6 +509,11 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
     does: "Each pull copies the Auction's list of dealers, so a dealer's page shows its Auction city, phone, billing email and purchases. Names in the spreadsheet that exactly match an Auction dealer are linked on their own; close spellings are only linked by a person on \"Match dealer names\" (Link, Skip, \"Keep as local dealer\", Unlink with a warning and a reason, Restore), and two Auction dealers sharing one name are flagged for a check, never guessed. \"Dealer reports\" list possible duplicate dealers and dealers with no billing email; statements are only shown as text to copy and use only the billing email.",
     why: "What a dealer owes must be added up under the right dealer. If names were linked wrongly, money owed would show against the wrong dealer, or a statement could go to the wrong address.",
   },
+  "role-add-remove-group": {
+    feature: "Adding and removing a group (a role) on Settings > Access.",
+    does: "\"Add a group\" makes a new group, empty or copying another's ticks. A group someone added can be removed with \"remove\" under its name, once nobody is in it; the six built-in groups cannot be removed. Both ask why and are in the change log.",
+    why: "Roles change as the company does. A group must not disappear while people are in it, or they would be left with no access defined.",
+  },
   "people-directory": {
     feature: "The People page: one record for each person who buys, sells, books or is paid a commission.",
     does: "Every name used in the book (buyer and seller on cars, commission lines, pay runs, bonuses, D2D reps, lead source bookers, the rep name on a login) becomes a person with a permanent id. A full name close to no one becomes a person by itself; a name close to someone (a typo, a first name only, an initial, a number in brackets) waits under \"Names to check\" with a suggestion. Each person shows their names and where each is used.",
