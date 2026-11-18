@@ -2056,10 +2056,11 @@ export const TEST_PLAN: TestCase[] = [
     title: "Add a group and remove it again",
     scenarios: [],
     steps: [
-      s('Open Settings > Access. Press "Add a group" (top right of Permissions), name it Test Group, start it empty and save with the reason "Test of groups".', 'A new column "Test Group", "0 people", with "rename" and a red "remove" under its name. The six built-in groups say "built in" and have no remove.'),
-      s('Under Full admin, look for "remove".', 'There is none: a built-in group cannot be removed.'),
-      s('Under Test Group press "remove", give the reason "Test of groups" and confirm.', 'Toast "Test Group removed"; the column is gone. The Change log tab has "Access: group added" and "Access: group removed" rows with your reason.'),
-      s('(Optional) Add a group again, move one test login into it on the Users tab (Edit), then come back.', 'Its "remove" is greyed out; hovering says to move the person to another group first. Move them back, and remove works again.'),
+      s('Open Settings > Access. Press "Add a group" (top right of the "Groups" section), name it Test Group, start it empty and save with the reason "Test of groups".', 'In the "Groups" section a new row: Test Group, "What it is for" empty, People 0, Permissions 0, Kind "Added", with "Rename…" and a red "Remove…". The six built-in groups say "Built in" and have no Remove; Tech Support says "Always everything (fixed)". Permissions has a new column "Test Group".'),
+      s('On the Full admin row, look for "Remove…".', 'There is none: a built-in group cannot be removed.'),
+      s('On the Test Group row press "Remove…".', 'A dialog "Remove the group Test Group?" says What happens (the group and its ticks are removed; Restore in the Change log puts it back) and What does NOT happen (nobody loses access; no other group or person changes). The red "Remove Test Group" button is greyed out.'),
+      s('Type "Test of groups" in "Why?" and Test Group in "To confirm, type the group\'s name", then press "Remove Test Group".', 'Toast "Test Group removed"; the row and its Permissions column are gone. The Change log tab has "Access: group added" and "Access: group removed" rows with your reason.'),
+      s('(Optional) Add a group again, move one test login into it on the Users tab (Edit), then come back.', 'Its "Remove…" is greyed out; hovering says to move the person to another group first. Move them back, and Remove works again.'),
     ],
   },
   {

@@ -35,6 +35,84 @@ function Section({ title, note, children, right }: { title: ReactNode; note?: Re
   );
 }
 
+// Removing a group: its own warning. What goes (the group and its ticks), what does not (nobody is in it, so nobody
+// loses access), that Restore in the Change log puts it back, and the group's name typed plus a reason to confirm.
+function RemoveGroupDialog({ group, onClose, onDone }: { group: AccessGroup | null; onClose: () => void; onDone: () => void }) {
+  const { toast } = useToast();
+  const [typed, setTyped] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setTyped("");
+    setReason("");
+  }, [group]);
+  if (!group) return null;
+  const ok = typed.trim().toUpperCase() === group.label.trim().toUpperCase() && reason.trim().length >= 5;
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Remove the group {group.label}?</DialogTitle>
+          <DialogDescription>A group decides what everyone in it may see and do. Read what happens before you confirm.</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-3 text-sm">
+          <div className="rounded-md border border-red-200 bg-red-50 p-3">
+            <div className="font-semibold">What happens</div>
+            <ul className="ml-5 list-disc">
+              <li>
+                {group.label} and its {group.permissions.length} ticked permission{group.permissions.length === 1 ? "" : "s"} are removed from Access and from the
+                Users tab&apos;s group list.
+              </li>
+              <li>It can be put back with Restore on its row in the Change log tab, with the same ticks.</li>
+            </ul>
+          </div>
+          <div className="rounded-md border p-3">
+            <div className="font-semibold">What does NOT happen</div>
+            <ul className="ml-5 list-disc">
+              <li>Nobody loses access: nobody is in this group (a group with people in it cannot be removed).</li>
+              <li>No other group and no person&apos;s own permissions change.</li>
+            </ul>
+          </div>
+          <label className="flex flex-col gap-1">
+            <span>Why? (5 characters or more)</span>
+            <Input value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Why remove the group" autoComplete="off" data-lpignore="true" data-1p-ignore="true" />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span>
+              To confirm, type the group&apos;s name <b>{group.label}</b>
+            </span>
+            <Input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Type the group name to confirm" autoComplete="off" data-lpignore="true" data-1p-ignore="true" />
+          </label>
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            disabled={!ok || busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await accessApi.change({ type: "group_delete", group: group.key }, { reason: reason.trim(), confirm: typed.trim() });
+                toast({ title: "Saved", description: `${group.label} removed` });
+                onClose();
+                onDone();
+              } catch (e) {
+                toast({ variant: "destructive", title: "Could not remove the group", description: e instanceof Error ? e.message : undefined });
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Remove {group.label}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // add a group (optionally copying another's ticks) or rename / describe one
 function GroupDialog({ open, group, groups, onClose, onSave }: { open: boolean; group: AccessGroup | null; groups: AccessGroup[]; onClose: () => void; onSave: (label: string, description: string, copyFrom: string | null) => void }) {
   const [label, setLabel] = useState("");
@@ -94,6 +172,7 @@ const AccessCard = () => {
   const { toast } = useToast();
   const [data, setData] = useState<AccessData | null>(null);
   const [groupDialog, setGroupDialog] = useState<{ group: AccessGroup | null } | null>(null);
+  const [removing, setRemoving] = useState<AccessGroup | null>(null);
 
   const load = useCallback(() => {
     accessApi.get().then(setData).catch((e) => toast({ variant: "destructive", title: "Failed to load access", description: e instanceof Error ? e.message : undefined }));
@@ -143,14 +222,67 @@ const AccessCard = () => {
         }}
       />
 
+      <RemoveGroupDialog group={removing} onClose={() => setRemoving(null)} onDone={load} />
+
+      {/* Groups (Michael 2026-11-18: "should this be a section on its own with confirms, due to the importance"):
+          a group decides what everyone in it may see and do, so adding, renaming and removing one have their own
+          section, and removing has its own warning. */}
       <Section
-        title={<HelpTerm text="Permissions" />}
-        note="Each row is one thing a person may see or do; each column is a group. Tick a box to give the group that permission. Tech Support always has every permission and cannot be changed. A Limit narrows what people see instead of letting them do more."
+        title="Groups"
+        note="A group (a role) is a set of permissions; each person is in one group (Users tab). Changing a group changes what everyone in it may see and do. The six built-in groups cannot be removed; a group someone added can be removed once nobody is in it."
         right={
-          <Button size="sm" variant="outline" disabled={ch.busy} onClick={() => setGroupDialog({ group: null })}>
+          <Button size="sm" disabled={ch.busy} onClick={() => setGroupDialog({ group: null })}>
             Add a group
           </Button>
         }
+      >
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Group</TableHead>
+              <TableHead>What it is for</TableHead>
+              <TableHead className="text-right">People</TableHead>
+              <TableHead className="text-right">Permissions</TableHead>
+              <TableHead>Kind</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.groups.map((g) => (
+              <TableRow key={g.key} className="align-top">
+                <TableCell className="font-medium">{g.label}</TableCell>
+                <TableCell className="max-w-[28rem] text-sm text-muted-foreground">{g.description || "—"}</TableCell>
+                <TableCell className="text-right tabular-nums">{g.users}</TableCell>
+                <TableCell className="text-right tabular-nums">{g.locked ? "all" : g.permissions.length}</TableCell>
+                <TableCell className="text-sm">{g.locked ? "Always everything (fixed)" : g.built_in ? "Built in" : "Added"}</TableCell>
+                <TableCell className="whitespace-nowrap text-right">
+                  {!g.locked && (
+                    <Button size="sm" variant="outline" className="h-7" disabled={ch.busy} onClick={() => setGroupDialog({ group: g })}>
+                      Rename…
+                    </Button>
+                  )}
+                  {!g.built_in && !g.locked && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="ml-2 h-7 border-red-300 text-red-700"
+                      disabled={ch.busy || g.users > 0}
+                      title={g.users > 0 ? `Move the ${g.users} ${g.users === 1 ? "person" : "people"} in ${g.label} to another group first (Users tab, Edit)` : undefined}
+                      onClick={() => setRemoving(g)}
+                    >
+                      Remove…
+                    </Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </Section>
+
+      <Section
+        title={<HelpTerm text="Permissions" />}
+        note="Each row is one thing a person may see or do; each column is a group. Tick a box to give the group that permission. Tech Support always has every permission and cannot be changed. A Limit narrows what people see instead of letting them do more."
       >
         <div className="overflow-x-auto">
           <Table>
@@ -161,23 +293,6 @@ const AccessCard = () => {
                   <TableHead key={g.key} className="min-w-[7rem] text-center align-bottom">
                     <div className="font-semibold text-foreground">{g.label}</div>
                     <div className="text-xs font-normal">{g.users} {g.users === 1 ? "person" : "people"}</div>
-                    {!g.locked && (
-                      <button className="text-xs font-normal underline" disabled={ch.busy} onClick={() => setGroupDialog({ group: g })}>
-                        rename
-                      </button>
-                    )}
-                    {/* a group someone added can be removed once nobody is in it; the six built-in groups stay */}
-                    {!g.built_in && !g.locked && (
-                      <button
-                        className="ml-2 text-xs font-normal text-red-700 underline disabled:text-muted-foreground disabled:no-underline"
-                        disabled={ch.busy || g.users > 0}
-                        title={g.users > 0 ? `Move the ${g.users} ${g.users === 1 ? "person" : "people"} in ${g.label} to another group first (Users tab, Edit)` : `Remove the group ${g.label}`}
-                        onClick={() => void ch.change({ type: "group_delete", group: g.key }, `Remove the group ${g.label}`, "Remove", `${g.label} removed`)}
-                      >
-                        remove
-                      </button>
-                    )}
-                    {g.built_in && !g.locked && <div className="text-xs font-normal text-muted-foreground">built in</div>}
                     {g.locked && <div className="text-xs font-normal">always all</div>}
                   </TableHead>
                 ))}
