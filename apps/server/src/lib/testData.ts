@@ -1,4 +1,5 @@
 import knex, { type Knex } from "knex";
+import { removeTestPeople } from "./people";
 import db from "./db";
 import {
   ensureAuctionFeedTables,
@@ -583,6 +584,8 @@ async function clearStockData(
   bump(counts, "Stock Data: vehicle_commission", await each("vehicle_commission"));
   bump(counts, "Stock Data: vehicle_change", await each("vehicle_change"));
   bump(counts, "Stock Data: vehicle_field_source", await each("vehicle_field_source"));
+  // people made only from the scenarios' TEST names (lib/people.ts)
+  bump(counts, "Stock Data: person", await removeTestPeople(trx));
   // sheet cost lines set aside for Fleet Command (lib/fleetCommandCosts.ts) have no foreign key: removed by hand
   if ((await trx.raw(`SELECT to_regclass('public.vehicle_cost_line_set_aside') AS t`)).rows[0]?.t) {
     bump(counts, "Stock Data: vehicle_cost_line_set_aside", await trx("vehicle_cost_line_set_aside").whereIn("vehicle_id", idList).del());

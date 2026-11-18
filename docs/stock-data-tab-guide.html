@@ -98,15 +98,15 @@ footer { font-size: 13px; color: var(--muted); }
     <a href="#data-in">How data gets in</a>
     <span class="label">The tabs</span>
     <a href="#tab-dashboard">Dashboard <span class="who">admin</span></a>
-    <a href="#tab-vehicles">Vehicles <span class="who">admin · rep</span></a>
-    <a href="#tab-buyers">Buyers &amp; Sellers <span class="who">admin · rep</span></a>
+    <a href="#tab-vehicles">Vehicles <span class="who">admin Â· rep</span></a>
+    <a href="#tab-buyers">Buyers &amp; Sellers <span class="who">admin Â· rep</span></a>
     <a href="#tab-buycenter">Buy Center <span class="who">admin</span></a>
-    <a href="#tab-payroll">Payroll <span class="who">admin · rep</span></a>
+    <a href="#tab-payroll">Payroll <span class="who">admin Â· rep</span></a>
     <a href="#tab-recon">Recon <span class="who">admin</span></a>
-    <a href="#tab-transport">Transport <span class="who">admin · transport</span></a>
+    <a href="#tab-transport">Transport <span class="who">admin Â· transport</span></a>
     <a href="#tab-dealers">Dealers <span class="who">admin</span></a>
-    <a href="#tab-d2d">Dealer to Dealer <span class="who">admin · D2D</span></a>
-    <a href="#tab-titles">Titles <span class="who">admin · title</span></a>
+    <a href="#tab-d2d">Dealer to Dealer <span class="who">admin Â· D2D</span></a>
+    <a href="#tab-titles">Titles <span class="who">admin Â· title</span></a>
     <a href="#tab-accounts">Accounts <span class="who">admin</span></a>
     <a href="#tab-fleet">Fleet Command <span class="who">admin</span></a>
     <a href="#tab-crm">CRM <span class="who">admin</span></a>
@@ -115,6 +115,7 @@ footer { font-size: 13px; color: var(--muted); }
     <a href="#tab-config">Settings <span class="who">tech support</span></a>
     <a href="#tab-testing">Testing <span class="who">tech support</span></a>
     <a href="#tab-activity">Activity <span class="who">tech support</span></a>
+    <a href="#tab-people">People <span class="who">admin Â· tech support</span></a>
     <span class="label">History</span>
     <a href="#open">Still open</a>
     <a href="#changelog">Change log</a>
@@ -269,7 +270,7 @@ footer { font-size: 13px; color: var(--muted); }
           <tr><td>Search by dealer, make, model, buyer, seller, FROM</td><td><span class="st kept">Kept</span></td><td>Admins only, 3 letters or more. Make and model come from the CRM's and Fleet Command's copy of the car.</td></tr>
           <tr><td>Results columns: vehicle, sold to, cost, gross, delivered, title in house / sent, market</td><td><span class="st changed">Changed</span></td><td>The list shows VIN, stock, location, channel, purchase, sale, pack, title. The rest is on the car's page.</td></tr>
           <tr><td>Record card: purchase, costs line by line, sale, commissions, title</td><td><span class="st kept">Kept</span></td><td>As separate cards on the car's page.</td></tr>
-          <tr><td>Money waterfall (gross → seller flat → split → buyer's half → BC comm)</td><td><span class="st kept">Kept</span></td><td>Admins only; ends with what the company keeps, and warns in red when a rule is broken.</td></tr>
+          <tr><td>Money waterfall (gross â†’ seller flat â†’ split â†’ buyer's half â†’ BC comm)</td><td><span class="st kept">Kept</span></td><td>Admins only; ends with what the company keeps, and warns in red when a rule is broken.</td></tr>
           <tr><td>Missing fields shown in red</td><td><span class="st kept">Kept</span></td><td>Origin, bought from, paid-for date, location, channel; on sold cars also sold to, delivered, dealer paid, title status.</td></tr>
           <tr><td>Explanation when one VIN has several rows (buyback, repeat, keyed twice)</td><td><span class="st changed">Changed</span></td><td>Across the apps lists all rows of the car and links them (admins).</td></tr>
           <tr><td>Bands for lead, adjustments, retail, buyback, kicked</td><td><span class="st changed">Changed</span></td><td>Lead, retail, buyback and kicked show when the car has that story. Adjustments needs Darren's ADJ_RULES file, which has no upload yet.</td></tr>
@@ -360,7 +361,7 @@ footer { font-size: 13px; color: var(--muted); }
         <tbody>
           <tr><td>Gates: wholesale = delivered and dealer paid; Buy Center = we paid for the car</td><td><span class="st kept">Kept</span></td><td>A line follows its car's channel, as in his code.</td></tr>
           <tr><td>Retail lane (gate: funded)</td><td><span class="st notyet">Not built yet</span></td><td>The book has no retail sales or funded dates.</td></tr>
-          <tr><td>Pay date, "everything outstanding" / "this period", pay calendar</td><td><span class="st changed">Changed</span></td><td>Wholesale 1st and 15th; Buy Center biweekly Wed–Tue paid Friday. A weekend payday moves to the Monday after (assumption shown on the page).</td></tr>
+          <tr><td>Pay date, "everything outstanding" / "this period", pay calendar</td><td><span class="st changed">Changed</span></td><td>Wholesale 1st and 15th; Buy Center biweekly Wedâ€“Tue paid Friday. A weekend payday moves to the Monday after (assumption shown on the page).</td></tr>
           <tr><td>Pay sheet per person with car lines</td><td><span class="st kept">Kept</span></td><td></td></tr>
           <tr><td>Add bonus, charge it back</td><td><span class="st kept">Kept</span></td><td></td></tr>
           <tr><td>Payment method, reference / check number, account, who to email</td><td><span class="st kept">Kept</span></td><td>Nothing is emailed.</td></tr>
@@ -466,7 +467,7 @@ footer { font-size: 13px; color: var(--muted); }
         <thead><tr><th>Darren had</th><th>Status</th><th>Note</th></tr></thead>
         <tbody>
           <tr><td>Deals table and fee tiles</td><td><span class="st kept">Kept</span></td><td></td></tr>
-          <tr><td>Gross (fees + transport − goodwill) and net, worked out</td><td><span class="st kept">Kept</span></td><td>Shown beside the typed figure when they differ.</td></tr>
+          <tr><td>Gross (fees + transport âˆ’ goodwill) and net, worked out</td><td><span class="st kept">Kept</span></td><td>Shown beside the typed figure when they differ.</td></tr>
           <tr><td>Value moved, not collected</td><td><span class="st kept">Kept</span></td><td></td></tr>
           <tr><td>10% of each fee to its side, with a match check</td><td><span class="st kept">Kept</span></td><td></td></tr>
           <tr><td>Commission % picker</td><td><span class="st kept">Kept</span></td><td></td></tr>
@@ -523,7 +524,7 @@ footer { font-size: 13px; color: var(--muted); }
           <tr><td>Where the money is; the register</td><td><span class="st kept">Kept</span></td><td></td></tr>
           <tr><td>CFAS interest ledger (was on Main)</td><td><span class="st changed">Changed</span></td><td>Moved here; $6,114.23 for September, to the cent.</td></tr>
           <tr><td>CFAS registers and the cash-moved check</td><td><span class="st kept">Kept</span></td><td></td></tr>
-          <tr><td>Daily balances grid (day × account)</td><td><span class="st kept">Kept</span></td><td>Last 14 days, Show all.</td></tr>
+          <tr><td>Daily balances grid (day Ã— account)</td><td><span class="st kept">Kept</span></td><td>Last 14 days, Show all.</td></tr>
           <tr><td>Overdrawn and days-of-balances tiles</td><td><span class="st kept">Kept</span></td><td></td></tr>
         </tbody>
       </table></div>
@@ -577,8 +578,8 @@ footer { font-size: 13px; color: var(--muted); }
         <thead><tr><th>Darren had</th><th>Status</th><th>Note</th></tr></thead>
         <tbody>
           <tr><td>Total cost, gross (with buy fee), net rules</td><td><span class="st kept">Kept</span></td><td></td></tr>
-          <tr><td>Buyer commission = (gross − seller comm) ÷ 2; $100 seller flat and exceptions</td><td><span class="st kept">Kept</span></td><td>All pass on local data and on his 17 Sept file.</td></tr>
-          <tr><td>"What the build applies" and "Open — not ruled"</td><td><span class="st kept">Kept</span></td><td></td></tr>
+          <tr><td>Buyer commission = (gross âˆ’ seller comm) Ã· 2; $100 seller flat and exceptions</td><td><span class="st kept">Kept</span></td><td>All pass on local data and on his 17 Sept file.</td></tr>
+          <tr><td>"What the build applies" and "Open â€” not ruled"</td><td><span class="st kept">Kept</span></td><td></td></tr>
           <tr><td>Data check (~40 checks)</td><td><span class="st changed">Changed</span></td><td>42 checks in 9 groups. Checks that need PAYROLL, BC_PAID, CHG_COLLECTED, ADJ_RULES or retail data are left out; the page lists them.</td></tr>
           <tr><td>"Every input, and when it was pulled"</td><td><span class="st changed">Changed</span></td><td>The Connections strip covers the feeds; there's no panel for upload times yet.</td></tr>
           <tr><td>Fleet audit (its own tab)</td><td><span class="st changed">Changed</span></td><td>Merged into this tab.</td></tr>
@@ -621,14 +622,14 @@ footer { font-size: 13px; color: var(--muted); }
 
     <section class="tab" id="tab-testing">
       <div class="tab-head"><h2>Testing</h2><div class="roles"><span class="chip">tech support only</span></div></div>
-      <p class="summary">The full test plan (106 cases) with step-by-step walkthroughs, the test data each case needs, and a record of each test run.</p>
+      <p class="summary">The full test plan (110 cases) with step-by-step walkthroughs, the test data each case needs, and a record of each test run.</p>
       <div class="guide"><h3>Quick guide</h3><ol>
         <li>Type a run name (e.g. "10 Nov full") and press <b>Start a new run</b>.</li>
         <li>Pick a case on the left. If it needs test data, press <b>Create</b> on its scenario; for cases across apps, press <b>Pull now</b> when offered.</li>
         <li>Read <b>About this test</b> at the top of the walkthrough: what is being tested, what it should do and why it matters.</li>
         <li>Follow the walkthrough: "Do this" and "You should see", one action or check per line with the button names in bold. <b>Go to the page</b> opens the tab; <b>What this tab does</b> opens this guide.</li>
         <li>For steps that say "up by", read the <b>Before and now</b> box: it saved the headline figures when the test data was created and shows the change. Press Refresh after a Pull now.</li>
-        <li>Each step has a chip saying where it sits (Before Create, Create test data, After Create, Pull now, After Pull now). Create and Pull steps say whether that was done: <b>Created ✓</b> or <b>Pulled ✓</b> with the time ("automatic" when the schedule pulled), or "not created yet" / "not pulled yet". A yellow warning shows when a feed was pulled after the test data was created, on the steps that expect it not pulled yet. Tick ✓ or ✗ on each step as you go; ticks are saved, so a half-done case can be finished later.</li>
+        <li>Each step has a chip saying where it sits (Before Create, Create test data, After Create, Pull now, After Pull now). Create and Pull steps say whether that was done: <b>Created âœ“</b> or <b>Pulled âœ“</b> with the time ("automatic" when the schedule pulled), or "not created yet" / "not pulled yet". A yellow warning shows when a feed was pulled after the test data was created, on the steps that expect it not pulled yet. Tick âœ“ or âœ— on each step as you go; ticks are saved, so a half-done case can be finished later.</li>
         <li>Mark the case Pass, Fail, Blocked or Skip, with a note, and add screenshots (paste, drop or Add screenshot). A case that failed and was fixed later gets <b>Resolved</b>; its history shows both.</li>
         <li>After a result the page offers to clear that case's test data, unless a case not run yet still needs it.</li>
         <li>Press <b>Clear</b> on a scenario, or <b>Clear all test data</b>, before a test that needs a clean book. <b>Copy run results as text</b> to share.</li>
@@ -651,6 +652,18 @@ footer { font-size: 13px; color: var(--muted); }
         <li>Tick <b>What the feeds wrote</b> to add what the CRM, Fleet Command and Auction feeds and the STOCK_DATA upload wrote onto each car, field by field (one row per car per pull).</li>
       </ol></div>
       <p><span class="st new">New</span> Darren's file had no activity or change log. Tech Support has it; give it to anyone else in Settings &gt; Access ("Open Activity"). Sign-ins and visits are kept two years; the change log is kept for good and is never cleared, not even by Clear all test data. A visit is counted at most once every 15 minutes per person, as in the CRM and the Auction.</p>
+    </section>
+
+    <section class="tab" id="tab-people">
+      <div class="tab-head"><h2>People</h2><div class="roles"><span class="chip">full admin reads</span><span class="chip">tech support changes</span></div></div>
+      <p class="summary">One record for each person who buys, sells, books or is paid a commission, with a permanent id, so a corrected spelling never splits someone's history. A person needs no login in any app, and nobody is ever deleted.</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li>Every name in the book becomes a person: the buyer and seller on cars, commission lines, pay runs, bonuses and chargebacks, D2D reps, lead source bookers and the rep name on a Stock Data login. Each spelling is kept as one of the person's names.</li>
+        <li>A full name close to no one becomes a person by itself. A name close to someone (a typo, a first name only, an initial, a number in brackets) waits under <b>Names to check</b> with who it could be: press <b>Link</b>, <b>New person</b>, <b>Link to someone else</b> or <b>Skip</b>. Nothing is guessed.</li>
+        <li>Click a person for their names (from the book, linked by hand, or an earlier name), where each is used, and their links. <b>Unlinkâ€¦</b> takes a name off with a reason; <b>Rename</b> keeps the old name as one of theirs; <b>Mark as left</b> keeps everything.</li>
+        <li>Every change is in Recent changes and in Activity &gt; Change log.</li>
+      </ol></div>
+      <p><span class="st new">New</span> Step 1 of 3. Today the board, commissions and payroll still count by typed name. Next: link each person to their logins in the CRM, Auction and Fleet Command by those apps' own user ids (so the apps, not the spreadsheet, keep the directory up to date), then count the board, commissions and pay by person, with a check that every total is the same before and after.</p>
     </section>
 
     <section id="open" aria-labelledby="h-open">
@@ -694,11 +707,12 @@ footer { font-size: 13px; color: var(--muted); }
       <div class="tablewrap"><table>
         <thead><tr><th>Date</th><th>Tab</th><th>Change</th></tr></thead>
         <tbody>
+          <tr><td>18 Nov 2026</td><td>People (new)</td><td><b>People</b> directory: one record per person with a permanent id, every spelling in the book as one of their names, Names to check with suggestions (Link, New person, Skip), Unlink with a reason, Rename, Mark as left; nobody needs a login and nobody is deleted. Open People: Tech Support and Full admin; Manage People: Tech Support. Four test cases. The board, commissions and payroll still count by name until the next step.</td></tr>
           <tr><td>18 Nov 2026</td><td>Recon, Transport, Buy Center, CRM</td><td><b>VIN first, stock number as the backup.</b> The recon, transport and Buy Center commission uploads use a VIN column when the sheet has one; otherwise the stock number, now with spaces, case and a Dallas "D" ignored, then the last 8 of the car's VIN. A stock number that could be two cars is left unmatched, never guessed. Each upload's message says how the rows matched. The CRM's stock number only fills a blank (stock numbers are typed by hand and differ between the apps).</td></tr>
           <tr><td>18 Nov 2026</td><td>All feeds, Recon, Transport, Settings</td><td><b>The apps now win over the spreadsheet.</b> The Auction's sale, the CRM's purchase price and Fleet Command's delivered date replace a value from the spreadsheet; Fleet Command's recon and transport costs are used and the spreadsheet's lines for those cars are set aside (kept, not counted). A person's edit in Stock Data still beats everything. New switch in Settings &gt; Connections, "The apps win over the spreadsheet" (on), to go back to the old rule at once if needed, with how many spreadsheet lines are set aside. Before, the spreadsheet won.</td></tr>
-          <tr><td>18 Nov 2026</td><td>Dashboard</td><td>The car lists behind every Dashboard number have a <b>Buy fee</b> column between Sale and Gross, so Sale − Cost − Buy fee = Gross reads across the row; "1 car" instead of "1 cars".</td></tr>
+          <tr><td>18 Nov 2026</td><td>Dashboard</td><td>The car lists behind every Dashboard number have a <b>Buy fee</b> column between Sale and Gross, so Sale âˆ’ Cost âˆ’ Buy fee = Gross reads across the row; "1 car" instead of "1 cars".</td></tr>
           <tr><td>18 Nov 2026</td><td>Activity (new)</td><td><b>Activity</b> page (Tech Support; "Open Activity" in Settings &gt; Access for anyone else): On now, People with each visit, Sign-ins (failed ones with the reason, sign-outs, password changes; IP address, browser, rough place) and a detailed Change log of every save, upload, Pull now and setting with each field before and after, plus what the feeds wrote onto cars. Six new test cases on the Testing tab.</td></tr>
-          <tr><td>18 Nov 2026</td><td>Testing</td><td><b>About this test</b> in every walkthrough (what is tested, what it should do, why). Create and Pull steps show Created ✓ / Pulled ✓ with the time, and a warning when a feed was pulled after the test data was made. Steps and "You should see" split one action per line, button names in bold, side notes in grey; steps say where the "Before and now" Refresh button is. The "Auction sale of our car" test data no longer types the buy fee on the purchase order: the Auction works it out as for a real sale, from the buying dealership's own fee ($325, TAOWN001) or the car's own fee ($400, TAOWN002), and the expected figures in its cases were updated.</td></tr>
+          <tr><td>18 Nov 2026</td><td>Testing</td><td><b>About this test</b> in every walkthrough (what is tested, what it should do, why). Create and Pull steps show Created âœ“ / Pulled âœ“ with the time, and a warning when a feed was pulled after the test data was made. Steps and "You should see" split one action per line, button names in bold, side notes in grey; steps say where the "Before and now" Refresh button is. The "Auction sale of our car" test data no longer types the buy fee on the purchase order: the Auction works it out as for a real sale, from the buying dealership's own fee ($325, TAOWN001) or the car's own fee ($400, TAOWN002), and the expected figures in its cases were updated.</td></tr>
           <tr><td>18 Nov 2026</td><td>Rules &amp; Data Check</td><td>Guide corrected: there are 42 data checks, not 43.</td></tr>
           <tr><td>10 Nov 2026</td><td>Settings, all tabs</td><td><b>Users</b> tab in Settings: add a person (a temporary password shown once to copy, nothing emailed; they choose their own at first sign-in), edit name / email / group / rep name (reps picked from the names in the book with their car counts), reset a password, turn a person off or on (never deleted; turning off signs them out at once and sign-in says "This account is turned off"), last sign-in and who added them. Each person's permissions shown as one card per tab with ticks, and where a permission was given or taken away. <b>Change my password</b> for everyone in the sidebar. Every change in the change log with Restore where possible. People moved here from the Access tab. Checked: every existing role's access is unchanged.</td></tr>
           <tr><td>10 Nov 2026</td><td>Settings, all tabs</td><td><b>Access</b> tab in Settings, like the CRM's Security Groups: each role is a group of permissions (every tab, upload, edit and pay runs is its own permission) that Tech Support can tick per group, plus groups added or copied, a person's group changed, and one permission given to or taken from a person with a reason. Every change is in the change log with Restore; taking access away shows who loses what first. Replaces the Payroll access tab (full admins who had it keep pay runs). Checked: every page answers exactly as before for all six roles (810 checks), and the sidebar is the same.</td></tr>
@@ -708,11 +722,11 @@ footer { font-size: 13px; color: var(--muted); }
           <tr><td>10 Nov 2026</td><td>Dealers</td><td><b>Dealers copied from the Auction</b> with an id; sheet names become "also known as"; "Match dealer names" screen; dealer page shows the Auction's city, phone and billing contact.</td></tr>
           <tr><td>10 Nov 2026</td><td>All</td><td><b>"Find a car" box</b> on every list of cars or deals that opens from a tile or count, and a filter on the feed pages' difference tables. Lists open almost full width.</td></tr>
           <tr><td>10 Nov 2026</td><td>Titles, Vehicles, Dealer to Dealer</td><td>Emptying a date box now really removes the date. The vehicle edit form shows its saved dates.</td></tr>
-          <tr><td>10 Nov 2026</td><td>All</td><td>Refusals and wrong passwords show a plain message ("Not permitted", "Invalid email or password") instead of "Request failed with status code …".</td></tr>
+          <tr><td>10 Nov 2026</td><td>All</td><td>Refusals and wrong passwords show a plain message ("Not permitted", "Invalid email or password") instead of "Request failed with status code â€¦".</td></tr>
           <tr><td>10 Nov 2026</td><td>Dashboard</td><td>The owed / over 30 days / fully exposed car lists show Delivered, Title sent and Dealer paid; "Days Waiting" explained.</td></tr>
-          <tr><td>10 Nov 2026</td><td>Testing</td><td>Every step rewritten for a non-technical tester; step chips; ✓ / ✗ ticks per step; Resolved result with history; screenshots on results; offer to clear test data after a result; Clear all also removes hand-typed TEST cars and D2D deals.</td></tr>
+          <tr><td>10 Nov 2026</td><td>Testing</td><td>Every step rewritten for a non-technical tester; step chips; âœ“ / âœ— ticks per step; Resolved result with history; screenshots on results; offer to clear test data after a result; Clear all also removes hand-typed TEST cars and D2D deals.</td></tr>
           <tr><td>10 Nov 2026</td><td>Testing</td><td><b>Before and now box</b>: figures saved when test data is created, with the change, so nothing needs writing down.</td></tr>
-          <tr><td>10 Nov 2026</td><td>All</td><td><b>Hover explanations on labels</b> (GPU, pack, gross, fully exposed, due …): always for Tech Support; for everyone when switched on in Settings.</td></tr>
+          <tr><td>10 Nov 2026</td><td>All</td><td><b>Hover explanations on labels</b> (GPU, pack, gross, fully exposed, due â€¦): always for Tech Support; for everyone when switched on in Settings.</td></tr>
           <tr><td>10 Nov 2026</td><td>Testing</td><td><b>Testing tab</b> (Tech Support only): 95-case test plan with walkthroughs, ten test-data scenarios across Stock Data, CRM, Fleet Command and Auction (local only), create / clear, run results.</td></tr>
           <tr><td>10 Nov 2026</td><td>Payroll</td><td><b>Pay run rebuilt</b>: lanes, pay calendar, pay sheets, bonuses and chargebacks, payment details, print / CSV / copy, Close the run, runs already paid, suggested buyback chargebacks, payroll access (switched in Settings).</td></tr>
           <tr><td>10 Nov 2026</td><td>Buyers &amp; Sellers, Buy Center</td><td><b>Boards and person pages rebuilt</b>: GPU, year, open cars, Not on the board, Phoenix against Dallas, cars by stage, commission states, bonus ladder, hand-entered BC commissions. Upload now loads negative buyer commissions.</td></tr>
@@ -722,7 +736,7 @@ footer { font-size: 13px; color: var(--muted); }
           <tr><td>10 Nov 2026</td><td>Rules, Vehicles</td><td><b>Rebuilt</b>: commission and flat rules, 43 data checks, fleet credit, LEAD_SOURCE upload; wider search, money waterfall, missing fields in red, story bands, add a BC commission from the car.</td></tr>
           <tr><td>10 Nov 2026</td><td>Dealers, Dashboard, Titles</td><td><b>Fully exposed uses Darren's DATE TITLE SENT</b> (72 cars locally, was 164); Titles can mark "sent to the dealer"; Dashboard counts days to his as-of date like Dealers.</td></tr>
           <tr><td>10 Nov 2026</td><td>Dashboard</td><td><b>Darren's Main panels rebuilt</b>: money on the street, by channel and market, month by month with a breakdown, pipeline by age, buy fees, kicks and buybacks, D2D. Click a number to see its cars.</td></tr>
-          <tr><td>10 Nov 2026</td><td>—</td><td>Guide restyled to look like Stock Data and kept in the project.</td></tr>
+          <tr><td>10 Nov 2026</td><td>â€”</td><td>Guide restyled to look like Stock Data and kept in the project.</td></tr>
           <tr><td>10 Nov 2026</td><td>All</td><td>New <b>Tech Support</b> role: everything a full admin has, plus Settings. Settings is now Tech Support only.</td></tr>
           <tr><td>10 Nov 2026</td><td>Vehicles</td><td>Reps can <b>look up any car</b> by full VIN, stock # or last six (Darren's 8 Sept carve-out).</td></tr>
           <tr><td>10 Nov 2026</td><td>Vehicles</td><td><b>Pack hidden from reps</b> everywhere; a rep sees only their own commission line on a car.</td></tr>
@@ -737,7 +751,7 @@ footer { font-size: 13px; color: var(--muted); }
           <tr><td>10 Nov 2026</td><td>Vehicles</td><td><b>Across the apps</b> on each car; <b>cars waiting in Fleet Command</b> for purchase details; Add Vehicle with Bought from and channel.</td></tr>
           <tr><td>10 Nov 2026</td><td>CRM</td><td><b>Add new purchases from the CRM</b> switch (off by default).</td></tr>
           <tr><td>10 Nov 2026</td><td>All</td><td><b>Connections strip</b> on every page; feeds pull every 15 minutes by default.</td></tr>
-          <tr><td>10 Nov 2026</td><td>—</td><td>Guide written.</td></tr>
+          <tr><td>10 Nov 2026</td><td>â€”</td><td>Guide written.</td></tr>
         </tbody>
       </table></div>
     </section>

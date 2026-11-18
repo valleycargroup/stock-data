@@ -17,6 +17,7 @@ import {
   Settings,
   FlaskConical,
   Activity,
+  Contact,
 } from "lucide-react";
 import { can, type AuthUser } from "@/lib/api";
 
@@ -38,6 +39,7 @@ export const NAV_ITEMS: { to: string; label: string; icon: typeof LayoutDashboar
   { to: "/crm-feed", label: "CRM", icon: ShoppingCart, permission: "crm_feed.view" },
   { to: "/auction-feed", label: "Auction", icon: Gavel, permission: "auction_feed.view" },
   { to: "/rules", label: "Rules & Data Check", icon: ShieldCheck, permission: "rules.view" },
+  { to: "/people", label: "People", icon: Contact, permission: "people.view" },
   { to: "/settings", label: "Settings", icon: Settings, permission: "settings.view" },
   { to: "/testing", label: "Testing", icon: FlaskConical, permission: "testing.view" },
   { to: "/activity", label: "Activity", icon: Activity, permission: "activity.view" },

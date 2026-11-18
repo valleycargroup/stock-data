@@ -1718,3 +1718,59 @@ export function matchNote(r: { matchedBy?: { vin: number; stock: number; stockFr
   if (r.setAsideForFleetCommand) parts.push(`${r.setAsideForFleetCommand.toLocaleString()} lines set aside: Fleet Command has those cars' costs.`);
   return parts.length ? " " + parts.join(" ") : "";
 }
+// ---- People (apps/server/src/lib/people.ts): everyone who buys, sells, books or is paid, with a permanent id
+export interface PersonUse {
+  source: string;
+  label: string;
+  count: number;
+}
+export interface PersonAlias {
+  id: string;
+  alias: string;
+  source: "sheet" | "hand" | "rename";
+  createdBy: string | null;
+  createdAt: string;
+  spellings: string[];
+  uses: PersonUse[];
+  total: number;
+}
+export interface Person {
+  id: string;
+  name: string;
+  status: "current" | "left";
+  statusReason: string | null;
+  note: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  links: { appUserId: string | null; crmUserId: string | null; auctionUserId: string | null; fleetCommandUserId: string | null };
+  logins: { id: string; email: string; full_name: string | null; active: boolean }[];
+  aliases: PersonAlias[];
+  uses: PersonUse[];
+  total: number;
+}
+export interface NameToCheck {
+  name: string;
+  spellings: string[];
+  uses: PersonUse[];
+  total: number;
+  suggestions: { personId: string; personName: string; alias: string; why: string }[];
+}
+export interface PeopleDirectory {
+  people: Person[];
+  toCheck: NameToCheck[];
+  skipped: { name: string; by: string | null; reason: string | null; at: string; total: number }[];
+  changes: { id: string; at: string; by: string | null; action: string; person_name: string | null; alias: string | null; detail: string | null }[];
+}
+export const peopleApi = {
+  async get(): Promise<PeopleDirectory> {
+    const r = await api.get<ApiResponse<PeopleDirectory>>("/api/people");
+    return r.data.data;
+  },
+  link: (alias: string, personId: string) => api.post("/api/people/names/link", { alias, personId }),
+  newPerson: (alias: string, name: string | null) => api.post("/api/people/names/new", { alias, name }),
+  skip: (alias: string, reason: string | null) => api.post("/api/people/names/skip", { alias, reason }),
+  unskip: (alias: string) => api.post("/api/people/names/unskip", { alias }),
+  unlink: (aliasId: string, reason: string) => api.post(`/api/people/aliases/${aliasId}/unlink`, { reason }),
+  rename: (personId: string, name: string) => api.post(`/api/people/${personId}/rename`, { name }),
+  status: (personId: string, status: "current" | "left", reason: string | null) => api.post(`/api/people/${personId}/status`, { status, reason }),
+};

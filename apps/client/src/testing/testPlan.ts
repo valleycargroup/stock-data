@@ -2124,6 +2124,65 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
 
+  // ───────────────────────────── People ─────────────────────────────
+  {
+    id: "people-directory",
+    tab: "People",
+    title: "Everyone in the book has one record, and close spellings wait for a check",
+    scenarios: [],
+    steps: [
+      s(
+        'Click People in the left sidebar (under Rules & Data Check).',
+        'Four tiles: PEOPLE 62 (current), LEFT 0, NAMES TO CHECK 5, SKIPPED 0 (on the local copy of the book). Then a card "Names to check (5)".',
+      ),
+      s(
+        'Read the five names in "Names to check".',
+        'Each has "Could be:" with one person and why:\n• CODY GRANADO: CODY GRANADOS (1 letter different), Lead source booker 13\n• SLATER C: SLATER COLBY (the same first name and an initial), Lead source booker 5\n• MARILENA: MARILENA TREVINO (the first name only), Buy Center commissions 2\n• STEPEHN RUSSO: STEPHEN RUSSO (2 letters different), Buy Center commissions 1\n• AARON CARO (392671): AARON CARO (the same name without the number in brackets), Buy Center commissions 1\nNone of them is linked yet.',
+      ),
+      s('In the "People" card type ONKEN in the box "Find a person or a spelling".', 'One person: JAMES ONKEN, Names "JAMES ONKEN", Used on "Buy Center commissions …" with a count.'),
+      s('Clear the box and click CASEY ARAGON.', 'His row opens: "Names in the book (1)": CASEY ARAGON, How "from the book", Used on "Buyer on cars 726 · Wholesale buyer commissions 720 · Seller on cars 481 · Wholesale seller commissions 235 · Rep name on a Stock Data login 1". Then Stock Data login casey.wholesale@stockdata.local; CRM user, Auction user and Fleet Command user "not linked yet (next step)".'),
+    ],
+  },
+  {
+    id: "people-link-unlink",
+    tab: "People",
+    title: "Link a name to a person, and take it off again",
+    scenarios: [],
+    steps: [
+      s('Open People. In "Names to check", on MARILENA, press "Link" next to MARILENA TREVINO.', 'Message "MARILENA is now one of MARILENA TREVINO\'s names". MARILENA leaves Names to check (the tile says 4).'),
+      s('In the "People" card type MARILENA and click MARILENA TREVINO.', 'Names: "MARILENA TREVINO / MARILENA". In "Names in the book (2)", MARILENA says How "linked by hand" with your email and the time. Total went up by 2.'),
+      s('Press "Unlink…" on the MARILENA row. Type abc in the reason box.', 'An amber box: "Take "MARILENA" off MARILENA TREVINO? It goes back to Names to check; nothing in the book changes." The Unlink button stays greyed out (a reason needs 5 characters or more).'),
+      s('Change the reason to "Test of unlink" and press Unlink.', 'Message that it was taken off. MARILENA is back in Names to check (5 again), still suggesting MARILENA TREVINO. "Recent changes" at the bottom has "linked" and "unlinked" rows with your email.'),
+      s('Open Activity > Change log and pick "People" in the "Every tab" drop-down.', 'Rows "Linked a name to a person" and "Unlinked a name from a person" by you.'),
+    ],
+  },
+  {
+    id: "people-skip-rename-left",
+    tab: "People",
+    title: "Skip a name, rename a person, mark someone as left (nothing is deleted)",
+    scenarios: [],
+    steps: [
+      s('Open People. On AARON CARO (392671) press "Skip", type "Test skip" and press "Skip it".', 'It leaves Names to check. A card "Skipped names (1)" appears; open it: AARON CARO (392671) · used on 1 · skipped by you · "Test skip", with "Bring back".'),
+      s('Press "Bring back".', 'It is back in Names to check and the Skipped card is gone.'),
+      s('Click CASEY ARAGON in the People card. In the box under his links type Casey Aragon and press "Rename".', 'His row now reads "Casey Aragon", and his names still include CASEY ARAGON (from the book), so his Total is unchanged.'),
+      s('Type CASEY ARAGON back in the box and press "Rename".', "The name shown is CASEY ARAGON again; still one name, same total."),
+      s('Press "Mark as left". Then set the drop-down above the list (it says Current) to Left.', 'LEFT tile 1. Casey is listed under Left with a grey "Left" label, with all his names and the same total. Nothing about his cars or pay changes.'),
+      s('Click him and press "Mark as current". Set the drop-down back to Current.', "LEFT 0 and he is back in the list."),
+    ],
+  },
+  {
+    id: "people-access",
+    tab: "People",
+    title: "Who can see People and who can change it",
+    scenarios: [],
+    steps: [
+      SIGN_IN(ADMIN, "Dashboard"),
+      s('Click People in the sidebar and open Names to check and any person.', 'Full admin can read everything, but there are no Link, New person, Skip, Unlink, Rename or Mark as left buttons ("Manage People" is Tech Support only at first).'),
+      BACK_TO_SUPPORT,
+      s('Open Settings > Access and find the heading "People".', 'Two rows: "Open People" (ticked for Tech Support and Full admin) and "Manage People" (Tech Support only).'),
+    ],
+  },
+
   // ───────────────────────────── Activity ─────────────────────────────
   {
     id: "activity-on-now",

@@ -509,6 +509,26 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
     does: "Each pull copies the Auction's list of dealers, so a dealer's page shows its Auction city, phone, billing email and purchases. Names in the spreadsheet that exactly match an Auction dealer are linked on their own; close spellings are only linked by a person on \"Match dealer names\" (Link, Skip, \"Keep as local dealer\", Unlink with a warning and a reason, Restore), and two Auction dealers sharing one name are flagged for a check, never guessed. \"Dealer reports\" list possible duplicate dealers and dealers with no billing email; statements are only shown as text to copy and use only the billing email.",
     why: "What a dealer owes must be added up under the right dealer. If names were linked wrongly, money owed would show against the wrong dealer, or a statement could go to the wrong address.",
   },
+  "people-directory": {
+    feature: "The People page: one record for each person who buys, sells, books or is paid a commission.",
+    does: "Every name used in the book (buyer and seller on cars, commission lines, pay runs, bonuses, D2D reps, lead source bookers, the rep name on a login) becomes a person with a permanent id. A full name close to no one becomes a person by itself; a name close to someone (a typo, a first name only, an initial, a number in brackets) waits under \"Names to check\" with a suggestion. Each person shows their names and where each is used.",
+    why: "Today a rep is just a typed name, so one person spelled two ways counts as two and their commissions and pay split. One record per person is the base for counting the board, commissions and pay by person, not by spelling.",
+  },
+  "people-link-unlink": {
+    feature: "Link and Unlink on the People page.",
+    does: "Link makes a name one of a person's names (shown as linked by hand, with who and when). Unlink takes it off again with a reason, and the name goes back to Names to check. A name can only belong to one person. Nothing in the book changes either way, and each action is in Activity > Change log.",
+    why: "Names are matched by people, never guessed, so the matching has to be easy to do and easy to undo. A wrong link would put someone's cars or pay under another person.",
+  },
+  "people-skip-rename-left": {
+    feature: "Skip, Rename and Mark as left on the People page.",
+    does: "Skip moves a name that is no one out of Names to check (it can be brought back). Rename changes the name shown and keeps the old one as one of the person's names, so the sheets still find them. Mark as left keeps the person and all their history; nobody is ever deleted.",
+    why: "A spelling correction must not split someone's history, and someone who left must keep every car, commission and payment they had.",
+  },
+  "people-access": {
+    feature: "Who can open People and who can change it (Settings > Access).",
+    does: "\"Open People\" lets someone read the directory (Tech Support and Full admin at first); \"Manage People\" lets them link, skip, unlink, rename and mark someone as left (Tech Support only at first).",
+    why: "Linking names decides whose cars and pay belong to whom, so changing it is kept to the people trusted with it.",
+  },
   "activity-on-now": {
     feature: "The \"On now\" and \"People\" tabs of the Activity page (last item in the sidebar).",
     does: "\"On now\" lists everyone who used Stock Data in the last 5 minutes and has not signed out: their group, when they were last seen, the page they were on, their browser, IP address and rough place. \"People\" lists everyone who can sign in with when they were last on, their last sign-in, how many visits, sign-ins, failed sign-ins and changes; clicking a person shows each visit.",

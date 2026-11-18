@@ -30,6 +30,7 @@ import testingRouter from "./routes/testing.route";
 import accessRouter from "./routes/access.route";
 import usersRouter from "./routes/users.route";
 import activityRouter from "./routes/activity.route";
+import peopleRouter from "./routes/people.route";
 import { changeLogMiddleware } from "./lib/activityLog";
 
 const app = express();
@@ -105,6 +106,8 @@ app.get("/api/book-config", requireAuth, async (_req, res) => {
 // The Testing tab: test plan results and test data (Tech Support by default; creating test data also needs
 // TEST_DATA_ENABLED=true and a non-production server)
 app.use("/api/testing", requireAuth, requirePermission("testing.view"), testingRouter);
+// People: the directory of everyone who buys, sells, books or is paid (lib/people.ts)
+app.use("/api/people", requireAuth, requirePermission("people.view"), peopleRouter);
 // Activity: who is on now, sign-ins, each person's use, and the change log (read-only)
 app.use("/api/activity", requireAuth, requirePermission("activity.view"), activityRouter);
 

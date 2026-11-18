@@ -51,6 +51,7 @@ const TAB_INFO: Record<string, { page?: string; anchor: string }> = {
   "Rules & Data Check": { page: "/rules", anchor: "tab-rules" },
   Settings: { page: "/settings", anchor: "tab-config" },
   Activity: { page: "/activity", anchor: "tab-activity" },
+  People: { page: "/people", anchor: "tab-people" },
   "Cross-app": { anchor: "data-in" },
   Roles: { anchor: "overview" },
 };

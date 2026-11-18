@@ -33,6 +33,7 @@ import Rules from "@/pages/Rules";
 import Settings from "@/pages/Settings";
 import Testing from "@/pages/Testing";
 import Activity from "@/pages/Activity";
+import People from "@/pages/People";
 import { HelpTipsProvider } from "@/components/HelpTerm";
 import { BookConfigProvider } from "@/lib/bookConfig";
 
@@ -82,6 +83,7 @@ function App() {
               <Route path="settings" element={<Settings />} />
               <Route path="testing" element={<Testing />} />
               <Route path="activity" element={<Activity />} />
+              <Route path="people" element={<People />} />
             </Route>
           </Route>
         </Routes>
