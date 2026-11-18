@@ -60,6 +60,86 @@ function usedWhere(uses: PersonUse[]): string {
     .join(", ");
 }
 
+// The questions people ask about this page (Michael's own, 2026-11-18), answered where they are asked. Add a question
+// here whenever someone asks one about People.
+const FAQ: [string, ReactNode][] = [
+  [
+    "Where do the names come from?",
+    <>
+      They are typed by hand: in Darren's sheets (the BUYER and SELLER columns of STOCK_DATA, the COMMISSIONS column of the Buy Center commission
+      sheet, the BOOKER column of LEAD_SOURCE, the BUYER REP and SELLER REP columns of the D2D sheet) and in Stock Data itself (bonuses and chargebacks
+      in Payroll, the rep name on a login). Each card under Names to check lists exactly where its name was typed and how many times.
+    </>,
+  ],
+  [
+    "Why do they need to be matched?",
+    <>
+      Because the same person is often typed more than one way ("STEPHEN RUSSO" and "STEPEHN RUSSO"). Until they are matched, Stock Data counts them as
+      two people, so that person's cars and pay are split between two rows. Matching says "these are one person", so everything typed under either
+      spelling counts together.
+    </>,
+  ],
+  [
+    "Link to what? What does pressing Yes do?",
+    <>
+      "Yes, same person" adds the typed name to that person's list of names. It does not change the sheet, the car, the commission line or any payment:
+      it only records that the two spellings are one person. It can be undone with Unlink… on the person, with a reason.
+    </>,
+  ],
+  [
+    "What is a CRM login, and why match it?",
+    <>
+      The account a person signs in to the CRM with. When the spreadsheet stops being used, the CRM is where Stock Data learns who bought each car, and
+      the CRM identifies people by their login's id, not by a typed name. Matching a person to their login (once) means Stock Data knows them even if
+      their name is changed in the CRM. A login whose name is exactly one person's name is matched by itself; the rest are asked under Logins to check.
+    </>,
+  ],
+  [
+    "What if a login is deleted in the CRM?",
+    <>
+      Stock Data sees it on the next CRM pull and marks the login "deleted in the CRM" (or "no longer in the CRM" if it disappears from the CRM's list).
+      The person stays, with all their names, cars and pay. Nobody is ever deleted here.
+    </>,
+  ],
+  [
+    "Why doesn't someone have a login shown?",
+    <>
+      Either they have no login in that app (many people who are paid never sign in, and that is fine), or the name on their login is typed differently
+      from the book. Open the person and use "Add a CRM login…" to pick it. The Auction's and Fleet Command's logins will appear once those apps send them.
+    </>,
+  ],
+  [
+    "What does \"Not a person\" / \"Not a real person\" do?",
+    <>
+      It sets the name or login aside: it stops being asked about and is listed under "set aside" with who did it and why. Use it for a company name, a
+      placeholder or a test login. "Bring back" undoes it.
+    </>,
+  ],
+  [
+    "Does any of this change the money?",
+    <>
+      Not yet. Today the board, commissions and payroll still count by the typed name. In the next step they count by person, and that switch only goes in
+      after a check that every person's and every total's figures are the same before and after.
+    </>,
+  ],
+];
+
+function Faq() {
+  return (
+    <details className="rounded-md border bg-background p-3">
+      <summary className="cursor-pointer font-medium">Questions people ask (where the names come from, why match them, what each button does)</summary>
+      <dl className="mt-2 flex flex-col gap-3">
+        {FAQ.map(([q, a]) => (
+          <div key={q}>
+            <dt className="font-semibold">{q}</dt>
+            <dd className="text-muted-foreground">{a}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
 // Type to find: a box that narrows a list as you type and shows at most 8 matches; click one to choose it.
 function SearchPick<T>({
   items,
@@ -589,6 +669,7 @@ export default function People() {
             marked so), and every answer can be undone. The board, commissions and payroll start counting by person in the next step, with a check that
             every total stays the same.
           </p>
+          <Faq />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
