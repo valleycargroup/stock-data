@@ -668,7 +668,11 @@ export default function Testing() {
                     </p>
                   ) : (
                     <p className="text-sm">
-                      <PhaseChip phase="create" /> Before step 1: press "Create" on {dataState.missing.length === 1 ? dataState.missing[0] : "the test data"} above.
+                      <PhaseChip phase="create" /> Before step 1: press "Create" on{" "}
+                      {dataState.missing.length === 1
+                        ? dataState.missing[0]
+                        : `${dataState.missing.slice(0, -1).join(", ")} and ${dataState.missing[dataState.missing.length - 1]}`}{" "}
+                      above.
                     </p>
                   ))}
                 {dataState.pulled.length > 0 && dataState.beforePull.length > 0 && (

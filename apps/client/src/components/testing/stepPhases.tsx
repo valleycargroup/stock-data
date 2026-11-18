@@ -34,6 +34,9 @@ const says = (raw: string, word: string) => {
   const text = mainText(raw);
   // "Create Payroll if needed …", "Create both scenarios …": a step that starts with Create creates the test data
   if (word === "Create" && (/^\s*create\b/i.test(text) || /(^|[.!?]\s+|then\s+)create\b[^.]*\bon this Testing page/i.test(text))) return true;
+  // "On this Testing page create Fleet Command costs first", "As Tech Support, create Fleet Command costs …":
+  // create followed by a scenario's name (capitalised) is a Create step too
+  if (word === "Create" && /\bcreate\s+(?:"|“)?[A-Z]/.test(text) && !/(do not|don't|never)\s+create/i.test(text)) return true;
   return new RegExp(`press(?:es)?\\s+(?:"|“)?${word}`, "i").test(text) && !new RegExp(`(do not|don't|never)\\s+press(?:\\s+any)?\\s+(?:"|“)?${word}`, "i").test(text);
 };
 
