@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
-import { can, peopleApi, type UnlinkedLogin, type AppUserToCheck, type NameToCheck, type PeopleDirectory, type Person, type PersonUse } from "@/lib/api";
+import { can, peopleApi, usersApi, type UnlinkedLogin, type AppUserToCheck, type NameToCheck, type PeopleDirectory, type Person, type PersonUse } from "@/lib/api";
 
 // People (Michael 2026-11-18): one record per person who buys, sells, books or is paid a commission, with a permanent
 // id. Their names are every spelling the book uses ("also known as"); a person needs no login in any app. Step 1: the
@@ -120,9 +120,10 @@ const FAQ: [string, ReactNode][] = [
   [
     "Does Archive turn off their login?",
     <>
-      No. Archive only records here that the person is no longer with the company; it keeps all their names, cars, commissions and pay, and Restore
-      undoes it. It does not turn off any login. Their Stock Data login is turned off in Settings &gt; Users (Turn off), and their CRM, Auction and
-      Fleet Command logins in each of those apps.
+      Not by itself. Archive only records here that the person is no longer with the company; it keeps all their names, cars, commissions and pay,
+      and Restore undoes it. The Archive dialog lists their logins and which are still on, and has a box "Also turn off their Stock Data login"
+      (unticked to begin with): tick it and their Stock Data login is turned off in the same step, exactly as Settings &gt; Users would. Left
+      unticked, they can still sign in. Their CRM, Auction and Fleet Command logins are always turned off in each of those apps.
     </>,
   ],
   [
@@ -662,15 +663,55 @@ function PersonDetail({ p, manage, run, logins }: { p: Person; manage: boolean; 
 // of what will happen"). It says what changes and what does not, lists the person's logins and whether each is still
 // active (Archive turns none of them off), and needs the person's name typed and a reason. Restore says the same, briefly.
 function ArchiveDialog({ open, p, reason, setReason, onClose, onConfirm }: { open: boolean; p: Person; reason: string; setReason: (s: string) => void; onClose: () => void; onConfirm: () => Promise<void> }) {
+  const { user } = useAuth();
+  const { toast } = useToast();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
+  // "Also turn off their Stock Data login" (Michael 2026-11-18). Only for their active Stock Data logins, only for
+  // someone allowed to turn logins off (Manage access), unticked to begin with. It goes through Settings > Users'
+  // own change (lib/accessChanges.ts on the server): same safety rules, same change log, and when the person is the
+  // only one with some access, the same extra step of typing their email.
+  const canTurnOff = can(user, "settings.access");
+  const activeLogins = p.logins.filter((l) => l.active);
+  const [turnOff, setTurnOff] = useState(false);
+  const [previews, setPreviews] = useState<Record<string, { guarded: boolean; word: string; lines: string[] } | { error: string }>>({});
+  const [loginWords, setLoginWords] = useState<Record<string, string>>({});
   useEffect(() => {
-    if (open) setTyped("");
+    if (open) {
+      setTyped("");
+      setTurnOff(false);
+      setPreviews({});
+      setLoginWords({});
+    }
   }, [open]);
+  useEffect(() => {
+    if (!turnOff) return;
+    for (const l of activeLogins) {
+      if (previews[l.id]) continue;
+      usersApi
+        .change({ type: "user_active", userId: l.id, active: false }, { preview: true })
+        .then((r) => setPreviews((s) => ({ ...s, [l.id]: { guarded: r.guarded, word: r.word, lines: r.impact.lines } })))
+        .catch((e) => setPreviews((s) => ({ ...s, [l.id]: { error: e instanceof Error ? e.message : "Cannot turn this login off" } })));
+    }
+  }, [turnOff]); // eslint-disable-line react-hooks/exhaustive-deps
   const archiving = p.status === "current";
   const nameOk = typed.trim().toUpperCase() === p.name.trim().toUpperCase();
   const reasonOk = reason.trim().length >= 5;
-  const canSave = archiving ? nameOk && reasonOk : reasonOk;
+  // with the box ticked: every login must be checkable, not refused, and confirmed where Settings > Users would ask
+  const loginsOk =
+    !turnOff ||
+    activeLogins.every((l) => {
+      const pv = previews[l.id];
+      if (!pv || "error" in pv) return false;
+      return !pv.guarded || (loginWords[l.id] || "").trim().toUpperCase() === pv.word.trim().toUpperCase();
+    });
+  const canSave = archiving ? nameOk && reasonOk && loginsOk : reasonOk;
+  const turnOffLogins = async () => {
+    for (const l of activeLogins) {
+      const pv = previews[l.id];
+      await usersApi.change({ type: "user_active", userId: l.id, active: false }, { reason: reason.trim(), confirm: pv && "word" in pv && pv.guarded ? loginWords[l.id] : undefined });
+    }
+  };
   const logins: { where: string; who: string; active: boolean; turnOff: string }[] = [
     ...p.logins.map((l) => ({ where: "Stock Data", who: l.email, active: l.active, turnOff: "Settings > Users > Turn off" })),
     ...p.apps.map((a) => ({ where: a.systemLabel, who: a.email || a.name || a.externalId, active: !a.deleted && !a.gone, turnOff: `in the ${a.systemLabel} itself` })),
@@ -697,10 +738,23 @@ function ArchiveDialog({ open, p, reason, setReason, onClose, onConfirm }: { ope
                 <li>It can be undone at any time with Restore.</li>
               </ul>
             </div>
+            <div className="rounded-md border bg-muted/40 p-3">
+              <div className="font-semibold">Archiving a person is not the same as turning off a login</div>
+              <ul className="ml-5 list-disc">
+                <li>
+                  <b>Archive</b> (this page) records that the person is no longer with the company. It changes who is shown as current here, nothing else.
+                </li>
+                <li>
+                  <b>Turning off a login</b> stops that login from signing in. Each app does its own: Stock Data in Settings &gt; Users (or with the box below),
+                  the CRM, Auction and Fleet Command in each app.
+                </li>
+                <li>So someone archived here can still sign in anywhere their login is still on.</li>
+              </ul>
+            </div>
             <div className="rounded-md border p-3">
               <div className="font-semibold">What does NOT happen</div>
               <ul className="ml-5 list-disc">
-                <li>No login is turned off, in Stock Data or in any other app. That is done where each login lives.</li>
+                <li>No login is turned off, in Stock Data or in any other app, unless you tick the box below for their Stock Data login.</li>
                 <li>No commission or payment is stopped or changed.</li>
               </ul>
             </div>
@@ -726,6 +780,49 @@ function ArchiveDialog({ open, p, reason, setReason, onClose, onConfirm }: { ope
                   {stillActive.length} {stillActive.length === 1 ? "login is" : "logins are"} still active. If {p.name} has left, turn {stillActive.length === 1 ? "it" : "them"} off as
                   well, or they can still sign in.
                 </p>
+              )}
+              {activeLogins.length > 0 && canTurnOff && (
+                <div className="mt-3 flex flex-col gap-2 rounded-md border border-red-200 bg-red-50 p-2">
+                  <label className="flex items-start gap-2">
+                    <input type="checkbox" className="mt-1" checked={turnOff} onChange={(e) => setTurnOff(e.target.checked)} />
+                    <span>
+                      <b>Also turn off their Stock Data login{activeLogins.length > 1 ? "s" : ""}</b> ({activeLogins.map((l) => l.email).join(", ")}). They are signed out
+                      at once and cannot sign in until turned back on in Settings &gt; Users. Nothing they did is removed. Logins in the CRM, Auction and Fleet
+                      Command are not touched: turn those off in each app.
+                    </span>
+                  </label>
+                  {!turnOff && (
+                    <div className="font-medium text-red-700">
+                      Not ticked: {p.name} is only archived here and can still sign in to Stock Data with {activeLogins.map((l) => l.email).join(" and ")}.
+                    </div>
+                  )}
+                  {turnOff &&
+                    activeLogins.map((l) => {
+                      const pv = previews[l.id];
+                      if (!pv) return <div key={l.id} className="text-muted-foreground">Checking {l.email}…</div>;
+                      if ("error" in pv) return <div key={l.id} className="font-medium text-red-700">{l.email}: {pv.error}. Untick the box to archive without it.</div>;
+                      return (
+                        <div key={l.id} className="flex flex-col gap-1">
+                          {pv.lines.map((line, i) => (
+                            <div key={i} className={i === 0 ? "" : "font-medium text-red-700"}>
+                              {line}
+                            </div>
+                          ))}
+                          {pv.guarded && (
+                            <label className="flex flex-col gap-1">
+                              <span>
+                                To also turn this login off, type <b>{pv.word}</b>
+                              </span>
+                              <Input {...NO_PASSWORD_MANAGER} value={loginWords[l.id] || ""} onChange={(e) => setLoginWords((s) => ({ ...s, [l.id]: e.target.value }))} aria-label={`Type ${pv.word} to confirm`} />
+                            </label>
+                          )}
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+              {activeLogins.length > 0 && !canTurnOff && (
+                <p className="mt-2 text-muted-foreground">Their Stock Data login is turned off in Settings &gt; Users by someone with Manage access.</p>
               )}
             </div>
             <label className="flex flex-col gap-1">
@@ -762,13 +859,22 @@ function ArchiveDialog({ open, p, reason, setReason, onClose, onConfirm }: { ope
             onClick={async () => {
               setBusy(true);
               try {
+                // the login first: if Settings > Users refuses it, nothing is archived and the reason is shown
+                if (archiving && turnOff) {
+                  try {
+                    await turnOffLogins();
+                  } catch (e) {
+                    toast({ variant: "destructive", title: "The Stock Data login was not turned off, so nothing was archived", description: e instanceof Error ? e.message : undefined });
+                    return;
+                  }
+                }
                 await onConfirm();
               } finally {
                 setBusy(false);
               }
             }}
           >
-            {archiving ? `Archive ${p.name}` : `Restore ${p.name}`}
+            {archiving ? (turnOff ? `Archive ${p.name} and turn off the login` : `Archive ${p.name}`) : `Restore ${p.name}`}
           </Button>
         </div>
       </DialogContent>
