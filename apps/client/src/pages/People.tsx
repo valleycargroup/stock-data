@@ -117,6 +117,14 @@ const FAQ: [string, ReactNode][] = [
     </>,
   ],
   [
+    "Does Archive turn off their login?",
+    <>
+      No. Archive only records here that the person is no longer with the company; it keeps all their names, cars, commissions and pay, and Restore
+      undoes it. It does not turn off any login. Their Stock Data login is turned off in Settings &gt; Users (Turn off), and their CRM, Auction and
+      Fleet Command logins in each of those apps.
+    </>,
+  ],
+  [
     "What does \"Not a person\" / \"Not a real person\" do?",
     <>
       It sets the name or login aside: it stops being asked about and is listed under "set aside" with who did it and why. Use it for a company name, a
