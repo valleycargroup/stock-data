@@ -351,7 +351,7 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
   },
   "auction-sale-written": {
     feature: "The \"Pull now\" button on the Auction tab, and the sale it writes onto a car's page.",
-    does: "A pull reads every completed sale on our Auction and writes it onto our car in the book: the sale price (the final price plus the buy fee plus transport when we move the car), the sale date, the buy fee and the dealer it was sold to. Each change is shown in the car's \"History\" card with the source \"Auction\".",
+    does: "A pull reads every completed sale on our Auction and writes it onto our car in the book: the sale price (the final price plus the buy fee plus transport when we move the car), the sale date, the buy fee and the dealer it was sold to. The buy fee is the one the Auction works out for the sale: the car's own buy fee if it has one, else the buying dealership's, else the Auction's default. Each change is shown in the car's \"History\" card with the source \"Auction\".",
     why: "This is how sales reach the book without being typed in, and the sale price drives profit, commissions and what the dealer owes us. If it were wrong, the book would show the wrong profit and the wrong amount to collect.",
   },
   "auction-differences": {

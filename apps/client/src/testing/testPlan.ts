@@ -248,12 +248,16 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s(
         `${CREATE("Auction sale of our car")} Then press "Pull now: Auction" on its box. Then, in the "Before and now: Auction sale of our car" box just above this walkthrough, press "Refresh" (top right of that box).`,
-        'Change column:\n• Dashboard 2026 · Buy fees charged +$700 (TAOWN001 and TAOWN002, $350 each; the buy fee is what the buying dealer pays us on top of the price)\n• Dashboard 2026 · Buy fees owed +$700, because neither dealer has paid\n• Buy fees collected: no change (it shows only after you press "Show every figure")',
+        'Change column:\n• Dashboard 2026 · Buy fees charged +$725 (the buy fee is what the buying dealer pays us on top of the price):\n  TAOWN001 $325, the buying dealership\'s own fee (the car has none)\n  TAOWN002 $400, the car\'s own fee, which beats the dealership\'s\n• Dashboard 2026 · Buy fees owed +$725, because neither dealer has paid\n• Buy fees collected: no change (it shows only after you press "Show every figure")',
       ),
       s('Open Dashboard and find the "Buy fees" card (bottom row, left).', "Three figures side by side: Charged, Collected, Owed. Charged = Collected + Owed."),
       s(
-        'Under "Tiers" in that card, click the round chip that starts "$350 ×" (e.g. "$350 × 1,204"). Type TAOWN in the list\'s "Find a car" box.',
-        'A list "2026 sales with a $350 buy fee" that includes TAOWN001 and TAOWN002.',
+        'Under "Tiers" in that card, click the round chip that starts "$325 ×". Type TAOWN in the list\'s "Find a car" box.',
+        'A list "2026 sales with a $325 buy fee" that includes TAOWN001 and not TAOWN002.',
+      ),
+      s(
+        'Close it, click the chip that starts "$400 ×" and type TAOWN in its "Find a car" box.',
+        'A list "2026 sales with a $400 buy fee" that includes TAOWN002 and not TAOWN001.',
       ),
     ],
   },
@@ -286,11 +290,11 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s(
         'Create Auction sale of our car if needed. Click Auction in the sidebar and press "Pull now" (top right). Then click Vehicles, type TESTAOWN000000001 in the search box and click the VIN.',
-        "The car's Sale card: Sale price $20,600, Buy fee $350, Sold to TEST DEALER AUCTION.",
+        "The car's Sale card: Sale price $20,575, Buy fee $325, Sold to TEST DEALER AUCTION.",
       ),
       s(
         'Scroll to the card "What the company made".',
-        "Rows, top to bottom:\n• Sale price $20,600.00\n• less total cost −$16,250.00 ($16,000 + $250 pack)\n• less buy fee −$350.00\n• Gross on the car $4,000.00\nNobody has a commission on this car, so The company keeps $4,000.00 (19% of the sale).",
+        "Rows, top to bottom:\n• Sale price $20,575.00\n• less total cost −$16,250.00 ($16,000 + $250 pack)\n• less buy fee −$325.00\n• Gross on the car $4,000.00\nNobody has a commission on this car, so The company keeps $4,000.00 (19% of the sale).",
       ),
     ],
   },
@@ -479,7 +483,7 @@ export const TEST_PLAN: TestCase[] = [
       s('Read the card "4. Money in the book".', 'Recon and transport $1,525; Costs came from "Fleet Command $1,525"; Pack $250; Sale price $18,000; Gross $1,225.'),
       s(
         'Open TAOWN001 and scroll to "Across the apps".',
-        '"3. Sold  from Auction": Buyer TEST DEALER AUCTION, Final price $20,000, Buy fee $350, Transport $250, PO status completed (PO = purchase order), Stands yes. "1. Bought" says "Not in the CRM: bought at auction or traded in (entered here or from the sheet)."',
+        '"3. Sold  from Auction": Buyer TEST DEALER AUCTION, Final price $20,000, Buy fee $325, Transport $250, PO status completed (PO = purchase order), Stands yes. "1. Bought" says "Not in the CRM: bought at auction or traded in (entered here or from the sheet)."',
       ),
       s('Read the "History" card at the bottom.', 'Rows for sale price, sale date, buy fee and sold to, each with Source "Auction".'),
     ],
@@ -1400,7 +1404,7 @@ export const TEST_PLAN: TestCase[] = [
       s('Click Auction in the sidebar and press "Pull now" (top right).', 'Toast "Pulled from the Auction", e.g. "2,310 sales read; 5 values written to 2 cars."'),
       s(
         "Open TESTAOWN000000001 again.",
-        "Sale card:\n• Sale price $20,600 (20,000 + 350 buy fee + 250 transport)\n• Sale date 2026-09-28 (2 days before)\n• Buy fee $350\n• Sold to TEST DEALER AUCTION",
+        "Sale card:\n• Sale price $20,575 (20,000 + 325 buy fee + 250 transport)\n• Sale date 2026-09-28 (2 days before)\n• Buy fee $325 (the buying dealership's own fee: the car has none and nothing was typed on the purchase order)\n• Sold to TEST DEALER AUCTION",
       ),
       s('Scroll to the "History" card at the bottom.', 'Rows for sale price, sale date, buy fee and sold to, each with Source "Auction".'),
     ],
@@ -1412,10 +1416,10 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: ["auction-own-sale"],
     steps: [
       s('Create Auction sale of our car, press "Pull now" on Auction and read the tiles.', 'LAST GOOD PULL, OUR CARS SOLD (e.g. "2,100 found in the book"), NOT IN THE BOOK ("sold in the Auction only"), DEALER TO DEALER.'),
-      s("Open TESTAOWN000000002 (Vehicles, search).", "Sale price still $19,000 (as typed in); Buy fee $350, filled in by the Auction."),
+      s("Open TESTAOWN000000002 (Vehicles, search).", "Sale price still $19,000 (as typed in); Buy fee $400, filled in by the Auction (the car's own buy fee on the Auction, which beats the dealership's $325)."),
       s(
         'On Auction find the card "Sale price differs" and type TESTAOWN in its box "Filter: VIN, stock # or car" (the table shows its first 25 rows; the box searches all the rows the server sent).',
-        'The grey line under the table starts "1 of the" and ends "matches "TESTAOWN"". One row:\n• TESTAOWN000000002: The book says $19,000, The Auction says $21,600 (with how it is built), Book value is "from the sheet upload"',
+        'The grey line under the table starts "1 of the" and ends "matches "TESTAOWN"". One row:\n• TESTAOWN000000002: The book says $19,000, The Auction says $21,650 (with how it is built: $21,000 + fee $400 + transport $250), Book value is "from the sheet upload"',
       ),
       s(
         'Read "Sale undone in the Auction", "Sale date differs" and "Buy fee differs"; in each card that has a "Filter: VIN, stock # or car" box, type TESTAOWN.',
@@ -1787,9 +1791,9 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s(
         'Create Auction sale of our car. Open Auction, press "Pull now", then open TESTAOWN000000001 (Vehicles, search).',
-        "Sale card: Sale price $20,600, Sale date 2026-09-28 (2 days before the test date), Buy fee $350, Sold to TEST DEALER AUCTION.",
+        "Sale card: Sale price $20,575, Sale date 2026-09-28 (2 days before the test date), Buy fee $325, Sold to TEST DEALER AUCTION.",
       ),
-      s('Open Dealers and type TEST DEALER AUCTION in "Find a dealer".', "Its row: Owes on 2, Owed $39,600 (TAOWN001 $20,600 + TAOWN002 $19,000)."),
+      s('Open Dealers and type TEST DEALER AUCTION in "Find a dealer".', "Its row: Owes on 2, Owed $39,575 (TAOWN001 $20,575 + TAOWN002 $19,000)."),
       s(
         'On this Testing page press "Clear" on Auction sale of our car. Then search Dealers for TEST DEALER AUCTION again.',
         'Toast "Auction sale of our car: cleared" with counts for Stock Data and the Auction (vehicles, purchase orders, buyer, dealership). Dealers says "No dealer in the book matches that."',

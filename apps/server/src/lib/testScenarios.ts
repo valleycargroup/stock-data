@@ -263,8 +263,10 @@ async function auctionParent(ctx: ScenarioCtx): Promise<{ id: string; name: stri
   return row;
 }
 
-async function auctionDealer(ctx: ScenarioCtx, name: string): Promise<string> {
-  return ctx.insert("auction", "dealerships", { name, can_sell: true, can_add: true });
+// processingFee: the dealership's own buy fee (the Auction's "Buy fee" on the dealership), used on its purchases
+// when the car has none of its own
+async function auctionDealer(ctx: ScenarioCtx, name: string, processingFee: number | null = null): Promise<string> {
+  return ctx.insert("auction", "dealerships", { name, can_sell: true, can_add: true, processing_fee: processingFee });
 }
 
 async function auctionUser(ctx: ScenarioCtx, key: string): Promise<string> {
@@ -304,7 +306,10 @@ async function auctionSale(
     buyerDealershipId: string;
     buyerUserId: string;
     finalPrice: number;
-    buyFee: number;
+    // a buy fee typed on the purchase order itself; null = none, so the Auction works it out the way it does for
+    // a real sale: the car's own buy fee, then the buying dealership's, then the system default
+    buyFee: number | null;
+    carBuyFee?: number | null; // the car's own Buy Fee box on the Auction (Edit Vehicle)
     transport: number | null; // null = buyer moves it
     poDate: string;
   },
@@ -318,6 +323,7 @@ async function auctionSale(
     model: o.model,
     mileage: 45000,
     price: o.finalPrice,
+    buy_fee: o.carBuyFee ?? null,
     dealership_id: o.sellerDealershipId,
     created_by_user_id: o.buyerUserId,
     buyer_id: o.buyerUserId,
@@ -508,20 +514,21 @@ export const SCENARIOS: ScenarioDef[] = [
     systems: ["stock_data", "auction"],
     pulls: ["auction"],
     creates: [
-      "Auction: a buying dealership TEST DEALER AUCTION and a buyer TEST BUYER OWN (inactive, cannot log in, all notifications off). Both cars are sold by the house dealership (ours), so they count as our own stock.",
-      "Car C: TESTAOWN000000001, stock TAOWN001, 2019 Ford Escape SE. Book: Wholesale PHOENIX, bought 15 days ago for $16,000 (pack $250), unsold. Auction: sold 2 days ago to TEST DEALER AUCTION, completed purchase order: price $20,000, buy fee $350, transport $250 (we move it). After Pull now (Auction): sale price $20,600 (20,000 + 350 + 250), sale date 2 days ago, buy fee $350, sold to TEST DEALER AUCTION, all marked 'from the Auction'. Gross = 20,600 - 16,250 - 350 = $4,000.",
-      "Car D: TESTAOWN000000002, stock TAOWN002, 2020 Nissan Rogue SV. Book: Wholesale PHOENIX, bought 15 days ago for $17,000 (pack $250), sale price $19,000 typed in (as if from the sheet), sale date 2 days ago, sold to TEST DEALER AUCTION, no buy fee. Auction: price $21,000, buy fee $350, transport $250. After Pull now: the buy fee is filled ($350), the sale price stays $19,000 and the car is listed on the Auction page as 'Sale price differs' ($21,600 in the Auction, owned by the sheet upload).",
+      "Auction: a buying dealership TEST DEALER AUCTION with its own buy fee of $325, and a buyer TEST BUYER OWN (inactive, cannot log in, all notifications off). Both cars are sold by the house dealership (ours), so they count as our own stock.",
+      "Neither purchase order has a buy fee typed on it: the Auction works each one out the way it does for a real sale (the car's own buy fee, else the buying dealership's, else the system default), so the two amounts show which rule it used.",
+      "Car C: TESTAOWN000000001, stock TAOWN001, 2019 Ford Escape SE. Book: Wholesale PHOENIX, bought 15 days ago for $16,000 (pack $250), unsold. Auction: no buy fee of its own, sold 2 days ago to TEST DEALER AUCTION, completed purchase order: price $20,000, buy fee $325 (the dealership's), transport $250 (we move it). After Pull now (Auction): sale price $20,575 (20,000 + 325 + 250), sale date 2 days ago, buy fee $325, sold to TEST DEALER AUCTION, all marked 'from the Auction'. Gross = 20,575 - 16,250 - 325 = $4,000.",
+      "Car D: TESTAOWN000000002, stock TAOWN002, 2020 Nissan Rogue SV. Book: Wholesale PHOENIX, bought 15 days ago for $17,000 (pack $250), sale price $19,000 typed in (as if from the sheet), sale date 2 days ago, sold to TEST DEALER AUCTION, no buy fee. Auction: the car's own Buy Fee is $400, which beats the dealership's $325: price $21,000, buy fee $400, transport $250. After Pull now: the buy fee is filled ($400), the sale price stays $19,000 and the car is listed on the Auction page as 'Sale price differs' ($21,650 in the Auction, owned by the sheet upload).",
     ],
     async create(ctx) {
       const parent = await auctionParent(ctx);
       ctx.note(`Sold by the Auction's house dealership: ${parent.name}`);
-      const dealer = await auctionDealer(ctx, DEALER.auction);
+      const dealer = await auctionDealer(ctx, DEALER.auction, 325);
       const user = await auctionUser(ctx, "own");
       await car(ctx, "AOWN", { n: 1, channel: "Wholesale", location: "PHOENIX", purchase_price: 16000, purchase_date: ctx.d(-15) });
       await car(ctx, "AOWN", { n: 2, channel: "Wholesale", location: "PHOENIX", purchase_price: 17000, purchase_date: ctx.d(-15), sale_price: 19000, sale_date: ctx.d(-2), sold_to: DEALER.auction });
-      const common = { code: "AOWN", sellerDealershipId: parent.id, buyerDealershipId: dealer, buyerUserId: user, buyFee: 350, transport: 250, poDate: ctx.d(-2) };
+      const common = { code: "AOWN", sellerDealershipId: parent.id, buyerDealershipId: dealer, buyerUserId: user, buyFee: null, transport: 250, poDate: ctx.d(-2) };
       await auctionSale(ctx, { ...common, n: 1, title: "2019 Ford Escape SE (TEST)", year: 2019, make: "Ford", model: "Escape", finalPrice: 20000 });
-      await auctionSale(ctx, { ...common, n: 2, title: "2020 Nissan Rogue SV (TEST)", year: 2020, make: "Nissan", model: "Rogue", finalPrice: 21000 });
+      await auctionSale(ctx, { ...common, n: 2, title: "2020 Nissan Rogue SV (TEST)", year: 2020, make: "Nissan", model: "Rogue", finalPrice: 21000, carBuyFee: 400 });
     },
   },
   {
