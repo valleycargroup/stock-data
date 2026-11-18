@@ -3,6 +3,11 @@ import { z } from "zod";
 import { requirePermission } from "../middleware/requireAuth";
 import {
   PersonError,
+  linkAppUser,
+  newPersonFromAppUser,
+  skipAppUser,
+  unlinkAppUser,
+  unskipAppUser,
   linkName,
   newPerson,
   peopleDirectory,
@@ -76,6 +81,64 @@ router.post("/names/unskip", manage, async (req, res) => {
     return res.json({ success: true });
   } catch (error) {
     return fail(res, error, "bring the name back");
+  }
+});
+
+// ---- the apps' users (step 2): by the app's own user id
+const appBody = z.object({ system: z.enum(["crm", "auction", "fleet_command"]), externalId: z.string().trim().min(1) });
+
+router.post("/apps/link", manage, async (req, res) => {
+  const b = appBody.extend({ personId: z.string().uuid() }).safeParse(req.body);
+  if (!b.success) return res.status(400).json({ success: false, message: "Pick the user and the person" });
+  try {
+    await linkAppUser(b.data.system, b.data.externalId, b.data.personId, who(req));
+    return res.json({ success: true });
+  } catch (error) {
+    return fail(res, error, "link the user");
+  }
+});
+
+router.post("/apps/new", manage, async (req, res) => {
+  const b = appBody.extend({ name: z.string().trim().max(120).nullish() }).safeParse(req.body);
+  if (!b.success) return res.status(400).json({ success: false, message: "Pick the user" });
+  try {
+    const id = await newPersonFromAppUser(b.data.system, b.data.externalId, b.data.name ?? null, who(req));
+    return res.json({ success: true, data: { id } });
+  } catch (error) {
+    return fail(res, error, "add the person");
+  }
+});
+
+router.post("/apps/skip", manage, async (req, res) => {
+  const b = appBody.extend({ reason: z.string().trim().max(300).nullish() }).safeParse(req.body);
+  if (!b.success) return res.status(400).json({ success: false, message: "Pick the user" });
+  try {
+    await skipAppUser(b.data.system, b.data.externalId, b.data.reason ?? null, who(req));
+    return res.json({ success: true });
+  } catch (error) {
+    return fail(res, error, "skip the user");
+  }
+});
+
+router.post("/apps/unskip", manage, async (req, res) => {
+  const b = appBody.safeParse(req.body);
+  if (!b.success) return res.status(400).json({ success: false, message: "Pick the user" });
+  try {
+    await unskipAppUser(b.data.system, b.data.externalId, who(req));
+    return res.json({ success: true });
+  } catch (error) {
+    return fail(res, error, "bring the user back");
+  }
+});
+
+router.post("/links/:id/unlink", manage, async (req, res) => {
+  const b = z.object({ reason: z.string().trim() }).safeParse(req.body);
+  if (!b.success) return res.status(400).json({ success: false, message: "Say why" });
+  try {
+    await unlinkAppUser(req.params.id, b.data.reason, who(req));
+    return res.json({ success: true });
+  } catch (error) {
+    return fail(res, error, "unlink the user");
   }
 });
 

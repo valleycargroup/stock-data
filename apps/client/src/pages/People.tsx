@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
-import { can, peopleApi, type NameToCheck, type PeopleDirectory, type Person, type PersonUse } from "@/lib/api";
+import { can, peopleApi, type UnlinkedLogin, type AppUserToCheck, type NameToCheck, type PeopleDirectory, type Person, type PersonUse } from "@/lib/api";
 
 // People (Michael 2026-11-18): one record per person who buys, sells, books or is paid a commission, with a permanent
 // id. Their names are every spelling the book uses ("also known as"); a person needs no login in any app. Step 1: the
@@ -34,80 +34,205 @@ function Uses({ uses }: { uses: PersonUse[] }) {
 
 const HOW: Record<string, string> = { sheet: "from the book", hand: "linked by hand", rename: "an earlier name" };
 
+// "used as the booker on 13 lead source rows · on 2 Buy Center commission lines"
+function usedWhere(uses: PersonUse[]): string {
+  const words: Record<string, (n: string) => string> = {
+    book_buyer: (n) => `as the buyer on ${n} cars`,
+    book_seller: (n) => `as the seller on ${n} cars`,
+    comm_wholesale_buyer: (n) => `on ${n} wholesale buyer commission lines`,
+    comm_wholesale_seller: (n) => `on ${n} wholesale seller commission lines`,
+    comm_bc: (n) => `on ${n} Buy Center commission lines`,
+    pay_run: (n) => `on ${n} pay run lines`,
+    pay_adjustment: (n) => `on ${n} bonuses or chargebacks`,
+    d2d_buyer: (n) => `as the buyer rep on ${n} D2D deals`,
+    d2d_seller: (n) => `as the seller rep on ${n} D2D deals`,
+    lead_booker: (n) => `as the booker on ${n} lead source rows`,
+    login: (n) => `as the rep name on ${n} Stock Data login${n === "1" ? "" : "s"}`,
+    crm_buyer: (n) => `as the buyer on ${n} purchased cars`,
+    crm_searcher: (n) => `as the searcher on ${n} purchased cars`,
+    crm_booker: (n) => `as the booker on ${n} purchased cars`,
+    crm_agent: (n) => `as the agent on ${n} purchased cars`,
+  };
+  return uses
+    .slice()
+    .sort((a, b) => b.count - a.count)
+    .map((u) => (words[u.source] ? words[u.source](n(u.count)) : `${u.label} ${n(u.count)}`))
+    .join(", ");
+}
+
+// Type to find: a box that narrows a list as you type and shows at most 8 matches; click one to choose it.
+function SearchPick<T>({
+  items,
+  label,
+  text,
+  sub,
+  placeholder,
+  value,
+  onPick,
+}: {
+  items: T[];
+  label: (x: T) => string;
+  text?: (x: T) => string; // what the search looks in (default: the label)
+  sub?: (x: T) => string | null;
+  placeholder: string;
+  value: T | null;
+  onPick: (x: T | null) => void;
+}) {
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const hits = useMemo(() => {
+    const s = q.trim().toUpperCase();
+    return (s ? items.filter((x) => (text ? text(x) : label(x)).toUpperCase().includes(s)) : items).slice(0, 8);
+  }, [items, q, label, text]);
+  if (value) {
+    return (
+      <span className="flex items-center gap-2 rounded-md border bg-background px-2 py-1 text-sm">
+        <b>{label(value)}</b>
+        {sub?.(value) && <span className="text-muted-foreground">{sub(value)}</span>}
+        <button className="text-muted-foreground hover:text-foreground" onClick={() => onPick(null)} aria-label="Pick someone else">
+          ✕
+        </button>
+      </span>
+    );
+  }
+  return (
+    <span className="relative inline-block">
+      <Input
+        className="h-8 w-72"
+        placeholder={placeholder}
+        value={q}
+        onChange={(e) => (setQ(e.target.value), setOpen(true))}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        aria-label={placeholder}
+      />
+      {open && (
+        <div className="absolute z-20 mt-1 max-h-72 w-96 overflow-auto rounded-md border bg-background shadow-lg">
+          {hits.length === 0 && <div className="px-3 py-2 text-sm text-muted-foreground">No match. Try part of a first or last name.</div>}
+          {hits.map((x, i) => (
+            <button key={i} className="block w-full px-3 py-1.5 text-left text-sm hover:bg-muted" onMouseDown={(e) => e.preventDefault()} onClick={() => (onPick(x), setQ(""), setOpen(false))}>
+              <span className="font-medium">{label(x)}</span>
+              {sub?.(x) && <span className="ml-2 text-xs text-muted-foreground">{sub(x)}</span>}
+            </button>
+          ))}
+          {items.length > hits.length && !q && <div className="px-3 py-1 text-xs text-muted-foreground">Type to find more ({items.length} in all)</div>}
+        </div>
+      )}
+    </span>
+  );
+}
+
+// Where exactly a typed name comes from: the file (and its column) or the screen it was typed on, and what it is used
+// for, so it is clear why the name matters.
+const SOURCE: Record<string, { where: string; matters: string }> = {
+  book_buyer: { where: "the BUYER column of the STOCK_DATA sheet (cars)", matters: "who bought the car: the Buyers & Sellers board and buyer commission" },
+  book_seller: { where: "the SELLER column of the STOCK_DATA sheet (cars)", matters: "who sold the car: the board and seller commission" },
+  comm_wholesale_buyer: { where: "the wholesale commission upload (buyer lines)", matters: "commission paid in Payroll" },
+  comm_wholesale_seller: { where: "the wholesale commission upload (seller lines)", matters: "commission paid in Payroll" },
+  comm_bc: { where: "the COMMISSIONS column of the Buy Center commission sheet (or typed in on Buy Center)", matters: "Buy Center commission paid in Payroll" },
+  pay_run: { where: "pay runs closed in Payroll", matters: "what this person was paid" },
+  pay_adjustment: { where: "bonuses and chargebacks typed in Payroll", matters: "what this person is paid" },
+  d2d_buyer: { where: "the BUYER REP column of the D2D sheet", matters: "D2D commission" },
+  d2d_seller: { where: "the SELLER REP column of the D2D sheet", matters: "D2D commission" },
+  lead_booker: { where: "the BOOKER column of the LEAD_SOURCE sheet", matters: "who booked the Buy Center car (fleet credit on Rules & Data Check)" },
+  login: { where: "the rep name on a Stock Data login (Settings > Users)", matters: "which cars and pay that rep can see" },
+};
+
+function Sources({ uses }: { uses: PersonUse[] }) {
+  return (
+    <ul className="ml-5 list-disc text-sm">
+      {uses
+        .slice()
+        .sort((a, b) => b.count - a.count)
+        .map((u) => (
+          <li key={u.source}>
+            <b>{n(u.count)}</b> {u.count === 1 ? "row" : "rows"} in {SOURCE[u.source]?.where ?? u.label}
+            {SOURCE[u.source] && <span className="text-muted-foreground">: used for {SOURCE[u.source].matters}</span>}
+          </li>
+        ))}
+    </ul>
+  );
+}
+
 function CheckRow({ c, people, manage, run }: { c: NameToCheck; people: Person[]; manage: boolean; run: (p: Promise<unknown>, done: string) => Promise<void> }) {
   const [mode, setMode] = useState<"" | "new" | "skip" | "other">("");
   const [text, setText] = useState("");
   const [pick, setPick] = useState("");
   return (
-    <div className="flex flex-col gap-2 rounded-md border p-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <span className="font-semibold">{c.name}</span>
-          {c.spellings.length > 1 || c.spellings[0] !== c.name ? <span className="ml-2 text-xs text-muted-foreground">typed as {c.spellings.map((s) => `"${s}"`).join(", ")}</span> : null}
+    <div className="flex flex-col gap-3 rounded-md border p-4">
+      <div className="flex flex-col gap-1">
+        <div className="text-base">
+          Someone typed the name <span className="font-semibold">"{c.name}"</span> in:
         </div>
-        <span className="text-xs text-muted-foreground">
-          <Uses uses={c.uses} />
-        </span>
+        <Sources uses={c.uses} />
+        {(c.spellings.length > 1 || c.spellings[0] !== c.name) && <div className="text-xs text-muted-foreground">Exactly as typed: {c.spellings.map((s) => `"${s}"`).join(", ")}.</div>}
       </div>
-      {c.suggestions.length ? (
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-muted-foreground">Could be:</span>
-          {c.suggestions.map((s) => (
-            <span key={s.personId} className="flex items-center gap-2 rounded-md bg-muted px-2 py-1">
-              <span className="font-medium">{s.personName}</span>
-              <span className="text-xs text-muted-foreground">({s.why})</span>
-              {manage && (
-                <Button size="sm" variant="outline" className="h-7" onClick={() => run(peopleApi.link(c.name, s.personId), `${c.name} is now one of ${s.personName}'s names`)}>
-                  Link
-                </Button>
-              )}
+      {c.suggestions.map((s) => (
+        <div key={s.personId} className="flex flex-col gap-1 rounded-md bg-muted px-3 py-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <span>
+              Is "{c.name}" really <span className="font-semibold">{s.personName}</span>? <span className="text-sm text-muted-foreground">({s.why})</span>
             </span>
-          ))}
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">No one close. Make a new person if this is someone, or Skip it.</p>
-      )}
-      {manage && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" onClick={() => (setMode(mode === "new" ? "" : "new"), setText(c.name))}>
-            New person
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => (setMode(mode === "other" ? "" : "other"), setPick(""))}>
-            Link to someone else
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => (setMode(mode === "skip" ? "" : "skip"), setText(""))}>
-            Skip
-          </Button>
-          {mode === "new" && (
-            <>
-              <Input className="h-8 w-64" value={text} onChange={(e) => setText(e.target.value)} aria-label="The person's name" />
-              <Button size="sm" disabled={!text.trim()} onClick={() => run(peopleApi.newPerson(c.name, text.trim()), `${text.trim()} added`)}>
-                Add
+            {manage && (
+              <Button size="sm" className="h-8" onClick={() => run(peopleApi.link(c.name, s.personId), `"${c.name}" now counts as ${s.personName}`)}>
+                Yes, same person
               </Button>
-            </>
+            )}
+          </div>
+          <div className="text-xs text-muted-foreground">
+            Yes: those rows count as {s.personName}'s, together with their other rows. No: "{c.name}" stays a separate person. Nothing in the sheets
+            or the rows themselves is changed either way.
+          </div>
+        </div>
+      ))}
+      {!c.suggestions.length && <p className="text-sm text-muted-foreground">Nobody in the book has a name close to it.</p>}
+      {manage && (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => (setMode(mode === "new" ? "" : "new"), setText(c.name))}>
+              No, a different person
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => (setMode(mode === "other" ? "" : "other"), setPick(""))}>
+              It is someone else in the list…
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => (setMode(mode === "skip" ? "" : "skip"), setText(""))}>
+              Not a person
+            </Button>
+          </div>
+          {mode === "new" && (
+            <div className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
+              <span>Add "{c.name}" as a new person, named:</span>
+              <Input className="h-8 w-64" value={text} onChange={(e) => setText(e.target.value)} aria-label="The person's name" />
+              <Button size="sm" disabled={!text.trim()} onClick={() => run(peopleApi.newPerson(c.name, text.trim()), `${text.trim()} added as a new person`)}>
+                Add person
+              </Button>
+            </div>
           )}
           {mode === "other" && (
-            <>
-              <select className="h-8 rounded-md border bg-background px-2 text-sm" value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Person">
-                <option value="">Pick a person…</option>
-                {people.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-              <Button size="sm" disabled={!pick} onClick={() => run(peopleApi.link(c.name, pick), `${c.name} linked`)}>
-                Link
+            <div className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
+              <span>"{c.name}" is:</span>
+              <SearchPick
+                items={people}
+                label={(p) => p.name}
+                text={(p) => [p.name, ...p.aliases.map((a) => a.alias)].join(" ")}
+                sub={(p) => (p.aliases.length > 1 ? `also ${p.aliases.filter((a) => a.alias !== p.name).map((a) => a.alias).join(", ")}` : null)}
+                placeholder="Type a name to find the person"
+                value={people.find((p) => p.id === pick) ?? null}
+                onPick={(p) => setPick(p?.id ?? "")}
+              />
+              <Button size="sm" disabled={!pick} onClick={() => run(peopleApi.link(c.name, pick), `"${c.name}" now counts as ${people.find((p) => p.id === pick)?.name}`)}>
+                Save
               </Button>
-            </>
+            </div>
           )}
           {mode === "skip" && (
-            <>
-              <Input className="h-8 w-72" placeholder="Why (optional), e.g. not a person" value={text} onChange={(e) => setText(e.target.value)} aria-label="Why skip" />
-              <Button size="sm" onClick={() => run(peopleApi.skip(c.name, text.trim() || null), `${c.name} skipped`)}>
-                Skip it
+            <div className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
+              <span>"{c.name}" is not a person (e.g. a company or a placeholder). Why (optional):</span>
+              <Input className="h-8 w-64" value={text} onChange={(e) => setText(e.target.value)} aria-label="Why skip" />
+              <Button size="sm" onClick={() => run(peopleApi.skip(c.name, text.trim() || null), `"${c.name}" set aside as not a person`)}>
+                Set aside
               </Button>
-            </>
+            </div>
           )}
         </div>
       )}
@@ -115,11 +240,181 @@ function CheckRow({ c, people, manage, run }: { c: NameToCheck; people: Person[]
   );
 }
 
-function PersonDetail({ p, manage, run }: { p: Person; manage: boolean; run: (q: Promise<unknown>, done: string) => Promise<void> }) {
+function AppCheckRow({ c, people, manage, run }: { c: AppUserToCheck; people: Person[]; manage: boolean; run: (p: Promise<unknown>, done: string) => Promise<void> }) {
+  const [mode, setMode] = useState<"" | "new" | "skip" | "other">("");
+  const [text, setText] = useState("");
+  const [pick, setPick] = useState("");
+  const who = c.name || c.externalId;
+  return (
+    <div className="flex flex-col gap-3 rounded-md border p-4">
+      <div>
+        <div className="text-base">
+          The {c.systemLabel} login <span className="font-semibold">{who}</span>
+          {c.email && <span className="text-muted-foreground"> ({c.email})</span>} appears in the {c.systemLabel} {usedWhere(c.uses)}.
+        </div>
+        <div className="text-sm text-muted-foreground">Which person in the book is this login?</div>
+      </div>
+      {c.suggestions.map((s) => (
+        <div key={s.personId} className="flex flex-wrap items-center gap-3 rounded-md bg-muted px-3 py-2">
+          <span>
+            Is it <span className="font-semibold">{s.personName}</span>? <span className="text-sm text-muted-foreground">({s.why})</span>
+          </span>
+          {manage && (
+            <Button size="sm" className="h-8" onClick={() => run(peopleApi.linkApp(c.system, c.externalId, s.personId), `The ${c.systemLabel} login ${who} is now ${s.personName}'s`)}>
+              Yes, it is {s.personName}
+            </Button>
+          )}
+        </div>
+      ))}
+      {!c.suggestions.length && <p className="text-sm text-muted-foreground">Nobody in the book has a name close to it.</p>}
+      {manage && (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => (setMode(mode === "other" ? "" : "other"), setPick(""))}>
+              It is someone in the list…
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => (setMode(mode === "new" ? "" : "new"), setText((c.name || "").toUpperCase()))}>
+              A new person, not in the book yet
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => (setMode(mode === "skip" ? "" : "skip"), setText(""))}>
+              Not a real person (test or placeholder login)
+            </Button>
+          </div>
+          {mode === "other" && (
+            <div className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
+              <span>
+                The {c.systemLabel} login {who} belongs to:
+              </span>
+              <SearchPick
+                items={people}
+                label={(p) => p.name}
+                text={(p) => [p.name, ...p.aliases.map((a) => a.alias)].join(" ")}
+                sub={(p) => (p.aliases.length > 1 ? `also ${p.aliases.filter((a) => a.alias !== p.name).map((a) => a.alias).join(", ")}` : null)}
+                placeholder="Type a name to find the person"
+                value={people.find((p) => p.id === pick) ?? null}
+                onPick={(p) => setPick(p?.id ?? "")}
+              />
+              <Button size="sm" disabled={!pick} onClick={() => run(peopleApi.linkApp(c.system, c.externalId, pick), `The ${c.systemLabel} login ${who} is now ${people.find((p) => p.id === pick)?.name}'s`)}>
+                Save
+              </Button>
+            </div>
+          )}
+          {mode === "new" && (
+            <div className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
+              <span>Add a new person with this login, named:</span>
+              <Input className="h-8 w-64" value={text} onChange={(e) => setText(e.target.value)} aria-label="The person's name" />
+              <Button size="sm" disabled={!text.trim()} onClick={() => run(peopleApi.newFromApp(c.system, c.externalId, text.trim()), `${text.trim()} added with the ${c.systemLabel} login ${who}`)}>
+                Add person
+              </Button>
+            </div>
+          )}
+          {mode === "skip" && (
+            <div className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
+              <span>Set this login aside as not a real person. Why (optional):</span>
+              <Input className="h-8 w-64" placeholder="e.g. a test account" value={text} onChange={(e) => setText(e.target.value)} aria-label="Why skip" />
+              <Button size="sm" onClick={() => run(peopleApi.skipApp(c.system, c.externalId, text.trim() || null), `The ${c.systemLabel} login ${who} set aside`)}>
+                Set aside
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PersonDetail({ p, manage, run, logins }: { p: Person; manage: boolean; run: (q: Promise<unknown>, done: string) => Promise<void>; logins: UnlinkedLogin[] }) {
+  const [adding, setAdding] = useState<string | null>(null);
+  const [loginPick, setLoginPick] = useState<UnlinkedLogin | null>(null);
+  const loginState = (a: { deleted: boolean; gone: boolean }) => (a.gone ? " (no longer in the app)" : a.deleted ? " (deleted in the app)" : "");
   const [rename, setRename] = useState(p.name);
   const [unlinkId, setUnlinkId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [statusReason, setStatusReason] = useState("");
+  const [unlinkApp, setUnlinkApp] = useState<string | null>(null);
+  // "Add a CRM login": pick one of the app's logins nobody is matched to yet
+  const addLogin = (system: "crm" | "auction" | "fleet_command", label: string) => {
+    const options = logins.filter((l) => l.system === system);
+    if (!manage || !options.length) return null;
+    if (adding !== system) {
+      return (
+        <Button size="sm" variant="outline" className="h-7 w-fit" onClick={() => (setAdding(system), setLoginPick(null))}>
+          Add a {label} login…
+        </Button>
+      );
+    }
+    return (
+      <div className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
+        <span>{p.name}'s {label} login is:</span>
+        <SearchPick
+          items={options}
+          label={(l) => l.name || l.externalId}
+          text={(l) => `${l.name || ""} ${l.email || ""}`}
+          sub={(l) => [l.email, l.total ? `${l.total} purchased cars` : null, loginState(l).trim() || null].filter(Boolean).join(" · ") || null}
+          placeholder={`Type a name or email in the ${label}`}
+          value={loginPick}
+          onPick={setLoginPick}
+        />
+        <Button size="sm" disabled={!loginPick} onClick={() => loginPick && run(peopleApi.linkApp(system, loginPick.externalId, p.id), `${label} login ${loginPick.name || loginPick.externalId} is now ${p.name}'s`)}>
+          Save
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => setAdding(null)}>
+          Cancel
+        </Button>
+      </div>
+    );
+  };
+  const appRow = (system: "crm" | "auction" | "fleet_command", label: string): [string, ReactNode] => {
+    const mine = p.apps.filter((a) => a.system === system);
+    if (!mine.length)
+      return [
+        `${label} login`,
+        <div className="flex flex-col gap-1">
+          <span className="text-muted-foreground">{system === "crm" ? "none" : `none (the ${label} does not send its logins to Stock Data yet)`}</span>
+          {addLogin(system, label)}
+        </div>,
+      ];
+    return [
+      `${label} login`,
+      <div className="flex flex-col gap-1">
+        {mine.map((a) => (
+          <div key={a.id} className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">{a.name || a.externalId}</span>
+              {a.email && <span className="text-muted-foreground">{a.email}</span>}
+              {(a.deleted || a.gone) && <Chip tone="bg-red-100 text-red-800">{a.gone ? "no longer in the " + label : "deleted in the " + label}</Chip>}
+              <span className="text-xs text-muted-foreground">
+                · {a.how}
+                {a.how === "linked by hand" && a.linkedBy ? ` by ${a.linkedBy}` : ""}, {when(a.linkedAt)}
+              </span>
+              {manage && (
+                <Button size="sm" variant="ghost" className="h-7" onClick={() => (setUnlinkApp(unlinkApp === a.id ? null : a.id), setReason(""))}>
+                  Unlink…
+                </Button>
+              )}
+            </div>
+            {a.uses.length > 0 && (
+              <div className="text-xs text-muted-foreground">
+                <Uses uses={a.uses} />
+              </div>
+            )}
+            {unlinkApp === a.id && (
+              <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-sm">
+                <span>
+                  Take this {label} login off {p.name}? It goes back to Logins to check; nothing in the book changes.
+                </span>
+                <Input className="h-8 w-72" placeholder="Why (5 characters or more)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Why unlink" />
+                <Button size="sm" variant="destructive" disabled={reason.trim().length < 5} onClick={() => run(peopleApi.unlinkApp(a.id, reason.trim()), `${label} login taken off ${p.name}`)}>
+                  Unlink
+                </Button>
+              </div>
+            )}
+          </div>
+        ))}
+        {addLogin(system, label)}
+      </div>,
+    ];
+  };
   const links: [string, ReactNode][] = [
     [
       "Stock Data login",
@@ -129,9 +424,9 @@ function PersonDetail({ p, manage, run }: { p: Person; manage: boolean; run: (q:
         <span className="text-muted-foreground">none with this person's name as its rep name</span>
       ),
     ],
-    ["CRM user", <span className="text-muted-foreground">not linked yet (next step)</span>],
-    ["Auction user", <span className="text-muted-foreground">not linked yet (next step)</span>],
-    ["Fleet Command user", <span className="text-muted-foreground">not linked yet (next step)</span>],
+    appRow("crm", "CRM"),
+    appRow("auction", "Auction"),
+    appRow("fleet_command", "Fleet Command"),
   ];
   return (
     <div className="flex flex-col gap-4">
@@ -270,18 +565,38 @@ export default function People() {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold">People</h1>
-        <p className="text-sm text-muted-foreground">
-          Everyone who buys, sells, books or is paid a commission, each with a permanent id so a corrected spelling never splits someone's history.
-          Their names are every spelling the book uses. Nobody needs a login, and nobody is ever deleted: someone who left is marked so. The
-          board, commissions and payroll still go by name for now; they switch to people in the next step, with a check that every total stays the same.
-        </p>
+        <div className="mt-2 flex flex-col gap-2 rounded-md border bg-muted/40 p-4 text-sm">
+          <p>
+            <b>What this page is for.</b> Today Stock Data only knows people as names typed into the book: on cars, commission lines and pay runs. When
+            one person's name is typed two ways ("STEPHEN RUSSO" and "STEPEHN RUSSO"), Stock Data treats them as two people, and their cars and pay
+            are split. This page gives each real person one record, and lists every way their name is typed.
+          </p>
+          <p>
+            <b>What you do here.</b> Answer the questions in the two yellow-edged boxes below:
+          </p>
+          <ul className="ml-5 list-disc">
+            <li>
+              <b>Names to check:</b> is this typed name the same person as someone already here? Example: "STEPEHN RUSSO" on 1 Buy Center commission
+              line is most likely STEPHEN RUSSO with two letters swapped, so press "Yes, same person".
+            </li>
+            <li>
+              <b>Logins to check:</b> which person does this CRM login belong to? Then Stock Data knows that person's CRM account by its id, so it keeps
+              working if their name is changed in the CRM, and once the spreadsheet is no longer used.
+            </li>
+          </ul>
+          <p className="text-muted-foreground">
+            Nothing here changes any car, commission or payment: it only records who is who. Nobody needs a login, nobody is deleted (someone who left is
+            marked so), and every answer can be undone. The board, commissions and payroll start counting by person in the next step, with a check that
+            every total stays the same.
+          </p>
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
           ["People", n(current), "current"],
           ["Left", n(left), "kept with all their history"],
-          ["Names to check", n(data.toCheck.length), "close to someone, or not a full name"],
-          ["Skipped", n(data.skipped.length), "names that are no one"],
+          ["Names to check", n(data.toCheck.length), "typed names that may be someone already here"],
+          ["Logins to check", n(data.appsToCheck.length), "CRM logins not matched to a person yet"],
         ].map(([label, value, note]) => (
           <Card key={label}>
             <CardContent className="flex flex-col gap-1 p-4">
@@ -294,18 +609,56 @@ export default function People() {
       </div>
 
       {data.toCheck.length > 0 && (
-        <Card>
+        <Card className="border-amber-300">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold">Names to check ({data.toCheck.length})</CardTitle>
             <p className="text-sm text-muted-foreground">
-              Names in the book that are close to someone already here (a typo, a first name only, an initial, a number in brackets) or are not a full
-              name. Nothing is linked by itself: Link it to the right person, make a New person, or Skip it if it is no one.
+              Names are typed by hand into Darren's sheets and Stock Data, so the same person is sometimes typed differently: a typo, a first name only, an
+              initial, a number added. Each card shows a name typed differently from someone already here, where it was typed, and who it looks like.
+              Stock Data does not guess, because the answer decides whose cars and pay those rows count toward. For each one, say whether it is the same
+              person.
             </p>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
             {data.toCheck.map((c) => (
               <CheckRow key={c.name} c={c} people={data.people} manage={manage} run={run} />
             ))}
+          </CardContent>
+        </Card>
+      )}
+
+      {(data.appsToCheck.length > 0 || data.appsSkipped.length > 0) && (
+        <Card className="border-amber-300">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold">Logins to check ({data.appsToCheck.length})</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Logins in the CRM that worked a purchased car. Stock Data needs to know which person in the book each login belongs to. A login whose name is
+              exactly one person's name was matched already (shown on that person); these could not be. For each one, say who it is, or set it aside if it
+              is a test or placeholder login. (The Auction's and Fleet Command's logins will appear here once those apps send them.)
+            </p>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2">
+            {data.appsToCheck.map((c) => (
+              <AppCheckRow key={`${c.system}|${c.externalId}`} c={c} people={data.people} manage={manage} run={run} />
+            ))}
+            {data.appsSkipped.length > 0 && (
+              <details className="text-sm">
+                <summary className="cursor-pointer text-muted-foreground">Logins set aside ({data.appsSkipped.length})</summary>
+                {data.appsSkipped.map((s) => (
+                  <div key={`${s.system}|${s.externalId}`} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+                    <span>
+                      {s.systemLabel} · <span className="font-medium">{s.name || s.externalId}</span> {s.email && <span className="text-muted-foreground">{s.email}</span>} · skipped by {s.by || "—"} {when(s.at)}
+                      {s.reason && <span className="text-muted-foreground"> · "{s.reason}"</span>}
+                    </span>
+                    {manage && (
+                      <Button size="sm" variant="outline" className="h-7" onClick={() => run(peopleApi.unskipApp(s.system, s.externalId), `${s.name || s.externalId} back in Logins to check`)}>
+                        Bring back
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </details>
+            )}
           </CardContent>
         </Card>
       )}
@@ -329,38 +682,83 @@ export default function People() {
             <TableHeader>
               <TableRow>
                 <TableHead>Person</TableHead>
-                <TableHead>Names</TableHead>
-                <TableHead>Used on</TableHead>
-                <TableHead className="text-right">Total</TableHead>
+                <TableHead>Names in the book</TableHead>
+                <TableHead>Stock Data login</TableHead>
+                <TableHead>CRM login</TableHead>
+                <TableHead>Auction login</TableHead>
+                <TableHead>Fleet Command login</TableHead>
+                <TableHead className="text-right">Used on</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {list.map((p) => (
-                <Fragment key={p.id}>
-                  <TableRow className="cursor-pointer align-top" onClick={() => setOpen(open === p.id ? null : p.id)} aria-expanded={open === p.id}>
-                    <TableCell>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium">{p.name}</span>
-                        {p.status === "left" && <Chip tone="bg-slate-100 text-slate-700">Left</Chip>}
-                        {p.logins.length > 0 && <Chip tone="bg-sky-100 text-sky-800">login</Chip>}
-                      </div>
-                      {p.status === "left" && p.statusReason && <div className="text-xs text-muted-foreground">{p.statusReason}</div>}
-                    </TableCell>
-                    <TableCell className="text-sm">{p.aliases.map((a) => a.alias).join(" / ") || "—"}</TableCell>
-                    <TableCell className="text-sm">
-                      <Uses uses={p.uses} />
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{n(p.total)}</TableCell>
-                  </TableRow>
-                  {open === p.id && (
-                    <TableRow>
-                      <TableCell colSpan={4} className="bg-muted/40">
-                        <PersonDetail key={`${p.id}|${p.name}|${p.status}`} p={p} manage={manage} run={run} />
+              {list.map((p) => {
+                const isOpen = open === p.id;
+                // one cell per system: the login's name or email, or a dash
+                const appCell = (system: string) => {
+                  const mine = p.apps.filter((a) => a.system === system);
+                  return mine.length ? (
+                    <span className="text-sm">
+                      {mine.map((a) => (
+                        <div key={a.id}>
+                          <span className={a.deleted || a.gone ? "text-red-600" : "text-green-700"}>{a.deleted || a.gone ? "✕" : "✓"}</span> {a.email || a.name || a.externalId}
+                          {(a.deleted || a.gone) && <span className="text-xs text-red-700"> ({a.gone ? "no longer in the app" : "deleted"})</span>}
+                        </div>
+                      ))}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  );
+                };
+                return (
+                  <Fragment key={p.id}>
+                    <TableRow className={`cursor-pointer align-top ${isOpen ? "bg-muted/40" : ""}`} onClick={() => setOpen(isOpen ? null : p.id)} aria-expanded={isOpen}>
+                      <TableCell>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="w-3 text-muted-foreground" aria-hidden>
+                            {isOpen ? "▾" : "▸"}
+                          </span>
+                          <span className="font-medium">{p.name}</span>
+                          {p.status === "left" && <Chip tone="bg-slate-100 text-slate-700">Left</Chip>}
+                        </div>
+                        {p.status === "left" && p.statusReason && <div className="ml-5 text-xs text-muted-foreground">{p.statusReason}</div>}
+                      </TableCell>
+                      <TableCell className="text-sm">{p.aliases.map((a) => a.alias).join(" / ") || "—"}</TableCell>
+                      <TableCell className="text-sm">
+                        {p.logins.length ? (
+                          p.logins.map((l) => (
+                            <div key={l.id}>
+                              <span className="text-green-700">✓</span> {l.email}
+                            </div>
+                          ))
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell>{appCell("crm")}</TableCell>
+                      <TableCell>{appCell("auction")}</TableCell>
+                      <TableCell>{appCell("fleet_command")}</TableCell>
+                      <TableCell className="text-right tabular-nums" title={usedWhere(p.uses)}>
+                        {n(p.total)}
                       </TableCell>
                     </TableRow>
-                  )}
-                </Fragment>
-              ))}
+                    {isOpen && (
+                      <TableRow>
+                        <TableCell colSpan={7} className="bg-muted/40">
+                          <div className="mb-2 flex items-center justify-between">
+                            <span className="text-sm text-muted-foreground">
+                              {p.name} appears in the book {usedWhere(p.uses) || "nowhere at the moment"}.
+                            </span>
+                            <Button size="sm" variant="outline" className="h-7" onClick={() => setOpen(null)}>
+                              Close ✕
+                            </Button>
+                          </div>
+                          <PersonDetail key={`${p.id}|${p.name}|${p.status}`} p={p} manage={manage} run={run} logins={data.unlinkedLogins} />
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </Fragment>
+                );
+              })}
             </TableBody>
           </Table>
         </CardContent>
@@ -370,7 +768,7 @@ export default function People() {
         <Card>
           <CardHeader className="pb-2">
             <button className="text-left" onClick={() => setShowSkipped(!showSkipped)}>
-              <CardTitle className="text-base font-semibold">Skipped names ({data.skipped.length}) {showSkipped ? "▾" : "▸"}</CardTitle>
+              <CardTitle className="text-base font-semibold">Names set aside as not a person ({data.skipped.length}) {showSkipped ? "▾" : "▸"}</CardTitle>
             </button>
           </CardHeader>
           {showSkipped && (

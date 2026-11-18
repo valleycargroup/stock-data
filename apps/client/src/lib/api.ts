@@ -1744,9 +1744,47 @@ export interface Person {
   createdAt: string;
   links: { appUserId: string | null; crmUserId: string | null; auctionUserId: string | null; fleetCommandUserId: string | null };
   logins: { id: string; email: string; full_name: string | null; active: boolean }[];
+  // their accounts in the apps, by that app's user id
+  apps: PersonApp[];
   aliases: PersonAlias[];
   uses: PersonUse[];
   total: number;
+}
+export type AppSystem = "crm" | "auction" | "fleet_command";
+export interface PersonApp {
+  id: string;
+  system: AppSystem;
+  systemLabel: string;
+  externalId: string;
+  name: string | null;
+  email: string | null;
+  // deleted in the app, or not in its list of logins any more (the person and their history stay)
+  deleted: boolean;
+  gone: boolean;
+  how: string;
+  linkedBy: string | null;
+  linkedAt: string;
+  uses: PersonUse[];
+}
+export interface UnlinkedLogin {
+  system: AppSystem;
+  systemLabel: string;
+  externalId: string;
+  name: string | null;
+  email: string | null;
+  deleted: boolean;
+  gone: boolean;
+  total: number;
+}
+export interface AppUserToCheck {
+  system: AppSystem;
+  systemLabel: string;
+  externalId: string;
+  name: string | null;
+  email: string | null;
+  uses: PersonUse[];
+  total: number;
+  suggestions: { personId: string; personName: string; alias: string; why: string }[];
 }
 export interface NameToCheck {
   name: string;
@@ -1759,6 +1797,10 @@ export interface PeopleDirectory {
   people: Person[];
   toCheck: NameToCheck[];
   skipped: { name: string; by: string | null; reason: string | null; at: string; total: number }[];
+  appsToCheck: AppUserToCheck[];
+  appsSkipped: { system: AppSystem; systemLabel: string; externalId: string; name: string | null; email: string | null; by: string | null; reason: string | null; at: string }[];
+  appUsersSeen: number;
+  unlinkedLogins: UnlinkedLogin[];
   changes: { id: string; at: string; by: string | null; action: string; person_name: string | null; alias: string | null; detail: string | null }[];
 }
 export const peopleApi = {
@@ -1773,4 +1815,9 @@ export const peopleApi = {
   unlink: (aliasId: string, reason: string) => api.post(`/api/people/aliases/${aliasId}/unlink`, { reason }),
   rename: (personId: string, name: string) => api.post(`/api/people/${personId}/rename`, { name }),
   status: (personId: string, status: "current" | "left", reason: string | null) => api.post(`/api/people/${personId}/status`, { status, reason }),
+  linkApp: (system: AppSystem, externalId: string, personId: string) => api.post("/api/people/apps/link", { system, externalId, personId }),
+  newFromApp: (system: AppSystem, externalId: string, name: string | null) => api.post("/api/people/apps/new", { system, externalId, name }),
+  skipApp: (system: AppSystem, externalId: string, reason: string | null) => api.post("/api/people/apps/skip", { system, externalId, reason }),
+  unskipApp: (system: AppSystem, externalId: string) => api.post("/api/people/apps/unskip", { system, externalId }),
+  unlinkApp: (linkId: string, reason: string) => api.post(`/api/people/links/${linkId}/unlink`, { reason }),
 };

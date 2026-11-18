@@ -524,6 +524,11 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
     does: "Skip moves a name that is no one out of Names to check (it can be brought back). Rename changes the name shown and keeps the old one as one of the person's names, so the sheets still find them. Mark as left keeps the person and all their history; nobody is ever deleted.",
     why: "A spelling correction must not split someone's history, and someone who left must keep every car, commission and payment they had.",
   },
+  "people-crm-logins": {
+    feature: "The CRM login column and \"Logins to check\" on the People page.",
+    does: "Each CRM pull brings every CRM login (id, name, email, deleted or not). A login whose name is exactly one person's name is matched to them by itself; logins that worked a purchased car but match nobody wait under Logins to check (who is it, a new person, or not a real person); any person can be given a login by hand with \"Add a CRM login…\". The match is kept by the CRM's own id, so it holds if the name changes in the CRM. A deleted login is marked, and the person keeps all their history.",
+    why: "Once the spreadsheet is no longer used, the CRM is where Stock Data learns who bought each car. Knowing which login is which person, by id, keeps their cars and pay together even when names are typed differently or changed.",
+  },
   "people-access": {
     feature: "Who can open People and who can change it (Settings > Access).",
     does: "\"Open People\" lets someone read the directory (Tech Support and Full admin at first); \"Manage People\" lets them link, skip, unlink, rename and mark someone as left (Tech Support only at first).",

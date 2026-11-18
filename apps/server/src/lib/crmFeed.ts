@@ -84,6 +84,7 @@ interface CrmFeedVehicle {
   searcher: string | null;
   booker: string | null;
   agent: string | null;
+  people?: Partial<Record<"buyer" | "searcher" | "booker" | "agent", { crmUserId: string; name: string | null; email: string | null } | null>>;
   location: { city: string | null; state: string | null; zip: string | null } | null;
   updatedAt: string | null;
 }
@@ -155,17 +156,50 @@ export async function pullCrm(triggeredBy: string): Promise<CrmPullResult> {
         searcher: v.searcher,
         booker: v.booker,
         agent: v.agent,
+        // the same people's CRM user ids and emails (a CRM from 2026-11-18 on; an older one sends none): the People
+        // directory links a person to the CRM by id (lib/people.ts)
+        buyer_crm_user_id: v.people?.buyer?.crmUserId ?? null,
+        buyer_email: v.people?.buyer?.email ?? null,
+        searcher_crm_user_id: v.people?.searcher?.crmUserId ?? null,
+        searcher_email: v.people?.searcher?.email ?? null,
+        booker_crm_user_id: v.people?.booker?.crmUserId ?? null,
+        booker_email: v.people?.booker?.email ?? null,
+        agent_crm_user_id: v.people?.agent?.crmUserId ?? null,
+        agent_email: v.people?.agent?.email ?? null,
         city: v.location?.city || null,
         state: v.location?.state || null,
         zip: v.location?.zip || null,
         crm_updated_at: v.updatedAt,
       }));
 
+    // Every CRM login, for People (lib/people.ts). A CRM from before 2026-11-18 has no such list (404): skipped.
+    // A login missing from the list is kept with gone_at, so a person's link still says who it was.
+    const usersResponse = await fetch(`${config.baseUrl}/external/db-access/stock-data/users`, {
+      headers: { "x-api-key": config.apiKey },
+      signal: AbortSignal.timeout(60000),
+    });
+    type CrmLogin = { crmUserId: string; name: string | null; email: string | null; deleted: boolean };
+    let crmUsers: CrmLogin[] | null = null;
+    if (usersResponse.ok) {
+      const ub = (await usersResponse.json()) as { users?: CrmLogin[] };
+      if (Array.isArray(ub.users)) crmUsers = ub.users;
+    } else if (usersResponse.status !== 404) {
+      throw new Error(`The CRM answered ${usersResponse.status} for its users`);
+    }
+
     // The copy and the book change in one step, so a pull that fails half way leaves both as
     // they were.
     const written = await db.transaction(async (trx) => {
       await trx("crm_vehicle").del();
       for (let i = 0; i < rows.length; i += 200) await trx("crm_vehicle").insert(rows.slice(i, i + 200));
+      const logins: CrmLogin[] | null = crmUsers;
+      if (logins) {
+        const seen = logins.filter((u) => u.crmUserId).map((u) => ({ crm_user_id: String(u.crmUserId), name: u.name, email: u.email, deleted: !!u.deleted, gone_at: null, pulled_at: trx.fn.now() }));
+        for (let i = 0; i < seen.length; i += 200) {
+          await trx("crm_user").insert(seen.slice(i, i + 200)).onConflict("crm_user_id").merge(["name", "email", "deleted", "gone_at", "pulled_at"]);
+        }
+        await trx("crm_user").whereNotIn("crm_user_id", seen.map((s) => s.crm_user_id)).whereNull("gone_at").update({ gone_at: trx.fn.now() });
+      }
       const updated = await writePurchasesToBook(trx, runId, triggeredBy);
       // new purchases since the "add new purchases" switch was turned on (lib/crmAutoAdd.ts)
       const added = await addNewCrmPurchases(trx, runId, triggeredBy);

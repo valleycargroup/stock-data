@@ -87,6 +87,32 @@ export function ensurePeopleTables(): Promise<void> {
         detail text
       );
       CREATE INDEX IF NOT EXISTS idx_person_change_at ON person_change(at DESC);
+      -- a name can also come from an app (a CRM user's name)
+      ALTER TABLE person_alias DROP CONSTRAINT IF EXISTS person_alias_source_check;
+      ALTER TABLE person_alias ADD CONSTRAINT person_alias_source_check CHECK (source IN ('sheet', 'hand', 'rename', 'app'));
+      -- STEP 2: a person's accounts in the apps, by THAT APP'S USER ID (never by name), so a renamed or corrected
+      -- user is still the same person. A person can have none, or more than one in an app (an old and a new login).
+      CREATE TABLE IF NOT EXISTS person_link (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        person_id uuid NOT NULL REFERENCES person(id) ON DELETE CASCADE,
+        system text NOT NULL CHECK (system IN ('crm', 'auction', 'fleet_command')),
+        external_id text NOT NULL,
+        name text,
+        email text,
+        how text NOT NULL,
+        linked_by text,
+        linked_at timestamptz NOT NULL DEFAULT now(),
+        UNIQUE (system, external_id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_person_link_person ON person_link(person_id);
+      CREATE TABLE IF NOT EXISTS person_link_skip (
+        system text NOT NULL,
+        external_id text NOT NULL,
+        skipped_by text,
+        reason text,
+        skipped_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (system, external_id)
+      );
     `,
       )
       .then(() => undefined)
@@ -200,6 +226,141 @@ export async function syncPeople(by = "names in the book"): Promise<number> {
   });
 }
 
+// ---------------------------------------------------------------------------------------------- step 2: app users
+
+export type AppSystem = "crm" | "auction" | "fleet_command";
+export const APP_LABEL: Record<AppSystem, string> = { crm: "CRM", auction: "Auction", fleet_command: "Fleet Command" };
+
+export interface AppUser {
+  system: AppSystem;
+  externalId: string;
+  name: string | null;
+  email: string | null;
+  uses: NameUse[];
+  total: number;
+  // the login is deleted in the app, or no longer in the app's list of logins at all
+  deleted: boolean;
+  gone: boolean;
+}
+
+// The CRM's logins: every login from its users list (crm_user, each CRM pull), with how many purchased cars each worked
+// per role (crm_vehicle). The Auction and Fleet Command will add theirs the same way once their feeds send them.
+export async function collectAppUsers(q: Knex | Knex.Transaction = db): Promise<AppUser[]> {
+  const out = new Map<string, AppUser>();
+  const has = async (table: string, col: string) =>
+    (await q.raw("select 1 from information_schema.columns where table_name = ? and column_name = ?", [table, col])).rows.length > 0;
+  if (await has("crm_user", "crm_user_id")) {
+    const rows: { crm_user_id: string; name: string | null; email: string | null; deleted: boolean; gone_at: string | null }[] = await q("crm_user").select("*");
+    for (const r of rows) {
+      out.set(`crm|${r.crm_user_id}`, { system: "crm", externalId: r.crm_user_id, name: r.name, email: r.email, uses: [], total: 0, deleted: !!r.deleted, gone: !!r.gone_at });
+    }
+  }
+  if (await has("crm_vehicle", "buyer_crm_user_id")) {
+    for (const role of ["buyer", "searcher", "booker", "agent"] as const) {
+      const rows: { id: string; name: string | null; email: string | null; n: string }[] = (
+        await q.raw(
+          `select ${role}_crm_user_id as id, max(${role}) as name, max(${role}_email) as email, count(*) n
+           from crm_vehicle where ${role}_crm_user_id is not null group by 1`,
+        )
+      ).rows;
+      for (const r of rows) {
+        const key = `crm|${r.id}`;
+        if (!out.has(key)) out.set(key, { system: "crm", externalId: r.id, name: r.name, email: r.email, uses: [], total: 0, deleted: false, gone: false });
+        const u = out.get(key)!;
+        u.name = u.name || r.name;
+        u.email = u.email || r.email;
+        u.uses.push({ source: `crm_${role}`, label: `CRM ${role} on purchased cars`, count: Number(r.n) });
+        u.total += Number(r.n);
+      }
+    }
+  }
+  return Array.from(out.values()).sort((a, b) => b.total - a.total);
+}
+
+// Link the apps' users: an exact name that is exactly one person's name links by itself; anything else waits under
+// "App users to check". Returns how many links it made.
+export async function syncAppLinks(by = "the apps' users"): Promise<number> {
+  await ensurePeopleTables();
+  return db.transaction(async (trx) => {
+    const users = await collectAppUsers(trx);
+    const linked = new Set<string>(((await trx("person_link").select("system", "external_id")) as { system: string; external_id: string }[]).map((l) => `${l.system}|${l.external_id}`));
+    const skipped = new Set<string>(((await trx("person_link_skip").select("system", "external_id")) as { system: string; external_id: string }[]).map((l) => `${l.system}|${l.external_id}`));
+    const people = await peopleWithAliases(trx);
+    let made = 0;
+    for (const u of users) {
+      const id = `${u.system}|${u.externalId}`;
+      if (linked.has(id) || skipped.has(id) || !u.name) continue;
+      const key = personKey(u.name);
+      const exact = people.filter((p) => p.aliases.includes(key));
+      if (exact.length === 1) {
+        await trx("person_link").insert({ person_id: exact[0].id, system: u.system, external_id: u.externalId, name: u.name, email: u.email, how: "the same name as one of theirs", linked_by: by });
+        await log(trx, { by, action: `linked to a ${APP_LABEL[u.system]} user`, personId: exact[0].id, personName: exact[0].name, alias: u.name, detail: `${APP_LABEL[u.system]} user ${u.email || u.externalId}, the same name` });
+        made += 1;
+        continue;
+      }
+      // Anything else (two people with that name, a close spelling, or nobody in the book yet) waits under "App users
+      // to check" for a person to Link, make a New person or Skip. An app user never becomes a person by itself: the
+      // apps have placeholder and test accounts ("Legacy Buyer", "Demo User") that are no one.
+    }
+    return made;
+  });
+}
+
+export async function linkAppUser(system: AppSystem, externalId: string, personId: string, by: string): Promise<void> {
+  await ensurePeopleTables();
+  await db.transaction(async (trx) => {
+    const p = await trx("person").where({ id: personId }).first();
+    if (!p) throw new PersonError("That person is not in the directory.");
+    if (await trx("person_link").where({ system, external_id: externalId }).first()) throw new PersonError("That user is already linked to someone.");
+    const u = (await collectAppUsers(trx)).find((x) => x.system === system && x.externalId === externalId);
+    await trx("person_link").insert({ person_id: personId, system, external_id: externalId, name: u?.name ?? null, email: u?.email ?? null, how: "linked by hand", linked_by: by });
+    await trx("person_link_skip").where({ system, external_id: externalId }).del();
+    await log(trx, { by, action: `linked to a ${APP_LABEL[system]} user`, personId, personName: p.name, alias: u?.name ?? null, detail: `${APP_LABEL[system]} user ${u?.email || externalId}, by hand` });
+  });
+}
+
+export async function newPersonFromAppUser(system: AppSystem, externalId: string, name: string | null, by: string): Promise<string> {
+  await ensurePeopleTables();
+  return db.transaction(async (trx) => {
+    if (await trx("person_link").where({ system, external_id: externalId }).first()) throw new PersonError("That user is already linked to someone.");
+    const u = (await collectAppUsers(trx)).find((x) => x.system === system && x.externalId === externalId);
+    const display = (name || u?.name || "").trim().replace(/\s+/g, " ");
+    if (!display) throw new PersonError("Give the person a name.");
+    const [p] = await trx("person").insert({ name: display, created_by: by }).returning("id");
+    const pid = p.id ?? p;
+    const key = personKey(u?.name || display);
+    if (!(await trx("person_alias").where({ alias: key }).first())) await trx("person_alias").insert({ person_id: pid, alias: key, source: "app", created_by: by });
+    await trx("person_link").insert({ person_id: pid, system, external_id: externalId, name: u?.name ?? null, email: u?.email ?? null, how: "linked by hand", linked_by: by });
+    await trx("person_link_skip").where({ system, external_id: externalId }).del();
+    await log(trx, { by, action: "added", personId: pid, personName: display, alias: u?.name ?? null, detail: `made from ${APP_LABEL[system]} user ${u?.email || externalId}` });
+    return pid;
+  });
+}
+
+export async function skipAppUser(system: AppSystem, externalId: string, reason: string | null, by: string): Promise<void> {
+  await ensurePeopleTables();
+  await db("person_link_skip").insert({ system, external_id: externalId, skipped_by: by, reason }).onConflict(["system", "external_id"]).merge();
+  await log(db, { by, action: `skipped a ${APP_LABEL[system]} user`, alias: externalId, detail: reason });
+}
+
+export async function unskipAppUser(system: AppSystem, externalId: string, by: string): Promise<void> {
+  await ensurePeopleTables();
+  await db("person_link_skip").where({ system, external_id: externalId }).del();
+  await log(db, { by, action: `brought back a ${APP_LABEL[system]} user`, alias: externalId });
+}
+
+export async function unlinkAppUser(linkId: string, reason: string, by: string): Promise<void> {
+  await ensurePeopleTables();
+  if (!reason || reason.trim().length < 5) throw new PersonError("Say why (5 characters or more).");
+  await db.transaction(async (trx) => {
+    const l = await trx("person_link").where({ id: linkId }).first();
+    if (!l) throw new PersonError("That link is not there.");
+    const p = await trx("person").where({ id: l.person_id }).first();
+    await trx("person_link").where({ id: linkId }).del();
+    await log(trx, { by, action: `unlinked a ${APP_LABEL[l.system as AppSystem]} user`, personId: l.person_id, personName: p?.name, alias: l.name, detail: `${l.email || l.external_id}: ${reason.trim()}` });
+  });
+}
+
 async function peopleWithAliases(q: Knex | Knex.Transaction) {
   const rows: { id: string; name: string; alias: string | null }[] = await q("person as p").leftJoin("person_alias as a", "a.person_id", "p.id").select("p.id", "p.name", "a.alias");
   const byId = new Map<string, { id: string; name: string; aliases: string[] }>();
@@ -213,14 +374,24 @@ async function peopleWithAliases(q: Knex | Knex.Transaction) {
 // The People page: everyone, their names with where each is used, and the names waiting for a check.
 export async function peopleDirectory() {
   await syncPeople();
-  const [names, people, aliasRows, skipRows, changes, logins] = await Promise.all([
+  await syncAppLinks();
+  const [names, people, aliasRows, skipRows, changes, logins, linkRows, appUsers, appSkipRows] = await Promise.all([
     collectNames(),
     db("person").select("*").orderBy("name"),
     db("person_alias").select("*"),
     db("person_name_skip").select("*").orderBy("alias"),
     db("person_change").orderBy("at", "desc").limit(30),
     db("app_user").select("id", "email", "full_name", "staff_id", "active"),
+    db("person_link").select("*"),
+    collectAppUsers(),
+    db("person_link_skip").select("*"),
   ]);
+  const usersById = new Map(appUsers.map((u) => [`${u.system}|${u.externalId}`, u]));
+  const linksBy = new Map<string, typeof linkRows>();
+  for (const l of linkRows) {
+    if (!linksBy.has(l.person_id)) linksBy.set(l.person_id, []);
+    linksBy.get(l.person_id)!.push(l);
+  }
   const loginByStaff = new Map<string, { id: string; email: string; full_name: string | null; active: boolean }[]>();
   for (const u of logins) {
     if (!u.staff_id) continue;
@@ -257,6 +428,25 @@ export async function peopleDirectory() {
       createdAt: p.created_at,
       links: { appUserId: p.app_user_id, crmUserId: p.crm_user_id, auctionUserId: p.auction_user_id, fleetCommandUserId: p.fleet_command_user_id },
       logins: loginsForNames,
+      // their accounts in the apps, by that app's user id
+      apps: (linksBy.get(p.id) || []).map((l) => {
+        const u = usersById.get(`${l.system}|${l.external_id}`);
+        return {
+          id: l.id,
+          system: l.system as AppSystem,
+          systemLabel: APP_LABEL[l.system as AppSystem],
+          externalId: l.external_id,
+          name: u?.name ?? l.name,
+          email: u?.email ?? l.email,
+          // deleted in the app, or not in the app's list any more: the person and their history stay
+          deleted: !!u?.deleted,
+          gone: !!u?.gone,
+          how: l.how,
+          linkedBy: l.linked_by,
+          linkedAt: l.linked_at,
+          uses: u?.uses ?? [],
+        };
+      }),
       aliases: al,
       uses: Array.from(uses.values()),
       total: al.reduce((s, a) => s + a.total, 0),
@@ -279,7 +469,33 @@ export async function peopleDirectory() {
     }))
     .sort((a, b) => b.total - a.total);
   const skipped = skipRows.map((s) => ({ name: s.alias, by: s.skipped_by, reason: s.reason, at: s.skipped_at, total: names.get(s.alias)?.total ?? 0 }));
-  return { people: list, toCheck, skipped, changes };
+  // app users not linked to anyone yet, with who they could be
+  const linkedIds = new Set(linkRows.map((l) => `${l.system}|${l.external_id}`));
+  const appSkipIds = new Set(appSkipRows.map((s) => `${s.system}|${s.external_id}`));
+  // logins nobody is matched to yet, for "Add a login" on a person
+  const unlinkedLogins = appUsers
+    .filter((u) => !linkedIds.has(`${u.system}|${u.externalId}`))
+    .map((u) => ({ system: u.system, systemLabel: APP_LABEL[u.system], externalId: u.externalId, name: u.name, email: u.email, deleted: u.deleted, gone: u.gone, total: u.total }))
+    .sort((a, b) => Number(a.deleted || a.gone) - Number(b.deleted || b.gone) || (a.name || "").localeCompare(b.name || ""));
+  // asked about: only logins that worked a purchased car (the CRM's other logins are in the Add a login list)
+  const appsToCheck = appUsers
+    .filter((u) => u.total > 0 && !linkedIds.has(`${u.system}|${u.externalId}`) && !appSkipIds.has(`${u.system}|${u.externalId}`))
+    .map((u) => {
+      const key = personKey(u.name);
+      return {
+        ...u,
+        systemLabel: APP_LABEL[u.system],
+        suggestions: list
+          .flatMap((p) => p.aliases.map((a) => ({ personId: p.id, personName: p.name, alias: a.alias, why: a.alias === key ? "the same name" : closeness(key, a.alias) })))
+          .filter((s) => s.why)
+          .filter((s, i, arr) => arr.findIndex((x) => x.personId === s.personId) === i),
+      };
+    });
+  const appsSkipped = appSkipRows.map((s) => {
+    const u = usersById.get(`${s.system}|${s.external_id}`);
+    return { system: s.system as AppSystem, systemLabel: APP_LABEL[s.system as AppSystem], externalId: s.external_id, name: u?.name ?? null, email: u?.email ?? null, by: s.skipped_by, reason: s.reason, at: s.skipped_at };
+  });
+  return { people: list, toCheck, skipped, appsToCheck, appsSkipped, appUsersSeen: appUsers.length, unlinkedLogins, changes };
 }
 
 export class PersonError extends Error {}

@@ -2171,6 +2171,19 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
   {
+    id: "people-crm-logins",
+    tab: "People",
+    title: "Each person's CRM login, matched by the CRM's own id",
+    scenarios: [],
+    steps: [
+      s('Open CRM (left sidebar) and press "Pull now". Then open People.', 'Toast "Pulled from the CRM". In the People list, the column "CRM login" shows ✓ and an email for people whose name in the book is exactly a CRM login\'s name, e.g. JAYSON HOLCOMB ✓ jayson@valleycargroup.com and DERREK WALMER ✓ Derrek@valleycargroup.com (on the local copy). DARREN COLBY has two (two CRM logins with his name).'),
+      s('Click JAYSON HOLCOMB.', 'Under "CRM login": Jayson Holcomb, jayson@valleycargroup.com, "· the same name as one of theirs" and the time, with an "Unlink…" button.'),
+      s('Scroll up to "Logins to check".', 'CRM logins that worked a purchased car but whose name is nobody\'s in the book, each with "Which person in the book is this login?" and three choices. On the local copy: Legacy Buyer (legacy.buyer@example.local, the buyer on 36 purchased cars …), Demo User, Test User and others.'),
+      s('On "Demo User" press "Not a real person (test or placeholder login)", type "a demo login" and press "Set aside".', 'It leaves Logins to check. Under the card, "Logins set aside (1)" lists it with your email and "a demo login", with "Bring back". Press "Bring back": it is back.'),
+      s('Click CASEY ARAGON in the People list and press "Add a CRM login…". Type part of a name or email in the box.', 'A list of the CRM\'s logins nobody is matched to yet, each with its email, how many purchased cars it worked, and "(deleted in the app)" for a deleted login. Press Cancel without saving (or pick one, Save, then Unlink… it with a reason to put it back).'),
+    ],
+  },
+  {
     id: "people-access",
     tab: "People",
     title: "Who can see People and who can change it",

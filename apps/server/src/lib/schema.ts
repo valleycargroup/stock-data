@@ -395,6 +395,25 @@ export async function ensureCrmFeedTables() {
       pulled_at timestamptz NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS idx_crm_vehicle_base_vin ON crm_vehicle(base_vin);
+    -- who worked each car, by their CRM user id and email (People, lib/people.ts; a CRM from 2026-11-18 on)
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS buyer_crm_user_id text;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS buyer_email text;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS searcher_crm_user_id text;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS searcher_email text;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS booker_crm_user_id text;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS booker_email text;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS agent_crm_user_id text;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS agent_email text;
+    -- every CRM login (GET /external/db-access/stock-data/users there), for People: replaced on each pull; a login no
+    -- longer in the CRM's list is kept with gone_at set, so a person's link still shows who it was
+    CREATE TABLE IF NOT EXISTS crm_user (
+      crm_user_id text PRIMARY KEY,
+      name text,
+      email text,
+      deleted boolean NOT NULL DEFAULT false,
+      gone_at timestamptz,
+      pulled_at timestamptz NOT NULL DEFAULT now()
+    );
   `);
   crmFeedTablesEnsured = true;
 }
