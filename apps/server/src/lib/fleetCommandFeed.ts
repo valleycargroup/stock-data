@@ -2,6 +2,7 @@ import { pullMinutesFor, startFeedSchedule } from "./pullMinutes";
 import { pullFleetCommandCosts, type CostPullResult } from "./fleetCommandCosts";
 import type { Knex } from "knex";
 import { getSetting } from "./appSettings";
+import { fetchAppLogins, saveAppLogins } from "./appLogins";
 import db from "./db";
 import {
   ensureFleetCommandTables,
@@ -202,6 +203,14 @@ export async function pullFleetCommand(triggeredBy: string): Promise<PullResult>
     } catch (error) {
       costError = error instanceof Error ? error.message : String(error);
       console.error("[fleet-command-feed] cost lines failed:", costError);
+    }
+
+    // Fleet Command's staff logins for People (lib/appLogins.ts); not fatal, and skipped by an older Fleet Command
+    try {
+      const logins = await fetchAppLogins(config.baseUrl, config.apiKey);
+      if (logins) await saveAppLogins(db, "fleet_command", logins);
+    } catch (error) {
+      console.error("[fleet-command-feed] logins failed:", error instanceof Error ? error.message : error);
     }
 
     const buybacksCreated: string[] = [];

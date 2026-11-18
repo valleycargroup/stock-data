@@ -212,6 +212,18 @@ export async function syncPeople(by = "names in the book"): Promise<number> {
       .sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0]));
     let added = 0;
     for (const [key] of waiting) {
+      // "AARON CARO (392671)": the same name as exactly one person once the number in brackets is dropped links by itself
+      if (/\(\s*\d+\s*\)/.test(key)) {
+        const same = known.filter((k) => bare(k.alias) === bare(key) && !/\(\s*\d+\s*\)/.test(k.alias));
+        const owners = new Set(same.map((s) => s.person.id));
+        if (owners.size === 1) {
+          const person = same[0].person;
+          await trx("person_alias").insert({ person_id: person.id, alias: key, source: "sheet", created_by: by });
+          await log(trx, { by, action: "linked", personId: person.id, personName: person.name, alias: key, detail: "the same name with a number in brackets" });
+          known.push({ alias: key, person });
+          continue;
+        }
+      }
       const fullName = bare(key).split(" ").length >= 2 && !/\(\s*\d+\s*\)/.test(key);
       const close = known.some((k) => closeness(key, k.alias));
       if (!fullName || close) continue;
@@ -255,6 +267,14 @@ export async function collectAppUsers(q: Knex | Knex.Transaction = db): Promise<
       out.set(`crm|${r.crm_user_id}`, { system: "crm", externalId: r.crm_user_id, name: r.name, email: r.email, uses: [], total: 0, deleted: !!r.deleted, gone: !!r.gone_at });
     }
   }
+  // the Auction's and Fleet Command's staff logins (lib/appLogins.ts), with how many cars or sales each worked when the
+  // app says so (counted from the copies below)
+  if (await has("app_login", "external_id")) {
+    const rows: { system: AppSystem; external_id: string; name: string | null; email: string | null; deleted: boolean; gone_at: string | null }[] = await q("app_login").select("*");
+    for (const r of rows) {
+      out.set(`${r.system}|${r.external_id}`, { system: r.system, externalId: r.external_id, name: r.name, email: r.email, uses: [], total: 0, deleted: !!r.deleted, gone: !!r.gone_at });
+    }
+  }
   if (await has("crm_vehicle", "buyer_crm_user_id")) {
     for (const role of ["buyer", "searcher", "booker", "agent"] as const) {
       const rows: { id: string; name: string | null; email: string | null; n: string }[] = (
@@ -286,14 +306,51 @@ export async function syncAppLinks(by = "the apps' users"): Promise<number> {
     const linked = new Set<string>(((await trx("person_link").select("system", "external_id")) as { system: string; external_id: string }[]).map((l) => `${l.system}|${l.external_id}`));
     const skipped = new Set<string>(((await trx("person_link_skip").select("system", "external_id")) as { system: string; external_id: string }[]).map((l) => `${l.system}|${l.external_id}`));
     const people = await peopleWithAliases(trx);
+    // HANDS OFF (Michael 2026-11-18: "if the emails match it is clear who it links to"): every email a person is already
+    // known by, from their logins in any app and the Stock Data login whose rep name is one of their names. An email
+    // that belongs to exactly one person links a login to them by itself.
+    const emailOwners = new Map<string, Set<string>>();
+    const addEmail = (email: string | null | undefined, personId: string) => {
+      const e = (email || "").trim().toLowerCase();
+      if (!e || !e.includes("@")) return;
+      if (!emailOwners.has(e)) emailOwners.set(e, new Set());
+      emailOwners.get(e)!.add(personId);
+    };
+    for (const l of (await trx("person_link").select("person_id", "email", "system", "external_id")) as { person_id: string; email: string | null; system: string; external_id: string }[]) {
+      addEmail(l.email, l.person_id);
+      addEmail(users.find((u) => u.system === l.system && u.externalId === l.external_id)?.email, l.person_id);
+    }
+    const aliasOwner = new Map<string, string>();
+    for (const p of people) for (const a of p.aliases) aliasOwner.set(a, p.id);
+    for (const s of (await trx("app_user").whereNotNull("staff_id").select("email", "staff_id")) as { email: string; staff_id: string }[]) {
+      const pid = aliasOwner.get(personKey(s.staff_id));
+      if (pid) addEmail(s.email, pid);
+    }
     let made = 0;
+    // two passes: a login linked by name in the first pass gives its email to the second (e.g. the CRM's Cody, then the
+    // Auction login with the same email)
+    for (let pass = 0; pass < 2; pass++)
     for (const u of users) {
       const id = `${u.system}|${u.externalId}`;
-      if (linked.has(id) || skipped.has(id) || !u.name) continue;
+      if (linked.has(id) || skipped.has(id)) continue;
+      const email = (u.email || "").trim().toLowerCase();
+      const byEmail = email ? emailOwners.get(email) : undefined;
+      if (byEmail && byEmail.size === 1) {
+        const pid = Array.from(byEmail)[0];
+        const p = people.find((x) => x.id === pid);
+        await trx("person_link").insert({ person_id: pid, system: u.system, external_id: u.externalId, name: u.name, email: u.email, how: "the same email as their other login", linked_by: by });
+        await log(trx, { by, action: `linked to a ${APP_LABEL[u.system]} user`, personId: pid, personName: p?.name ?? null, alias: u.name, detail: `${APP_LABEL[u.system]} user ${u.email}, the same email` });
+        linked.add(id);
+        made += 1;
+        continue;
+      }
+      if (!u.name) continue;
       const key = personKey(u.name);
       const exact = people.filter((p) => p.aliases.includes(key));
       if (exact.length === 1) {
         await trx("person_link").insert({ person_id: exact[0].id, system: u.system, external_id: u.externalId, name: u.name, email: u.email, how: "the same name as one of theirs", linked_by: by });
+        linked.add(id);
+        addEmail(u.email, exact[0].id);
         await log(trx, { by, action: `linked to a ${APP_LABEL[u.system]} user`, personId: exact[0].id, personName: exact[0].name, alias: u.name, detail: `${APP_LABEL[u.system]} user ${u.email || u.externalId}, the same name` });
         made += 1;
         continue;
@@ -585,7 +642,7 @@ export async function setPersonStatus(personId: string, status: "current" | "lef
     const p = await trx("person").where({ id: personId }).first();
     if (!p) throw new PersonError("That person is not in the directory.");
     await trx("person").where({ id: personId }).update({ status, status_reason: reason, updated_at: trx.fn.now() });
-    await log(trx, { by, action: status === "left" ? "marked left" : "marked current", personId, personName: p.name, detail: reason });
+    await log(trx, { by, action: status === "left" ? "archived" : "restored", personId, personName: p.name, detail: reason });
   });
 }
 

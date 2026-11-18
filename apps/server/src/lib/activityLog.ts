@@ -363,7 +363,7 @@ const CATALOGUE: Record<string, { area: string; action: string }> = {
   "POST /api/people/apps/skip": { area: "People", action: "Skipped an app user" },
   "POST /api/people/apps/unskip": { area: "People", action: "Brought a skipped app user back" },
   "POST /api/people/links/:id/unlink": { area: "People", action: "Unlinked an app user from a person" },
-  "POST /api/people/:id/status": { area: "People", action: "Marked a person current or left" },
+  "POST /api/people/:id/status": { area: "People", action: "Archived or restored a person" },
   "POST /api/testing/scenarios/:id/create": { area: "Testing", action: "Created test data" },
   "POST /api/testing/scenarios/:id/clear": { area: "Testing", action: "Cleared test data" },
   "POST /api/testing/clear-all": { area: "Testing", action: "Cleared all test data" },

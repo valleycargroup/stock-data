@@ -520,9 +520,9 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
     why: "Names are matched by people, never guessed, so the matching has to be easy to do and easy to undo. A wrong link would put someone's cars or pay under another person.",
   },
   "people-skip-rename-left": {
-    feature: "Skip, Rename and Mark as left on the People page.",
-    does: "Skip moves a name that is no one out of Names to check (it can be brought back). Rename changes the name shown and keeps the old one as one of the person's names, so the sheets still find them. Mark as left keeps the person and all their history; nobody is ever deleted.",
-    why: "A spelling correction must not split someone's history, and someone who left must keep every car, commission and payment they had.",
+    feature: "Skip, Rename and Archive on the People page.",
+    does: "Skip moves a name that is no one out of Names to check (it can be brought back). Rename changes the name shown and keeps the old one as one of the person's names, so the sheets still find them. Archive (someone no longer with the company) keeps the person and all their history, and Restore undoes it; nobody is ever deleted.",
+    why: "A spelling correction must not split someone's history, and someone no longer with the company must keep every car, commission and payment they had.",
   },
   "people-crm-logins": {
     feature: "The CRM login column and \"Logins to check\" on the People page.",
@@ -531,7 +531,7 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
   },
   "people-access": {
     feature: "Who can open People and who can change it (Settings > Access).",
-    does: "\"Open People\" lets someone read the directory (Tech Support and Full admin at first); \"Manage People\" lets them link, skip, unlink, rename and mark someone as left (Tech Support only at first).",
+    does: "\"Open People\" lets someone read the directory (Tech Support and Full admin at first); \"Manage People\" lets them link, skip, unlink, rename, archive and restore (Tech Support only at first).",
     why: "Linking names decides whose cars and pay belong to whom, so changing it is kept to the people trusted with it.",
   },
   "activity-on-now": {

@@ -95,9 +95,17 @@ const FAQ: [string, ReactNode][] = [
     </>,
   ],
   [
-    "What if a login is deleted in the CRM?",
+    "Does someone have to match every login by hand?",
     <>
-      Stock Data sees it on the next CRM pull and marks the login "deleted in the CRM" (or "no longer in the CRM" if it disappears from the CRM's list).
+      No. Stock Data matches a login by itself when it is clear: the login's email is one this person already has (from their login in another app, or
+      their Stock Data login), or the login's name is exactly one person's name. Only logins it cannot be sure about are asked under Logins to check.
+      Each person shows how each login was matched ("the same email as their other login", "the same name as one of theirs", or "linked by hand").
+    </>,
+  ],
+  [
+    "What if a login is deleted in the CRM, the Auction or Fleet Command?",
+    <>
+      Stock Data sees it on that app's next pull and marks the login "deleted in the app" (or "no longer in the app" if it disappears from the app's list).
       The person stays, with all their names, cars and pay. Nobody is ever deleted here.
     </>,
   ],
@@ -105,7 +113,7 @@ const FAQ: [string, ReactNode][] = [
     "Why doesn't someone have a login shown?",
     <>
       Either they have no login in that app (many people who are paid never sign in, and that is fine), or the name on their login is typed differently
-      from the book. Open the person and use "Add a CRM login…" to pick it. The Auction's and Fleet Command's logins will appear once those apps send them.
+      from the book and from their other logins. Open the person and use "Add a … login…" for that app to pick it.
     </>,
   ],
   [
@@ -139,6 +147,9 @@ function Faq() {
     </details>
   );
 }
+
+// A search box, not a sign-in: password managers (LastPass, 1Password, Bitwarden, Dashlane) must not offer to fill it.
+const NO_PASSWORD_MANAGER = { autoComplete: "off", name: "people-search", "data-lpignore": "true", "data-1p-ignore": "true", "data-bwignore": "true", "data-form-type": "other" } as const;
 
 // Type to find: a box that narrows a list as you type and shows at most 8 matches; click one to choose it.
 function SearchPick<T>({
@@ -185,6 +196,7 @@ function SearchPick<T>({
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         aria-label={placeholder}
+        {...NO_PASSWORD_MANAGER}
       />
       {open && (
         <div className="absolute z-20 mt-1 max-h-72 w-96 overflow-auto rounded-md border bg-background shadow-lg">
@@ -282,7 +294,7 @@ function CheckRow({ c, people, manage, run }: { c: NameToCheck; people: Person[]
           {mode === "new" && (
             <div className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
               <span>Add "{c.name}" as a new person, named:</span>
-              <Input className="h-8 w-64" value={text} onChange={(e) => setText(e.target.value)} aria-label="The person's name" />
+              <Input {...NO_PASSWORD_MANAGER} className="h-8 w-64" value={text} onChange={(e) => setText(e.target.value)} aria-label="The person's name" />
               <Button size="sm" disabled={!text.trim()} onClick={() => run(peopleApi.newPerson(c.name, text.trim()), `${text.trim()} added as a new person`)}>
                 Add person
               </Button>
@@ -308,7 +320,7 @@ function CheckRow({ c, people, manage, run }: { c: NameToCheck; people: Person[]
           {mode === "skip" && (
             <div className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
               <span>"{c.name}" is not a person (e.g. a company or a placeholder). Why (optional):</span>
-              <Input className="h-8 w-64" value={text} onChange={(e) => setText(e.target.value)} aria-label="Why skip" />
+              <Input {...NO_PASSWORD_MANAGER} className="h-8 w-64" value={text} onChange={(e) => setText(e.target.value)} aria-label="Why skip" />
               <Button size="sm" onClick={() => run(peopleApi.skip(c.name, text.trim() || null), `"${c.name}" set aside as not a person`)}>
                 Set aside
               </Button>
@@ -382,7 +394,7 @@ function AppCheckRow({ c, people, manage, run }: { c: AppUserToCheck; people: Pe
           {mode === "new" && (
             <div className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
               <span>Add a new person with this login, named:</span>
-              <Input className="h-8 w-64" value={text} onChange={(e) => setText(e.target.value)} aria-label="The person's name" />
+              <Input {...NO_PASSWORD_MANAGER} className="h-8 w-64" value={text} onChange={(e) => setText(e.target.value)} aria-label="The person's name" />
               <Button size="sm" disabled={!text.trim()} onClick={() => run(peopleApi.newFromApp(c.system, c.externalId, text.trim()), `${text.trim()} added with the ${c.systemLabel} login ${who}`)}>
                 Add person
               </Button>
@@ -391,7 +403,7 @@ function AppCheckRow({ c, people, manage, run }: { c: AppUserToCheck; people: Pe
           {mode === "skip" && (
             <div className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
               <span>Set this login aside as not a real person. Why (optional):</span>
-              <Input className="h-8 w-64" placeholder="e.g. a test account" value={text} onChange={(e) => setText(e.target.value)} aria-label="Why skip" />
+              <Input {...NO_PASSWORD_MANAGER} className="h-8 w-64" placeholder="e.g. a test account" value={text} onChange={(e) => setText(e.target.value)} aria-label="Why skip" />
               <Button size="sm" onClick={() => run(peopleApi.skipApp(c.system, c.externalId, text.trim() || null), `The ${c.systemLabel} login ${who} set aside`)}>
                 Set aside
               </Button>
@@ -414,7 +426,9 @@ function PersonDetail({ p, manage, run, logins }: { p: Person; manage: boolean; 
   const [unlinkApp, setUnlinkApp] = useState<string | null>(null);
   // "Add a CRM login": pick one of the app's logins nobody is matched to yet
   const addLogin = (system: "crm" | "auction" | "fleet_command", label: string) => {
-    const options = logins.filter((l) => l.system === system);
+    const options = logins
+      .filter((l) => l.system === system && (l.name || l.email))
+      .sort((a, b) => Number(a.deleted || a.gone) - Number(b.deleted || b.gone) || Number(!a.name) - Number(!b.name) || (a.name || a.email || "").localeCompare(b.name || b.email || ""));
     if (!manage || !options.length) return null;
     if (adding !== system) {
       return (
@@ -428,10 +442,10 @@ function PersonDetail({ p, manage, run, logins }: { p: Person; manage: boolean; 
         <span>{p.name}'s {label} login is:</span>
         <SearchPick
           items={options}
-          label={(l) => l.name || l.externalId}
+          label={(l) => l.name || l.email || l.externalId}
           text={(l) => `${l.name || ""} ${l.email || ""}`}
           sub={(l) => [l.email, l.total ? `${l.total} purchased cars` : null, loginState(l).trim() || null].filter(Boolean).join(" · ") || null}
-          placeholder={`Type a name or email in the ${label}`}
+          placeholder={`Type part of a name in the ${label}`}
           value={loginPick}
           onPick={setLoginPick}
         />
@@ -450,7 +464,7 @@ function PersonDetail({ p, manage, run, logins }: { p: Person; manage: boolean; 
       return [
         `${label} login`,
         <div className="flex flex-col gap-1">
-          <span className="text-muted-foreground">{system === "crm" ? "none" : `none (the ${label} does not send its logins to Stock Data yet)`}</span>
+          <span className="text-muted-foreground">none</span>
           {addLogin(system, label)}
         </div>,
       ];
@@ -483,7 +497,7 @@ function PersonDetail({ p, manage, run, logins }: { p: Person; manage: boolean; 
                 <span>
                   Take this {label} login off {p.name}? It goes back to Logins to check; nothing in the book changes.
                 </span>
-                <Input className="h-8 w-72" placeholder="Why (5 characters or more)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Why unlink" />
+                <Input {...NO_PASSWORD_MANAGER} className="h-8 w-72" placeholder="Why (5 characters or more)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Why unlink" />
                 <Button size="sm" variant="destructive" disabled={reason.trim().length < 5} onClick={() => run(peopleApi.unlinkApp(a.id, reason.trim()), `${label} login taken off ${p.name}`)}>
                   Unlink
                 </Button>
@@ -551,7 +565,7 @@ function PersonDetail({ p, manage, run, logins }: { p: Person; manage: boolean; 
                         <span>
                           Take "{a.alias}" off {p.name}? It goes back to Names to check; nothing in the book changes.
                         </span>
-                        <Input className="h-8 w-72" placeholder="Why (5 characters or more)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Why unlink" />
+                        <Input {...NO_PASSWORD_MANAGER} className="h-8 w-72" placeholder="Why (5 characters or more)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Why unlink" />
                         <Button size="sm" variant="destructive" disabled={reason.trim().length < 5} onClick={() => run(peopleApi.unlink(a.id, reason.trim()), `"${a.alias}" taken off ${p.name}`)}>
                           Unlink
                         </Button>
@@ -585,18 +599,18 @@ function PersonDetail({ p, manage, run, logins }: { p: Person; manage: boolean; 
       </dl>
       {manage && (
         <div className="flex flex-wrap items-center gap-2">
-          <Input className="h-8 w-64" value={rename} onChange={(e) => setRename(e.target.value)} aria-label="Name shown" />
+          <Input {...NO_PASSWORD_MANAGER} className="h-8 w-64" value={rename} onChange={(e) => setRename(e.target.value)} aria-label="Name shown" />
           <Button size="sm" variant="outline" disabled={!rename.trim() || rename.trim() === p.name} onClick={() => run(peopleApi.rename(p.id, rename.trim()), `Renamed to ${rename.trim()}`)}>
             Rename
           </Button>
           <span className="mx-2 h-6 w-px bg-border" />
-          <Input className="h-8 w-64" placeholder={p.status === "current" ? "Why (optional), e.g. left in October" : "Why (optional)"} value={statusReason} onChange={(e) => setStatusReason(e.target.value)} aria-label="Why" />
+          <Input {...NO_PASSWORD_MANAGER} className="h-8 w-64" placeholder={p.status === "current" ? "Why (optional), e.g. no longer with the company" : "Why (optional)"} value={statusReason} onChange={(e) => setStatusReason(e.target.value)} aria-label="Why" />
           <Button
             size="sm"
             variant="outline"
-            onClick={() => run(peopleApi.status(p.id, p.status === "current" ? "left" : "current", statusReason.trim() || null), p.status === "current" ? `${p.name} marked as left` : `${p.name} marked as current`)}
+            onClick={() => run(peopleApi.status(p.id, p.status === "current" ? "left" : "current", statusReason.trim() || null), p.status === "current" ? `${p.name} archived` : `${p.name} restored`)}
           >
-            {p.status === "current" ? "Mark as left" : "Mark as current"}
+            {p.status === "current" ? "Archive" : "Restore"}
           </Button>
         </div>
       )}
@@ -665,8 +679,8 @@ export default function People() {
             </li>
           </ul>
           <p className="text-muted-foreground">
-            Nothing here changes any car, commission or payment: it only records who is who. Nobody needs a login, nobody is deleted (someone who left is
-            marked so), and every answer can be undone. The board, commissions and payroll start counting by person in the next step, with a check that
+            Nothing here changes any car, commission or payment: it only records who is who. Nobody needs a login, nobody is deleted (someone no longer with the company is
+            archived, and can be restored), and every answer can be undone. The board, commissions and payroll start counting by person in the next step, with a check that
             every total stays the same.
           </p>
           <Faq />
@@ -675,7 +689,7 @@ export default function People() {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
           ["People", n(current), "current"],
-          ["Left", n(left), "kept with all their history"],
+          ["Archived", n(left), "no longer with the company, all history kept"],
           ["Names to check", n(data.toCheck.length), "typed names that may be someone already here"],
           ["Logins to check", n(data.appsToCheck.length), "CRM logins not matched to a person yet"],
         ].map(([label, value, note]) => (
@@ -713,9 +727,9 @@ export default function People() {
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold">Logins to check ({data.appsToCheck.length})</CardTitle>
             <p className="text-sm text-muted-foreground">
-              Logins in the CRM that worked a purchased car. Stock Data needs to know which person in the book each login belongs to. A login whose name is
+              Logins in the CRM that worked a purchased car and could not be matched by themselves. Stock Data needs to know which person in the book each login belongs to. A login whose name is
               exactly one person's name was matched already (shown on that person); these could not be. For each one, say who it is, or set it aside if it
-              is a test or placeholder login. (The Auction's and Fleet Command's logins will appear here once those apps send them.)
+              is a test or placeholder login.
             </p>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
@@ -751,10 +765,10 @@ export default function People() {
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <Input className="h-9 w-72" placeholder="Find a person or a spelling" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a person" />
+            <Input {...NO_PASSWORD_MANAGER} className="h-9 w-72" placeholder="Find a person or a spelling" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a person" />
             <select className="h-9 rounded-md border bg-background px-2 text-sm" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="Status">
               <option value="current">Current</option>
-              <option value="left">Left</option>
+              <option value="left">Archived</option>
               <option value="all">Everyone</option>
             </select>
             <span className="text-sm text-muted-foreground">{n(list.length)} shown</span>
@@ -799,7 +813,7 @@ export default function People() {
                             {isOpen ? "▾" : "▸"}
                           </span>
                           <span className="font-medium">{p.name}</span>
-                          {p.status === "left" && <Chip tone="bg-slate-100 text-slate-700">Left</Chip>}
+                          {p.status === "left" && <Chip tone="bg-slate-100 text-slate-700">Archived</Chip>}
                         </div>
                         {p.status === "left" && p.statusReason && <div className="ml-5 text-xs text-muted-foreground">{p.statusReason}</div>}
                       </TableCell>

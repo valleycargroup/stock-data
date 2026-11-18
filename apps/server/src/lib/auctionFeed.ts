@@ -2,6 +2,7 @@ import { pullMinutesFor, startFeedSchedule } from "./pullMinutes";
 import { pullD2dFromAuctionCopy, type D2dWriteResult } from "./auctionD2d";
 import type { Knex } from "knex";
 import { getSetting } from "./appSettings";
+import { fetchAppLogins, saveAppLogins } from "./appLogins";
 import db from "./db";
 import { ensureAuctionFeedTables } from "./schema";
 import { baseVin } from "./vin";
@@ -263,6 +264,14 @@ export async function pullAuction(triggeredBy: string): Promise<AuctionPullResul
       for (let i = 0; i < rows.length; i += 200) await trx("auction_sale").insert(rows.slice(i, i + 200));
       return writeSalesToBook(trx, runId, triggeredBy);
     });
+
+    // the Auction's staff logins for People (lib/appLogins.ts); not fatal, and skipped by an older Auction
+    try {
+      const logins = await fetchAppLogins(config.baseUrl, config.apiKey);
+      if (logins) await saveAppLogins(db, "auction", logins);
+    } catch (error) {
+      console.error("[auction-feed] logins failed:", error instanceof Error ? error.message : error);
+    }
 
     // D2D sales into the D2D book (lib/auctionD2d.ts); a failure there is recorded, not fatal
     let d2d: D2dWriteResult | null = null;
