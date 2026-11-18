@@ -638,6 +638,8 @@ export async function renamePerson(personId: string, name: string, by: string): 
 // Current or left. Nobody is deleted: someone who left keeps every name, car, commission and payment.
 export async function setPersonStatus(personId: string, status: "current" | "left", reason: string | null, by: string): Promise<void> {
   await ensurePeopleTables();
+  // archiving and restoring are deliberate: always with a reason (the page also asks for the name to be typed)
+  if (!reason || reason.trim().length < 5) throw new PersonError("Say why (5 characters or more).");
   await db.transaction(async (trx) => {
     const p = await trx("person").where({ id: personId }).first();
     if (!p) throw new PersonError("That person is not in the directory.");

@@ -2166,8 +2166,10 @@ export const TEST_PLAN: TestCase[] = [
       s('Press "Bring back".', 'It is back in Names to check and the Skipped card is gone.'),
       s('Click CASEY ARAGON in the People card. In the box under his links type Casey Aragon and press "Rename".', 'His row now reads "Casey Aragon", and his names still include CASEY ARAGON (from the book), so his Total is unchanged.'),
       s('Type CASEY ARAGON back in the box and press "Rename".', "The name shown is CASEY ARAGON again; still one name, same total."),
-      s('Press "Archive". Then set the drop-down above the list (it says Current) to Archived.', 'ARCHIVED tile 1. Casey is listed under Archived with a grey "Archived" label, with all his names and the same total. Nothing about his cars or pay changes.'),
-      s('Click him and press "Restore". Set the drop-down back to Current.', "ARCHIVED 0 and he is back in the list."),
+      s('Press "Archive…" (red).', 'A dialog "Archive CASEY ARAGON?" explains What happens (listed under Archived; nothing deleted; Restore undoes it), What does NOT happen (no login turned off, no pay changed), and lists his logins, each "Still active" in red or "Already off", with where to turn it off. The red "Archive CASEY ARAGON" button is greyed out.'),
+      s('Type "Test of archive" in "Why?". Then type casey aragon (any capitals) in "To confirm, type the name".', 'The button stays greyed out until both are filled, then can be pressed. (Press Cancel instead and nothing changes.)'),
+      s('Press "Archive CASEY ARAGON". Then set the drop-down above the list (it says Current) to Archived.', 'ARCHIVED tile 1. Casey is listed under Archived with a grey "Archived" label, with all his names and the same total. Nothing about his cars or pay changes.'),
+      s('Click him, press "Restore…", type "Test of restore" in "Why?" and press "Restore CASEY ARAGON". Set the drop-down back to Current.', "ARCHIVED 0 and he is back in the list. His logins are as they were (Archive never turned them off)."),
     ],
   },
   {

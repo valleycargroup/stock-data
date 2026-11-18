@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } f
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
@@ -306,6 +307,9 @@ function CheckRow({ c, people, manage, run }: { c: NameToCheck; people: Person[]
               <Button size="sm" disabled={!text.trim()} onClick={() => run(peopleApi.newPerson(c.name, text.trim()), `${text.trim()} added as a new person`)}>
                 Add person
               </Button>
+                <Button size="sm" variant="ghost" onClick={() => setMode("")}>
+                  Cancel
+                </Button>
             </div>
           )}
           {mode === "other" && (
@@ -323,6 +327,9 @@ function CheckRow({ c, people, manage, run }: { c: NameToCheck; people: Person[]
               <Button size="sm" disabled={!pick} onClick={() => run(peopleApi.link(c.name, pick), `"${c.name}" now counts as ${people.find((p) => p.id === pick)?.name}`)}>
                 Save
               </Button>
+                <Button size="sm" variant="ghost" onClick={() => setMode("")}>
+                  Cancel
+                </Button>
             </div>
           )}
           {mode === "skip" && (
@@ -332,6 +339,9 @@ function CheckRow({ c, people, manage, run }: { c: NameToCheck; people: Person[]
               <Button size="sm" onClick={() => run(peopleApi.skip(c.name, text.trim() || null), `"${c.name}" set aside as not a person`)}>
                 Set aside
               </Button>
+                <Button size="sm" variant="ghost" onClick={() => setMode("")}>
+                  Cancel
+                </Button>
             </div>
           )}
         </div>
@@ -397,6 +407,9 @@ function AppCheckRow({ c, people, manage, run }: { c: AppUserToCheck; people: Pe
               <Button size="sm" disabled={!pick} onClick={() => run(peopleApi.linkApp(c.system, c.externalId, pick), `The ${c.systemLabel} login ${who} is now ${people.find((p) => p.id === pick)?.name}'s`)}>
                 Save
               </Button>
+                <Button size="sm" variant="ghost" onClick={() => setMode("")}>
+                  Cancel
+                </Button>
             </div>
           )}
           {mode === "new" && (
@@ -406,6 +419,9 @@ function AppCheckRow({ c, people, manage, run }: { c: AppUserToCheck; people: Pe
               <Button size="sm" disabled={!text.trim()} onClick={() => run(peopleApi.newFromApp(c.system, c.externalId, text.trim()), `${text.trim()} added with the ${c.systemLabel} login ${who}`)}>
                 Add person
               </Button>
+                <Button size="sm" variant="ghost" onClick={() => setMode("")}>
+                  Cancel
+                </Button>
             </div>
           )}
           {mode === "skip" && (
@@ -415,6 +431,9 @@ function AppCheckRow({ c, people, manage, run }: { c: AppUserToCheck; people: Pe
               <Button size="sm" onClick={() => run(peopleApi.skipApp(c.system, c.externalId, text.trim() || null), `The ${c.systemLabel} login ${who} set aside`)}>
                 Set aside
               </Button>
+                <Button size="sm" variant="ghost" onClick={() => setMode("")}>
+                  Cancel
+                </Button>
             </div>
           )}
         </div>
@@ -431,6 +450,7 @@ function PersonDetail({ p, manage, run, logins }: { p: Person; manage: boolean; 
   const [unlinkId, setUnlinkId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [statusReason, setStatusReason] = useState("");
+  const [confirming, setConfirming] = useState(false);
   const [unlinkApp, setUnlinkApp] = useState<string | null>(null);
   // "Add a CRM login": pick one of the app's logins nobody is matched to yet
   const addLogin = (system: "crm" | "auction" | "fleet_command", label: string) => {
@@ -509,6 +529,9 @@ function PersonDetail({ p, manage, run, logins }: { p: Person; manage: boolean; 
                 <Button size="sm" variant="destructive" disabled={reason.trim().length < 5} onClick={() => run(peopleApi.unlinkApp(a.id, reason.trim()), `${label} login taken off ${p.name}`)}>
                   Unlink
                 </Button>
+                <Button size="sm" variant="ghost" onClick={() => setUnlinkApp(null)}>
+                  Cancel
+                </Button>
               </div>
             )}
           </div>
@@ -577,6 +600,9 @@ function PersonDetail({ p, manage, run, logins }: { p: Person; manage: boolean; 
                         <Button size="sm" variant="destructive" disabled={reason.trim().length < 5} onClick={() => run(peopleApi.unlink(a.id, reason.trim()), `"${a.alias}" taken off ${p.name}`)}>
                           Unlink
                         </Button>
+                <Button size="sm" variant="ghost" onClick={() => setUnlinkId(null)}>
+                  Cancel
+                </Button>
                       </div>
                     </td>
                   </tr>
@@ -612,17 +638,141 @@ function PersonDetail({ p, manage, run, logins }: { p: Person; manage: boolean; 
             Rename
           </Button>
           <span className="mx-2 h-6 w-px bg-border" />
-          <Input {...NO_PASSWORD_MANAGER} className="h-8 w-64" placeholder={p.status === "current" ? "Why (optional), e.g. no longer with the company" : "Why (optional)"} value={statusReason} onChange={(e) => setStatusReason(e.target.value)} aria-label="Why" />
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => run(peopleApi.status(p.id, p.status === "current" ? "left" : "current", statusReason.trim() || null), p.status === "current" ? `${p.name} archived` : `${p.name} restored`)}
-          >
-            {p.status === "current" ? "Archive" : "Restore"}
+          <Button size="sm" variant={p.status === "current" ? "destructive" : "outline"} onClick={() => (setStatusReason(""), setConfirming(true))}>
+            {p.status === "current" ? "Archive…" : "Restore…"}
           </Button>
         </div>
       )}
+      <ArchiveDialog
+        open={confirming}
+        p={p}
+        reason={statusReason}
+        setReason={setStatusReason}
+        onClose={() => setConfirming(false)}
+        onConfirm={async () => {
+          await run(peopleApi.status(p.id, p.status === "current" ? "left" : "current", statusReason.trim() || null), p.status === "current" ? `${p.name} archived` : `${p.name} restored`);
+          setConfirming(false);
+        }}
+      />
     </div>
+  );
+}
+
+// Archive is not a quick click (Michael 2026-11-18: "there needs to be a dialog, warning, confirm and an explanation
+// of what will happen"). It says what changes and what does not, lists the person's logins and whether each is still
+// active (Archive turns none of them off), and needs the person's name typed and a reason. Restore says the same, briefly.
+function ArchiveDialog({ open, p, reason, setReason, onClose, onConfirm }: { open: boolean; p: Person; reason: string; setReason: (s: string) => void; onClose: () => void; onConfirm: () => Promise<void> }) {
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (open) setTyped("");
+  }, [open]);
+  const archiving = p.status === "current";
+  const nameOk = typed.trim().toUpperCase() === p.name.trim().toUpperCase();
+  const reasonOk = reason.trim().length >= 5;
+  const canSave = archiving ? nameOk && reasonOk : reasonOk;
+  const logins: { where: string; who: string; active: boolean; turnOff: string }[] = [
+    ...p.logins.map((l) => ({ where: "Stock Data", who: l.email, active: l.active, turnOff: "Settings > Users > Turn off" })),
+    ...p.apps.map((a) => ({ where: a.systemLabel, who: a.email || a.name || a.externalId, active: !a.deleted && !a.gone, turnOff: `in the ${a.systemLabel} itself` })),
+  ];
+  const stillActive = logins.filter((l) => l.active);
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{archiving ? `Archive ${p.name}?` : `Restore ${p.name}?`}</DialogTitle>
+          <DialogDescription>
+            {archiving
+              ? "Archive means this person is no longer with the company. Read what happens before you confirm."
+              : "Restore means this person is with the company again."}
+          </DialogDescription>
+        </DialogHeader>
+        {archiving ? (
+          <div className="flex flex-col gap-3 text-sm">
+            <div className="rounded-md border border-amber-300 bg-amber-50 p-3">
+              <div className="font-semibold">What happens</div>
+              <ul className="ml-5 list-disc">
+                <li>{p.name} is listed under Archived on this page instead of Current, with your name, the time and your reason.</li>
+                <li>Nothing is deleted. Their names, their {n(p.total)} rows in the book, their cars, commissions and pay all stay exactly as they are.</li>
+                <li>It can be undone at any time with Restore.</li>
+              </ul>
+            </div>
+            <div className="rounded-md border p-3">
+              <div className="font-semibold">What does NOT happen</div>
+              <ul className="ml-5 list-disc">
+                <li>No login is turned off, in Stock Data or in any other app. That is done where each login lives.</li>
+                <li>No commission or payment is stopped or changed.</li>
+              </ul>
+            </div>
+            <div className="rounded-md border p-3">
+              <div className="font-semibold">Their logins</div>
+              {logins.length === 0 ? (
+                <p className="text-muted-foreground">None known. Nothing else to turn off.</p>
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {logins.map((l, i) => (
+                    <li key={i} className="flex flex-wrap items-center gap-2">
+                      <span className={l.active ? "font-semibold text-red-700" : "text-muted-foreground"}>{l.active ? "Still active" : "Already off"}</span>
+                      <span>
+                        {l.where}: {l.who}
+                      </span>
+                      {l.active && <span className="text-xs text-muted-foreground">turn off: {l.turnOff}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {stillActive.length > 0 && (
+                <p className="mt-2 text-red-700">
+                  {stillActive.length} {stillActive.length === 1 ? "login is" : "logins are"} still active. If {p.name} has left, turn {stillActive.length === 1 ? "it" : "them"} off as
+                  well, or they can still sign in.
+                </p>
+              )}
+            </div>
+            <label className="flex flex-col gap-1">
+              <span>
+                Why? <span className="text-muted-foreground">(5 characters or more, e.g. "No longer with the company since 11/15")</span>
+              </span>
+              <Input {...NO_PASSWORD_MANAGER} value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Why archive" />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span>
+                To confirm, type the name <b>{p.name}</b>
+              </span>
+              <Input {...NO_PASSWORD_MANAGER} value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Type the name to confirm" />
+            </label>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3 text-sm">
+            <p>
+              {p.name} goes back under Current. Nothing else changes; logins that were turned off stay off until they are turned on where they live.
+            </p>
+            <label className="flex flex-col gap-1">
+              <span>Why? (5 characters or more)</span>
+              <Input {...NO_PASSWORD_MANAGER} value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Why restore" />
+            </label>
+          </div>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant={archiving ? "destructive" : "default"}
+            disabled={!canSave || busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await onConfirm();
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {archiving ? `Archive ${p.name}` : `Restore ${p.name}`}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
