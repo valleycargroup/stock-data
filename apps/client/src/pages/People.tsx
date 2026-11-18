@@ -38,21 +38,21 @@ const HOW: Record<string, string> = { sheet: "from the book", hand: "linked by h
 // "used as the booker on 13 lead source rows · on 2 Buy Center commission lines"
 function usedWhere(uses: PersonUse[]): string {
   const words: Record<string, (n: string) => string> = {
-    book_buyer: (n) => `as the buyer on ${n} cars`,
-    book_seller: (n) => `as the seller on ${n} cars`,
-    comm_wholesale_buyer: (n) => `on ${n} wholesale buyer commission lines`,
-    comm_wholesale_seller: (n) => `on ${n} wholesale seller commission lines`,
-    comm_bc: (n) => `on ${n} Buy Center commission lines`,
-    pay_run: (n) => `on ${n} pay run lines`,
-    pay_adjustment: (n) => `on ${n} bonuses or chargebacks`,
-    d2d_buyer: (n) => `as the buyer rep on ${n} D2D deals`,
-    d2d_seller: (n) => `as the seller rep on ${n} D2D deals`,
-    lead_booker: (n) => `as the booker on ${n} lead source rows`,
+    book_buyer: (n) => `as the buyer on ${n} car${n === "1" ? "" : "s"}`,
+    book_seller: (n) => `as the seller on ${n} car${n === "1" ? "" : "s"}`,
+    comm_wholesale_buyer: (n) => `on ${n} wholesale buyer commission line${n === "1" ? "" : "s"}`,
+    comm_wholesale_seller: (n) => `on ${n} wholesale seller commission line${n === "1" ? "" : "s"}`,
+    comm_bc: (n) => `on ${n} Buy Center commission line${n === "1" ? "" : "s"}`,
+    pay_run: (n) => `on ${n} pay run line${n === "1" ? "" : "s"}`,
+    pay_adjustment: (n) => `on ${n} bonuses or chargeback${n === "1" ? "" : "s"}`,
+    d2d_buyer: (n) => `as the buyer rep on ${n} D2D deal${n === "1" ? "" : "s"}`,
+    d2d_seller: (n) => `as the seller rep on ${n} D2D deal${n === "1" ? "" : "s"}`,
+    lead_booker: (n) => `as the booker on ${n} lead source row${n === "1" ? "" : "s"}`,
     login: (n) => `as the rep name on ${n} Stock Data login${n === "1" ? "" : "s"}`,
-    crm_buyer: (n) => `as the buyer on ${n} purchased cars`,
-    crm_searcher: (n) => `as the searcher on ${n} purchased cars`,
-    crm_booker: (n) => `as the booker on ${n} purchased cars`,
-    crm_agent: (n) => `as the agent on ${n} purchased cars`,
+    crm_buyer: (n) => `as the buyer on ${n} purchased car${n === "1" ? "" : "s"}`,
+    crm_searcher: (n) => `as the searcher on ${n} purchased car${n === "1" ? "" : "s"}`,
+    crm_booker: (n) => `as the booker on ${n} purchased car${n === "1" ? "" : "s"}`,
+    crm_agent: (n) => `as the agent on ${n} purchased car${n === "1" ? "" : "s"}`,
   };
   return uses
     .slice()
@@ -453,138 +453,75 @@ function PersonDetail({ p, manage, run, logins }: { p: Person; manage: boolean; 
   const [statusReason, setStatusReason] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [unlinkApp, setUnlinkApp] = useState<string | null>(null);
-  // "Add a CRM login": pick one of the app's logins nobody is matched to yet
-  const addLogin = (system: "crm" | "auction" | "fleet_command", label: string) => {
-    const options = logins
+  // One row per login, the same columns for every app: App | Login | Status | How it was matched | action.
+  type Row = { key: string; app: string; system: "stock_data" | "crm" | "auction" | "fleet_command"; who: string | null; sub: string | null; status: "active" | "off" | "deleted" | "gone" | "none"; how: string | null; linkId?: string };
+  const APPS: { system: "crm" | "auction" | "fleet_command"; label: string }[] = [
+    { system: "crm", label: "CRM" },
+    { system: "auction", label: "Auction" },
+    { system: "fleet_command", label: "Fleet Command" },
+  ];
+  const rows: Row[] = [
+    ...(p.logins.length
+      ? p.logins.map((l) => ({ key: `sd|${l.id}`, app: "Stock Data", system: "stock_data" as const, who: l.email, sub: l.full_name, status: (l.active ? "active" : "off") as Row["status"], how: "its rep name is one of their names" }))
+      : [{ key: "sd|none", app: "Stock Data", system: "stock_data" as const, who: null, sub: null, status: "none" as const, how: null }]),
+    ...APPS.flatMap(({ system, label }): Row[] => {
+      const mine = p.apps.filter((a) => a.system === system);
+      if (!mine.length) return [{ key: `${system}|none`, app: label, system, who: null, sub: null, status: "none", how: null }];
+      return mine.map((a): Row => ({
+        key: a.id,
+        app: label,
+        system,
+        who: a.email || a.name || a.externalId,
+        sub: a.email ? a.name : null,
+        status: (a.gone ? "gone" : a.deleted ? "deleted" : "active") as Row["status"],
+        how: `${a.how}${a.how === "linked by hand" && a.linkedBy ? ` by ${a.linkedBy}` : ""}, ${when(a.linkedAt)}`,
+        linkId: a.id,
+      }));
+    }),
+  ];
+  const STATUS: Record<Row["status"], { text: string; tone: string }> = {
+    active: { text: "Active", tone: "bg-green-100 text-green-800" },
+    off: { text: "Turned off", tone: "bg-slate-100 text-slate-700" },
+    deleted: { text: "Deleted in the app", tone: "bg-red-100 text-red-800" },
+    gone: { text: "No longer in the app", tone: "bg-red-100 text-red-800" },
+    none: { text: "None", tone: "text-muted-foreground" },
+  };
+  const optionsFor = (system: string) =>
+    logins
       .filter((l) => l.system === system && (l.name || l.email))
       .sort((a, b) => Number(a.deleted || a.gone) - Number(b.deleted || b.gone) || Number(!a.name) - Number(!b.name) || (a.name || a.email || "").localeCompare(b.name || b.email || ""));
-    if (!manage || !options.length) return null;
-    if (adding !== system) {
-      return (
-        <Button size="sm" variant="outline" className="h-7 w-fit" onClick={() => (setAdding(system), setLoginPick(null))}>
-          Add a {label} login…
-        </Button>
-      );
-    }
-    return (
-      <div className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
-        <span>{p.name}'s {label} login is:</span>
-        <SearchPick
-          items={options}
-          label={(l) => l.name || l.email || l.externalId}
-          text={(l) => `${l.name || ""} ${l.email || ""}`}
-          sub={(l) => [l.email, l.total ? `${l.total} purchased cars` : null, loginState(l).trim() || null].filter(Boolean).join(" · ") || null}
-          placeholder={`Type part of a name in the ${label}`}
-          value={loginPick}
-          onPick={setLoginPick}
-        />
-        <Button size="sm" disabled={!loginPick} onClick={() => loginPick && run(peopleApi.linkApp(system, loginPick.externalId, p.id), `${label} login ${loginPick.name || loginPick.externalId} is now ${p.name}'s`)}>
-          Save
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => setAdding(null)}>
-          Cancel
-        </Button>
-      </div>
-    );
-  };
-  const appRow = (system: "crm" | "auction" | "fleet_command", label: string): [string, ReactNode] => {
-    const mine = p.apps.filter((a) => a.system === system);
-    if (!mine.length)
-      return [
-        `${label} login`,
-        <div className="flex flex-col gap-1">
-          <span className="text-muted-foreground">none</span>
-          {addLogin(system, label)}
-        </div>,
-      ];
-    return [
-      `${label} login`,
-      <div className="flex flex-col gap-1">
-        {mine.map((a) => (
-          <div key={a.id} className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium">{a.name || a.externalId}</span>
-              {a.email && <span className="text-muted-foreground">{a.email}</span>}
-              {(a.deleted || a.gone) && <Chip tone="bg-red-100 text-red-800">{a.gone ? "no longer in the " + label : "deleted in the " + label}</Chip>}
-              <span className="text-xs text-muted-foreground">
-                · {a.how}
-                {a.how === "linked by hand" && a.linkedBy ? ` by ${a.linkedBy}` : ""}, {when(a.linkedAt)}
-              </span>
-              {manage && (
-                <Button size="sm" variant="ghost" className="h-7" onClick={() => (setUnlinkApp(unlinkApp === a.id ? null : a.id), setReason(""))}>
-                  Unlink…
-                </Button>
-              )}
-            </div>
-            {a.uses.length > 0 && (
-              <div className="text-xs text-muted-foreground">
-                <Uses uses={a.uses} />
-              </div>
-            )}
-            {unlinkApp === a.id && (
-              <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-sm">
-                <span>
-                  Take this {label} login off {p.name}? It goes back to Logins to check; nothing in the book changes.
-                </span>
-                <Input {...NO_PASSWORD_MANAGER} className="h-8 w-72" placeholder="Why (5 characters or more)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Why unlink" />
-                <Button size="sm" variant="destructive" disabled={reason.trim().length < 5} onClick={() => run(peopleApi.unlinkApp(a.id, reason.trim()), `${label} login taken off ${p.name}`)}>
-                  Unlink
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setUnlinkApp(null)}>
-                  Cancel
-                </Button>
-              </div>
-            )}
-          </div>
-        ))}
-        {addLogin(system, label)}
-      </div>,
-    ];
-  };
-  const links: [string, ReactNode][] = [
-    [
-      "Stock Data login",
-      p.logins.length ? (
-        p.logins.map((l) => `${l.email}${l.active ? "" : " (turned off)"}`).join(", ")
-      ) : (
-        <span className="text-muted-foreground">none with this person's name as its rep name</span>
-      ),
-    ],
-    appRow("crm", "CRM"),
-    appRow("auction", "Auction"),
-    appRow("fleet_command", "Fleet Command"),
-  ];
+  const th = "py-1.5 pr-4 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground";
   return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <div className="mb-1 text-sm font-medium">Names in the book ({p.aliases.length})</div>
+    <div className="flex flex-col gap-5">
+      <section>
+        <h3 className="mb-1 text-sm font-semibold">Names in the book ({p.aliases.length})</h3>
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
-              <th className="py-1 pr-4 font-medium">Name</th>
-              <th className="py-1 pr-4 font-medium">How</th>
-              <th className="py-1 pr-4 font-medium">Used on</th>
-              <th className="py-1 font-medium" />
+            <tr>
+              <th className={th}>Name</th>
+              <th className={th}>Where it came from</th>
+              <th className={th}>Used on</th>
+              <th className={`${th} w-28`} />
             </tr>
           </thead>
           <tbody>
             {p.aliases.map((a) => (
               <Fragment key={a.id}>
                 <tr className="border-t align-top">
-                  <td className="py-1 pr-4 font-medium">
+                  <td className="py-1.5 pr-4 font-medium">
                     {a.alias}
                     {a.spellings.some((s) => s !== a.alias) && <div className="text-xs font-normal text-muted-foreground">typed as {a.spellings.map((s) => `"${s}"`).join(", ")}</div>}
                   </td>
-                  <td className="py-1 pr-4">
+                  <td className="py-1.5 pr-4">
                     {HOW[a.source] ?? a.source}
                     {a.source !== "sheet" && a.createdBy && <div className="text-xs text-muted-foreground">by {a.createdBy}, {when(a.createdAt)}</div>}
                   </td>
-                  <td className="py-1 pr-4">
+                  <td className="py-1.5 pr-4">
                     <Uses uses={a.uses} />
                   </td>
-                  <td className="py-1 text-right">
+                  <td className="py-1.5 text-right">
                     {manage && (
-                      <Button size="sm" variant="ghost" className="h-7" onClick={() => (setUnlinkId(unlinkId === a.id ? null : a.id), setReason(""))}>
+                      <Button size="sm" variant="outline" className="h-7" onClick={() => (setUnlinkId(unlinkId === a.id ? null : a.id), setReason(""))}>
                         Unlink…
                       </Button>
                     )}
@@ -594,16 +531,14 @@ function PersonDetail({ p, manage, run, logins }: { p: Person; manage: boolean; 
                   <tr>
                     <td colSpan={4} className="pb-2">
                       <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-sm">
-                        <span>
-                          Take "{a.alias}" off {p.name}? It goes back to Names to check; nothing in the book changes.
-                        </span>
+                        <span>Take "{a.alias}" off {p.name}? It goes back to Names to check; nothing in the book changes.</span>
                         <Input {...NO_PASSWORD_MANAGER} className="h-8 w-72" placeholder="Why (5 characters or more)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Why unlink" />
                         <Button size="sm" variant="destructive" disabled={reason.trim().length < 5} onClick={() => run(peopleApi.unlink(a.id, reason.trim()), `"${a.alias}" taken off ${p.name}`)}>
                           Unlink
                         </Button>
-                <Button size="sm" variant="ghost" onClick={() => setUnlinkId(null)}>
-                  Cancel
-                </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setUnlinkId(null)}>
+                          Cancel
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -612,38 +547,139 @@ function PersonDetail({ p, manage, run, logins }: { p: Person; manage: boolean; 
             ))}
             {p.aliases.length === 0 && (
               <tr>
-                <td colSpan={4} className="py-1 text-muted-foreground">
+                <td colSpan={4} className="py-1.5 text-muted-foreground">
                   No names in the book.
                 </td>
               </tr>
             )}
           </tbody>
         </table>
-      </div>
-      <dl className="grid grid-cols-[11rem_1fr] gap-x-4 gap-y-1 text-sm">
-        {links.map(([k, v]) => (
-          <Fragment key={k}>
-            <dt className="text-muted-foreground">{k}</dt>
-            <dd>{v}</dd>
-          </Fragment>
-        ))}
-        <dt className="text-muted-foreground">Added</dt>
-        <dd>
-          {when(p.createdAt)} by {p.createdBy || "—"}
-        </dd>
-      </dl>
-      {manage && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Input {...NO_PASSWORD_MANAGER} className="h-8 w-64" value={rename} onChange={(e) => setRename(e.target.value)} aria-label="Name shown" />
-          <Button size="sm" variant="outline" disabled={!rename.trim() || rename.trim() === p.name} onClick={() => run(peopleApi.rename(p.id, rename.trim()), `Renamed to ${rename.trim()}`)}>
-            Rename
-          </Button>
-          <span className="mx-2 h-6 w-px bg-border" />
-          <Button size="sm" variant={p.status === "current" ? "destructive" : "outline"} onClick={() => (setStatusReason(""), setConfirming(true))}>
-            {p.status === "current" ? "Archive…" : "Restore…"}
-          </Button>
+      </section>
+
+      <section>
+        <h3 className="mb-1 text-sm font-semibold">Logins</h3>
+        <table className="w-full text-sm">
+          <thead>
+            <tr>
+              <th className={`${th} w-36`}>App</th>
+              <th className={th}>Login</th>
+              <th className={`${th} w-44`}>Status</th>
+              <th className={th}>How it was matched</th>
+              <th className={`${th} w-28`} />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const canAdd = manage && r.status === "none" && r.system !== "stock_data" && optionsFor(r.system).length > 0;
+              const appLabel = r.app;
+              return (
+                <Fragment key={r.key}>
+                  <tr className="border-t align-top">
+                    <td className="py-1.5 pr-4 font-medium">{r.app}</td>
+                    <td className="py-1.5 pr-4">
+                      {r.who ? (
+                        <>
+                          <div>{r.who}</div>
+                          {r.sub && <div className="text-xs text-muted-foreground">{r.sub}</div>}
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </td>
+                    <td className="py-1.5 pr-4">
+                      {r.status === "none" ? <span className="text-muted-foreground">None</span> : <Chip tone={STATUS[r.status].tone}>{STATUS[r.status].text}</Chip>}
+                    </td>
+                    <td className="py-1.5 pr-4 text-muted-foreground">{r.how ?? (r.system === "stock_data" ? "managed in Settings > Users" : "")}</td>
+                    <td className="py-1.5 text-right">
+                      {manage && r.linkId && (
+                        <Button size="sm" variant="outline" className="h-7" onClick={() => (setUnlinkApp(unlinkApp === r.linkId ? null : r.linkId!), setReason(""))}>
+                          Unlink…
+                        </Button>
+                      )}
+                      {canAdd && (
+                        <Button size="sm" variant="outline" className="h-7" onClick={() => (setAdding(r.system), setLoginPick(null))}>
+                          Add…
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                  {r.linkId && unlinkApp === r.linkId && (
+                    <tr>
+                      <td colSpan={5} className="pb-2">
+                        <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-sm">
+                          <span>Take this {appLabel} login off {p.name}? It goes back to Logins to check; nothing in the book changes.</span>
+                          <Input {...NO_PASSWORD_MANAGER} className="h-8 w-72" placeholder="Why (5 characters or more)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Why unlink" />
+                          <Button size="sm" variant="destructive" disabled={reason.trim().length < 5} onClick={() => run(peopleApi.unlinkApp(r.linkId!, reason.trim()), `${appLabel} login taken off ${p.name}`)}>
+                            Unlink
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => setUnlinkApp(null)}>
+                            Cancel
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                  {canAdd && adding === r.system && (
+                    <tr>
+                      <td colSpan={5} className="pb-2">
+                        <div className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
+                          <span>
+                            {p.name}'s {appLabel} login is:
+                          </span>
+                          <SearchPick
+                            items={optionsFor(r.system)}
+                            label={(l) => l.name || l.email || l.externalId}
+                            text={(l) => `${l.name || ""} ${l.email || ""}`}
+                            sub={(l) => [l.email, l.total ? `${l.total} purchased cars` : null, loginState(l).trim() || null].filter(Boolean).join(" · ") || null}
+                            placeholder={`Type part of a name in the ${appLabel}`}
+                            value={loginPick}
+                            onPick={setLoginPick}
+                          />
+                          <Button
+                            size="sm"
+                            disabled={!loginPick}
+                            onClick={() => loginPick && run(peopleApi.linkApp(r.system as "crm" | "auction" | "fleet_command", loginPick.externalId, p.id), `${appLabel} login ${loginPick.name || loginPick.externalId} is now ${p.name}'s`)}
+                          >
+                            Save
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => setAdding(null)}>
+                            Cancel
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </section>
+      <div className="flex flex-wrap items-end justify-between gap-3 border-t pt-3">
+        {manage ? (
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Name shown on this page</span>
+            <span className="flex items-center gap-2">
+              <Input {...NO_PASSWORD_MANAGER} className="h-8 w-64" value={rename} onChange={(e) => setRename(e.target.value)} aria-label="Name shown" />
+              <Button size="sm" variant="outline" disabled={!rename.trim() || rename.trim() === p.name} onClick={() => run(peopleApi.rename(p.id, rename.trim()), `Renamed to ${rename.trim()}`)}>
+                Rename
+              </Button>
+            </span>
+          </label>
+        ) : (
+          <span />
+        )}
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-muted-foreground">
+            Added {when(p.createdAt)} by {p.createdBy || "—"}
+          </span>
+          {manage && (
+            <Button size="sm" variant={p.status === "current" ? "destructive" : "outline"} onClick={() => (setStatusReason(""), setConfirming(true))}>
+              {p.status === "current" ? "Archive…" : "Restore…"}
+            </Button>
+          )}
         </div>
-      )}
+      </div>
       <ArchiveDialog
         open={confirming}
         p={p}
