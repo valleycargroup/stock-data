@@ -717,6 +717,8 @@ function ArchiveDialog({ open, p, reason, setReason, onClose, onConfirm }: { ope
     ...p.apps.map((a) => ({ where: a.systemLabel, who: a.email || a.name || a.externalId, active: !a.deleted && !a.gone, turnOff: `in the ${a.systemLabel} itself` })),
   ];
   const stillActive = logins.filter((l) => l.active);
+  // the "Also turn off their Stock Data login" box is shown only when there is one to turn off and you may
+  const showBox = activeLogins.length > 0 && canTurnOff;
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl">
@@ -734,7 +736,7 @@ function ArchiveDialog({ open, p, reason, setReason, onClose, onConfirm }: { ope
               <div className="font-semibold">What happens</div>
               <ul className="ml-5 list-disc">
                 <li>{p.name} is listed under Archived on this page instead of Current, with your name, the time and your reason.</li>
-                <li>Nothing is deleted. Their names, their {n(p.total)} rows in the book, their cars, commissions and pay all stay exactly as they are.</li>
+                <li>Nothing is deleted. Their names, their {n(p.total)} {p.total === 1 ? "row" : "rows"} in the book, their cars, commissions and pay all stay exactly as they are.</li>
                 <li>It can be undone at any time with Restore.</li>
               </ul>
             </div>
@@ -745,16 +747,24 @@ function ArchiveDialog({ open, p, reason, setReason, onClose, onConfirm }: { ope
                   <b>Archive</b> (this page) records that the person is no longer with the company. It changes who is shown as current here, nothing else.
                 </li>
                 <li>
-                  <b>Turning off a login</b> stops that login from signing in. Each app does its own: Stock Data in Settings &gt; Users (or with the box below),
-                  the CRM, Auction and Fleet Command in each app.
+                  <b>Turning off a login</b> stops that login from signing in. Each app does its own: Stock Data in Settings &gt; Users
+                  {showBox ? " (or with the box below)" : ""}, the CRM, Auction and Fleet Command in each app.
                 </li>
-                <li>So someone archived here can still sign in anywhere their login is still on.</li>
+                <li>
+                  {logins.length
+                    ? "So someone archived here can still sign in anywhere their login is still on."
+                    : `${p.name} has no login known in any app, so archiving is all there is to do.`}
+                </li>
               </ul>
             </div>
             <div className="rounded-md border p-3">
               <div className="font-semibold">What does NOT happen</div>
               <ul className="ml-5 list-disc">
-                <li>No login is turned off, in Stock Data or in any other app, unless you tick the box below for their Stock Data login.</li>
+                <li>
+                  {showBox
+                    ? "No login is turned off, in Stock Data or in any other app, unless you tick the box below for their Stock Data login."
+                    : "No login is turned off, in Stock Data or in any other app."}
+                </li>
                 <li>No commission or payment is stopped or changed.</li>
               </ul>
             </div>
