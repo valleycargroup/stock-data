@@ -316,8 +316,13 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
   },
   "fc-came-back": {
     feature: "The \"Came back\" card on the Fleet Command tab.",
-    does: "It lists sold cars that Fleet Command shows as kicked (sent back by the dealer). The book decides what kind of return it is: if the dealer had already paid us, it is a buyback and gets its own record (the VIN with BB on the end); if not, it is a kick and nothing new is created. The \"Where it stands\" column says which, and a \"Create buyback record\" button appears only for buybacks that are ready.",
+    does: "It lists sold cars that came back from the dealer. When Fleet Command recorded which it was (Kicked or Buyback button), that is used. For an older kick, or one from Fleet Command's spreadsheet upload, the book decides: paid and delivered is a buyback, otherwise a kick. A buyback gets its own record (the VIN with BB on the end); a kick gets nothing new. The \"Where it stands\" column says which. A buyback with no record yet has a \"Create buyback record\" button, so a full admin can make it early (for example while the car is still on its way back).",
     why: "A returned car changes what we are owed and what the car is worth to us. If kicks and buybacks were mixed up, the book could record money paid back that never was, or miss a refund we owe.",
+  },
+  "fc-kick-buyback": {
+    feature: "Kicks and buybacks entered in Fleet Command, and what Stock Data does with them.",
+    does: "Fleet Command's Kicked button (the dealer sent the car back before paying) and Buyback button (they had paid and we buy it back; only on a delivered car) tell Stock Data which it was, and when the car was back on our ground. A buyback gets its BB record by itself once the car is back; a kick doesn't. The original sale keeps its dealer. The Dashboard counts each once and lists which dealers kicked and which we bought back from.",
+    why: "Darren decided kicks and buybacks are entered in Fleet Command only. If Stock Data guessed wrong or counted a buyback as a kick too, the kick and buyback counts, the BB records and the $100 chargebacks would all be off.",
   },
   "fc-differences": {
     feature: "The difference lists on the Fleet Command tab, such as \"Delivered in Fleet Command, no delivered date in the book\" and \"Delivered date differs\".",

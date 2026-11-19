@@ -212,11 +212,17 @@ const FleetCommandFeed = () => {
         </CardHeader>
         <CardContent>
           <p className="mb-3 text-xs text-muted-foreground">
-            Cars Fleet Command shows as kicked. Fleet Command does not know a kick from a buyback, so the book decides:
-            if the dealer had already paid us, we paid them back and it is a buyback; if not, it is a kick. A buyback
-            gets its own record (the VIN with BB on the end) once the car is back on the ground, and the original sale
-            is left as it is. This rule is a working assumption that Darren has not confirmed yet
-            {status.autoBuyback ? ", and records are being created automatically on each pull." : ", so a record is only created when you press the button."}
+            Cars that came back from a dealer. Kicks and buybacks are entered in Fleet Command: <b>Kicked</b> when the
+            dealer sends the car back before paying us, <b>Buyback</b> when they had paid and we buy it back (only
+            possible once the car was delivered to them). The buying dealer stays on the car here until it is sold
+            again. A buyback gets its own record (the VIN with BB on the end) by itself once the car is back on the
+            ground, and the original sale is left as it is.
+          </p>
+          <p className="mb-3 text-xs text-muted-foreground">
+            A kick entered before Fleet Command had the Buyback button, or through its spreadsheet upload, doesn't say
+            which it was. For those the book decides: paid <i>and</i> delivered is a buyback; otherwise a kick
+            ("Decided by" says "the book").{" "}
+            {status.autoBuyback ? "Their records are created automatically too." : "Their buyback record is only created when you press the button."}
           </p>
           {comparison.cameBack.length === 0 ? (
             <p className="text-sm text-muted-foreground">Fleet Command shows no kicked cars that are in the book.</p>
@@ -227,7 +233,10 @@ const FleetCommandFeed = () => {
                   <TableHead>VIN</TableHead>
                   <TableHead>Sold to</TableHead>
                   <TableHead>Sold</TableHead>
-                  <TableHead>Kicked</TableHead>
+                  <TableHead>Came back</TableHead>
+                  <TableHead>Kick or buyback</TableHead>
+                  <TableHead>Decided by</TableHead>
+                  <TableHead>Back on the ground</TableHead>
                   <TableHead>Dealer paid</TableHead>
                   <TableHead>Price</TableHead>
                   <TableHead>Where it stands</TableHead>
@@ -244,6 +253,9 @@ const FleetCommandFeed = () => {
                     <TableCell>{car.dealer ?? "—"}</TableCell>
                     <TableCell>{car.soldDate ?? "—"}</TableCell>
                     <TableCell>{car.kickedDate ?? "—"}</TableCell>
+                    <TableCell>{car.kind === "buyback" ? "Buyback" : "Kick"}</TableCell>
+                    <TableCell>{car.kindFrom === "fleet_command" ? "Fleet Command" : "the book (paid date)"}</TableCell>
+                    <TableCell>{car.backOnGroundDate ?? (car.backOnGround === true ? "yes" : car.backOnGround === false ? "on its way back" : "not known")}</TableCell>
                     <TableCell>{car.dealerPaid ?? "not paid"}</TableCell>
                     <TableCell>{money(car.salePrice)}</TableCell>
                     <TableCell>

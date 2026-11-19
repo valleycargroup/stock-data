@@ -22,6 +22,7 @@ export type ScenarioId =
   | "crm-purchase" // a car marked Purchased in the CRM (CRM local DB), not in the book
   | "fc-waiting" // a car in Fleet Command (FC local DB) the book doesn't have: "waiting for purchase details"
   | "fc-costs" // a book car + its Fleet Command car with a completed, locked, paid recon job, an approved unpaid one, inbound + outbound transport, and a kick with its old transport
+  | "fc-kick-buyback" // VB-859: three sold book cars that came back, entered in Fleet Command: a kick before delivery, a buyback back on the ground, a buyback on its way back
   | "auction-own-sale" // a book car (bought, unsold) + an Auction vehicle and a completed purchase order for it (Auction local DB)
   | "auction-d2d-sale" // an Auction vehicle that is not our stock with a completed purchase order (a D2D sale)
   | "owed-exposed" // book cars sold to a test dealer: owed > 30 days, delivered + title sent (fully exposed), and one paid
@@ -273,7 +274,7 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s(
         'Press "Pull now: Fleet Command" on the Fleet Command costs box, then "Refresh" in "Before and now: Fleet Command costs".',
-        'Dashboard 2026 · Kicks +1: TFCCO002 was kicked back (a kick = the buying dealer sent the car back before paying) by TEST DEALER KICKED. On Dashboard, the "Kicks and buybacks" card shows the same Kicks and the note "Which dealer kicked each car, and who bought it back, isn\'t shown here yet. Fleet Command lists each car."',
+        'Dashboard 2026 · Kicks +1: TFCCO002 was kicked back (a kick = the buying dealer sent the car back before paying) by TEST DEALER KICKED. On Dashboard, the "Kicks and buybacks" card shows the same Kicks, and under "Kicked by" TEST DEALER KICKED is listed.',
       ),
       s(
         'Read "Before and now: D2D deals and an unwind" (created last, so it shows only its own change). Then look at the Dashboard\'s "Dealer to dealer" card.',
@@ -1266,11 +1267,39 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s(
         'Create Fleet Command costs, press "Pull now" on Fleet Command and read the card "Came back" (Ctrl+F TFCCO002).',
-        'A row for TESTFCCO000000002 (stock TFCCO002 in grey) with the columns Sold to, Sold, Kicked, Dealer paid "not paid", Price $14,500.',
+        'A row for TESTFCCO000000002 (stock TFCCO002 in grey): Sold to TEST DEALER KICKED, Came back (the kick date), Kick or buyback "Kick", Decided by "the book (paid date)" (this kick was entered before Fleet Command had the Buyback button), Dealer paid "not paid", Price $14,500.',
       ),
       s(
         'Read its "Where it stands" column.',
         'The dealer had not paid, so it is a kick (not a buyback): "Kick: nothing to create", and no "Create buyback record" button.',
+      ),
+    ],
+  },
+  {
+    id: "fc-kick-buyback",
+    tab: "Fleet Command",
+    title: "Kicks and buybacks entered in Fleet Command",
+    scenarios: ["fc-kick-buyback"],
+    steps: [
+      s(
+        'On this Testing page create Kick and buybacks from Fleet Command, then press "Pull now: Fleet Command" on its box and "Refresh" in "Before and now: Kick and buybacks from Fleet Command".',
+        "Box, Change column: Dashboard · Kicks +1, Buybacks +1.",
+      ),
+      s(
+        `Click Fleet Command in the sidebar and find the card "Came back" (Ctrl+F TFCKB). Dates count back from ${TD}.`,
+        'Three rows, all Sold to TEST DEALER KICK BB and Decided by "Fleet Command":\n• TESTFCKB000000001: Kick, Back on the ground 2026-09-28 (2 days before), Where it stands "Kick: nothing to create", no button\n• TESTFCKB000000002: Buyback, Back on the ground 2026-09-29 (1 day before), "Buyback record exists" with TESTFCKB000000002BB in grey (made by the pull, no button pressed)\n• TESTFCKB000000003: Buyback, Back on the ground "on its way back", "Bought back, not back on the ground yet"',
+      ),
+      s(
+        "Click Vehicles in the sidebar and search TESTFCKB000000002 (both rows show).",
+        "The original row (stock TFCKB002) is unchanged: sold 2026-09-10 (20 days before) to TEST DEALER KICK BB for $16,000. A new row TESTFCKB000000002BB, stock CKB002BB, Wholesale PHOENIX, bought 2026-09-24 (6 days before) for $16,000 from TEST DEALER KICK BB.",
+      ),
+      s(
+        "Search TESTFCKB000000001 and open it; look at the 'Kicked' band and 'Across the apps'.",
+        'The book row still says sold to TEST DEALER KICK BB (the buying dealer stays on until it is sold again). Fleet Command line: "Kicked … by TEST DEALER KICK BB — TEST kick: buyer changed mind · back on the ground …". Across the apps: "Came back 1 time: kicked by TEST DEALER KICK BB …, back on the ground …".',
+      ),
+      s(
+        'Open Dashboard and read the "Kicks and buybacks" card.',
+        '"Kicked by" lists TEST DEALER KICK BB with 1, and "Bought back from" lists TEST DEALER KICK BB with 1 (car 3 is not counted yet: no record until it is back).',
       ),
     ],
   },

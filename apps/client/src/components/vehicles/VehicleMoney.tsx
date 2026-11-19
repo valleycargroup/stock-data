@@ -236,8 +236,9 @@ const VehicleMoney = ({ id }: { id: string }) => {
               <div className="mb-1 text-xs font-semibold text-muted-foreground">Fleet Command</div>
               {data.kicked.fleetCommand.map((k, i) => (
                 <div key={i}>
-                  Kicked {k.kickedDate || "—"} by {k.dealer || "—"}
+                  {k.type === "buyback" ? `Bought back ${k.kickedDate || "—"} from` : `Kicked ${k.kickedDate || "—"} by`} {k.dealer || "—"}
                   {k.reason ? ` — ${k.reason}` : ""}
+                  {k.backOnGroundDate ? ` · back on the ground ${k.backOnGroundDate}` : ""}
                 </div>
               ))}
             </div>

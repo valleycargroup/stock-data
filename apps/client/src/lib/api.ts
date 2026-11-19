@@ -900,6 +900,9 @@ export interface CameBack {
   reason: string | null;
   // buyback: the dealer had paid us, so we paid them back. kick: they had not.
   kind: "buyback" | "kick";
+  // fleet_command: entered with Fleet Command's Kicked / Buyback button. paid_date: worked out from the book.
+  kindFrom: "fleet_command" | "paid_date";
+  backOnGroundDate: string | null;
   delivered: boolean;
   dealerPaid: string | null;
   salePrice: number | null;
@@ -1452,6 +1455,9 @@ export interface DashboardPanels {
   buyFees: { charged: number; carsWithFee: number; collected: number; owed: number; tiers: { fee: number; count: number }[] };
   kicks: number;
   buybacks: number;
+  // VB-859: who, most first ("Dealer not recorded" when the record has no dealer)
+  kickedBy: { dealer: string; count: number }[];
+  boughtBackFrom: { dealer: string; count: number }[];
   d2d: { deals: number; saleFees: number; buyFees: number; goodwill: number };
 }
 export interface DashCar {

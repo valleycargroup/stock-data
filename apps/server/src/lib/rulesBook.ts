@@ -220,7 +220,7 @@ export async function loadBook(opts: { base?: string } = {}): Promise<BookCar[]>
     scope(db("vehicle_commission"), "vehicle_id").select("vehicle_id", "commission_type", "staff_id", "amount", db.raw("to_char(paid_at, 'YYYY-MM-DD') as paid_at")),
     baseScope(db("lead_source")).select("vin", "base_vin", "source", "booker", "crm_buyer", db.raw("to_char(crm_purchase_date, 'YYYY-MM-DD') as crm_purchase_date")),
     baseScope(db("crm_vehicle")).select("base_vin", "source", "booker", "buyer", db.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date")).catch(() => []),
-    baseScope(db("fleet_command_vehicle")).where({ kicked: true }).select("base_vin").catch(() => []),
+    baseScope(db("fleet_command_vehicle")).where({ kicked: true }).select("base_vin", "kicks").catch(() => []),
   ]);
 
   const costBy = new Map(costRows.map((r) => [r.vehicle_id as string, r]));
@@ -233,7 +233,12 @@ export async function loadBook(opts: { base?: string } = {}): Promise<BookCar[]>
   const leadByVin = new Map(leadRows.map((l) => [l.vin as string, l]));
   const leadByBase = new Map(leadRows.map((l) => [l.base_vin as string, l]));
   const crmByBase = new Map((crmRows as { base_vin: string }[]).map((c) => [String(c.base_vin || "").toUpperCase(), c as Record<string, string | null>]));
-  const fcKicked = new Set((fcRows as { base_vin: string }[]).map((r) => String(r.base_vin || "").toUpperCase()));
+  // a car Fleet Command only bought back (VB-859) is not a kick; an older kicked car with no list still is
+  const fcKicked = new Set(
+    (fcRows as { base_vin: string; kicks?: { type?: string }[] }[])
+      .filter((r) => !Array.isArray(r.kicks) || r.kicks.length === 0 || r.kicks.some((k) => k?.type !== "buyback"))
+      .map((r) => String(r.base_vin || "").toUpperCase()),
+  );
 
   return vehicles.map((v) => {
     const vin = String(v.vin || "").trim().toUpperCase();
@@ -900,7 +905,7 @@ export async function carMoney(id: string) {
 
   let kicked: Record<string, unknown> | null = null;
   const fc = await db("fleet_command_vehicle").where({ base_vin: base }).whereRaw("jsonb_array_length(kicks) > 0").first("kicks").catch(() => undefined);
-  const fcKicks = (fc?.kicks || []) as { dealer?: string; reason?: string; kickedDate?: string; soldDate?: string }[];
+  const fcKicks = (fc?.kicks || []) as { type?: string; dealer?: string; reason?: string; kickedDate?: string; soldDate?: string; backOnGroundDate?: string | null }[];
   if (v.kickedAt || v.kickedLines > 0 || fcKicks.length) {
     const lines = v.kickedLines
       ? await db("vehicle_cost_line").where({ vehicle_id: v.id }).where("description", "like", "[KICKED]%").select("description", "vendor", "amount", db.raw("to_char(line_date, 'YYYY-MM-DD') as line_date")).orderBy("line_date")
@@ -911,7 +916,14 @@ export async function carMoney(id: string) {
       onGround: v.grounded,
       returnTransport: v.kickedTrans,
       lines: lines.map((l) => ({ ...l, description: String(l.description || "").replace(/^\[KICKED\]\s*/, ""), amount: Number(l.amount) })),
-      fleetCommand: fcKicks.map((k) => ({ dealer: k.dealer || null, reason: k.reason || null, kickedDate: k.kickedDate || null, soldDate: k.soldDate || null })),
+      fleetCommand: fcKicks.map((k) => ({
+        type: k.type === "buyback" ? "buyback" : "kick",
+        dealer: k.dealer || null,
+        reason: k.reason || null,
+        kickedDate: k.kickedDate || null,
+        soldDate: k.soldDate || null,
+        backOnGroundDate: k.backOnGroundDate || null,
+      })),
       overstock: v.soldTo.includes("OVERSTOCK"),
     };
   }

@@ -130,7 +130,8 @@ export async function loadCars(): Promise<Car[]> {
     if (!f.base_vin) continue;
     const kicks = Array.isArray(f.kicks) ? f.kicks : [];
     const e = fcBy.get(f.base_vin) || { kicked: false, grounded: false };
-    e.kicked = e.kicked || kicks.some((k: any) => k && k.kickedDate);
+    // a buyback Fleet Command recorded (VB-859) is not a kick: it shows as the BB row instead
+    e.kicked = e.kicked || kicks.some((k: any) => k && k.kickedDate && k.type !== "buyback");
     e.grounded = e.grounded || !!f.on_ground || !!f.grounded_date;
     fcBy.set(f.base_vin, e);
   }

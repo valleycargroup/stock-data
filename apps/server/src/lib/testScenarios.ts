@@ -28,6 +28,7 @@ export type ScenarioId =
   | "crm-purchase"
   | "fc-waiting"
   | "fc-costs"
+  | "fc-kick-buyback"
   | "auction-own-sale"
   | "auction-d2d-sale"
   | "owed-exposed"
@@ -60,6 +61,7 @@ export const DEALER = {
   owed2: "TEST DEALER 2", // owed-exposed
   fc: "TEST DEALER FC", // fc-costs
   fcKick: "TEST DEALER KICKED", // fc-costs: the dealer that kicked car B back
+  kb: "TEST DEALER KICK BB", // fc-kick-buyback: kicked car 1, bought back cars 2 and 3
   auction: "TEST DEALER AUCTION", // auction-own-sale (an Auction dealership too)
   d2dBuyer: "TEST DEALER D2D BUYER", // auction-d2d-sale (Auction dealership)
   d2dSeller: "TEST DEALER D2D SELLER", // auction-d2d-sale (Auction dealership, not ours)
@@ -501,6 +503,63 @@ export const SCENARIOS: ScenarioDef[] = [
           inbound: leg({ company: "TEST TRANSPORT IN", cost: 350, delivered: ctx.d(-22), destination: "DAL" }),
           outbound: { ...leg({ company: "TEST TRANSPORT OUT", cost: 225, delivered: ctx.d(-8), destination: "DAL" }), isRetail: false, isDriveway: false, buyerPickup: false, dealerHandling: false },
         },
+      });
+    },
+  },
+
+  {
+    // VB-859: kicks and buybacks entered in Fleet Command (Kicked / Buyback buttons) and how Stock Data takes them
+    id: "fc-kick-buyback",
+    code: "FCKB",
+    label: "Kick and buybacks from Fleet Command",
+    summary: "Three sold book cars that came back, entered in Fleet Command: a kick before delivery, a buyback back on our ground, a buyback still on its way back.",
+    systems: ["stock_data", "fleet_command"],
+    pulls: ["fleet_command"],
+    creates: [
+      "Car 1, kick: book row TESTFCKB000000001, stock TFCKB001, Wholesale PHOENIX, bought 30 days ago for $10,000, sold 6 days ago to TEST DEALER KICK BB for $12,000, not delivered, not paid. In Fleet Command it was kicked 2 days ago with the Kicked button ('TEST kick: buyer changed mind') before it was delivered, so it never left our lot: no return trip, back on the ground the same day.",
+      "Car 2, buyback back on the ground: book row TESTFCKB000000002, stock TFCKB002, Wholesale PHOENIX, bought 40 days ago for $14,000, sold 20 days ago to TEST DEALER KICK BB for $16,000, delivered 15 days ago, dealer paid 12 days ago. In Fleet Command it was bought back 6 days ago with the Buyback button ('TEST buyback: title issue'); the return trip from the dealer was delivered yesterday.",
+      "Car 3, buyback on its way back: book row TESTFCKB000000003, stock TFCKB003, Wholesale DALLAS, bought 45 days ago for $11,000, sold 25 days ago to TEST DEALER KICK BB for $13,500, delivered 20 days ago, dealer paid 18 days ago. In Fleet Command it was bought back 3 days ago; the return trip is not delivered yet.",
+      "After Pull now (Fleet Command): on the Fleet Command page under 'Came back', car 1 is a Kick, car 2 and car 3 Buybacks, all 'Decided by Fleet Command'. Car 2 gets its buyback record by itself (no button): VIN TESTFCKB000000002BB, stock CKB002BB, Wholesale PHOENIX, bought for $16,000 from TEST DEALER KICK BB, purchase date 6 days ago. Car 3 waits ('not back yet'): no record until its return trip is delivered. The original sale rows are not changed: each keeps TEST DEALER KICK BB as the buyer.",
+      "On the Dashboard (this year): Kicks +1 (car 1 only; a buyback is not counted as a kick), Buybacks +1 (car 2's BB record), 'Kicked by' and 'Bought back from' both list TEST DEALER KICK BB.",
+    ],
+    async create(ctx) {
+      const d = DEALER.kb;
+      const delivered = (date: string) => ({ ...leg({ company: "TEST TRANSPORT OUT", cost: 0, delivered: date }), isRetail: false, isDriveway: false, buyerPickup: false, dealerHandling: false });
+      const emptyOut = { set: false, destination: "", eta: "", cost: 0, pickedUp: false, datePickedUp: "", delivered: false, dateDelivered: "", readyDate: "", isDriveway: false };
+      // car 1: sold, never delivered, kicked (no return trip)
+      await car(ctx, "FCKB", { n: 1, channel: "Wholesale", location: "PHOENIX", purchase_price: 10000, purchase_date: ctx.d(-30), sale_price: 12000, sale_date: ctx.d(-6), sold_to: d });
+      await fcCar(ctx, "FCKB", 1, {
+        year: 2020, make: "Nissan", model: "Altima", trim: "SV", color: "Gray", miles: 47000, location: "PHOENIX", source: "TEST AUCTION SOURCE", origin: "PHOENIX, AZ",
+        buyer: TEST_REP_A, sold_to: null, sale_date: null, enter_date: ctx.d(-30), purchase_date: ctx.d(-30), grounded_date: ctx.d(-27), status: "active", kicked: true,
+        recon_data: reconBase({}, {
+          _kickedFromDealer: d,
+          _kickedHistory: [{ type: "kick", wasDelivered: false, returnTrip: false, backOnGroundDate: ctx.d(-2), dealer: d, soldDate: ctx.d(-6), kickedDate: ctx.d(-2), reason: "TEST kick: buyer changed mind" }],
+        }),
+        transport_data: { inbound: leg({ company: "TEST TRANSPORT IN", cost: 0, delivered: ctx.d(-27) }), outbound: emptyOut },
+      });
+      // car 2: delivered and paid, bought back, return trip delivered yesterday
+      await car(ctx, "FCKB", { n: 2, channel: "Wholesale", location: "PHOENIX", purchase_price: 14000, purchase_date: ctx.d(-40), sale_price: 16000, sale_date: ctx.d(-20), sold_to: d, delivered_at: ctx.d(-15), dealer_paid_at: ctx.d(-12) });
+      await fcCar(ctx, "FCKB", 2, {
+        year: 2019, make: "Toyota", model: "Tacoma", trim: "SR5", color: "Red", miles: 61000, location: "PHOENIX", source: "TEST AUCTION SOURCE", origin: "PHOENIX, AZ",
+        buyer: TEST_REP_A, sold_to: null, sale_date: null, enter_date: ctx.d(-40), purchase_date: ctx.d(-40), grounded_date: ctx.d(-37), status: "active", kicked: true,
+        recon_data: reconBase({}, {
+          _kickedFromDealer: d,
+          _kickedReturn: true,
+          _kickedHistory: [{ type: "buyback", wasDelivered: true, returnTrip: true, backOnGroundDate: null, dealer: d, soldDate: ctx.d(-20), kickedDate: ctx.d(-6), reason: "TEST buyback: title issue", outbound: delivered(ctx.d(-15)) }],
+        }),
+        transport_data: { inbound: { ...leg({ company: "TEST TRANSPORT RETURN", cost: 0, delivered: ctx.d(-1) }), pickupFrom: d, kickedReturn: true }, outbound: emptyOut },
+      });
+      // car 3: delivered and paid, bought back 3 days ago, still on its way back
+      await car(ctx, "FCKB", { n: 3, channel: "Wholesale", location: "DALLAS", purchase_price: 11000, purchase_date: ctx.d(-45), sale_price: 13500, sale_date: ctx.d(-25), sold_to: d, delivered_at: ctx.d(-20), dealer_paid_at: ctx.d(-18) });
+      await fcCar(ctx, "FCKB", 3, {
+        year: 2018, make: "Ford", model: "Explorer", trim: "XLT", color: "Silver", miles: 72000, location: "DALLAS", source: "TEST AUCTION SOURCE", origin: "DALLAS, TX",
+        buyer: TEST_REP_B, sold_to: null, sale_date: null, enter_date: ctx.d(-45), purchase_date: ctx.d(-45), grounded_date: ctx.d(-42), status: "active", kicked: true,
+        recon_data: reconBase({}, {
+          _kickedFromDealer: d,
+          _kickedReturn: true,
+          _kickedHistory: [{ type: "buyback", wasDelivered: true, returnTrip: true, backOnGroundDate: null, dealer: d, soldDate: ctx.d(-25), kickedDate: ctx.d(-3), reason: "TEST buyback: frame damage", outbound: delivered(ctx.d(-20)) }],
+        }),
+        transport_data: { inbound: { set: false, destination: "DAL", eta: "", cost: 0, delivered: false, dateDelivered: "", pickupFrom: d, kickedReturn: true }, outbound: emptyOut },
       });
     },
   },

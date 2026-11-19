@@ -85,6 +85,11 @@ export function fleetCommandConfig(): { baseUrl: string; apiKey: string } | null
 export const autoBuybackEnabled = (): boolean => process.env.FLEET_COMMAND_AUTO_BUYBACK === "true";
 
 interface FeedKick {
+  // VB-859: sent by a Fleet Command that has the Buyback button; an older one sends neither, and then the
+  // book's paid date decides (below)
+  type?: "kick" | "buyback" | null;
+  wasDelivered?: boolean | null;
+  backOnGroundDate?: string | null;
   dealer: string | null;
   soldDate: string | null;
   kickedDate: string | null;
@@ -213,13 +218,22 @@ export async function pullFleetCommand(triggeredBy: string): Promise<PullResult>
       console.error("[fleet-command-feed] logins failed:", error instanceof Error ? error.message : error);
     }
 
+    // A buyback Fleet Command recorded with its Buyback button (VB-859) gets its BB record as soon as the car is
+    // back on the ground: Darren decided kicks and buybacks are entered there and flow up. One worked out from the
+    // paid date (an older or spreadsheet kick) still waits for the switch or a full admin's button.
     const buybacksCreated: string[] = [];
-    if (autoBuybackEnabled()) {
+    {
       const { cameBack } = await compareWithBook();
       for (const car of cameBack) {
         if (car.next !== "create") continue;
-        const created = await createBuybackRecord(car.baseVin, "automatic");
-        buybacksCreated.push(created.vin);
+        if (car.kindFrom !== "fleet_command" && !autoBuybackEnabled()) continue;
+        try {
+          const created = await createBuybackRecord(car.baseVin, "automatic");
+          buybacksCreated.push(created.vin);
+        } catch (error) {
+          // one car the book can't take (no sale row to buy back) must not stop the pull; it stays on the list
+          console.error(`[fleet-command-feed] buyback record for ${car.baseVin} not created:`, error instanceof Error ? error.message : error);
+        }
       }
     }
 
@@ -361,6 +375,11 @@ export interface CameBack {
   reason: string | null;
   // buyback: the dealer had paid us, so we paid them back. kick: they had not.
   kind: "buyback" | "kick";
+  // fleet_command: recorded as such in Fleet Command (Kicked / Buyback buttons, VB-859). paid_date: an older kick
+  // or one from Fleet Command's spreadsheet upload, worked out from the book (paid and delivered = buyback).
+  kindFrom: "fleet_command" | "paid_date";
+  // the day it was back on our ground, when Fleet Command knows it
+  backOnGroundDate: string | null;
   delivered: boolean;
   dealerPaid: string | null;
   salePrice: number | null;
@@ -499,9 +518,14 @@ export async function compareWithBook(): Promise<FeedComparison> {
       ? rows.find((r) => isBuybackVin(r.vin) && r.vin.length > soldRow.vin.length && (r.purchase_date || "") >= (soldRow.sale_date || ""))
       : rows.find((r) => isBuybackVin(r.vin));
     const dealerPaid = soldRow?.dealer_paid_at || null;
-    const delivered = !!soldRow?.delivered_at;
-    const kind: CameBack["kind"] = dealerPaid ? "buyback" : "kick";
-    const backOnGround = fc.returning_from_kick ? fc.on_ground : delivered ? null : true;
+    const delivered = typeof kick.wasDelivered === "boolean" ? kick.wasDelivered : !!soldRow?.delivered_at;
+    // Darren, 2026-10-21 (VB-859): Fleet Command says which it was. Without that (an older kick, or one from the
+    // spreadsheet upload) the book decides: paid AND delivered is a buyback; paid but never delivered is a kick
+    // ("it's already on the ground"); not paid is a kick.
+    const fromFc = kick.type === "kick" || kick.type === "buyback";
+    const kind: CameBack["kind"] = fromFc ? (kick.type as CameBack["kind"]) : dealerPaid && delivered ? "buyback" : "kick";
+    const backOnGroundDate = kick.backOnGroundDate || null;
+    const backOnGround = backOnGroundDate ? true : fc.returning_from_kick ? fc.on_ground : delivered ? null : true;
 
     let next: CameBack["next"];
     if (buyback) next = "done";
@@ -518,6 +542,8 @@ export async function compareWithBook(): Promise<FeedComparison> {
       kickedDate: kick.kickedDate,
       reason: kick.reason,
       kind,
+      kindFrom: fromFc ? "fleet_command" : "paid_date",
+      backOnGroundDate,
       delivered,
       dealerPaid,
       salePrice: soldRow?.sale_price != null ? Number(soldRow.sale_price) : null,

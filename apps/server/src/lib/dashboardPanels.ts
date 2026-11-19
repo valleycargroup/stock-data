@@ -157,14 +157,36 @@ export async function dashboardPanels(year: number) {
   };
 
   // kicks (Fleet Command's copy) and buybacks (BB rows) in the year
+  // VB-859: Fleet Command now says which it was; a buyback it recorded is counted once, as its BB row, not as a kick.
+  // Who: the dealer each car was kicked by (Fleet Command), and the dealer each BB row was bought back from.
   let kicks = 0;
+  const kickedByMap = new Map<string, number>();
   try {
     const fc = await db("fleet_command_vehicle").select("kicks");
-    for (const r of fc) for (const k of Array.isArray(r.kicks) ? r.kicks : []) if (inYear(k?.kickedDate ?? null, year)) kicks += 1;
+    for (const r of fc)
+      for (const k of Array.isArray(r.kicks) ? r.kicks : []) {
+        if (!inYear(k?.kickedDate ?? null, year) || k?.type === "buyback") continue;
+        kicks += 1;
+        const who = String(k?.dealer || "").trim() || "Dealer not recorded";
+        kickedByMap.set(who, (kickedByMap.get(who) || 0) + 1);
+      }
   } catch {
     kicks = 0;
   }
   const buybacks = cars.filter((c) => c.buyback && inYear(c.purchase_date, year)).length;
+  const boughtBackMap = new Map<string, number>();
+  const bbRows = await db("vehicle")
+    .whereRaw("upper(trim(vin)) like '%BB'")
+    .whereRaw("extract(year from purchase_date) = ?", [year])
+    .select("from_raw");
+  for (const r of bbRows) {
+    const who = String(r.from_raw || "").trim() || "Dealer not recorded";
+    boughtBackMap.set(who, (boughtBackMap.get(who) || 0) + 1);
+  }
+  const topList = (m: Map<string, number>) =>
+    Array.from(m.entries())
+      .map(([dealer, count]) => ({ dealer, count }))
+      .sort((a, b) => b.count - a.count || a.dealer.localeCompare(b.dealer));
 
   // D2D in the year
   let d2d = { deals: 0, saleFees: 0, buyFees: 0, goodwill: 0 };
@@ -192,6 +214,8 @@ export async function dashboardPanels(year: number) {
     buyFees,
     kicks,
     buybacks,
+    kickedBy: topList(kickedByMap),
+    boughtBackFrom: topList(boughtBackMap),
     d2d,
   };
 }

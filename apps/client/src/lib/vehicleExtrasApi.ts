@@ -56,7 +56,8 @@ export interface CarMoney {
     onGround: string | null;
     returnTransport: number;
     lines: { description: string; vendor: string | null; amount: number; line_date: string | null }[];
-    fleetCommand: { dealer: string | null; reason: string | null; kickedDate: string | null; soldDate: string | null }[];
+    // type and backOnGroundDate from Fleet Command since VB-859 (an older kick reads as a kick, no date)
+    fleetCommand: { type: "kick" | "buyback"; dealer: string | null; reason: string | null; kickedDate: string | null; soldDate: string | null; backOnGroundDate: string | null }[];
     overstock: boolean;
   } | null;
 }

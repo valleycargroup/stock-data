@@ -59,7 +59,7 @@ const VehicleStory = ({ id, purchasePrice, salePrice, pack, buyFee }: { id: stri
     return m;
   }, {});
   const gross = salePrice && purchasePrice ? Number(salePrice) - Number(purchasePrice) - costs - (Number(pack) || 0) - (Number(buyFee) || 0) : null;
-  const kicks: { dealer: string | null; kickedDate: string | null; reason: string | null }[] = Array.isArray(fc?.kicks) ? fc!.kicks : [];
+  const kicks: { type?: string; dealer: string | null; kickedDate: string | null; reason: string | null; backOnGroundDate?: string | null }[] = Array.isArray(fc?.kicks) ? fc!.kicks : [];
   const owner = new Map(story.sources.map((s) => [s.field, s]));
   const ownerOf = (field: string) => {
     const o = owner.get(field);
@@ -138,8 +138,13 @@ const VehicleStory = ({ id, purchasePrice, salePrice, pack, buyFee }: { id: stri
             )}
             {kicks.length > 0 && (
               <p className="text-sm">
-                Kicked {kicks.length} {kicks.length === 1 ? "time" : "times"}:{" "}
-                {kicks.map((k, i) => `${i ? "; " : ""}${k.dealer || "dealer"} ${day(k.kickedDate)}${k.reason ? ` (${k.reason})` : ""}`).join("")}
+                Came back {kicks.length} {kicks.length === 1 ? "time" : "times"}:{" "}
+                {kicks
+                  .map(
+                    (k, i) =>
+                      `${i ? "; " : ""}${k.type === "buyback" ? "bought back from" : "kicked by"} ${k.dealer || "dealer"} ${day(k.kickedDate)}${k.reason ? ` (${k.reason})` : ""}${k.backOnGroundDate ? `, back on the ground ${day(k.backOnGroundDate)}` : ""}`,
+                  )
+                  .join("")}
               </p>
             )}
           </div>

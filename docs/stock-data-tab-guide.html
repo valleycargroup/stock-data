@@ -243,7 +243,7 @@ footer { font-size: 13px; color: var(--muted); }
           <tr><td>Pipeline by location with over-age cars</td><td><span class="st changed">Changed</span></td><td>Built 10 Nov. Age counts from the purchase date, because the book doesn't hold Darren's ENTER DATE yet.</td></tr>
           <tr><td>Buy fees: charged / collected / owed / tiers</td><td><span class="st kept">Kept</span></td><td>Built 10 Nov.</td></tr>
           <tr><td>D2D summary fold</td><td><span class="st kept">Kept</span></td><td>Deals and fees for the year (built 10 Nov).</td></tr>
-          <tr><td>Kicks and buybacks</td><td><span class="st changed">Changed</span></td><td>Counts for the year (built 10 Nov); top sellers and buyers by kicks wait on VB-859.</td></tr>
+          <tr><td>Kicks and buybacks</td><td><span class="st changed">Changed</span></td><td>Counts for the year (built 10 Nov), plus which dealers kicked and which we bought back from (18 Nov). A buyback Fleet Command records is counted once, as its BB row.</td></tr>
           <tr><td>GPU + back-end tiles, retail second leg</td><td><span class="st notyet">Not built yet</span></td><td></td></tr>
           <tr><td>CFAS month-by-month table</td><td><span class="st removed">Removed on purpose</span></td><td>Darren removed it on 12 Sept.</td></tr>
           <tr><td>Sales before 1 Feb 2026 held out</td><td><span class="st removed">Removed on purpose</span></td><td>Starts with whatever is imported (Michael, 10 Nov).</td></tr>
@@ -310,7 +310,7 @@ footer { font-size: 13px; color: var(--muted); }
           <tr><td>Rep page tiles, his cars by stage, still coming in</td><td><span class="st kept">Kept</span></td><td></td></tr>
           <tr><td>Rep page: his commission (paid / next run / waiting)</td><td><span class="st kept">Kept</span></td><td></td></tr>
           <tr><td>GPU on buys by market and by month</td><td><span class="st kept">Kept</span></td><td></td></tr>
-          <tr><td>Kicks and buybacks per rep</td><td><span class="st changed">Changed</span></td><td>A kick is Fleet Command's record or the sheet's KICKED date; a buyback is the BB row; Overstock counts as neither. VB-859 may refine it.</td></tr>
+          <tr><td>Kicks and buybacks per rep</td><td><span class="st changed">Changed</span></td><td>A kick is Fleet Command's record or the sheet's KICKED date; a buyback is the BB row (Fleet Command now says which it was, 18 Nov); Overstock counts as neither.</td></tr>
           <tr><td>17 Sept: pack columns, totals, Phoenix against Dallas</td><td><span class="st kept">Kept</span></td><td>Admins only.</td></tr>
           <tr><td>Name folding (one person, one row)</td><td><span class="st kept">Kept</span></td><td></td></tr>
           <tr><td>Rep sees only their own page, never pack</td><td><span class="st kept">Kept</span></td><td>Enforced by the server.</td></tr>
@@ -368,7 +368,7 @@ footer { font-size: 13px; color: var(--muted); }
           <tr><td>Print / save all sheets, export</td><td><span class="st kept">Kept</span></td><td>Print, Export CSV, Copy as text.</td></tr>
           <tr><td>Close the run</td><td><span class="st kept">Kept</span></td><td>Refuses while anything is missing or the total changed.</td></tr>
           <tr><td>Runs already paid, lookback, the payroll packet</td><td><span class="st changed">Changed</span></td><td>Lookback and copy are built; the payroll packet needs uploads for his PAYROLL and BC_PAID files.</td></tr>
-          <tr><td>$100 buyback chargebacks with waive</td><td><span class="st changed">Changed</span></td><td>Shown as suggestions to take or waive, pending VB-859.</td></tr>
+          <tr><td>$100 buyback chargebacks with waive</td><td><span class="st changed">Changed</span></td><td>Shown as suggestions to take or waive.</td></tr>
           <tr><td>Payroll as a separate permission on top of full admin</td><td><span class="st kept">Kept</span></td><td>Switched on per person in Settings; Tech Support always has it.</td></tr>
         </tbody>
       </table></div>
@@ -534,12 +534,12 @@ footer { font-size: 13px; color: var(--muted); }
       <div class="tab-head"><h2>Fleet Command</h2><div class="roles"><span class="chip">full admin</span></div></div>
       <p class="summary">What Fleet Command says about each car (where it is, delivered, kicked, its costs) next to the book, and the cars that came back.</p>
       <div class="guide"><h3>Quick guide</h3><ol>
-        <li>Read <b>Came back</b> for kicked or bought-back cars; for a buyback marked ready, press <b>Create buyback record</b>.</li>
+        <li>Read <b>Came back</b> for kicked or bought-back cars: Kick or buyback, Decided by (Fleet Command, or the book for older and spreadsheet kicks), Back on the ground. A buyback Fleet Command recorded gets its BB record by itself once it is back; for one the book decided, press <b>Create buyback record</b>.</li>
         <li>Work "Delivered in Fleet Command, no delivered date in the book": those hold up commissions.</li>
         <li>In an emergency, press <b>Pause sync</b>.</li>
       </ol></div>
       <p><span class="st new">New</span> Darren had no Fleet Command tab; this is all new. His notes asked for Fleet Command to feed recon and transport later, read-only, which it now does.</p>
-      <div class="gaps"><h3>Open</h3><ul><li>The page still describes the 12 Oct buyback assumption; Darren's 21 Oct call says kicks and buybacks are entered in Fleet Command (VB-859, not started).</li><li>Never run against real Fleet Command data.</li></ul></div>
+      <div class="gaps"><h3>Open</h3><ul><li>Kicks and buybacks are entered in Fleet Command (Kicked / Buyback buttons, built 18 Nov); kicks from before that or from its spreadsheet upload are still decided by the book (paid and delivered = buyback).</li><li>Never run against real Fleet Command data.</li></ul></div>
     </section>
 
     <section class="tab" id="tab-crm">
@@ -707,6 +707,7 @@ footer { font-size: 13px; color: var(--muted); }
       <div class="tablewrap"><table>
         <thead><tr><th>Date</th><th>Tab</th><th>Change</th></tr></thead>
         <tbody>
+          <tr><td>18 Nov 2026</td><td>Fleet Command</td><td><b>Kicks and buybacks from Fleet Command</b>: its new Buyback button and Kicked say which it was and when the car was back on the ground; a buyback gets its BB record by itself; Dashboard lists who kicked and who we bought back from.</td></tr>
           <tr><td>18 Nov 2026</td><td>Settings</td><td><b>Groups section</b> on Settings &gt; Access, above Permissions: each group with what it is for, people, permissions and kind, with Rename… and (for a group someone added, once nobody is in it) Remove…, which opens its own warning: what happens, what does not, a reason and the group's name typed to confirm. The six built-in groups cannot be removed. Kept in the change log with Restore. Users tab: the "On" column is now <b>Can sign in</b> (Yes / No, turned off).</td></tr>
           <tr><td>18 Nov 2026</td><td>People, Auction, Fleet Command</td><td><b>Auction and Fleet Command logins too</b>, by each app's own id (their staff only: Auction admins, tech support and dealership reps; Fleet Command everyone but vendors), with deleted / inactive logins marked. <b>Hands off:</b> a login whose email a person already has from another login is matched by itself, as is a login whose name is exactly one person's name; a typed name that only adds a number in brackets is matched by itself. "Mark as left" is now <b>Archive</b> / <b>Restore</b>, behind a warning dialog (what happens and what does not, the person's logins still active, a reason and the name typed to confirm; the server refuses an archive without a reason). Every small box on People has a Cancel. The dialog explains that archiving a person is not turning off a login, and has a box (unticked) "Also turn off their Stock Data login", done exactly as Settings &gt; Users does it (same safety checks and change log); while unticked it warns in red that they can still sign in. Password managers no longer pop up in the People boxes, and logins with no name or email are left out of the pickers. Needs Auction hotfix 1.2.43 and Fleet Command's Stock Data branch.</td></tr>
           <tr><td>18 Nov 2026</td><td>People, CRM</td><td><b>CRM logins on People</b> (step 2). Each CRM pull brings every CRM login by its id, with its email and whether it is deleted (needs the CRM from hotfix 1.14.96). A login whose name is exactly one person's name is matched by itself; others that worked a purchased car wait under <b>Logins to check</b>; any person can be given one with <b>Add a CRM login…</b>. Columns per system on the People list, deleted logins marked, type-to-find pickers, and each name card says exactly which sheet and column the name was typed in and what the answer changes. One more test case.</td></tr>

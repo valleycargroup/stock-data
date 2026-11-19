@@ -18,6 +18,30 @@ const marketShown = (k: string) => locationLabel(bookConfigNow(), k);
 const money = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(Math.round(n)).toLocaleString()}`;
 const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleString("en-US", { month: "long", timeZone: "UTC" });
 
+// Kicks and buybacks: which dealers, most first (the top five, then "and N more")
+function DealerCounts({ title, rows }: { title: string; rows: { dealer: string; count: number }[] }) {
+  const top = rows.slice(0, 5);
+  const rest = rows.length - top.length;
+  return (
+    <div>
+      <div className="text-xs text-muted-foreground">{title}</div>
+      {top.length === 0 ? (
+        <div className="text-xs text-muted-foreground">None</div>
+      ) : (
+        <ul className="text-xs">
+          {top.map((r) => (
+            <li key={r.dealer} className="flex justify-between gap-2">
+              <span className="truncate" title={r.dealer}>{r.dealer}</span>
+              <span className="tabular-nums">{r.count}</span>
+            </li>
+          ))}
+          {rest > 0 && <li className="text-muted-foreground">and {rest} more</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function RollTable({ rows, label, onPick, show = (k) => k }: { rows: DashRoll[]; label: string; onPick?: (key: string) => void; show?: (key: string) => string }) {
   return (
     <Table>
@@ -219,12 +243,14 @@ const DashboardPanels = ({ year, show }: { year: number; show: (t: CarsTarget) =
         <Card>
           <CardHeader>
             <CardTitle className="text-sm font-semibold text-muted-foreground">Kicks and buybacks</CardTitle>
-            <CardDescription>In {year}. Kicks from Fleet Command; buybacks are BB rows.</CardDescription>
+            <CardDescription>In {year}. Kicks come from Fleet Command; each buyback is counted by its BB record (the VIN with BB on the end).</CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-2 text-sm">
             <div><div className="text-xs text-muted-foreground">Kicks</div><div className="text-lg font-semibold">{data.kicks}</div></div>
             <div><div className="text-xs text-muted-foreground">Buybacks</div><div className="text-lg font-semibold">{data.buybacks}</div></div>
-            <p className="col-span-2 text-xs text-muted-foreground">Which dealer kicked each car, and who bought it back, isn't shown here yet. <Link className="text-primary hover:underline" to="/fleet-command">Fleet Command</Link> lists each car.</p>
+            <DealerCounts title="Kicked by" rows={data.kickedBy ?? []} />
+            <DealerCounts title="Bought back from" rows={data.boughtBackFrom ?? []} />
+            <p className="col-span-2 text-xs text-muted-foreground"><Link className="text-primary hover:underline" to="/fleet-command">Fleet Command</Link> lists each car that came back.</p>
           </CardContent>
         </Card>
         <Card>
