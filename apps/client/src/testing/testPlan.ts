@@ -269,7 +269,7 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s(
         'On this Testing page create Fleet Command costs first. Then, before pressing Create on D2D deals and an unwind, open Dashboard, find the "Dealer to dealer" card (bottom row, right) and write down its Goodwill (the Before and now box does not track it). Then come back and create D2D deals and an unwind.',
-        "Both scenarios say Created, each with its own Before and now box.",
+        'You have a Goodwill figure written down. Under "Test data for this case" both boxes (Fleet Command costs, D2D deals and an unwind) say "Created" in green instead of "Not created". Two new boxes appear above the Walkthrough: "Before and now: Fleet Command costs" and "Before and now: D2D deals and an unwind" (each compares the Dashboard figures from when that test data was created with today\'s; steps 2 and 3 read them).',
       ),
       s(
         'Press "Pull now: Fleet Command" on the Fleet Command costs box, then "Refresh" in "Before and now: Fleet Command costs".',
