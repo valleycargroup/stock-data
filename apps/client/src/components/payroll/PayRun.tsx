@@ -194,12 +194,12 @@ const PayRun = () => {
             <Card>
               <CardHeader>
                 <CardTitle className="text-sm font-semibold text-muted-foreground">
-                  $100 buyback chargebacks — suggested, pending VB-859
+                  $100 buyback chargebacks — suggested
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
                 <p className="text-xs text-muted-foreground">
-                  Darren, 9 Sept: a seller paid his flat on a car we then bought back owes it back on his next cheque. Worked out from the book's BB rows: the seller must have been paid, an Overstock pull is not a buyback, and a kick never is. Buybacks will come from Fleet Command (VB-859), so
+                  Darren, 9 Sept: a seller paid his flat on a car we then bought back owes it back on his next cheque. Worked out from the book's BB rows: the seller must have been paid, an Overstock pull is not a buyback, and a kick never is. Buybacks will later come from Fleet Command; until then
                   nothing comes off a sheet until you press <b>Take it</b>. <b>Waive</b> if it was settled another way.
                 </p>
                 {bbOpen.length > 0 && (

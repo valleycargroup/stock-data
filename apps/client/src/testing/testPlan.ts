@@ -273,7 +273,7 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s(
         'Press "Pull now: Fleet Command" on the Fleet Command costs box, then "Refresh" in "Before and now: Fleet Command costs".',
-        'Dashboard 2026 · Kicks +1: TFCCO002 was kicked back (a kick = the buying dealer sent the car back before paying) by TEST DEALER KICKED. On Dashboard, the "Kicks and buybacks" card shows the same Kicks and the note "Who kicked and who bought back waits on VB-859."',
+        'Dashboard 2026 · Kicks +1: TFCCO002 was kicked back (a kick = the buying dealer sent the car back before paying) by TEST DEALER KICKED. On Dashboard, the "Kicks and buybacks" card shows the same Kicks and the note "Which dealer kicked each car, and who bought it back, isn\'t shown here yet. Fleet Command lists each car."',
       ),
       s(
         'Read "Before and now: D2D deals and an unwind" (created last, so it shows only its own change). Then look at the Dashboard\'s "Dealer to dealer" card.',
@@ -762,7 +762,7 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: ["payroll-run"],
     steps: [
       s(
-        `Create Payroll if needed. In "Pay run" pick Wholesale and find the card "$100 buyback chargebacks — suggested, pending VB-859" (a buyback = we took a car back after the dealer paid, so the seller's $100 flat comes back off his pay). Dates count back from ${TD}.`,
+        `Create Payroll if needed. In "Pay run" pick Wholesale and find the card "$100 buyback chargebacks — suggested" (a buyback = we took a car back after the dealer paid, so the seller's $100 flat comes back off his pay). Dates count back from ${TD}.`,
         'One row:\n• Seller: TEST REP B\n• Buyback: TPAYR007BB\n• Original: TPAYR007 "flat paid 8/26/26"\n• Back from: TEST DEALER PAYROLL\n• Bought back: 9/23/26 (7 days before)\n• Resold: "not resold yet"\n• Amount: -$100.00\nand the blue words "Take it" / "Waive".',
       ),
       s('Click "Take it".', 'The row says "on the sheet" with "undo". TEST REP B\'s sheet has a red "buyback" line -$100.00 and "Pays this period · $0.00".'),

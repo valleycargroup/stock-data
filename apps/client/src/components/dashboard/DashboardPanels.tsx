@@ -224,7 +224,7 @@ const DashboardPanels = ({ year, show }: { year: number; show: (t: CarsTarget) =
           <CardContent className="grid grid-cols-2 gap-2 text-sm">
             <div><div className="text-xs text-muted-foreground">Kicks</div><div className="text-lg font-semibold">{data.kicks}</div></div>
             <div><div className="text-xs text-muted-foreground">Buybacks</div><div className="text-lg font-semibold">{data.buybacks}</div></div>
-            <p className="col-span-2 text-xs text-muted-foreground">Who kicked and who bought back waits on VB-859. <Link className="text-primary hover:underline" to="/fleet-command">Fleet Command</Link> lists each car.</p>
+            <p className="col-span-2 text-xs text-muted-foreground">Which dealer kicked each car, and who bought it back, isn't shown here yet. <Link className="text-primary hover:underline" to="/fleet-command">Fleet Command</Link> lists each car.</p>
           </CardContent>
         </Card>
         <Card>

@@ -202,7 +202,7 @@ router.get("/commission", async (_req, res) => {
       fleetRuleText(cfg),
       "Trade is its own lane: no buyer, no buyer commission.",
       "Kicks come from the sheet's KICKED date and from Fleet Command. A car that ends at Overstock was pulled for retail — neither a kick nor a buyback, however it came back.",
-      "Buyback chargeback: a seller paid his flat on a car we then bought back owes it back on his next cheque (Darren, 9 Sept), only where the flat was actually paid, never on an Overstock pull. The buyer's side is not charged back — no rule set. Payroll does not take it off yet (VB-859).",
+      "Buyback chargeback: a seller paid his flat on a car we then bought back owes it back on his next cheque (Darren, 9 Sept), only where the flat was actually paid, never on an Overstock pull. The buyer's side is not charged back — no rule set. Payroll suggests it on the pay run; nothing comes off until someone presses Take it.",
       "D2D: 10% of each fee to its side. An unwind is a reversal, not a loss.",
       "Owed to CFAS = CFAS funded (flag or CFAS PMT date) with no paid-for date.",
       "Commission pays when the car is delivered and the dealer has paid. Buy Center pays on the purchase date. Paid means a date in BUYER COMM PD / SELLER COMM PD.",

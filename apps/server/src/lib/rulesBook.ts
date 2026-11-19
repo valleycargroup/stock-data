@@ -887,7 +887,7 @@ export async function carMoney(id: string) {
       chargeBack: overstock
         ? "No — sold on to Overstock: pulled for retail, not a buyback"
         : orig?.seller?.paidAt
-          ? `${orig.seller.name} owes the $${orig.seller.amount.toLocaleString("en-US")} flat back on his next cheque (Darren, 9 Sept). The book doesn't record whether it was collected yet (VB-859).`
+          ? `${orig.seller.name} owes the $${orig.seller.amount.toLocaleString("en-US")} flat back on his next cheque (Darren, 9 Sept). Whether it was collected shows on Payroll's pay run (Take it / Waive).`
           : orig?.seller
             ? "Nothing to claw back — the flat was never paid"
             : "No seller flat on the original",
