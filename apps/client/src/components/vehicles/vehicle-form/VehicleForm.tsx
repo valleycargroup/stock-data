@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { useForm } from "react-hook-form";
+import { useForm, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -73,12 +73,11 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
     }
   };
 
-  const onInvalid = () => {
-    scrollToFirstError(errors);
-    const message = getFirstErrorMessage(errors);
-    if (message) {
-      toast({ variant: "destructive", title: "Check the form", description: message });
-    }
+  // The errors come from handleSubmit itself: `errors` from formState is still the previous render's (empty on
+  // the first press), so an empty form used to show nothing.
+  const onInvalid = (invalid: FieldErrors<VehicleFormSchema>) => {
+    scrollToFirstError(invalid);
+    toast({ variant: "destructive", title: "Check the form", description: getFirstErrorMessage(invalid) || "Some boxes need fixing." });
   };
 
   return (

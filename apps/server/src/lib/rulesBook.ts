@@ -1,6 +1,7 @@
 import { parse } from "csv-parse/sync";
 import type { Knex } from "knex";
 import db from "./db";
+import { businessToday } from "./businessDay";
 import { baseVin } from "./vin";
 import { BC_EXCLUDE, foldName } from "./nameFold";
 import { ensureRepColumns } from "./reps";
@@ -389,7 +390,7 @@ export interface CheckLine {
 const money = (n: number) => `${n < 0 ? "−" : ""}$${Math.round(Math.abs(n)).toLocaleString("en-US")}`;
 const N = (n: number) => n.toLocaleString("en-US");
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "—");
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => businessToday();
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 const titleInHouse = (v: BookCar) => v.titleStatus === "In House" || v.titleStatus === "Clear" || !!v.titleNumber;
 const sum = (list: BookCar[], f: (v: BookCar) => number) => list.reduce((s, v) => s + f(v), 0);

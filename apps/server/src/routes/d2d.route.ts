@@ -5,7 +5,7 @@ import { ensureD2dDealTable } from "../lib/schema";
 import { d2dDealCreateSchema, d2dDealUpdateSchema } from "../schemas/d2d.schema";
 import { ingestD2dCsv } from "../lib/ingestD2d";
 import { ensureD2dAuctionColumns } from "../lib/auctionD2d";
-import { buildD2dBook, ensureD2dBookColumns, toDeal, type D2dPeriod } from "../lib/d2dBook";
+import { buildD2dBook, ensureD2dBookColumns, workedDeal, type D2dPeriod } from "../lib/d2dBook";
 
 import { requirePermission } from "../middleware/requireAuth";
 import { carLabel, diffFields, noteChange } from "../lib/activityLog";
@@ -113,7 +113,7 @@ router.get("/:id", async (req, res) => {
       return res.status(404).json({ success: false, message: "Deal not found" });
     }
     // the worked-out values sit beside the typed ones
-    return res.json({ success: true, data: { ...deal, worked: toDeal(deal) } });
+    return res.json({ success: true, data: { ...deal, worked: await workedDeal(deal) } });
   } catch (error) {
     console.error("Failed to load D2D deal", error);
     return res.status(500).json({ success: false, message: "Failed to load D2D deal" });

@@ -1,5 +1,6 @@
 import db from "./db";
 import { ensureD2dAuctionColumns } from "./auctionD2d";
+import { bookAsOf } from "./dealerStatements";
 
 // The Dealer to Dealer book worked out the way Darren's 17 Sept face did it (source/part4g_d2d.js,
 // part2_engine.js's AUCTION reader, and his test d2dt.js). Rebuilt 2026-11-10 (VB-811).
@@ -170,6 +171,15 @@ function linkUnwinds(deals: D2dBookDeal[]) {
   });
 }
 
+// One deal worked out, with its unwind link both ways ("Unwound by" on the original, "Reverses" on the BB
+// leg). The link needs the other deals, so the whole book is read, as buildD2dBook does.
+export async function workedDeal(row: Record<string, any>): Promise<D2dBookDeal> {
+  await ensureD2dBookColumns();
+  const every = (await db("d2d_deal")).map(toDeal);
+  linkUnwinds(every);
+  return every.find((d) => d.id === row.id) ?? toDeal(row);
+}
+
 const sum = <T>(xs: T[], f: (x: T) => number) => xs.reduce((s, x) => s + f(x), 0);
 const money2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -198,7 +208,10 @@ function totals(live: D2dBookDeal[]) {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export async function buildD2dBook(period: D2dPeriod = "all", today = iso(new Date()) as string) {
+// Periods count to the book's as-of date (the newest date in the book, never after today in Phoenix), the
+// same date the Dashboard, Dealers and the test scenarios use, not the server's UTC clock.
+export async function buildD2dBook(period: D2dPeriod = "all", asOf?: string) {
+  const today = asOf || (await bookAsOf());
   await ensureD2dBookColumns();
   const rows = await db("d2d_deal").orderBy("sale_date", "desc");
   const every = rows.map(toDeal);

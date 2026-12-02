@@ -628,7 +628,12 @@ export async function buildBuybacks(lines: BookLine[], lane: Lane, sweep: Sweep,
 
 export async function buildRun(lane: Lane, payDateIn: string | null, sweep: Sweep, today: string): Promise<PayRun> {
   await ensurePayrollRunTables();
-  const payDate = payDateIn ?? nextPayDate(lane, today);
+  // A scheduled payday typed as is (e.g. Sunday the 15th) is paid on the weekday the weekend rule moves it to.
+  const payDate = payDateIn
+    ? scheduledOnOrBefore(payDateIn, lane) === payDateIn
+      ? shiftOffWeekend(payDateIn)
+      : payDateIn
+    : nextPayDate(lane, today);
   const scheduled = scheduledFor(payDate, lane);
   const window = windowOf(scheduled, lane);
   const base = {
@@ -800,7 +805,7 @@ export async function closeRun(lane: Lane, payDate: string, sweep: Sweep, expect
     const [runRow] = await trx("pay_run")
       .insert({
         lane,
-        pay_date: payDate,
+        pay_date: run.pay_date,
         scheduled_date: run.scheduled_date,
         sweep,
         window_start: run.window.start,
@@ -861,7 +866,7 @@ export async function closeRun(lane: Lane, payDate: string, sweep: Sweep, expect
       if (adjRows.length) await trx("pay_run_line").insert(adjRows);
       const ids = s.lines.map((l) => l.commission_id);
       for (let i = 0; i < ids.length; i += 500) {
-        stamped += await trx("vehicle_commission").whereIn("id", ids.slice(i, i + 500)).whereNull("paid_at").update({ paid_at: payDate });
+        stamped += await trx("vehicle_commission").whereIn("id", ids.slice(i, i + 500)).whereNull("paid_at").update({ paid_at: run.pay_date });
       }
       if (s.adjustments.length) {
         await trx("pay_adjustment").whereIn("id", s.adjustments.map((a) => a.id)).whereNull("pay_run_id").update({ pay_run_id: runId });

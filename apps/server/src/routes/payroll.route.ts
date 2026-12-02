@@ -1,6 +1,7 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
 import db from "../lib/db";
+import { businessToday } from "../lib/businessDay";
 import {
   buildRun,
   buildSummary,
@@ -31,7 +32,7 @@ const router = Router();
 //              top of full admin (Darren, 8 Sept): "Open and close pay runs" (payroll.run), given in
 //              Settings > Access. Rules and the pay calendar: lib/payrollRuns.ts.
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => businessToday();
 const who = (req: Request) => req.user?.email ?? "unknown";
 
 // the totals, the pay run and the old payroll access list each have their own permission

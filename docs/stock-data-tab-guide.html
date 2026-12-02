@@ -125,7 +125,7 @@ footer { font-size: 13px; color: var(--muted); }
     <header class="top" id="overview">
       <h1>Stock Data, tab by tab</h1>
       <p class="lede">For every tab: what it's for, how to use it, and what happened to each thing Darren's version had: kept, changed, not built yet, or removed on purpose.</p>
-      <div class="meta"><span>Last updated 18 Nov 2026</span><span>kept in the project as docs/stock-data-tab-guide.html</span><span>local only: not deployed yet</span></div>
+      <div class="meta"><span>Last updated 2 Dec 2026</span><span>kept in the project as docs/stock-data-tab-guide.html</span><span>local only: not deployed yet</span></div>
     </header>
 
     <section aria-labelledby="h-overview">
@@ -707,6 +707,11 @@ footer { font-size: 13px; color: var(--muted); }
       <div class="tablewrap"><table>
         <thead><tr><th>Date</th><th>Tab</th><th>Change</th></tr></thead>
         <tbody>
+          <tr><td>2 Dec 2026</td><td>Dashboard</td><td>The <b>D2D</b> panel no longer counts unwinds as deals; it agrees with the Dealer to Dealer tab.</td></tr>
+          <tr><td>2 Dec 2026</td><td>Dealer to Dealer</td><td><b>Month to date and year to date</b> count to the book's as-of date (the newest date in the book), like the Dashboard and Dealers. Each deal's page shows <b>Unwound by</b> and <b>Reverses</b> again.</td></tr>
+          <tr><td>2 Dec 2026</td><td>Payroll</td><td>Typing a weekend payday (e.g. Sunday 11/15) <b>pays it the Monday after</b>, and closing the run stamps that Monday. The <b>Waiting</b> list has a find box and a "Show all" link (it stopped at 250 lines).</td></tr>
+          <tr><td>2 Dec 2026</td><td>All tabs</td><td>"Today" is today in Phoenix, not the server's clock, which turned to tomorrow at 5 PM.</td></tr>
+          <tr><td>2 Dec 2026</td><td>Vehicles</td><td>Pressing <b>Create vehicle</b> on an empty form now says "VIN is required".</td></tr>
           <tr><td>18 Nov 2026</td><td>Fleet Command</td><td><b>Kicks and buybacks from Fleet Command</b>: its new Buyback button and Kicked say which it was and when the car was back on the ground; a buyback gets its BB record by itself; Dashboard lists who kicked and who we bought back from.</td></tr>
           <tr><td>18 Nov 2026</td><td>Settings</td><td><b>Groups section</b> on Settings &gt; Access, above Permissions: each group with what it is for, people, permissions and kind, with Rename… and (for a group someone added, once nobody is in it) Remove…, which opens its own warning: what happens, what does not, a reason and the group's name typed to confirm. The six built-in groups cannot be removed. Kept in the change log with Restore. Users tab: the "On" column is now <b>Can sign in</b> (Yes / No, turned off).</td></tr>
           <tr><td>18 Nov 2026</td><td>People, Auction, Fleet Command</td><td><b>Auction and Fleet Command logins too</b>, by each app's own id (their staff only: Auction admins, tech support and dealership reps; Fleet Command everyone but vendors), with deleted / inactive logins marked. <b>Hands off:</b> a login whose email a person already has from another login is matched by itself, as is a login whose name is exactly one person's name; a typed name that only adds a number in brackets is matched by itself. "Mark as left" is now <b>Archive</b> / <b>Restore</b>, behind a warning dialog (what happens and what does not, the person's logins still active, a reason and the name typed to confirm; the server refuses an archive without a reason). Every small box on People has a Cancel. The dialog explains that archiving a person is not turning off a login, and has a box (unticked) "Also turn off their Stock Data login", done exactly as Settings &gt; Users does it (same safety checks and change log); while unticked it warns in red that they can still sign in. Password managers no longer pop up in the People boxes, and logins with no name or email are left out of the pickers. Needs Auction hotfix 1.2.43 and Fleet Command's Stock Data branch.</td></tr>

@@ -1,5 +1,6 @@
 import { parse } from "csv-parse/sync";
 import db from "./db";
+import { businessToday } from "./businessDay";
 import { loadBookCars } from "./dashboardPanels";
 import {
   dealerGroupKey,
@@ -141,7 +142,7 @@ export async function bookAsOf(): Promise<string> {
   const r = await db("vehicle")
     .max({ sale: "sale_date", paid: "dealer_paid_at", bought: "purchase_date", delivered: "delivered_at" })
     .first();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = businessToday();
   const newest = [r?.sale, r?.paid, r?.bought, r?.delivered]
     .map(iso)
     .filter((d): d is string => !!d && d <= today)

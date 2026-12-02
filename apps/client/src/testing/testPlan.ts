@@ -694,10 +694,14 @@ export const TEST_PLAN: TestCase[] = [
         "Lines (columns Stock, Role, Sold to, Delivered, Collected, Commission):\n• TEST REP A's sheet: TPAYR001, buyer, TEST DEALER PAYROLL, Delivered 9/15/26, Collected 9/20/26, $150.00\n• TEST REP B's sheet: TPAYR001, seller, TEST DEALER PAYROLL, Delivered 9/15/26, Collected 9/20/26, $100.00",
       ),
       s(
-        'In the card "Waiting — earned, gate not met · …" press "Show" (right end of its title).',
-        'Lines (columns Stock, Person, Role, Waiting on, Commission):\n• TPAYR002, TEST REP A, buyer, "delivery + dealer payment", $150.00\n• TPAYR002, TEST REP B, seller, "delivery + dealer payment", $100.00\n• TPAYR003, TEST REP A, buyer, "dealer payment", $150.00',
+        'In the card "Waiting — earned, gate not met · …" press "Show" (right end of its title), then type TPAYR in its "Find a stock #, VIN or person" box.',
+        'Beside the box e.g. "3 of 1,912 match". Lines (columns Stock, Person, Role, Waiting on, Commission):\n• TPAYR002, TEST REP A, buyer, "delivery + dealer payment", $150.00\n• TPAYR002, TEST REP B, seller, "delivery + dealer payment", $100.00\n• TPAYR003, TEST REP A, buyer, "dealer payment", $150.00',
       ),
-      s("Press Ctrl+F and look for TPAYR004 and TPAYR007.", "Neither is on a pay sheet or in Waiting: both were already paid."),
+      s(
+        "Clear the find box. If the list is longer than 250, read the line under it.",
+        'It says "Showing 250 of …" with a "Show all …" link. Press it: every line is listed and the link reads "Show the first 250".',
+      ),
+      s("Type TPAYR004 in the find box, then TPAYR007. Press Ctrl+F and look for both on the pay sheets too.", 'The find box says "0 of … match" for each, and neither is on a pay sheet: both were already paid.'),
     ],
   },
   {
@@ -711,7 +715,7 @@ export const TEST_PLAN: TestCase[] = [
         "Find TEST REP A's pay sheet (Ctrl+F TEST REP A).",
         'One line (the columns here read Stock, Role, Bought from, We paid, Commission):\n• TPAYR005, buy center, TEST SELLER, 9/18/26 (12 days before the test date), $200.00\nThe car does not need to be sold.',
       ),
-      s('In "Waiting — earned, gate not met" press "Show".', 'One line:\n• TPAYR006, TEST REP B, buy center, Waiting on "we have not paid for it yet", $100.00'),
+      s('In "Waiting — earned, gate not met" press "Show" and type TPAYR in its find box.', 'One line:\n• TPAYR006, TEST REP B, buy center, Waiting on "we have not paid for it yet", $100.00'),
       s('Click the "Retail" pill.', 'A grey note: "The book has no retail sales or retail commission yet (no RETAIL GROSS or funded date has been loaded), so there is nothing to pay in this lane." No pay sheets.'),
     ],
   },

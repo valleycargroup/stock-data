@@ -2,6 +2,9 @@ import db from "./db";
 import { ensureRepColumns } from "./reps";
 import { foldLocation, loadBookConfig } from "./bookConfig";
 import { bookAsOf } from "./dealerStatements";
+import { ensureD2dBookColumns, toDeal } from "./d2dBook";
+
+const sum2 = <T>(xs: T[], f: (x: T) => number) => Math.round(xs.reduce((s, x) => s + f(x), 0) * 100) / 100;
 
 // The Dashboard panels Darren's "Main" tab had (VB-811, rebuilt 2026-11-10): channel and market, month
 // breakdown, money on the street, pipeline, buy fees, kicks and buybacks, D2D - and the list of cars
@@ -188,13 +191,19 @@ export async function dashboardPanels(year: number) {
       .map(([dealer, count]) => ({ dealer, count }))
       .sort((a, b) => b.count - a.count || a.dealer.localeCompare(b.dealer));
 
-  // D2D in the year
+  // D2D in the year. Unwinds (the BB leg) are a reversal, not a deal: held out here as on the D2D tab
+  // (the same toDeal rule, so the two agree).
   let d2d = { deals: 0, saleFees: 0, buyFees: 0, goodwill: 0 };
   try {
-    const r = await db("d2d_deal")
-      .whereRaw("extract(year from sale_date) = ?", [year])
-      .first(db.raw("count(*)::int as deals"), db.raw("coalesce(sum(sale_fee),0)::float as sale_fees"), db.raw("coalesce(sum(buy_fee),0)::float as buy_fees"), db.raw("coalesce(sum(goodwill),0)::float as goodwill"));
-    d2d = { deals: r?.deals || 0, saleFees: r?.sale_fees || 0, buyFees: r?.buy_fees || 0, goodwill: r?.goodwill || 0 };
+    await ensureD2dBookColumns();
+    const rows = await db("d2d_deal").whereRaw("extract(year from sale_date) = ?", [year]);
+    const live = rows.map(toDeal).filter((d) => !d.unwind);
+    d2d = {
+      deals: live.length,
+      saleFees: sum2(live, (d) => d.sale_fee),
+      buyFees: sum2(live, (d) => d.buy_fee),
+      goodwill: sum2(live, (d) => d.goodwill),
+    };
   } catch {
     /* no D2D table yet */
   }

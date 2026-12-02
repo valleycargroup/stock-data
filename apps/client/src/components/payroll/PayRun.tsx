@@ -10,6 +10,8 @@ import { useToast } from "@/hooks/use-toast";
 import { payrollRunsApi, cents, fmtDate, weekday, LANE_LABEL, PayrollError, type BuybackSuggestion, type Lane, type PayAccount, type PayRun as PayRunData, type Sweep } from "@/lib/payrollRunsApi";
 import PaySheetCard from "./PaySheetCard";
 import PastRuns from "./PastRuns";
+
+const WAITING_PAGE = 250;
 import { printRun, runCsv, runText } from "./payrollText";
 
 const pill = (on: boolean) => `rounded-full border px-3 py-1 text-sm ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-muted"}`;
@@ -26,6 +28,8 @@ const PayRun = () => {
   const [accounts, setAccounts] = useState<PayAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [showWaiting, setShowWaiting] = useState(false);
+  const [waitingFind, setWaitingFind] = useState("");
+  const [waitingAll, setWaitingAll] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const [closing, setClosing] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
@@ -347,8 +351,27 @@ const PayRun = () => {
                 {showWaiting ? "Hide" : "Show"}
               </Button>
             </CardHeader>
-            {showWaiting && (
+            {showWaiting && (() => {
+              // biggest first; a find box searches every line, so a car past the first 250 can still be found
+              const q = waitingFind.trim().toUpperCase();
+              const found = q
+                ? run.waiting.filter((w) => [w.stock_number, w.vin, w.staff_id].some((x) => String(x || "").toUpperCase().includes(q)))
+                : run.waiting;
+              const shown = waitingAll ? found : found.slice(0, WAITING_PAGE);
+              return (
               <CardContent>
+                <div className="mb-3 flex items-center gap-3">
+                  <Input
+                    className="max-w-xs"
+                    placeholder="Find a stock #, VIN or person"
+                    value={waitingFind}
+                    onChange={(e) => setWaitingFind(e.target.value)}
+                    autoComplete="off"
+                    data-1p-ignore
+                    data-lpignore="true"
+                  />
+                  {q && <span className="text-xs text-muted-foreground">{found.length} of {run.waiting.length} match</span>}
+                </div>
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -361,7 +384,7 @@ const PayRun = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {run.waiting.slice(0, 250).map((w, i) => (
+                    {shown.map((w, i) => (
                       <TableRow key={i}>
                         <TableCell className="font-medium">{w.stock_number || "—"}</TableCell>
                         <TableCell>
@@ -379,9 +402,17 @@ const PayRun = () => {
                     ))}
                   </TableBody>
                 </Table>
-                {run.waiting.length > 250 && <p className="mt-2 text-xs text-muted-foreground">Showing 250 of {run.waiting.length}.</p>}
+                {found.length > WAITING_PAGE && (
+                  <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+                    {waitingAll ? `Showing all ${found.length}.` : `Showing ${WAITING_PAGE} of ${found.length}.`}
+                    <Button size="sm" variant="link" className="h-auto p-0 text-xs" onClick={() => setWaitingAll((v) => !v)}>
+                      {waitingAll ? `Show the first ${WAITING_PAGE}` : `Show all ${found.length}`}
+                    </Button>
+                  </p>
+                )}
               </CardContent>
-            )}
+              );
+            })()}
           </Card>
         </>
       )}

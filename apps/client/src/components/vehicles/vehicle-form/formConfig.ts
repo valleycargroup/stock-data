@@ -16,7 +16,7 @@ const optionalNumber = z.preprocess((value) => {
 }, z.number().nullable().optional());
 
 export const vehicleFormSchema = z.object({
-  vin: z.string().trim().min(1, "VIN is required"),
+  vin: z.string({ required_error: "VIN is required" }).trim().min(1, "VIN is required"),
   stock_number: optionalTrimmedString,
   location: optionalTrimmedString,
   channel: optionalTrimmedString,
