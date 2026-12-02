@@ -12,6 +12,7 @@ import {
   type CfasInterest,
 } from "@/lib/api";
 import StatTile from "@/components/dashboard/StatTile";
+import ExportButton from "@/components/ExportButton";
 import CsvUploadButton from "@/components/CsvUploadButton";
 import CfasInterestPanel from "@/components/accounts/CfasInterestPanel";
 import DailyBalancesGrid from "@/components/accounts/DailyBalancesGrid";
@@ -107,6 +108,11 @@ const Accounts = () => {
             describeResult={describeCfasImport}
             onSuccess={refresh}
           />
+          <ExportButton sheet="cfas_funded" tab="CFAS_FUNDED" permission="accounts.export" />
+          <ExportButton sheet="cfas_settled" tab="CFAS_SETTLED" permission="accounts.export" />
+          <ExportButton sheet="cfas_capital" tab="CFAS_CAPITAL" permission="accounts.export" />
+          <ExportButton sheet="bank_accounts" tab="BANK_ACCOUNTS" permission="accounts.export" />
+          <ExportButton sheet="cfas_balances" tab="CFAS_BALANCES" permission="accounts.export" />
         </div>
       </div>
       <p className="text-sm text-muted-foreground">

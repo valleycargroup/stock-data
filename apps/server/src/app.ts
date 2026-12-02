@@ -30,6 +30,7 @@ import testingRouter from "./routes/testing.route";
 import accessRouter from "./routes/access.route";
 import usersRouter from "./routes/users.route";
 import activityRouter from "./routes/activity.route";
+import exportsRouter from "./routes/exports.route";
 import peopleRouter from "./routes/people.route";
 import { changeLogMiddleware } from "./lib/activityLog";
 
@@ -110,6 +111,8 @@ app.use("/api/testing", requireAuth, requirePermission("testing.view"), testingR
 app.use("/api/people", requireAuth, requirePermission("people.view"), peopleRouter);
 // Activity: who is on now, sign-ins, each person's use, and the change log (read-only)
 app.use("/api/activity", requireAuth, requirePermission("activity.view"), activityRouter);
+// Exports: each of Darren's sheets in the shape its upload reads; each sheet has its own "Export …" permission
+app.use("/api/exports", requireAuth, exportsRouter);
 
 // TODO: /api/cost-lines, /api/commissions, /api/payments, /api/events (the
 // CRM-in / Fleet-Command-out webhook endpoints, gated by their own

@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { transportApi, type CostLineResult, matchNote } from "@/lib/api";
 import { transportReportApi, type Leg, type LineFilters, type Market, type TransportReport } from "@/lib/costReportsApi";
+import ExportButton from "@/components/ExportButton";
 import CsvUploadButton from "@/components/CsvUploadButton";
 import { Bar, Fold, GroupTable, LineTable, MarketPicker, PayRunTable, count, money, useScrollTo } from "@/components/costs/CostParts";
 
@@ -87,6 +88,9 @@ const Transport = () => {
         <CsvUploadButton label="Import IN_TRANS" onUpload={transportApi.importIn} describeResult={describeCostLineImport} onSuccess={afterUpload} />
         <CsvUploadButton label="Import OUT_TRANS" onUpload={transportApi.importOut} describeResult={describeCostLineImport} onSuccess={afterUpload} />
         <CsvUploadButton label="Import KICKED_TRANS" onUpload={transportApi.importKicked} describeResult={describeCostLineImport} onSuccess={afterUpload} />
+        <ExportButton sheet="in_trans" tab="IN_TRANS" permission="transport.export" />
+        <ExportButton sheet="out_trans" tab="OUT_TRANS" permission="transport.export" />
+        <ExportButton sheet="kicked_trans" tab="KICKED_TRANS" permission="transport.export" />
       </div>
     </div>
   );

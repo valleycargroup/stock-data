@@ -215,6 +215,9 @@ footer { font-size: 13px; color: var(--muted); }
         </tbody>
       </table></div>
       <p class="src" style="margin-top:10px">Also uploads now: <b>LEAD_SOURCE</b> (Rules) and <b>CHECK_STATUS</b> (Dealers). <span class="st notyet">Not built yet</span> uploads for PAYROLL, BC_PAID, CHG_COLLECTED, ADJ_RULES, DELIVERED, GOODWILL_TP_ASSISTANCE and the four AUCTION_* files. TITLE_NOTES is held until append versus overwrite is decided.</p>
+      <h3 style="margin-top:20px">Exports (the same sheets back out)</h3>
+      <p>Every Import button has an <b>Export</b> button beside it that downloads the same sheet: same tab name, same column headings, dates as month/day/year. It holds the book as Stock Data has it now, including what the CRM, Fleet Command and the Auction sent; those rows say so in a <b>SOURCE</b> column (FLEET COMMAND, AUCTION, or TYPED IN STOCK DATA for a Buy Center commission typed in by hand). STOCK_DATA also carries each car's <b>CHANNEL</b>. An export can be worked on in a spreadsheet and uploaded again through its Import button: rows marked with a SOURCE are skipped (the app or the person keeps them), and the "who wins" rule above still applies. Only the columns Stock Data keeps are in an export; Darren's other columns are not. Each export is in Activity &gt; Change log.</p>
+      <p><b>Who can export:</b> one permission per sheet in Settings &gt; Access (e.g. "Export the recon sheets", "Export STOCK_DATA"), given to a group or to one person. Only Tech Support has them until they are given.</p>
     </section>
 
     <!-- ===================== TABS ===================== -->
@@ -622,7 +625,7 @@ footer { font-size: 13px; color: var(--muted); }
 
     <section class="tab" id="tab-testing">
       <div class="tab-head"><h2>Testing</h2><div class="roles"><span class="chip">tech support only</span></div></div>
-      <p class="summary">The full test plan (112 cases) with step-by-step walkthroughs, the test data each case needs, and a record of each test run.</p>
+      <p class="summary">The full test plan (114 cases) with step-by-step walkthroughs, the test data each case needs, and a record of each test run.</p>
       <div class="guide"><h3>Quick guide</h3><ol>
         <li>Type a run name (e.g. "10 Nov full") and press <b>Start a new run</b>.</li>
         <li>Pick a case on the left. If it needs test data, press <b>Create</b> on its scenario; for cases across apps, press <b>Pull now</b> when offered.</li>
@@ -707,6 +710,7 @@ footer { font-size: 13px; color: var(--muted); }
       <div class="tablewrap"><table>
         <thead><tr><th>Date</th><th>Tab</th><th>Change</th></tr></thead>
         <tbody>
+          <tr><td>2 Dec 2026</td><td>All tabs with uploads, Settings</td><td><b>Export buttons</b> beside every Import button: each sheet comes back out in the same shape and can be uploaded again (rows from the apps are marked and skipped). One "Export …" permission per sheet in Settings &gt; Access; only Tech Support has them until given. One new test case.</td></tr>
           <tr><td>2 Dec 2026</td><td>Dashboard</td><td>The <b>D2D</b> panel no longer counts unwinds as deals; it agrees with the Dealer to Dealer tab.</td></tr>
           <tr><td>2 Dec 2026</td><td>Dealer to Dealer</td><td><b>Month to date and year to date</b> count to the book's as-of date (the newest date in the book), like the Dashboard and Dealers. Each deal's page shows <b>Unwound by</b> and <b>Reverses</b> again.</td></tr>
           <tr><td>2 Dec 2026</td><td>Payroll</td><td>Typing a weekend payday (e.g. Sunday 11/15) <b>pays it the Monday after</b>, and closing the run stamps that Monday. The <b>Waiting</b> list has a find box and a "Show all" link (it stopped at 250 lines).</td></tr>

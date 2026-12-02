@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { d2dApi, type D2dImportResult } from "@/lib/api";
 import { d2dBookApi, money, type D2dBook, type D2dPeriod } from "@/lib/d2dBookApi";
+import ExportButton from "@/components/ExportButton";
 import CsvUploadButton from "@/components/CsvUploadButton";
 import D2dDealsDialog, { D2dDealsTable, dealMatches, type DealsTarget } from "@/components/d2d/D2dDealsDialog";
 import FindCarBox, { matchesFind, useFind } from "@/components/FindCarBox";
@@ -152,6 +153,7 @@ const D2D = () => {
         </div>
         <div className="flex gap-2">
           <CsvUploadButton label="Import AUCTION CSV" onUpload={d2dApi.import} describeResult={describeD2dImport} onSuccess={() => refresh()} />
+          <ExportButton sheet="auction" tab="AUCTION" permission="d2d.export" />
           <Button asChild>
             <Link to="/d2d/new">Add Deal</Link>
           </Button>

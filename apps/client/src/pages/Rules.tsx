@@ -1,3 +1,4 @@
+import ExportButton from "@/components/ExportButton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -292,12 +293,13 @@ const Rules = () => {
               Where the Buy Center cars came from · {(leads.bcCars - (leads.rows.find((r) => r.kind === "none")?.cars || 0)).toLocaleString()} of{" "}
               {leads.bcCars.toLocaleString()} named
             </CardTitle>
-            <div>
+            <div className="flex flex-wrap gap-2">
               <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={onLeadFile} />
               <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={uploading}>
                 <Upload className="h-4 w-4" />
                 {uploading ? "Loading…" : "Import LEAD_SOURCE CSV"}
               </Button>
+              <ExportButton sheet="lead_source" tab="LEAD_SOURCE" permission="rules.export_lead_sources" />
             </div>
           </CardHeader>
           <CardContent>

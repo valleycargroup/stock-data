@@ -9,6 +9,7 @@ import { reconApi, type CostLineResult, matchNote } from "@/lib/api";
 import { reconReportApi, type LineFilters, type Market, type ReconCar, type ReconReport } from "@/lib/costReportsApi";
 import StatTile from "@/components/dashboard/StatTile";
 import FindCarBox, { carsCount, useFind } from "@/components/FindCarBox";
+import ExportButton from "@/components/ExportButton";
 import CsvUploadButton from "@/components/CsvUploadButton";
 import { Bar, Fold, GroupTable, LineTable, MarketPicker, PayRunTable, count, money, useScrollTo } from "@/components/costs/CostParts";
 import { bookConfigNow, locationLabel } from "@/lib/bookConfig";
@@ -132,6 +133,8 @@ const Recon = () => {
         <MarketPicker value={market} onChange={setMarket} />
         <CsvUploadButton label="Import PDI" onUpload={reconApi.importPdi} describeResult={describeCostLineImport} onSuccess={afterUpload} />
         <CsvUploadButton label="Import RETAIL_PDI" onUpload={reconApi.importRetailPdi} describeResult={describeCostLineImport} onSuccess={afterUpload} />
+        <ExportButton sheet="pdi" tab="PDI" permission="recon.export" />
+        <ExportButton sheet="retail_pdi" tab="RETAIL_PDI" permission="recon.export" />
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { buyCenterApi, type BuyCenterCommResult, matchNote } from "@/lib/api";
 import { bcBoardApi, type BcBoard, type BcBoardRow, type ChannelCell } from "@/lib/buyCenterApi";
+import ExportButton from "@/components/ExportButton";
 import CsvUploadButton from "@/components/CsvUploadButton";
 import CarListDialog, { CarsButton, money, type CarListTarget } from "@/components/reps/CarListDialog";
 import BcEntryDialog from "@/components/buyCenter/BcEntryDialog";
@@ -100,6 +101,7 @@ const BuyCenter = () => {
             Add a commission
           </Button>
           <CsvUploadButton label="Import BUY_CENTER_COMM" onUpload={buyCenterApi.import} describeResult={describeBcImport} onSuccess={refresh} />
+          <ExportButton sheet="buy_center_comm" tab="BUY_CENTER_COMM" permission="buy_center.export" />
         </div>
       </div>
 

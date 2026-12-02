@@ -4,6 +4,7 @@ import { claimCsvImportKey, hashRow } from "./idempotency";
 import { getSetting } from "./appSettings";
 import { ensureCostSetAsideTable, setAsideReason, sheetGroup } from "./fleetCommandCosts";
 import { carMatcher } from "./vin";
+import { fromAppRow } from "./sheetExports";
 
 // Real ingestion path for the recon/transport line-item feeds (PDI,
 // RETAIL_PDI, IN_TRANS, OUT_TRANS, KICKED_TRANS), replacing
@@ -97,7 +98,8 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
   const rawRows: Record<string, string>[] = parse(csvText, { columns: headerNames, skip_empty_lines: true, relax_column_count: true });
   const rows = rawRows.map(normalizeKeys);
   // a row needs a VIN or a stock number, and an amount; the VIN is used first when the sheet has one (lib/vin.ts)
-  const validRows = rows.filter((r) => ((r["VIN"] || "").trim() || (r["STOCK"] || "").trim()) && money(r["AMOUNT"]) !== null);
+  // a line exported from Stock Data that came from Fleet Command (SOURCE column) stays Fleet Command's: skipped
+  const validRows = rows.filter((r) => !fromAppRow(r) && ((r["VIN"] || "").trim() || (r["STOCK"] || "").trim()) && money(r["AMOUNT"]) !== null);
   const matcher = await carMatcher();
   const matchedBy = { vin: 0, stock: 0, stockFromVin: 0 };
   let ambiguousStock = 0;

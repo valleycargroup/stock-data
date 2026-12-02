@@ -1,5 +1,6 @@
 import { parse } from "csv-parse/sync";
 import { carMatcher } from "./vin";
+import { fromAppRow } from "./sheetExports";
 import db from "./db";
 import { claimCsvImportKey, hashRow } from "./idempotency";
 import { ensureBcEntryTable } from "./buyCenter";
@@ -55,7 +56,8 @@ export interface BuyCenterCommResult {
 export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenterCommResult> {
   const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
   // a row needs a VIN or a stock number, and a name; the VIN is used first when the sheet has one (lib/vin.ts)
-  const validRows = rows.filter((r) => ((r["VIN"] || "").trim() || (r["STOCK"] || "").trim()) && (r["COMMISSIONS"] || "").trim());
+  // a line exported from Stock Data that was typed in Stock Data (SOURCE column) is kept as it is: skipped
+  const validRows = rows.filter((r) => !fromAppRow(r) && ((r["VIN"] || "").trim() || (r["STOCK"] || "").trim()) && (r["COMMISSIONS"] || "").trim());
   const matcher = await carMatcher();
   const matchedBy = { vin: 0, stock: 0, stockFromVin: 0 };
   let ambiguousStock = 0;

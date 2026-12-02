@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { repsApi } from "@/lib/api";
 import { repsBoardApi, type CommImportResult, type RepBoard, type RepBoardRow } from "@/lib/repsApi";
 import { useAuth } from "@/contexts/AuthContext";
+import ExportButton from "@/components/ExportButton";
 import CsvUploadButton from "@/components/CsvUploadButton";
 import CarListDialog, { CarsButton, money, type CarListTarget } from "@/components/reps/CarListDialog";
 import { activeMarkets, marketWord, useBookConfig } from "@/lib/bookConfig";
@@ -139,6 +140,7 @@ const RepsList = () => {
           {can(user, "reps.upload_comm") && (
             <CsvUploadButton label="Import STOCK_DATA CSV (commissions)" onUpload={repsApi.import} describeResult={describeCommImport} onSuccess={refresh} />
           )}
+          <ExportButton sheet="stock_data" tab="STOCK_DATA" permission="vehicles.export_stock_data" />
         </div>
       </div>
       <p className="text-sm text-muted-foreground">

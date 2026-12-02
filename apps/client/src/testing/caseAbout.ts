@@ -214,6 +214,11 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
     does: "Recon jobs finished in Fleet Command (the recon management app) come into Stock Data by themselves, with the amount, whether the vendor was paid, the paid date and the check number. Unpaid jobs show \"not paid\" in red. If the spreadsheet also has a recon line for that car, Fleet Command's lines are used and the spreadsheet's are set aside (kept, not counted), because Fleet Command is where the recon is done.",
     why: "It means recon costs reach the book without anyone retyping them. If the feed were wrong, a car's cost could be counted twice or left out, and its profit would be wrong.",
   },
+  "export-sheet-round-trip": {
+    feature: "The \"Export …\" buttons beside every \"Import …\" button, and the \"Export …\" permissions in Settings > Access.",
+    does: "Each Export button downloads that sheet as a CSV file with the sheet's own column headings, holding the book as Stock Data has it now, including what the CRM, Fleet Command and the Auction sent (marked in a SOURCE column). The file can be uploaded again through its Import button without changing anything: rows that came from an app are skipped. Only Tech Support can export until a group or a person is given the sheet's Export permission.",
+    why: "Spreadsheets are still a second way to put data in, so people need the same sheets out again to work on them, keep a copy or check figures. If an export could not be uploaded again cleanly, costs could be counted twice; if anyone could export, the company's money data could leave the app unnoticed.",
+  },
   "transport-legs": {
     feature: "The tiles, market buttons and filters on the Transport tab.",
     does: "It shows transport spend in three separate groups: inbound (bringing a car to us), outbound (taking it to the buyer) and kicked (transport on deals where the dealer sent the car back before paying). Each tile shows the number of loads and the cost per load, every number follows the market picked, and clicking a month, hauler or lane narrows the \"Every load\" table.",

@@ -457,6 +457,11 @@ export const fleetAccountNames = (cfg: BookConfig) => cfg.fleetAccounts.map((f) 
 // ---- the STOCK_DATA upload's channel rules
 
 export function classifyStockDataRow(cfg: BookConfig, row: Record<string, string>): string {
+  // A STOCK_DATA file exported from Stock Data carries the car's channel in a CHANNEL column, so an export
+  // uploaded again keeps every car's channel (a car the CRM added has no FLEET BC / FROM to work it out from).
+  // Darren's own sheet has no CHANNEL column, so his uploads are classified by the rules as before.
+  const given = channelByName(cfg, row["CHANNEL"]);
+  if (given) return given.name;
   for (const r of cfg.rules) {
     const raw = row[r.column_name];
     const v = upTrim(raw);

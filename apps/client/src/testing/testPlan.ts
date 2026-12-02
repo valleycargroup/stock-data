@@ -869,6 +869,41 @@ export const TEST_PLAN: TestCase[] = [
       ),
     ],
   },
+  {
+    id: "export-sheet-round-trip",
+    tab: "Recon",
+    title: "Export a sheet, upload it again, and who may export",
+    scenarios: ["fc-costs"],
+    steps: [
+      s('Create Fleet Command costs. Open Fleet Command and press "Pull now".', 'Toast "Pulled from Fleet Command".'),
+      s(
+        "Open Recon (signed in as Tech Support). Look at the buttons at the top right.",
+        'Beside "Import PDI" and "Import RETAIL_PDI" there are two more: "Export PDI" and "Export RETAIL_PDI". Every tab with an Import button has a matching Export button (Vehicles, Buyers & Sellers, Buy Center, Recon, Transport, Dealers, Dealer to Dealer, Titles, Accounts, Rules & Data Check).',
+      ),
+      s(
+        'Press "Export PDI" and open the downloaded file PDI.csv in Excel.',
+        'Toast "PDI exported" with the number of rows. The headings, left to right:\n• STOCK, VIN, DATE, VENDOR, INVOICE #, RECON, AMOUNT, CHECK #, PAID DATE, SOURCE\nFind TFCCO001 and TFCCO002:\n• TFCCO001, TEST VENDOR DETAIL, AMOUNT 300.00, CHECK # TEST1001, SOURCE FLEET COMMAND\n• TFCCO002, TEST SHEET VENDOR, AMOUNT 200.00, SOURCE empty (the sheet\'s own line)',
+      ),
+      s(
+        'Close Excel without saving. Press "Import PDI" and choose that same PDI.csv. Then in "Every recon line" search TFCCO001.',
+        'Toast "Import complete". The count line still reads "3 lines on 1 cars, $800": the Fleet Command lines were skipped, not added twice.',
+      ),
+      s('Search TEST SHEET VENDOR with the third drop-down on "Sheet only".', "Still no lines: the $200 line is set aside again, because Fleet Command has that car's recon."),
+      s(
+        'In the sidebar box switch to "Full admin — Dev Admin" and open Recon.',
+        'Only "Import PDI" and "Import RETAIL_PDI". No Export buttons: nobody but Tech Support can export until it is given.',
+      ),
+      s(
+        'Switch back to Tech Support. Open Settings > Access. Under the Recon heading find the row "Export the recon sheets", tick it in the Full admin column and save with the reason "Test of exports".',
+        'The Full admin column is ticked on that row. The other Export rows (e.g. "Export STOCK_DATA", "Export the D2D sheet") are still ticked only for Tech Support.',
+      ),
+      s('Switch to "Full admin — Dev Admin" and open Recon.', 'Now "Export PDI" and "Export RETAIL_PDI" are there. Transport still has no Export buttons.'),
+      s(
+        'Switch back to Tech Support. In Settings > Access untick "Export the recon sheets" for Full admin again (reason "Test of exports done"). Then open Activity > Change log.',
+        'The newest rows include "Exported PDI" (tab Exports, by you) with the number of rows, and the two Access changes.',
+      ),
+    ],
+  },
 
   // ───────────────────────────── Transport ─────────────────────────────
   {

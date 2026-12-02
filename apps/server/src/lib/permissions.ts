@@ -29,6 +29,7 @@ export const PERMISSIONS: PermissionDef[] = [
   p("vehicles.add", "Vehicles", "Add a vehicle", "Add a car by hand, including the cars Fleet Command has that are waiting for purchase details."),
   p("vehicles.edit", "Vehicles", "Edit vehicles", "Change a car's details in the book. A field changed by hand is never overwritten by a feed."),
   p("vehicles.upload_stock_data", "Vehicles", "Upload STOCK_DATA", "Upload Darren's main STOCK_DATA sheet (adds and updates cars)."),
+  p("vehicles.export_stock_data", "Vehicles", "Export STOCK_DATA", "Download every car as the STOCK_DATA sheet (purchase, sale, channel, payroll dates, buyer and seller commission), the same columns the upload reads.", "allow"),
   p("vehicles.money", "Vehicles", "See a car's money", "The money breakdown on a car's page: gross, the seller's flat, the split, Buy Center commission and what the company keeps (shows everyone's commission and the pack)."),
   p("vehicles.story", "Vehicles", "See Across the apps", "On a car's page, what the CRM, Fleet Command and the Auction each say about the car, which source set each field, and its change history."),
 
@@ -37,6 +38,7 @@ export const PERMISSIONS: PermissionDef[] = [
 
   p("buy_center.view", "Buy Center", "Open Buy Center", "The Buy Center board and each buyer's page."),
   p("buy_center.upload", "Buy Center", "Upload the Buy Center commission sheet", "Replaces the previous Buy Center commission upload."),
+  p("buy_center.export", "Buy Center", "Export the Buy Center commission sheet", "Download the Buy Center commission lines as the BUY_CENTER_COMM sheet."),
   p("buy_center.hand_entry", "Buy Center", "Type in Buy Center commission", "Add a Buy Center commission line by hand (also on a car's page), and remove one typed in by hand that is not paid yet."),
 
   p("payroll.view", "Payroll", "See payroll totals", "Open the Payroll tab: what each person has earned, been paid, is due and is waiting on."),
@@ -45,29 +47,37 @@ export const PERMISSIONS: PermissionDef[] = [
 
   p("recon.view", "Recon", "Open Recon", "Recon spend: PDI and retail PDI lines, by market, vendor and month."),
   p("recon.upload", "Recon", "Upload the recon sheets", "Upload the PDI and retail PDI cost sheets."),
+  p("recon.export", "Recon", "Export the recon sheets", "Download the PDI and retail PDI cost lines (Fleet Command's included, marked) as their sheets."),
 
   p("transport.view", "Transport", "Open Transport", "Inbound, outbound and kicked transport spend."),
   p("transport.upload", "Transport", "Upload the transport sheets", "Upload the inbound, outbound and kicked transport cost sheets."),
+  p("transport.export", "Transport", "Export the transport sheets", "Download the inbound, outbound and kicked transport lines (Fleet Command's included, marked) as their sheets."),
 
   p("dealers.view", "Dealers", "Open Dealers", "Money owed by dealers, cars fully exposed, each dealer's page, and the dealer names list."),
   p("dealers.upload_check_status", "Dealers", "Upload the check status sheet", "Upload Michelle's CHECK_STATUS sheet (the check status note per car)."),
+  p("dealers.export_check_status", "Dealers", "Export the check status sheet", "Download the check status notes as the CHECK_STATUS sheet."),
   p("dealers.match_names", "Dealers", "Match dealer names", "Link a name in the book to a dealer, keep it as a local dealer, skip it, unlink it or put a link back."),
 
   p("d2d.view", "Dealer to Dealer", "Open Dealer to Dealer", "The D2D deal book."),
   p("d2d.upload", "Dealer to Dealer", "Upload the D2D sheet", "Upload the D2D deals sheet."),
+  p("d2d.export", "Dealer to Dealer", "Export the D2D sheet", "Download every D2D deal (the Auction's included, marked) as the AUCTION sheet."),
   p("d2d.edit", "Dealer to Dealer", "Add and edit D2D deals", "Create a D2D deal and change one (a field changed by hand stops the Auction updating it)."),
 
   p("titles.view", "Titles", "Open Titles", "Titles and the Driveway register, and a car's title details."),
   p("titles.edit", "Titles", "Edit titles", "Change a car's title status, dates, title number, state and title notes (nothing else on the car)."),
   p("titles.upload", "Titles", "Upload the title sheets", "Upload the titles shipped, titles present and titles in-house sheets."),
   p("titles.upload_driveway", "Titles", "Upload the Driveway sheet", "Upload the DRIVEWAY register."),
+  p("titles.export", "Titles", "Export the title sheets", "Download the titles shipped, titles present and titles in-house sheets."),
+  p("titles.export_driveway", "Titles", "Export the Driveway sheet", "Download the DRIVEWAY register."),
   p("titles.driveway_gross", "Titles", "See gross on the Driveway register", "Gross per seller on the Driveway register."),
 
   p("accounts.view", "Accounts", "Open Accounts", "Bank and CFAS balances, daily balances and CFAS interest."),
   p("accounts.upload", "Accounts", "Upload the account sheets", "Upload the bank accounts, CFAS balances, CFAS funded, CFAS settled and CFAS capital sheets."),
+  p("accounts.export", "Accounts", "Export the account sheets", "Download the bank accounts, CFAS balances, CFAS funded, CFAS settled and CFAS capital sheets."),
 
   p("rules.view", "Rules & Data Check", "Open Rules & Data Check", "The money rules, the data checks, commission checks, fleet credit and lead sources."),
   p("rules.upload_lead_sources", "Rules & Data Check", "Upload the lead source sheet", "Upload the lead source sheet."),
+  p("rules.export_lead_sources", "Rules & Data Check", "Export the lead source sheet", "Download the lead sources as the LEAD_SOURCE sheet."),
 
   p("fleet_command.view", "App feeds", "Open the Fleet Command page", "What Fleet Command says about each car beside the book, and the cars waiting for purchase details."),
   p("fleet_command.buybacks", "App feeds", "Create buyback records", "On the Fleet Command page, create the buyback (BB) record for a car that came back."),
@@ -92,6 +102,9 @@ export const PERMISSIONS: PermissionDef[] = [
 
 export const PERMISSION_KEYS = new Set(PERMISSIONS.map((x) => x.key));
 export const ALLOW_KEYS = PERMISSIONS.filter((x) => x.kind === "allow").map((x) => x.key);
+// Exports (Michael, 2026-12-02): a permission per sheet, given to groups or people in Settings > Access. No group
+// starts with them; Tech Support always has every one.
+export const EXPORT_KEYS = PERMISSIONS.filter((x) => /\.export/.test(x.key)).map((x) => x.key);
 export const permissionDef = (key: string) => PERMISSIONS.find((x) => x.key === key);
 
 export const TECH_SUPPORT = "tech_support";
@@ -111,7 +124,7 @@ export const BUILT_IN_GROUPS: { key: string; label: string; description: string;
     key: "full_admin",
     label: "Full admin",
     description: "Every tab except Settings and Testing. Pay runs only for people given Open and close pay runs.",
-    permissions: ALLOW_KEYS.filter((k) => !["settings.view", "settings.access", "testing.view", "help.tips_always", "payroll.run", "activity.view", "people.manage"].includes(k)),
+    permissions: ALLOW_KEYS.filter((k) => !EXPORT_KEYS.includes(k) && !["settings.view", "settings.access", "testing.view", "help.tips_always", "payroll.run", "activity.view", "people.manage"].includes(k)),
   },
   {
     key: "wholesale_rep",

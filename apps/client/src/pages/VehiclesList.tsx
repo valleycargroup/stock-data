@@ -1,3 +1,4 @@
+import ExportButton from "@/components/ExportButton";
 import { can } from "@/lib/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import WaitingForPurchase from "@/components/vehicles/WaitingForPurchase";
@@ -19,6 +20,7 @@ const VehiclesList = () => {
   const { user } = useAuth();
   const canAdd = can(user, "vehicles.add");
   const canUpload = can(user, "vehicles.upload_stock_data");
+  const canExportStockData = can(user, "vehicles.export_stock_data");
   // a person limited to their own cars gets the one-car lookup instead of the wide search
   const ownOnly = can(user, "vehicles.own_only");
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -98,8 +100,9 @@ const VehiclesList = () => {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Vehicles</h1>
-        {(canAdd || canUpload) && (
+        {(canAdd || canUpload || canExportStockData) && (
           <div className="flex gap-2">
+            <ExportButton sheet="stock_data" tab="STOCK_DATA" permission="vehicles.export_stock_data" />
             {canUpload && (
               <>
                 <input ref={fileInputRef} type="file" accept=".csv" className="hidden" onChange={handleFileSelected} />

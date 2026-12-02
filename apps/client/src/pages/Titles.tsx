@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { titlesApi, drivewayApi, type TitlesSummary, type VehicleTitleInfo, type TitleFeedResult, type DrivewayImportResult } from "@/lib/api";
+import ExportButton from "@/components/ExportButton";
 import CsvUploadButton from "@/components/CsvUploadButton";
 import { titleBookApi, type TitleBook, type DrivewayRegister } from "@/lib/titleBookApi";
 import TitleCarsDialog, { type TitleCarsTarget } from "@/components/titles/TitleCarsDialog";
@@ -90,7 +91,7 @@ const Titles = () => {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Titles</h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <CsvUploadButton
             label="Import TITLES_SHIPPED"
             onUpload={titlesApi.importShipped}
@@ -115,6 +116,10 @@ const Titles = () => {
             describeResult={describeDrivewayImport}
             onSuccess={refresh}
           />
+          <ExportButton sheet="titles_shipped" tab="TITLES_SHIPPED" permission="titles.export" />
+          <ExportButton sheet="title_present" tab="TITLE_PRESENT" permission="titles.export" />
+          <ExportButton sheet="titles_in_house" tab="TITLES_IN_HOUSE" permission="titles.export" />
+          <ExportButton sheet="driveway" tab="DRIVEWAY" permission="titles.export_driveway" />
         </div>
       </div>
 

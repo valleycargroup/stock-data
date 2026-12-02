@@ -296,6 +296,7 @@ const CATALOGUE: Record<string, { area: string; action: string }> = {
   "POST /api/vehicles": { area: "Vehicles", action: "Added a car" },
   "PUT /api/vehicles/:id": { area: "Vehicles", action: "Edited a car" },
   "POST /api/vehicles/import": { area: "Vehicles", action: "Uploaded STOCK_DATA" },
+  "POST /api/exports/:key": { area: "Exports", action: "Exported a sheet" },
   "POST /api/reps/import": { area: "Buyers & Sellers", action: "Uploaded the wholesale commission sheet" },
   "POST /api/buy-center/import": { area: "Buy Center", action: "Uploaded the Buy Center commission sheet" },
   "POST /api/buy-center/entry": { area: "Buy Center", action: "Typed in a Buy Center commission" },

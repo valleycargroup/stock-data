@@ -1,6 +1,7 @@
 import { parse } from "csv-parse/sync";
 import db from "./db";
 import { ensureD2dBookColumns } from "./d2dBook";
+import { fromAppRow } from "./sheetExports";
 
 // Real ingestion path for the AUCTION feed (D2D's own book - "the
 // dealer-to-dealer book" per the 17 Sept handoff's feed table), replacing
@@ -40,7 +41,8 @@ export interface D2dIngestResult {
 
 export async function ingestD2dCsv(csvText: string): Promise<D2dIngestResult> {
   const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
-  const withVin = rows.filter((r) => (r["VIN"] || "").trim());
+  // a deal exported from Stock Data that came from the Auction (SOURCE column) stays the Auction's: skipped
+  const withVin = rows.filter((r) => (r["VIN"] || "").trim() && !fromAppRow(r));
   await ensureD2dBookColumns();
 
   let inserted = 0;

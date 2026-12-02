@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { dealerBookApi, dealerLinkKey, type CheckStatusImportResult, type DealerBookSummary } from "@/lib/dealerBookApi";
 import StatTile from "@/components/dashboard/StatTile";
+import ExportButton from "@/components/ExportButton";
 import CsvUploadButton from "@/components/CsvUploadButton";
 import DealerCarsDialog, { type DealerCarsTarget } from "@/components/dealers/DealerCarsDialog";
 
@@ -76,12 +77,15 @@ const Dealers = () => {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">Dealers</h1>
-        <CsvUploadButton
-          label="Import CHECK_STATUS"
-          onUpload={dealerBookApi.importCheckStatus}
-          describeResult={describeCheckStatus}
-          onSuccess={refresh}
-        />
+        <div className="flex flex-wrap gap-2">
+          <CsvUploadButton
+            label="Import CHECK_STATUS"
+            onUpload={dealerBookApi.importCheckStatus}
+            describeResult={describeCheckStatus}
+            onSuccess={refresh}
+          />
+          <ExportButton sheet="check_status" tab="CHECK_STATUS" permission="dealers.export_check_status" />
+        </div>
       </div>
       <p className="text-sm text-muted-foreground">
         Every dealer who owes: sold, not yet paid. Days owed are counted to {summary.asOf}, the newest date in the book. Click a
