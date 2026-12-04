@@ -1380,8 +1380,19 @@ export interface StockDataSettings {
   costs: { lines: number; cars: number; total: number; paid: number; approved_unpaid: number };
   d2d: { from_auction: number; missing_fee: number };
   changes: SettingChange[];
+  // titles-dealers-reps package (2026-12-04): Settings > Decisions
+  decisions?: DecisionSetting[];
+}
+export interface DecisionSetting {
+  name: string;
+  label: string;
+  help: string;
+  choices: { value: boolean | number; label: string }[];
+  value: boolean | number;
 }
 export type SettingUpdate =
+  // titles-dealers-reps package (2026-12-04)
+  | { setting: "decision"; name: string; value: boolean | number }
   | { setting: "pullMinutes"; feed: FeedKey; minutes: number | null }
   | { setting: "paused"; feed: FeedKey; paused: boolean }
   | { setting: "fcCostLines"; enabled: boolean }
