@@ -579,4 +579,10 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
     does: "Only Tech Support has it at first. Anyone else sees no Activity item in the sidebar, and going to the page's address shows \"Not permitted\" instead of anyone's activity. Tech Support can give it to a group or one person in Settings > Access.",
     why: "Activity shows people's sign-ins, IP addresses and where they sign in from, which is private. It must only be shown to the people it was given to.",
   },
+  // dashboard-d2d package (2026-12-04)
+  "dashboard-retail-back-end": {
+    feature: "The \"GPU + back-end\" and \"GPU with both\" tiles and the \"Retail: the second leg\" card on the Dashboard.",
+    does: "A car that goes on to retail earns twice: its wholesale gross, then a retail gross, doc fee and recon fee on top (the back-end, from the STOCK_DATA sheet's retail columns). \"GPU + back-end\" spreads the back-end over every car sold in the year; \"GPU with both\" also adds the pack back. \"Retail: the second leg\" walks the retail cars through both legs to their TOTAL GROSS. With no retail figures in the book the tiles and the card say so instead of showing $0.",
+    why: "The headline GPU is the wholesale gross only, so on its own it makes the business look lighter than it is. If the back-end were missed or the retail recon counted twice, the owners would misjudge what retail adds.",
+  },
 };

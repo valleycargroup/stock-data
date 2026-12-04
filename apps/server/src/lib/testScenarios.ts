@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import type { Knex } from "knex";
+import { RETAIL_COLUMNS_SQL } from "./retailLeg";
 
 // TEST DATA SCENARIOS for the Testing tab (Tech Support only, never in production: lib/testData.ts holds
 // the switch, the recording and the clear). Each scenario creates a small, fixed set of rows, clearly marked
@@ -35,7 +36,9 @@ export type ScenarioId =
   | "payroll-run"
   | "rep-cars"
   | "d2d-unwind"
-  | "titles-driveway";
+  | "titles-driveway"
+  // dashboard-d2d package (2026-12-04)
+  | "retail-leg";
 
 export type SystemId = "stock_data" | "crm" | "fleet_command" | "auction";
 export type FeedId = "crm" | "fleet_command" | "auction";
@@ -791,6 +794,32 @@ export const SCENARIOS: ScenarioDef[] = [
       await reg(5, { sold_date: ctx.d(-10), year: "2018", make: "Nissan", model: "Altima", seller: TEST_REP_A });
       await reg(6, { sold_date: ctx.d(-20), year: "2017", make: "Ford", model: "Fusion", seller: TEST_REP_A });
       await reg(7, { sold_date: ctx.d(-9), year: "2015", make: "Kia", model: "Optima", seller: TEST_REP_B });
+    },
+  },
+  // dashboard-d2d package (2026-12-04)
+  {
+    id: "retail-leg",
+    code: "RETL",
+    label: "Retail second leg",
+    summary: "Two cars sold this year that went on to retail, with the STOCK_DATA sheet's retail columns, for the Dashboard's GPU + back-end tiles and \"Retail: the second leg\".",
+    systems: ["stock_data"],
+    pulls: [],
+    creates: [
+      "R1: TESTRETL000000001, stock TRETL001, Wholesale PHOENIX, bought 40 days ago for $10,000 (pack $250), sold 20 days ago to OVERSTOCK for $11,000, with a retail PDI line of $500 (TEST RETAIL VENDOR). Retail columns: RETAIL TOTAL $2,000, RETAIL PDI $500, RETAIL GROSS $1,500, DOC $225, RECON FEE $300, TOTAL GROSS $2,775. The book's gross is $250 (11,000 - 10,250 - 500 retail PDI); its wholesale leg is $750 (the retail PDI is counted once, in the retail leg).",
+      "R2: TESTRETL000000002, stock TRETL002, Wholesale DALLAS, bought 30 days ago for $9,000 (pack $350), sold 10 days ago to OVERSTOCK for $9,800. Retail columns: RETAIL TOTAL $1,200, RETAIL PDI $0, RETAIL GROSS $1,200, DOC $225, RECON FEE $0, TOTAL GROSS $1,875. Gross $450.",
+      "So, if the book has no other retail figures: back-end $3,450 (retail gross $2,700 + doc $450 + recon fees $300) across 2 cars; the second leg: wholesale leg $1,200, retail total $3,200, less retail PDI $500, retail gross $2,700, doc $450, recon fee $300, TOTAL GROSS $4,650 ($2,325 a car).",
+    ],
+    async create(ctx) {
+      await ctx.sd.raw(RETAIL_COLUMNS_SQL); // the retail columns, in this transaction
+      const r1 = await car(ctx, "RETL", {
+        n: 1, channel: "Wholesale", location: "PHOENIX", purchase_price: 10000, purchase_date: ctx.d(-40), sale_price: 11000, sale_date: ctx.d(-20), sold_to: "OVERSTOCK",
+        extra: { retail_total: 2000, retail_pdi_total: 500, retail_gross: 1500, retail_doc: 225, retail_recon_fee: 300, retail_total_gross: 2775 },
+      });
+      await ctx.insert("stock_data", "vehicle_cost_line", { vehicle_id: r1, cost_type: "retail_pdi", description: "TEST retail recon", amount: 500, vendor: "TEST RETAIL VENDOR", line_date: ctx.d(-15) });
+      await car(ctx, "RETL", {
+        n: 2, channel: "Wholesale", location: "DALLAS", purchase_price: 9000, purchase_date: ctx.d(-30), sale_price: 9800, sale_date: ctx.d(-10), sold_to: "OVERSTOCK",
+        extra: { retail_total: 1200, retail_pdi_total: 0, retail_gross: 1200, retail_doc: 225, retail_recon_fee: 0, retail_total_gross: 1875 },
+      });
     },
   },
 ];

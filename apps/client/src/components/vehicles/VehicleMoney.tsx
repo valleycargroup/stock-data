@@ -164,7 +164,7 @@ const VehicleMoney = ({ id }: { id: string }) => {
               ))}
             </TableBody>
           </Table>
-          <p className="mt-2 text-xs text-muted-foreground">The book holds the retail recon lines only; the sheet's RETAIL TOTAL, RETAIL GROSS, DOC, RECON FEE and TOTAL GROSS aren't loaded.</p>
+          <p className="mt-2 text-xs text-muted-foreground">These are the retail recon lines. The sheet's RETAIL TOTAL, RETAIL GROSS, DOC, RECON FEE and TOTAL GROSS are read by the STOCK_DATA upload and counted on the Dashboard ("Retail: the second leg").</p>
         </Band>
       )}
 

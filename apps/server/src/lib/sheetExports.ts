@@ -8,6 +8,7 @@ import { ensureDealerChaseNotes } from "./dealerStatements";
 import { ensureLeadSourceTable } from "./rulesBook";
 import { ensureRepColumns } from "./reps";
 import { ensureBankAccountTables, ensureCfasTables, ensureVehicleAuditColumns, ensureVehiclePayrollColumns, ensureVehicleSoldToColumn } from "./schema";
+import { RETAIL_SHEET_COLUMNS, ensureVehicleRetailColumns } from "./retailLeg";
 
 // Every sheet Stock Data takes in can be taken out again in the same shape (Michael, 2026-12-02): one export per
 // upload, with the sheet's own tab name and column headings, so a file exported here can be opened in a
@@ -82,7 +83,7 @@ export function toCsv(headers: string[], rows: Cell[][]): string {
 // ---------------------------------------------------------------- the sheets
 
 async function stockDataRows(): Promise<Cell[][]> {
-  await Promise.all([ensureVehicleSoldToColumn(), ensureVehiclePayrollColumns(), ensureVehicleAuditColumns(), ensureRepColumns()]);
+  await Promise.all([ensureVehicleSoldToColumn(), ensureVehiclePayrollColumns(), ensureVehicleAuditColumns(), ensureRepColumns(), ensureVehicleRetailColumns()]);
   const [cars, rows, comms] = await Promise.all([
     loadBookCars(),
     db("vehicle").orderBy("purchase_date", "asc").orderBy("vin", "asc"),
@@ -111,6 +112,8 @@ async function stockDataRows(): Promise<Cell[][]> {
       v.buyer_rep, v.seller_rep,
       moneyCell(c?.buyer?.amount), dateCell(c?.buyer?.paid as Cell), moneyCell(c?.seller?.amount), dateCell(c?.seller?.paid as Cell),
       dateCell(v.grounded_at), dateCell(v.kicked_at), dateCell(v.title_sent_at),
+      // dashboard-d2d package (2026-12-04): the retail second leg (lib/retailLeg.ts)
+      ...RETAIL_SHEET_COLUMNS.map((c) => moneyCell(v[c.column])),
     ];
   });
 }
@@ -195,6 +198,8 @@ export const SHEETS: SheetExport[] = [
       "SALE DATE", "SALE PRICE", "SOLD TO", "BUY FEE", "D-DELV", "SALE PAID DATE", "PAID FOR DATE", "CFAS", "CFAS PMT", "CHECK/WIRE",
       "TOTAL COST", "GROSS", "NET", "BUYER", "SELLER", "BUYER COMM", "BUYER COMM PD", "SELLER COMM", "SELLER COMM PD",
       "D.O.G.", "KICKED", "DATE TITLE SENT",
+      // dashboard-d2d package (2026-12-04)
+      ...RETAIL_SHEET_COLUMNS.map((c) => c.heading),
     ],
     rows: stockDataRows,
   },

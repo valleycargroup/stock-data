@@ -11,6 +11,7 @@ import {
   ensureVehiclePayrollColumns,
   ensureVehicleSoldToColumn,
 } from "./schema";
+import { RETAIL_SHEET_COLUMNS, ensureVehicleRetailColumns } from "./retailLeg";
 
 // The real ingestion path for the main STOCK_DATA feed, callable from an
 // API route (see routes/vehicle-import.route.ts) instead of only the
@@ -147,6 +148,20 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
     "source_net",
     "updated_at",
   ];
+
+  // dashboard-d2d package (2026-12-04): the retail second leg (lib/retailLeg.ts). Only the retail columns the file
+  // actually has are written, so an older file without them leaves the book's retail figures alone.
+  await ensureVehicleRetailColumns();
+  const heads = new Set(rows.length ? Object.keys(rows[0]) : []);
+  const retailCols = RETAIL_SHEET_COLUMNS.filter((c) => heads.has(c.heading));
+  if (retailCols.length) {
+    const byVinRow = new Map(Array.from(byVin.values()).map(({ row }) => [row["VIN"].trim(), row]));
+    for (const v of values as Array<Record<string, unknown> & { vin: string }>) {
+      const row = byVinRow.get(v.vin)!;
+      for (const c of retailCols) v[c.column] = money(row[c.heading]);
+    }
+    mergeColumns.splice(mergeColumns.length - 1, 0, ...retailCols.map((c) => c.column));
+  }
 
   const csvChanges = await keepSaleFieldsFromApps(values);
 

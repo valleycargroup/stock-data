@@ -29,7 +29,9 @@ export type ScenarioId =
   | "payroll-run" // wholesale + Buy Center cars with commission lines: some due (gates met), some waiting, one paid; plus a BB buyback row for the $100 chargeback suggestion
   | "rep-cars" // cars bought/sold by the test rep and by another rep, for rep scoping, look-up and no-pack checks
   | "d2d-unwind" // D2D deals in the book: normal, losing, and an original + its BB unwind
-  | "titles-driveway"; // title cases: paid for no title, in the post, title sent; driveway register rows (standing, gone)
+  | "titles-driveway" // title cases: paid for no title, in the post, title sent; driveway register rows (standing, gone)
+  // dashboard-d2d package (2026-12-04)
+  | "retail-leg"; // two cars sold this year that went on to retail, with the sheet's retail columns
 
 export interface TestStep {
   do: string;
@@ -2372,6 +2374,36 @@ export const TEST_PLAN: TestCase[] = [
       s(`Go to the Activity page by typing its address: ${ADDR("/activity")}.`, 'The page does not show anyone\'s activity: the tiles do not load and a red message "Not permitted" appears.'),
       BACK_TO_SUPPORT,
       s('Open Settings > Access. Find the heading "Activity" in the permission list.', 'One row "Open Activity", ticked for Tech Support only (Tech Support\'s column is always all ticked).'),
+    ],
+  },
+  // dashboard-d2d package (2026-12-04)
+  {
+    id: "dashboard-retail-back-end",
+    tab: "Dashboard",
+    title: "GPU + back-end, GPU with both, and Retail: the second leg",
+    scenarios: ["retail-leg"],
+    steps: [
+      s(
+        'Before creating anything: on this Testing page make sure "Retail second leg" says "Not created". Click Dashboard in the sidebar (the newest year, 2026, is picked).',
+        'Under the six headline tiles there is a second row with two tiles, GPU + BACK-END and GPU WITH BOTH. While the book has no retail figures both show "—" with "No retail sales in the book yet" under it, and the card "Retail: the second leg" below them says "No retail sales in the book yet. A retailed car earns twice: …". (If they show dollar figures instead, a STOCK_DATA upload with retail columns is loaded: write down the figures in the second-leg table before going on.)',
+      ),
+      s(`${CREATE("Retail second leg (retail-leg)")} Then open Dashboard again (2026). (Back-end = the money a car earns after it leaves wholesale: retail gross, doc fee and recon fee.)`, 'The GPU + BACK-END tile now shows a dollar figure, with "whole book · +$… a car" under it and the blue words "See the cars". GPU WITH BOTH shows a dollar figure with "$… gross" under it.'),
+      s('On the GPU + BACK-END tile click "See the cars". Type TRETL in the list\'s find box.', 'Two rows:\n• TRETL001: Sale $11,000\n• TRETL002: Sale $9,800'),
+      s(
+        'Close the list. Read the small grey paragraph under the two tiles (it starts "Four numbers, one base").',
+        'It says the back-end is:\n• retail gross $2,700\n• doc $450\n• recon fees $300\n• "$3,450 across 2 retailed cars"\nand ends "The book\'s gross already takes off $500 of retail PDI on these cars; … counted once, in the retail leg." (Figures are higher if step 1 showed retail figures already.)',
+      ),
+      s(
+        'Scroll to the card "Retail: the second leg".',
+        'Its sub-title: "2 cars sold in 2026 · $2,325 a car, both legs". The table, column "2 cars":\n• Wholesale leg: gross when it moved to retail $1,200\n• Retail total: the front end $3,200\n• less retail PDI: what the recon cost -$500 (red)\n• Retail gross: front end after PDI $2,700\n• Doc fee $450\n• Recon fee charged $300\n• TOTAL GROSS: both legs $4,650\nColumn "Per car": $600, $1,600, -$250, $1,350, $225, $150, $2,325.',
+      ),
+      s('Read the grey note under that table.', 'It says Retail gross is RETAIL TOTAL less RETAIL PDI, "true on all 2 of these cars", and "TOTAL GROSS from the sheet is $4,650; the wholesale leg in the book plus the retail parts give $4,650."'),
+      s(
+        'Check the GPU + BACK-END tile with a calculator: take the GROSS tile, add $3,950 (the $3,450 back-end plus the $500 retail PDI put back), and divide by the SALES tile.',
+        "The answer equals GPU + BACK-END, give or take $1. Adding the PACK figure (shown under GROSS WITH PACK) to the same sum before dividing gives GPU WITH BOTH.",
+      ),
+      s('Click Vehicles in the sidebar and press "Export STOCK_DATA". Open the file in a spreadsheet and find the row whose VIN is TESTRETL000000001.', 'The last six columns are RETAIL TOTAL, RETAIL PDI, RETAIL GROSS, DOC, RECON FEE, TOTAL GROSS, and on that row:\n• RETAIL TOTAL 2000.00\n• RETAIL PDI 500.00\n• RETAIL GROSS 1500.00\n• DOC 225.00\n• RECON FEE 300.00\n• TOTAL GROSS 2775.00'),
+      s('On this Testing page press "Clear" on Retail second leg. Open Dashboard again.', 'The two tiles show "—" and "No retail sales in the book yet" again (or the figures you wrote down in step 1).'),
     ],
   },
 ];

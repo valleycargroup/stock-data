@@ -9,6 +9,7 @@ import ChannelMixBar from "@/components/dashboard/ChannelMixBar";
 import GpuByMonthChart from "@/components/dashboard/GpuByMonthChart";
 import DashboardPanels from "@/components/dashboard/DashboardPanels";
 import CarsBehindDialog, { type CarsTarget } from "@/components/dashboard/CarsBehindDialog";
+import RetailBackEnd from "@/components/dashboard/RetailBackEnd";
 
 function money(n: number): string {
   return `$${Math.round(n).toLocaleString()}`;
@@ -91,6 +92,9 @@ const DashboardMain = () => {
         <StatTile label="GPU" value={money(summary.gpu)} />
         <StatTile label="GPU with pack" value={money(summary.gpuPack)} />
       </div>
+
+      {/* dashboard-d2d package (2026-12-04): GPU + back-end, GPU with both, and the retail second leg */}
+      {year && <RetailBackEnd year={year} show={setCarsTarget} />}
 
       <Card>
         <CardHeader>
