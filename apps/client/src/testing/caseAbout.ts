@@ -626,4 +626,50 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
     does: "A blank transport margin is worked out as charged less in less out, and one side's blank commission as 10% of its fee when that side has a rep; a typed value is never replaced and every worked-out value is labelled on the deal and in the deal list. The unwind setting decides whether only the BB return row is left out of the D2D figures (Darren's rule, the default) or the deal it reverses too.",
     why: "A blank on the sheet is not always $0: leaving the margin or a commission at $0 makes a deal look better or worse than it was. Marking what was worked out lets the team check it. Whether an unwound deal should count at all is still Darren's call, so it is one switch.",
   },
+  // titles-dealers-reps package (2026-12-04)
+  "titles-notes-upload-history": {
+    feature: "The \"Import TITLE_NOTES\" button on Titles, the \"Title updates from the TITLE_NOTES sheet\" card on a car's title page, and \"Export TITLE_NOTES\".",
+    does: "Each row of the title notes sheet (the auctions' dated updates on a title) is kept as its own entry on the car, newest first. Uploading the same sheet again adds nothing twice, and nothing already kept is changed. A note for a car not in the book yet is kept for when the car arrives. The notes never change the title status or the title notes typed on the car.",
+    why: "Darren's sheet used to overwrite the notes each time, so the history of who said what about a title was lost. Title staff need the whole story to chase a title, and a re-upload must never wipe or double it.",
+  },
+  "rules-delivered-upload": {
+    feature: "The \"Import DELIVERED\" and \"Export DELIVERED\" buttons and the \"Every input, and when it was pulled\" card on Rules & Data Check, the data check line \"Delivered on somebody's word, not the book\", and the Payroll waiting list.",
+    does: "A row with a date fills a car's delivered date only where the book has none (a date from Fleet Command or a person is never replaced). A row with no date marks the car \"delivered, no date\": it counts as delivered for open cars and money owed, but its commission waits on the pay run until a date is keyed, unless Settings > Decisions allows paying without a date. The card shows when each sheet was last uploaded and by whom.",
+    why: "Cars sometimes leave with nobody writing down the day. Making up a date would put wrong dates in the book and pay commission early; ignoring the message would leave paid cars looking undelivered. Knowing when each sheet was last uploaded shows which numbers may be out of date.",
+  },
+  "rules-open-cars-decision": {
+    feature: "\"How many cars are open\" in the Data check on Rules & Data Check, and \"Which cars count as open\" in Settings > Decisions.",
+    does: "There are three ways to count open cars. The count uses the one chosen in Settings > Decisions (Darren's own: not sold-and-delivered and the dealer hasn't paid), and the line still shows the other two answers. Each rep's open cars follow the same choice.",
+    why: "The three answers differ by dozens of cars. One has to be used everywhere so the open-car numbers agree, and it must be possible to change the choice without a new release.",
+  },
+  "recon-retail-pdi-no-date": {
+    feature: "Recon: RETAIL PDI lines with no paid date, and Settings > Decisions \"RETAIL PDI lines with no paid date\".",
+    does: "Darren's RETAIL PDI sheet has no payment column, so its lines with no paid date show \"paid date not on the sheet\" and are not counted as unpaid (the starting choice). The other choice counts them as unpaid, as before.",
+    why: "Counting them as unpaid made it look as if most retail recon was still owed to vendors, when the sheet simply never says.",
+  },
+  "recon-transport-unmatched-lines": {
+    feature: "\"Lines that match no car\" on Recon and Transport.",
+    does: "Each upload keeps the lines whose stock number or VIN is not a car in the book (or fits more than one), with why, and lists them. They are not in any total until the car is in the book and the sheet is uploaded again.",
+    why: "Before, those lines were only a count in the upload message, so a bill for a car not yet in the book could be missed.",
+  },
+  "titles-money-hidden-for-title-staff": {
+    feature: "Money on Titles and the Driveway register for title staff, and Settings > Decisions \"Title staff see money on Titles\".",
+    does: "Someone who can open Titles but not see a car's money gets the cars, stages, dates and counts with no money figures (blanked on the server). The setting shows them the money again.",
+    why: "Title work needs the cars and dates, not sale prices and amounts owed.",
+  },
+  "vehicles-auction-fee-paid": {
+    feature: "The auction fee paid on a car, and Settings > Decisions \"Count the auction fee paid in total cost\".",
+    does: "Someone with \"Edit the auction fee paid\" types the fee on the car; it is counted in total cost and gross while the setting is on (the starting choice). The check against the sheet's TOTAL COST leaves it out.",
+    why: "A car bought at a third-party auction costs the fee too; without it its gross looks higher than it is.",
+  },
+  "crm-check-channel": {
+    feature: "The channel of cars the CRM adds, and the \"Check the channel\" list on the CRM page.",
+    does: "A car the CRM adds comes in as BC driveway when the DRIVEWAY register has its VIN, otherwise the apps' channel, with the reason. Each is listed until a person confirms or corrects it (or changes the channel on the car).",
+    why: "The CRM does not say whether a buy was fleet or driveway, and the channel decides the pack and how the car is counted.",
+  },
+  "dealers-spellings-merge": {
+    feature: "Dealer names that differ only by spaces, punctuation or capitals, Settings > Decisions \"Merge dealer names…\", and \"Spellings kept apart\".",
+    does: "Such spellings count as one dealer under the most used spelling, and a spelling with no link of its own takes the link of the linked one. A person can keep a spelling apart with a reason, and undo it. No stored name is changed.",
+    why: "The same dealer typed two ways split its cars and its money owed across two rows.",
+  },
 };

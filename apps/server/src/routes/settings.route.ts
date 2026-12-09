@@ -15,6 +15,7 @@ import bookConfigRouter from "./book-config.route";
 import payrollSettingsRouter from "./payroll-settings.route";
 import decisionSettingsRouter from "./decision-settings.route";
 import { diffFields, noteChange } from "../lib/activityLog";
+import { decisionsNow, findDecision, setDecision } from "../lib/decisions";
 
 // Settings (full admin, the mount gate in app.ts): everything about how Stock Data gets its data, in one
 // place. Each feed's page still has its own pause button and pull button; these are the same switches.
@@ -60,7 +61,9 @@ router.get("/", async (_req, res) => {
     ]);
     // a Book setup row's snapshot (what was there before) stays on the server; the page only needs to know Restore is possible
     const log = changes.map(({ snapshot, ...c }: { snapshot?: unknown }) => ({ ...c, can_restore: !!snapshot }));
-    return res.json({ success: true, data: { feeds, fcCostLines, auctionD2d, helpTipsEveryone, appsBeatSheet, setAside, crmAutoAdd, costs, d2d, changes: log } });
+    // titles-dealers-reps package (2026-12-04): Settings > Decisions
+    const decisions = await decisionsNow();
+    return res.json({ success: true, data: { feeds, fcCostLines, auctionD2d, helpTipsEveryone, appsBeatSheet, setAside, crmAutoAdd, costs, d2d, changes: log, decisions } });
   } catch (error) {
     console.error("Failed to load settings", error);
     return res.status(500).json({ success: false, message: "Failed to load settings" });
@@ -75,11 +78,13 @@ const body = z.discriminatedUnion("setting", [
   z.object({ setting: z.literal("helpTipsEveryone"), enabled: z.boolean() }),
   z.object({ setting: z.literal("appsBeatSheet"), enabled: z.boolean() }),
   z.object({ setting: z.literal("crmAutoAdd"), enabled: z.boolean(), fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish() }),
+  // titles-dealers-reps package (2026-12-04): one of Settings > Decisions (lib/decisions.ts)
+  z.object({ setting: z.literal("decision"), name: z.string(), value: z.union([z.boolean(), z.number().int()]) }),
 ]);
 
 type SettingBody = z.infer<typeof body>;
 const feedLabel = (f: string) => FEEDS.find((x) => x.feed === f)?.label ?? f;
-const settingKey = (b: SettingBody) => ("feed" in b ? `${b.setting}:${b.feed}` : b.setting);
+const settingKey = (b: SettingBody) => ("feed" in b ? `${b.setting}:${b.feed}` : b.setting === "decision" ? `decision:${b.name}` : b.setting);
 const SETTING_LABEL = (b: SettingBody): string => {
   switch (b.setting) {
     case "pullMinutes": return `${feedLabel(b.feed)}: minutes between pulls`;
@@ -89,6 +94,7 @@ const SETTING_LABEL = (b: SettingBody): string => {
     case "helpTipsEveryone": return "Explanations on labels for everyone";
     case "appsBeatSheet": return "The apps win over the spreadsheet";
     case "crmAutoAdd": return "Add new purchases from the CRM";
+    case "decision": return findDecision(b.name)?.label ?? b.name;
   }
 };
 // The setting as it stands, in the words the Settings page uses, for the change log's before / after.
@@ -109,6 +115,12 @@ async function settingNow(b: SettingBody): Promise<Record<string, unknown>> {
       const s = await crmAutoAddState();
       return { enabled: s.enabled, from_date: s.fromDate ?? null };
     }
+    case "decision": {
+      const d = findDecision(b.name);
+      if (!d) return {};
+      const v = await getSetting(d.name);
+      return { choice: d.choices.find((c) => c.value === v)?.label ?? String(v) };
+    }
   }
 }
 
@@ -117,6 +129,10 @@ router.put("/", async (req, res) => {
   if (!parsed.success) return res.status(400).json({ success: false, message: parsed.error.message });
   const by = req.user?.email ?? "full_admin";
   const b = parsed.data;
+  if (b.setting === "decision") {
+    const d = findDecision(b.name);
+    if (!d || !d.choices.some((c) => c.value === b.value)) return res.status(400).json({ success: false, message: "Not one of the choices" });
+  }
   try {
     const before = await settingNow(b);
     switch (b.setting) {
@@ -138,6 +154,9 @@ router.put("/", async (req, res) => {
         break;
       case "crmAutoAdd":
         await setCrmAutoAdd(b.enabled, by, b.fromDate ?? null);
+        break;
+      case "decision":
+        await setDecision(b.name, b.value, by);
         break;
     }
     // Activity > Change log: the setting before and after

@@ -1,6 +1,8 @@
 import db from "./db";
 import { foldName } from "./nameFold";
 import { activeMarkets, foldLocation, isTrade as isTradeChannel, isWholesale, loadBookConfig, type BookConfig } from "./bookConfig";
+import { ensureBookExtras } from "./bookExtras";
+import { datelessDeliveryPays, isOpenCar, openCarDefinition, repAtCostWithPack } from "./openCars";
 
 // Buyers & Sellers (VB-811, rebuilt 2026-11-10 from Darren's 17 Sept face, source/part4_faces.js
 // renderReps / repFace / marketSplit, and the car states in source/part2_engine.js).
@@ -16,7 +18,8 @@ import { activeMarkets, foldLocation, isTrade as isTradeChannel, isWholesale, lo
 //   - GPU greyed under 5 cars on a side (MIN_GPU_CARS).
 //   - GPU belongs to the buyer. GPU is the rep's number, pack charged against the car; "with pack" adds
 //     the pack back (what the company kept). Reps never see pack or "with pack" (Darren, 7 Sep).
-//   - Open car = not (sold and delivered) and the dealer has not paid.
+//   - Open car = not (sold and delivered) and the dealer has not paid (Settings > Decisions can pick one of the
+//     other two definitions, lib/openCars.ts; delivered includes the DELIVERED sheet's "delivered, no date").
 //   - Phoenix against Dallas (the first two markets in Settings > Book setup): wholesale channels only, cars sold that year, bought by someone on the
 //     board; the same-buyer cut needs 25+ cars in each market.
 //
@@ -99,12 +102,14 @@ export interface Car {
 }
 
 export async function loadCars(): Promise<Car[]> {
-  await ensureRepColumns();
+  await Promise.all([ensureRepColumns(), ensureBookExtras()]);
+  // titles-dealers-reps package (2026-12-04): Settings > Decisions "Which cars count as open"
+  const openWhich = await openCarDefinition();
   const [rows, costs, comms, fc, cfg] = await Promise.all([
     db("vehicle").select(
       "id", "vin", "stock_number", "location", "channel", "from_raw", "purchase_price", "purchase_date", "pack_amount",
       "sale_price", "sale_date", "sold_to", "buy_fee", "delivered_at", "dealer_paid_at", "title_shipped_at", "title_status",
-      "buyer_rep", "seller_rep", "grounded_at", "kicked_at", "title_sent_at",
+      "buyer_rep", "seller_rep", "grounded_at", "kicked_at", "title_sent_at", "delivered_no_date",
     ),
     db("vehicle_cost_line").whereIn("cost_type", COST_TYPES).select("vehicle_id", "cost_type").sum("amount as total").groupBy("vehicle_id", "cost_type"),
     db("vehicle_commission").whereIn("commission_type", ["wholesale_buyer", "wholesale_seller"]).select("vehicle_id", "commission_type", "staff_id", "amount"),
@@ -149,7 +154,8 @@ export async function loadCars(): Promise<Car[]> {
     const saleDate = iso(v.sale_date);
     const purchaseDate = iso(v.purchase_date);
     const sold = !!saleDate && sale !== null;
-    const delivered = !!v.delivered_at;
+    // a delivered date, or the DELIVERED sheet's "delivered, no date" (Darren's v.delivered)
+    const delivered = !!v.delivered_at || !!v.delivered_no_date;
     const dealerPaid = !!v.dealer_paid_at;
     const comm = commBy.get(v.id) || {};
     const buyer = v.buyer_rep ? foldName(v.buyer_rep) : comm.buyer?.who || "";
@@ -191,7 +197,7 @@ export async function loadCars(): Promise<Car[]> {
       // under another name does not)
       buyerComm: comm.buyer && comm.buyer.who === buyer ? comm.buyer.amt : 0,
       sellerComm: comm.seller && comm.seller.who === seller ? comm.seller.amt : 0,
-      open: !(sold && delivered) && !dealerPaid,
+      open: isOpenCar(openWhich, { sold, delivered, dealerPaid }),
       owed: sold && !dealerPaid,
       kickCountable: (!!v.kicked_at || !!fcCar?.kicked) && !toOverstock,
       bbCountable: bb && !toOverstock,
@@ -391,7 +397,10 @@ export async function repPage(name: string, year: number, forRep: boolean) {
   const open = mine.filter((v) => v.open);
   const ab = agg(bought);
   const as = agg(sold);
-  const atCost = (l: Car[]) => l.reduce((s, v) => s + (forRep ? v.costNoPack : v.cost), 0);
+  // A rep's own "at cost" is without pack (Darren, 7 Sep: pack never appears on a rep's numbers); Settings > Decisions
+  // "A rep's own at cost includes pack" switches it to with pack, as on Darren's 17 Sept face (which was the admin's view).
+  const repWithPack = forRep && (await repAtCostWithPack());
+  const atCost = (l: Car[]) => l.reduce((s, v) => s + (forRep && !repWithPack ? v.costNoPack : v.cost), 0);
 
   const boxes = repBoxes(open).map((b, i) => ({
     key: String(i),
@@ -407,14 +416,16 @@ export async function repPage(name: string, year: number, forRep: boolean) {
   const lines = await db("vehicle_commission")
     .join("vehicle", "vehicle.id", "vehicle_commission.vehicle_id")
     .whereIn("vehicle_commission.commission_type", ["wholesale_buyer", "wholesale_seller"])
-    .select("vehicle_commission.staff_id", "vehicle_commission.amount", "vehicle_commission.paid_at", "vehicle.delivered_at", "vehicle.dealer_paid_at");
+    .select("vehicle_commission.staff_id", "vehicle_commission.amount", "vehicle_commission.paid_at", "vehicle.delivered_at", "vehicle.dealer_paid_at", "vehicle.delivered_no_date");
+  // the pay-run gate: a delivered date (or a dateless delivery when Settings > Decisions allows it) and the dealer paid
+  const noDateOk = await datelessDeliveryPays();
   let paid = 0, paidSides = 0, due = 0, dueSides = 0, waiting = 0, waitingSides = 0;
   for (const l of lines) {
     if (foldName(l.staff_id) !== name) continue;
     const amt = Number(l.amount) || 0;
     if (!amt) continue;
     if (l.paid_at) { paid += amt; paidSides++; }
-    else if (l.delivered_at && l.dealer_paid_at) { due += amt; dueSides++; }
+    else if ((l.delivered_at || (noDateOk && l.delivered_no_date)) && l.dealer_paid_at) { due += amt; dueSides++; }
     else { waiting += amt; waitingSides++; }
   }
 
@@ -548,7 +559,9 @@ export async function repCars(who: string, set: string, year: number): Promise<C
 
 // What a list row shows. A rep gets no pack: cost is what we are in the car without pack (as the single-car
 // lookup), and on a sold car the cost is left out so the pack can't be worked out from sale - cost - gross.
-export function carRow(c: Car, forRep: boolean) {
+// repWithPack (Settings > Decisions "A rep's own at cost includes pack"): an unsold car's cost is with pack, the same
+// as the open-cars tile, so the rep's page adds up; a sold car still shows no cost.
+export function carRow(c: Car, forRep: boolean, repWithPack = false) {
   const base = {
     id: c.id,
     vin: c.vin,
@@ -562,6 +575,6 @@ export function carRow(c: Car, forRep: boolean) {
     gross: c.gross,
     days: c.age,
   };
-  if (forRep) return { ...base, cost: c.sold ? null : c.costNoPack };
+  if (forRep) return { ...base, cost: c.sold ? null : repWithPack ? c.cost : c.costNoPack };
   return { ...base, cost: c.cost, pack: c.pack };
 }

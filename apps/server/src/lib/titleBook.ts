@@ -2,6 +2,7 @@ import db from "./db";
 import { ensureDrivewayRegisterTable, ensureVehiclePayrollColumns, ensureVehicleTitleColumns } from "./schema";
 import { loadBookCars, type BookCar } from "./dashboardPanels";
 import { isDriveway, loadBookConfig } from "./bookConfig";
+import { getSetting } from "./appSettings";
 
 // Darren's 17 Sept Titles tab and his Driveway tab, worked out from the book (source/part4i_titles.js,
 // part4f_driveway.js and the TSHIP / TPRES / TCERT / DWY readers in part2_engine.js). Rebuilt 2026-11-10 (VB-811).
@@ -367,5 +368,63 @@ export async function buildDrivewayRegister(showGross: boolean, today = iso(new 
     tickedNoDelivery: tickNoDelv,
     sellers,
     register: lines,
+  };
+}
+
+// ---------------------------------------------------------------- money on Titles (titles-dealers-reps package, 2026-12-04)
+// Someone who can open Titles but cannot see a car's money ("See a car's money", vehicles.money) gets the cars, stages,
+// dates and counts with every money figure blanked (null), unless Settings > Decisions "Title staff see money on
+// Titles" is on. Blanked here on the server, so the figures never reach the browser.
+export async function titleMoneyShown(hasCarMoney: boolean): Promise<boolean> {
+  return hasCarMoney || !!(await getSetting("titleRoleSeesMoney"));
+}
+
+type Nullable<T, K extends keyof T> = Omit<T, K> & { [P in K]: T[P] | null };
+
+export function titleCarNoMoney<C extends { at_stake: number; cost: number }>(c: C): Nullable<C, "at_stake" | "cost"> {
+  return { ...c, at_stake: null, cost: null };
+}
+
+export function titleBookNoMoney(b: Awaited<ReturnType<typeof buildTitleBook>>) {
+  const stage = <R extends { moneyWaiting: number }>(r: R) => ({ ...r, moneyWaiting: null });
+  return {
+    ...b,
+    showMoney: false,
+    tiles: {
+      ...b.tiles,
+      paidNoTitle: { ...b.tiles.paidNoTitle, atCost: null },
+      soldOwed: { ...b.tiles.soldOwed, owed: null },
+      unsold: { ...b.tiles.unsold, atCost: null },
+    },
+    inboundStages: b.inboundStages.map(stage),
+    inboundHolders: b.inboundHolders.map(stage),
+    atAuction: b.atAuction.map(titleCarNoMoney),
+    inPost: b.inPost.map(titleCarNoMoney),
+    exposure: b.exposure.map((r) => ({ ...r, money: null })),
+    longestSincePaid: b.longestSincePaid.map(titleCarNoMoney),
+    certificates: {
+      ...b.certificates,
+      sheetSaysNoList: b.certificates.sheetSaysNoList.map(titleCarNoMoney),
+      owners: b.certificates.owners.map((o) => ({ ...o, value: null })),
+    },
+  };
+}
+
+export function drivewayNoMoney(d: Awaited<ReturnType<typeof buildDrivewayRegister>>) {
+  const blank = <L extends { sale_price: number | null; gross: number | null }>(l: L) => ({ ...l, sale_price: null, gross: null });
+  return {
+    ...d,
+    showMoney: false,
+    showGross: false,
+    tiles: {
+      ...d.tiles,
+      paidStillHere: { ...d.tiles.paidStillHere, collected: null },
+      tickedNoDelivery: { ...d.tiles.tickedNoDelivery, amount: null },
+    },
+    notPickedUp: d.notPickedUp.map(blank),
+    goneNotTicked: d.goneNotTicked.map(blank),
+    tickedNoDelivery: d.tickedNoDelivery.map(blank),
+    sellers: d.sellers.map((x) => ({ ...x, gross: null })),
+    register: d.register.map(blank),
   };
 }

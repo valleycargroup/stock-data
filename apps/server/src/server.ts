@@ -6,6 +6,7 @@ import { ensureAccessTables } from "./lib/access";
 import { startCrmSchedule } from "./lib/crmFeed";
 import { startAuctionSchedule } from "./lib/auctionFeed";
 import { ensureActivityTables, startActivityRetention } from "./lib/activityLog";
+import { ensureBookExtras } from "./lib/bookExtras";
 
 assertDevLoginConfigIsSafe();
 
@@ -21,4 +22,6 @@ app.listen(PORT, () => {
   // Activity: tables at start, then sign-ins and site activity older than two years removed daily
   ensureActivityTables().catch((e) => console.error("[activity] tables failed", e));
   startActivityRetention();
+  // titles-dealers-reps package (2026-12-04): title notes, DELIVERED register, unmatched cost lines, dealer merges
+  ensureBookExtras().catch((e) => console.error("[book extras] tables failed", e));
 });

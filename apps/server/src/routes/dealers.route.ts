@@ -13,12 +13,14 @@ import {
   dealerReports,
   keepAsLocalDealer,
   linkName,
+  relinkDealerCars,
   restoreAlias,
   setNameSkipped,
   unlinkAlias,
 } from "../lib/dealerBook";
 
 import { requirePermission } from "../middleware/requireAuth";
+import { keepApart, keptApartList, undoKeepApart } from "../lib/dealerNameMerge";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -125,6 +127,44 @@ router.get("/names/choices", async (_req, res) => {
 const linkSchema = z.object({ name: z.string().trim().min(1).max(300), dealerId: z.string().uuid() });
 const nameSchema = z.object({ name: z.string().trim().min(1).max(300) });
 const skipSchema = z.object({ name: z.string().trim().min(1).max(300), skipped: z.boolean() });
+
+// titles-dealers-reps package (2026-12-04): spellings that differ only by spaces / punctuation / capitals count as one
+// dealer (Settings > Decisions, lib/dealerNameMerge.ts). A person can keep a spelling apart, with a reason, and undo it.
+router.get("/names/kept-apart", async (_req, res) => {
+  try {
+    return res.json({ success: true, data: await keptApartList() });
+  } catch (error) {
+    console.error("Failed to list kept-apart dealer names", error);
+    return res.status(500).json({ success: false, message: "Failed to list the names" });
+  }
+});
+const keepApartSchema = z.object({ name: z.string().trim().min(1).max(300), reason: z.string().trim().min(5, "Say why (a few words)").max(500) });
+router.post("/names/keep-apart", requirePermission("dealers.merge_names"), async (req, res) => {
+  const parsed = keepApartSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ success: false, message: parsed.error.issues[0]?.message ?? "A name and a reason are needed" });
+  try {
+    const r = await keepApart(parsed.data.name, parsed.data.reason, req.user?.email || "full_admin");
+    await relinkDealerCars();
+    return res.json({ success: true, data: r });
+  } catch (error) {
+    console.error("Failed to keep a dealer name apart", error);
+    return res.status(500).json({ success: false, message: "Failed to save" });
+  }
+});
+router.post("/names/merges/:id/undo", requirePermission("dealers.merge_names"), async (req, res) => {
+  const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+  if (!z.string().uuid().safeParse(req.params.id).success) return res.status(400).json({ success: false, message: "Not a kept-apart name" });
+  if (reason.length < 5) return res.status(400).json({ success: false, message: "Say why (a few words)" });
+  try {
+    const ok = await undoKeepApart(req.params.id, reason, req.user?.email || "full_admin");
+    if (!ok) return res.status(404).json({ success: false, message: "Already undone" });
+    await relinkDealerCars();
+    return res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to undo a kept-apart dealer name", error);
+    return res.status(500).json({ success: false, message: "Failed to save" });
+  }
+});
 
 router.post("/names/link", requirePermission("dealers.match_names"), async (req, res) => {
   const parsed = linkSchema.safeParse(req.body);

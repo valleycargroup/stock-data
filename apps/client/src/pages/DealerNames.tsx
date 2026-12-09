@@ -10,6 +10,7 @@ import FindCarBox, { matchesFind, useFind } from "@/components/FindCarBox";
 import DangerConfirm from "@/components/DangerConfirm";
 import { HelpTerm } from "@/components/HelpTerm";
 import DealerReportsCard from "@/components/dealers/DealerReportsCard";
+import KeptApartCard from "@/components/dealers/KeptApartCard";
 import {
   dealerBookApi,
   errorText,
@@ -184,7 +185,7 @@ const DealerNames = () => {
           the Dealers tab under the name, as before.
         </p>
         <p className="text-sm text-muted-foreground">
-          Names that are close but not exactly the same are never linked by themselves — pick the right dealer here.
+          Names that are close but not exactly the same are never linked by themselves — pick the right dealer here. (Spellings that differ only by spaces, punctuation or capitals count as one: see "Spellings kept apart" below.)
         </p>
         {data.dealers.needsCheck > 0 && (
           <p className="mt-1 rounded bg-amber-50 px-2 py-1 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
@@ -400,6 +401,8 @@ const DealerNames = () => {
       </Card>
 
       <DealerReportsCard refreshKey={reportsKey} />
+
+      <KeptApartCard onChanged={() => refresh()} />
 
       <Card>
         <CardHeader>

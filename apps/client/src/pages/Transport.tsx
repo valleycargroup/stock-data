@@ -7,6 +7,7 @@ import { transportApi, type CostLineResult, matchNote } from "@/lib/api";
 import { transportReportApi, type Leg, type LineFilters, type Market, type TransportReport } from "@/lib/costReportsApi";
 import ExportButton from "@/components/ExportButton";
 import CsvUploadButton from "@/components/CsvUploadButton";
+import { UnmatchedLines } from "@/components/costs/UnmatchedLines";
 import { Bar, Fold, GroupTable, LineTable, MarketPicker, PayRunTable, count, money, useScrollTo } from "@/components/costs/CostParts";
 
 // Darren's Transport tab (part4e_trans.js): three books, not one. Inbound is the cost of collecting a
@@ -172,6 +173,8 @@ const Transport = () => {
         </Fold>
       )}
 
+      <UnmatchedLines area="transport" version={version} />
+
       <div ref={lines.ref}>
         <Card>
           <CardHeader>
@@ -185,8 +188,8 @@ const Transport = () => {
 
       <p className="text-xs text-muted-foreground">
         From the IN_TRANS, OUT_TRANS and KICKED_TRANS uploads ({count(report.sources.sheet)} loads) and Fleet Command ({count(report.sources.fleetCommand)} loads). Where both
-        have a car's loads of one leg, Fleet Command's are used and the sheet's are set aside, not counted (Settings &gt; Connections). Fleet Command's loads carry no lane. Loads whose stock number matches no car in the book are not kept, so they
-        are not counted here; each upload's message gives that count. Market is the car's market in the book.
+        have a car's loads of one leg, Fleet Command's are used and the sheet's are set aside, not counted (Settings &gt; Connections). Fleet Command's loads carry no lane. Loads whose stock number matches no car in the book
+        are not counted here; they are listed under "Lines that match no car". Market is the car's market in the book.
       </p>
     </div>
   );

@@ -7,6 +7,7 @@ import { ensureRetailColumns } from "../lib/payroll/sheetTables";
 import { recordChanges, sameValue, type Change } from "../lib/vehicleChanges";
 import { carLabel, diffFields, fieldLabel, noteChange, valueText } from "../lib/activityLog";
 import { can, requirePermission } from "../middleware/requireAuth";
+import { ensureBookExtras } from "../lib/bookExtras";
 import { carMoney } from "../lib/rulesBook";
 import { activeMarkets, foldLocation, loadBookConfig, marketLocations } from "../lib/bookConfig";
 import {
@@ -309,10 +310,15 @@ router.put("/:id", requirePermission("vehicles.edit"), async (req, res) => {
   if (!parsed.success) {
     return res.status(400).json({ success: false, message: parsed.error.message });
   }
+  // the auction fee paid has its own permission (titles-dealers-reps package, 2026-12-04)
+  if (parsed.data.auction_fee !== undefined && !can(req, "vehicles.auction_fee")) {
+    return res.status(403).json({ success: false, message: "Not permitted to change the auction fee paid" });
+  }
 
   try {
     await ensureVehicleChangeTables();
     await ensureRetailColumns(); // payroll package (2026-12-04): funded_at
+    await ensureBookExtras();
     // A field edited here is the person's from now on: no feed overwrites it (lib/vehicleChanges.ts).
     const vehicle = await db.transaction(async (trx) => {
       const before = await trx("vehicle")
@@ -321,7 +327,8 @@ router.put("/:id", requirePermission("vehicles.edit"), async (req, res) => {
       if (!before) return null;
       const [updated] = await trx("vehicle")
         .where({ id: req.params.id })
-        .update({ ...parsed.data, updated_at: trx.fn.now() })
+        // a channel changed by hand is a checked channel (titles-dealers-reps package: "check channel" on the CRM page)
+        .update({ ...parsed.data, ...(parsed.data.channel !== undefined && parsed.data.channel !== before.channel ? { channel_check: null, channel_checked_by: req.user?.email ?? null, channel_checked_at: trx.fn.now() } : {}), updated_at: trx.fn.now() })
         .returning("*");
       const changes: Change[] = Object.entries(parsed.data)
         .filter(([field, value]) => value !== undefined && !sameValue(before[field], value))

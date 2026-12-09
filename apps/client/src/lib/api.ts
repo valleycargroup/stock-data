@@ -104,6 +104,8 @@ export interface Vehicle {
   title_status: string | null;
   // the sheet's BUY FEE or the Auction's; taken off gross
   buy_fee?: string | null;
+  // the fee paid to an auction when we bought the car; counted in total cost while Settings > Decisions says so
+  auction_fee?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -177,6 +179,7 @@ export interface VehicleFormValues {
   sale_price?: number | null;
   sale_date?: string | null;
   title_status?: string | null;
+  auction_fee?: number | null; // edit only, "Edit the auction fee paid"
 }
 
 interface ApiResponse<T> {
@@ -1016,6 +1019,7 @@ export interface CrmOnly {
 export interface CrmFeedSummary {
   autoAdd?: CrmAutoAdd;
   recentlyAdded?: CrmAddedCar[];
+  channelsToCheck?: import("@/lib/bookExtrasApi").ChannelToCheck[]; // titles-dealers-reps package (2026-12-04)
   ping?: PingStatus;
   pause?: PauseState;
   status: {
@@ -1380,8 +1384,19 @@ export interface StockDataSettings {
   costs: { lines: number; cars: number; total: number; paid: number; approved_unpaid: number };
   d2d: { from_auction: number; missing_fee: number };
   changes: SettingChange[];
+  // titles-dealers-reps package (2026-12-04): Settings > Decisions
+  decisions?: DecisionSetting[];
+}
+export interface DecisionSetting {
+  name: string;
+  label: string;
+  help: string;
+  choices: { value: boolean | number; label: string }[];
+  value: boolean | number;
 }
 export type SettingUpdate =
+  // titles-dealers-reps package (2026-12-04)
+  | { setting: "decision"; name: string; value: boolean | number }
   | { setting: "pullMinutes"; feed: FeedKey; minutes: number | null }
   | { setting: "paused"; feed: FeedKey; paused: boolean }
   | { setting: "fcCostLines"; enabled: boolean }

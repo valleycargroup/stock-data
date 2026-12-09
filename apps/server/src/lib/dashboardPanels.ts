@@ -1,5 +1,6 @@
 import db from "./db";
 import { ensureRepColumns } from "./reps";
+import { auctionFeeCounts, auctionFeeOf, ensureBookExtras } from "./bookExtras";
 import { foldLocation, loadBookConfig } from "./bookConfig";
 import { bookAsOf } from "./dealerStatements";
 import { ensureD2dBookColumns, liveD2dDeals } from "./d2dBook";
@@ -12,7 +13,7 @@ const sum2 = <T>(xs: T[], f: (x: T) => number) => Math.round(xs.reduce((s, x) =>
 // behind any number (clicking a tile). Everything is worked out from the book in one pass.
 //
 // Rules (Darren's, as on the rest of the app):
-//   total cost = purchase + pack + recon + transport lines;  gross = sale - total cost - buy fee
+//   total cost = purchase + pack + recon + transport lines (+ the auction fee paid, Settings > Decisions);  gross = sale - total cost - buy fee
 //   owed       = sold, the dealer has not paid (no sale paid date)
 //   fully exposed = owed, delivered, and the title gone (shipped, or status Clear)
 //   age / days owed count to Darren's as-of date: the newest date in the book, never after today.
@@ -33,7 +34,7 @@ export interface BookCar {
   sale_price: number | null;
   sold_to: string | null;
   buy_fee: number;
-  cost: number; // purchase + pack + recon + transport
+  cost: number; // purchase + pack + recon + transport (+ auction fee paid)
   gross: number | null;
   owed: boolean;
   exposed: boolean;
@@ -51,17 +52,18 @@ const iso = (d: unknown): string | null => {
 };
 
 export async function loadBookCars(): Promise<BookCar[]> {
-  await ensureRepColumns(); // title_sent_at
+  await Promise.all([ensureRepColumns(), ensureBookExtras()]); // title_sent_at; delivered_no_date
   const cfg = await loadBookConfig(); // a market's other spellings read as the market (Settings > Book setup)
   const [rows, costs] = await Promise.all([
-    db("vehicle").select("id", "vin", "stock_number", "location", "channel", "purchase_price", "purchase_date", "pack_amount", "sale_price", "sale_date", "sold_to", "buy_fee", "dealer_paid_at", "delivered_at", "title_sent_at"),
+    db("vehicle").select("id", "vin", "stock_number", "location", "channel", "purchase_price", "purchase_date", "pack_amount", "sale_price", "sale_date", "sold_to", "buy_fee", "dealer_paid_at", "delivered_at", "title_sent_at", "delivered_no_date", "auction_fee"),
     db("vehicle_cost_line").whereIn("cost_type", COST_TYPES).select("vehicle_id").sum("amount as total").groupBy("vehicle_id"),
   ]);
   const costBy = new Map(costs.map((c) => [c.vehicle_id, Number(c.total) || 0]));
+  const feeCounts = await auctionFeeCounts();
   // Darren's as-of date (newest date in the book, never after today), the same as Dealers, so the two agree
   const now = Date.parse(await bookAsOf());
   return rows.map((v) => {
-    const cost = Number(v.purchase_price || 0) + Number(v.pack_amount || 0) + (costBy.get(v.id) || 0);
+    const cost = Number(v.purchase_price || 0) + Number(v.pack_amount || 0) + (costBy.get(v.id) || 0) + auctionFeeOf(v, feeCounts);
     const sale = v.sale_price === null ? null : Number(v.sale_price);
     const sold = !!v.sale_date && sale !== null;
     const owed = sold && !v.dealer_paid_at;
@@ -84,7 +86,8 @@ export async function loadBookCars(): Promise<BookCar[]> {
       cost,
       gross: sold ? (sale as number) - cost - Number(v.buy_fee || 0) : null,
       owed,
-      exposed: owed && !!v.delivered_at && titleGone,
+      // delivered includes the DELIVERED sheet's "delivered, no date" (Darren's dealer exposure uses v.delivered)
+      exposed: owed && (!!v.delivered_at || !!v.delivered_no_date) && titleGone,
       delivered_at: iso(v.delivered_at),
       title_sent_at: iso(v.title_sent_at),
       dealer_paid_at: iso(v.dealer_paid_at),

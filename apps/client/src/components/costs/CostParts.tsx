@@ -110,7 +110,7 @@ export function GroupTable({ label, countLabel, groups, total, onPick }: { label
 
 // Darren's payRunTable: the vendor payment runs (a batch, on the 1st and the 16th), newest 16, and
 // the lines with no payment date
-export function PayRunTable({ pay, onRun, onUnpaid }: { pay: PayRuns; onRun: (date: string) => void; onUnpaid: () => void }) {
+export function PayRunTable({ pay, onRun, onUnpaid, onNoDate }: { pay: PayRuns; onRun: (date: string) => void; onUnpaid: () => void; onNoDate?: () => void }) {
   const max = pay.runs.reduce((m, r) => Math.max(m, r.amount), 0);
   return (
     <div className="flex flex-col gap-3">
@@ -124,6 +124,17 @@ export function PayRunTable({ pay, onRun, onUnpaid }: { pay: PayRuns; onRun: (da
           <span>
             <b>Lines with no vendor payment date</b>
             <span className="block text-xs text-muted-foreground">{money(pay.unpaid.amount)} billed and not shown as paid. Click to see them.</span>
+          </span>
+        </button>
+      )}
+      {pay.noPaidDateOnSheet && pay.noPaidDateOnSheet.lines > 0 && (
+        <button type="button" onClick={onNoDate} className="flex items-center gap-3 rounded-md border px-3 py-2 text-left text-sm">
+          <span className="font-semibold tabular-nums text-muted-foreground">{count(pay.noPaidDateOnSheet.lines)}</span>
+          <span>
+            <b>RETAIL PDI lines: paid date not on the sheet</b>
+            <span className="block text-xs text-muted-foreground">
+              {money(pay.noPaidDateOnSheet.amount)}. The RETAIL PDI sheet does not carry a paid date, so these are not counted as unpaid (Tech Support can change this in Settings &gt; Decisions). Click to see them.
+            </span>
           </span>
         </button>
       )}
@@ -251,6 +262,7 @@ export function LineTable({
           <option value="">Paid and not paid</option>
           <option value="yes">Vendor paid</option>
           <option value="no">Not paid</option>
+          {isRecon && <option value="nodate">Paid date not on the sheet</option>}
         </select>
         <select aria-label="Source" className={selectClass} value={filters.source || ""} onChange={(e) => set("source", e.target.value)}>
           <option value="">Sheet and Fleet Command</option>
@@ -315,7 +327,7 @@ export function LineTable({
                     <TableCell className="font-mono text-xs">{l.check_number || "—"}</TableCell>
                     {isRecon && <TableCell className="font-mono text-xs">{l.invoice_number || "—"}</TableCell>}
                     <TableCell className="whitespace-nowrap tabular-nums">
-                      {l.paid_date || <span className="text-destructive">not paid</span>}
+                      {l.paid_date || (l.paid_note === "not_on_sheet" ? <span className="text-muted-foreground">paid date not on the sheet</span> : <span className="text-destructive">not paid</span>)}
                       {l.source === "fc" && l.approved === false && !l.paid_date && <span className="ml-1 text-xs text-muted-foreground">(not approved)</span>}
                     </TableCell>
                   </TableRow>

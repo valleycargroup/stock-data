@@ -34,6 +34,7 @@ export interface PayRuns {
   runs: { date: string; lines: number; amount: number }[];
   unpaid: Money;
   paidLines: number;
+  noPaidDateOnSheet?: Money; // RETAIL PDI sheet lines with no paid date, not counted as unpaid
 }
 
 export interface Group {
@@ -106,6 +107,7 @@ export interface CostLine {
   paid_date: string | null;
   approved: boolean | null;
   source: "sheet" | "fc";
+  paid_note: "not_on_sheet" | null; // a RETAIL PDI sheet line with no paid date (Settings > Decisions)
 }
 
 export interface CostLinePage {
@@ -150,3 +152,25 @@ export const transportReportApi = {
   report: (market: Market) => get<TransportReport>("/api/transport/report", params({ market }), "the transport report"),
   lines: (f: LineFilters, limit: number, offset: number) => get<CostLinePage>("/api/transport/lines", params(f, { limit, offset }), "transport lines"),
 };
+
+// titles-dealers-reps package (2026-12-04): lines of the last upload of each sheet that match no car in the book
+export interface UnmatchedLine {
+  id: string;
+  feed: string;
+  stock_number: string | null;
+  vin: string | null;
+  line_date: string | null;
+  vendor: string | null;
+  invoice_number: string | null;
+  description: string | null;
+  amount: number | null;
+  check_number: string | null;
+  why: string;
+  uploaded_at: string;
+}
+export interface UnmatchedPage {
+  total: { lines: number; amount: number; stocks: number };
+  lines: UnmatchedLine[];
+}
+export const unmatchedApi = (area: "recon" | "transport", q = "") =>
+  get<UnmatchedPage>(`/api/${area}/unmatched`, q ? { q } : {}, "the lines that match no car");

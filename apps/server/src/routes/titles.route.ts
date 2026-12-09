@@ -5,9 +5,10 @@ import { findCars } from "../lib/findCars";
 import { ensureVehicleTitleColumns } from "../lib/schema";
 import { titleUpdateSchema } from "../schemas/title.schema";
 import { ingestTitlePresentCsv, ingestTitlesInHouseCsv, ingestTitlesShippedCsv } from "../lib/ingestTitles";
-import { buildTitleBook, titleCarsByIds } from "../lib/titleBook";
+import { buildTitleBook, titleBookNoMoney, titleCarNoMoney, titleCarsByIds, titleMoneyShown } from "../lib/titleBook";
+import { ingestTitleNotesCsv, titleNotesFor } from "../lib/titleNotes";
 
-import { requirePermission } from "../middleware/requireAuth";
+import { can, requirePermission } from "../middleware/requireAuth";
 import { carLabel, diffFields, noteChange } from "../lib/activityLog";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -155,6 +156,33 @@ router.post("/import/in-house", requirePermission("titles.upload"), upload.singl
   } catch (error) {
     console.error("Failed to ingest TITLES_IN_HOUSE CSV", error);
     return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+  }
+});
+
+// titles-dealers-reps package (2026-12-04): TITLE_NOTES, kept as a dated history per car (lib/titleNotes.ts).
+// Only adds; the same row uploaded again is not added twice; the title notes typed on a car are never touched.
+router.post("/import/notes", requirePermission("titles.upload"), upload.single("file"), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
+  }
+  try {
+    const result = await ingestTitleNotesCsv(req.file.buffer.toString("utf8"), { by: req.user?.email ?? null, fileName: req.file.originalname });
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    console.error("Failed to ingest TITLE_NOTES CSV", error);
+    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+  }
+});
+
+// One car's title notes, newest first (the first is the live one)
+router.get("/:id/notes", async (req, res) => {
+  try {
+    const car = await db("vehicle").select("vin").where({ id: req.params.id }).first();
+    if (!car) return res.status(404).json({ success: false, message: "Vehicle not found" });
+    return res.json({ success: true, data: await titleNotesFor(car.vin) });
+  } catch (error) {
+    console.error("Failed to load title notes", error);
+    return res.status(500).json({ success: false, message: "Failed to load title notes" });
   }
 });
 

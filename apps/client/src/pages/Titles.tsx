@@ -14,6 +14,7 @@ import TitleCarsDialog, { type TitleCarsTarget } from "@/components/titles/Title
 import DrivewaySection from "@/components/titles/DrivewaySection";
 import TitleBookSections from "@/components/titles/TitleBookSections";
 import { Tile } from "@/components/titles/TitleParts";
+import { titleNotesApi, type TitleNotesResult } from "@/lib/bookExtrasApi";
 
 function describeTitleFeed(result: TitleFeedResult): string {
   const buyback = result.sentToBuybackRow ? ` ${result.sentToBuybackRow} went to a buyback row.` : "";
@@ -120,13 +121,23 @@ const Titles = () => {
           <ExportButton sheet="title_present" tab="TITLE_PRESENT" permission="titles.export" />
           <ExportButton sheet="titles_in_house" tab="TITLES_IN_HOUSE" permission="titles.export" />
           <ExportButton sheet="driveway" tab="DRIVEWAY" permission="titles.export_driveway" />
+          {/* titles-dealers-reps package (2026-12-04): title notes are added to each car's history, never overwritten */}
+          <CsvUploadButton
+            label="Import TITLE_NOTES"
+            onUpload={titleNotesApi.import}
+            describeResult={(r: TitleNotesResult) =>
+              `${r.added} new notes kept, ${r.alreadyHad} already there (${r.withVin} rows with a VIN). ${r.matched} cars in the book, ${r.notInBook} not in the book yet (kept for when they arrive).`
+            }
+            onSuccess={refresh}
+          />
+          <ExportButton sheet="title_notes" tab="TITLE_NOTES" permission="titles.export_notes" />
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <Tile label="Paid for, no title" value={book.tiles.paidNoTitle.cars.toLocaleString()} sub={`${money(book.tiles.paidNoTitle.atCost)} at cost`} negative={book.tiles.paidNoTitle.cars > 0} onClick={() => open("Paid for and no title in house", book.tiles.paidNoTitle.ids)} />
-        <Tile label="Sold and still owed" value={book.tiles.soldOwed.cars.toLocaleString()} sub={`${money(book.tiles.soldOwed.owed)} owed to us`} negative={book.tiles.soldOwed.cars > 0} onClick={() => open("Sold, owed, no title in house", book.tiles.soldOwed.ids)} />
-        <Tile label="Unsold" value={book.tiles.unsold.cars.toLocaleString()} sub={`${money(book.tiles.unsold.atCost)} at cost`} onClick={() => open("Unsold, paid for, no title in house", book.tiles.unsold.ids)} />
+        <Tile label="Paid for, no title" value={book.tiles.paidNoTitle.cars.toLocaleString()} sub={book.tiles.paidNoTitle.atCost !== null ? `${money(book.tiles.paidNoTitle.atCost)} at cost` : undefined} negative={book.tiles.paidNoTitle.cars > 0} onClick={() => open("Paid for and no title in house", book.tiles.paidNoTitle.ids)} />
+        <Tile label="Sold and still owed" value={book.tiles.soldOwed.cars.toLocaleString()} sub={book.tiles.soldOwed.owed !== null ? `${money(book.tiles.soldOwed.owed)} owed to us` : undefined} negative={book.tiles.soldOwed.cars > 0} onClick={() => open("Sold, owed, no title in house", book.tiles.soldOwed.ids)} />
+        <Tile label="Unsold" value={book.tiles.unsold.cars.toLocaleString()} sub={book.tiles.unsold.atCost !== null ? `${money(book.tiles.unsold.atCost)} at cost` : undefined} onClick={() => open("Unsold, paid for, no title in house", book.tiles.unsold.ids)} />
         <Tile label="Inbound" value={book.tiles.inbound.cars.toLocaleString()} sub={book.feedsLoaded.shipped || book.feedsLoaded.present ? `${book.tiles.inbound.atAuction} at the auction · ${book.tiles.inbound.inPost} in the post` : "no feed loaded"} onClick={() => open("Title inbound: somebody has told us it is coming", book.tiles.inbound.ids)} />
       </div>
       <p className="text-xs text-muted-foreground">

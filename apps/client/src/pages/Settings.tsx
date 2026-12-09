@@ -13,6 +13,7 @@ import { useAccessChange } from "@/components/settings/useAccessChange";
 import { useAuth } from "@/contexts/AuthContext";
 import BookSetupCard from "@/components/settings/BookSetupCard";
 import PayrollSettingsCard from "@/components/settings/PayrollSettingsCard";
+import DecisionsCard from "@/components/settings/DecisionsCard";
 import { useBookGuard } from "@/components/settings/useBookGuard";
 import { useBookConfig, useReloadBookConfig } from "@/lib/bookConfig";
 // dashboard-d2d package (2026-12-04)
@@ -33,6 +34,8 @@ const TABS = [
   { id: "log", label: "Change log" },
   // payroll package (2026-12-04): the open payroll questions, each a setting (components/settings/PayrollSettingsCard.tsx)
   { id: "payroll", label: "Payroll" },
+  // titles-dealers-reps package (2026-12-04): the choices made where the old sheets didn't settle a question
+  { id: "decisions", label: "Decisions" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
@@ -71,6 +74,15 @@ const NAMES: Record<string, string> = {
   d2d_auction_costs_against_gross: "Count the D2D deals' own transport and PDI",
   d2d_fill_blanks: "Work out a D2D deal's blank transport margin and commission",
   d2d_unwind_both_halves: "Take both halves of a D2D unwind out of the figures",
+  // titles-dealers-reps package (2026-12-04)
+  open_car_definition: "Decisions: which cars count as open (1 = not sold-and-delivered and unpaid, 2 = not sold-and-delivered, 3 = unpaid)",
+  rep_at_cost_with_pack: "Decisions: a rep's own at cost includes pack",
+  title_role_sees_money: "Decisions: title staff see money on Titles",
+  dealer_name_auto_merge: "Decisions: merge dealer names that differ only by spaces, punctuation or capitals",
+  crm_auto_channel: "Decisions: work out the channel of cars the CRM adds",
+  auction_fee_in_cost: "Decisions: count the auction fee paid in total cost",
+  retail_pdi_no_paid_date_unpaid: "Decisions: RETAIL PDI lines with no paid date count as unpaid",
+  dateless_delivery_pays: "Decisions: a car delivered with no date can be paid",
 };
 const shown = (v: unknown) => (v === null || v === undefined ? "server default" : v === true ? "on" : v === false ? "off" : v === 0 ? "off" : `${v}`);
 
@@ -357,6 +369,9 @@ const Settings = () => {
       {tab === "users" && <UsersCard />}
 
       {tab === "payroll" && <PayrollSettingsCard />}
+      {tab === "decisions" && (
+        <DecisionsCard decisions={data.decisions ?? []} busy={busy} onSave={(name, value, label) => save({ setting: "decision", name, value }, label)} />
+      )}
 
       {tab === "log" && (
       <Section title="Change log" note="The latest 30 changes. A Book setup change keeps why it was made, how many cars it touched and what was there before; Restore puts that back (with the same warning if it touches cars).">

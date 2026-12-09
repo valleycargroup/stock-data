@@ -2,7 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 import db from "../lib/db";
 import { ingestCostLinesCsv } from "../lib/ingestCostLines";
-import { costLines, filtersFrom, transportReport } from "../lib/costReports";
+import { costLines, filtersFrom, transportReport, unmatchedLines } from "../lib/costReports";
 import { loadBookConfig, marketContaining, marketWord } from "../lib/bookConfig";
 
 import { requirePermission } from "../middleware/requireAuth";
@@ -93,6 +93,18 @@ router.get("/report", async (req, res) => {
   } catch (error) {
     console.error("Failed to build transport report", error);
     return res.status(500).json({ success: false, message: "Failed to build transport report" });
+  }
+});
+
+// titles-dealers-reps package (2026-12-04): the lines of the last transport uploads that match no car in the book
+// (lib/costReports.ts unmatchedLines). ?feed=transport_in|transport_out|kicked_trans, ?q= finds a stock #, VIN, hauler.
+router.get("/unmatched", async (req, res) => {
+  try {
+    const data = await unmatchedLines("transport", typeof req.query.feed === "string" ? req.query.feed : undefined, typeof req.query.q === "string" ? req.query.q.trim() : "");
+    return res.json({ success: true, data });
+  } catch (error) {
+    console.error("Failed to list unmatched transport lines", error);
+    return res.status(500).json({ success: false, message: "Failed to list the lines" });
   }
 });
 

@@ -36,7 +36,9 @@ export type ScenarioId =
   | "adjustments" // two standing adjustment rules with TEST DEALER ADJ (one running, one ended) and three cars sold to it
   | "goodwill-register" // a D2D deal and a book car with rows in the goodwill and assistance list, plus a row that matches nothing
   | "d2d-costs" // two D2D deals with AUCTION_ transport / PDI lines (one with its own IN / OUT TRANS typed), plus a line that matches no deal
-  | "d2d-blanks"; // D2D deals with a blank transport margin, one blank commission side, and an unwind, for the worked-out values and the unwind setting
+  | "d2d-blanks" // D2D deals with a blank transport margin, one blank commission side, and an unwind, for the worked-out values and the unwind setting
+  // titles-dealers-reps package (2026-12-04)
+  | "delivered-sheet"; // sold cars with no delivered date for the DELIVERED upload (one dealer-paid with a waiting commission)
 
 export interface TestStep {
   do: string;
@@ -2204,7 +2206,7 @@ export const TEST_PLAN: TestCase[] = [
       s('In "Unmatched names", press "Skip" on any name.', 'The name leaves the list and a "Show the 1 skipped" tick box appears. Tick it and press "Bring back" to return it.'),
       s('Look at a row under "Linked names" whose "How" column reads "the dealer’s own name on the Auction".', 'That row has no Unlink button (the Auction sends its own name with every pull).'),
       s('Open a dealer that has a billing email (Corwin Toyota of Bellevue) and press "Email text".', 'The text starts with a "To:" line showing the billing email (drewtynercorwin@gmail.com), then the Subject. Nothing is sent.'),
-      s('On "Match dealer names", read the lines under the title.', 'One line says "Names that are close but not exactly the same are never linked by themselves — pick the right dealer here." Each suggestion shows "Auction purchases: N (last …) · In the book: N cars". For ROSWELL HYUNDAI (111 cars, $132,890 on 7) the two "Roswell HYUNDAI" stores show "Auction purchases: 2 (last 7/14/2026)" for the 1909 W 2nd St one and "Auction purchases: 0" for the Roswell one.'),
+      s('On "Match dealer names", read the lines under the title.', 'One line says "Names that are close but not exactly the same are never linked by themselves — pick the right dealer here." (then a note on spellings that differ only by punctuation). Each suggestion shows "Auction purchases: N (last …) · In the book: N cars". For ROSWELL HYUNDAI (111 cars, $132,890 on 7) the two "Roswell HYUNDAI" stores show "Auction purchases: 2 (last 7/14/2026)" for the 1909 W 2nd St one and "Auction purchases: 0" for the Roswell one.'),
       s('Shared name, not linked yet. On the local Auction (localhost:8082, Admin > Dealerships), rename both "Roswell HYUNDAI (1909 W 2nd St)" and "Roswell HYUNDAI (Roswell)" to exactly "Roswell HYUNDAI". In Stock Data open Auction and press "Pull now", then open Match dealer names and find ROSWELL HYUNDAI.', 'ROSWELL HYUNDAI is still in "Unmatched names" (nothing linked it by itself) with a badge "Two (or more) Auction dealers share this name", and both Roswell HYUNDAI dealers are listed first, each "exactly this name", one with Auction purchases 2 and one with 0. Then rename them back on the Auction and pull again.'),
       s('Shared name, already linked. On the local Auction rename "Roswell Ford" to exactly "Roswell Honda", then press "Pull now" in Stock Data and open Match dealer names.', 'Nothing is unlinked: ROSWELL HONDA stays linked to Roswell Honda with its 121 cars ($82,980 on 4). A yellow line under the title says 1 linked name needs a check; ROSWELL HONDA is at the top of "Linked names" with "Needs a check: two Auction dealers share this name". "Recent changes" has one "needs check" row (a second pull does not add another). In "Dealer reports" > "Possible duplicate dealers", the group with the two Roswell Honda dealers is first and carries the same "Needs a check" line. Then rename it back to "Roswell Ford" on the Auction and pull again: the flag goes.'),
       s('In "Dealer reports", press "Possible duplicate dealers".', 'It says "Clean these up on the Auction; Stock Data only reads them." and lists 22 groups at 85% alike or more, including Roswell HYUNDAI (1909 W 2nd St) / Roswell HYUNDAI (Roswell), Cardinaleway Acura / Cardinaleway Acura Las Vegas and Cardinaleway Mazda / Cardinaleway Mazda Peoria, each dealer with its Auction id, city, Auction purchases, last purchase, cars in the book and owed. LaFontaine Chrysler Dodge Jeep Ram in Fenton and in Lansing are NOT paired (different cities). Clicking a dealer name opens it on the Auction (localhost:8082/dashboard/dealerships/<id>/edit) in a new tab. "Copy as CSV" copies every group.'),
@@ -2596,6 +2598,155 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s('Turn "Take both halves of a D2D unwind out of the figures" off again. Open Settings > Change log.', 'The setting says Off. The log shows the two changes of each setting you switched, From / To on and off, By your email.'),
       s('On this Testing page press "Clear" on D2D blanks and an unwind.', 'TD2DB001, TD2DB002 and TD2DB002BB are gone from Dealer to Dealer.'),
+    ],
+  },
+  // titles-dealers-reps package (2026-12-04)
+  {
+    id: "titles-notes-upload-history",
+    tab: "Titles",
+    title: "TITLE_NOTES upload: kept as a history, never overwritten, never doubled",
+    scenarios: ["titles-driveway"],
+    steps: [
+      s(`${CREATE("Titles and driveway")}`, "The scenario box says Created."),
+      s(
+        'Open Notepad and type these three lines exactly (the first is the heading row):\nVIN,DATE,SOURCE,STATUS,NOTE\nTESTTITL000000002,11/20/2026,TEST AUCTION,chasing the seller,Seller says title is in the mail\nTESTTITL000000002,11/25/2026,TEST AUCTION,title received,Shipping to Phoenix Monday\nSave it on the Desktop as notes1.csv (in "Save as type" pick "All files").',
+        "A file notes1.csv on the Desktop.",
+      ),
+      s('Click Titles in the sidebar. Press "Import TITLE_NOTES" (top right) and choose notes1.csv.', 'A message "Import complete": "2 new notes kept, 0 already there (2 rows with a VIN). 1 cars in the book, 0 not in the book yet (kept for when they arrive)."'),
+      s('In the card "Find a vehicle" type TTITL002, press "Search" and click the VIN TESTTITL000000002.', 'Below "Title information" a card "Title updates from the TITLE_NOTES sheet" lists, newest first:\n• Date 2026-11-25 (with a "latest" label), From TEST AUCTION, Status title received, Note Shipping to Phoenix Monday\n• Date 2026-11-20, From TEST AUCTION, Status chasing the seller, Note Seller says title is in the mail\nThe "Title notes" box and the title status above are unchanged (the upload never writes them).'),
+      s('Go back to Titles and press "Import TITLE_NOTES" again with the same notes1.csv.', 'The message says "0 new notes kept, 2 already there". The car\'s card still has exactly the two rows.'),
+      s(
+        'In Notepad add a fourth line:\nTESTTITL000000009,11/26/2026,TEST AUCTION,chasing the seller,Car not bought yet\nSave, and import notes1.csv once more.',
+        'The message says "1 new notes kept, 2 already there (3 rows with a VIN). 1 cars in the book, 1 not in the book yet".',
+      ),
+      s('Press "Export TITLE_NOTES" (shown only with "Export the title notes sheet"; Tech Support has it). Open TITLE_NOTES.csv.', "The heading row VIN, DATE, SOURCE, STATUS, NOTE and, among the rows, the three TESTTITL rows above with dates 11/20/2026, 11/25/2026 and 11/26/2026."),
+      s('On this Testing page press "Clear" on Titles and driveway.', "The test data goes, the test title notes with it (the Clear result lists Stock Data: title_note 3)."),
+    ],
+  },
+  {
+    id: "rules-delivered-upload",
+    tab: "Rules & Data Check",
+    title: "DELIVERED upload: a date fills a blank, no date marks the car delivered with no date",
+    scenarios: ["delivered-sheet"],
+    steps: [
+      s(`${CREATE("Delivered sheet")}`, "The scenario box says Created."),
+      s(
+        'Open Notepad and type these five lines exactly:\nSTOCK,VIN,DELIVERED,SOURCE\nTDLVR001,TESTDLVR000000001,,Darren by message\nTDLVR002,TESTDLVR000000002,11/30/2026,Darren by message\nTDLVR003,TESTDLVR000000003,11/29/2026,Darren by message\nTDLVR099,TESTDLVR000000099,,Darren by message\nSave it on the Desktop as delivered1.csv (in "Save as type" pick "All files").',
+        "A file delivered1.csv on the Desktop.",
+      ),
+      s(
+        'Click Rules & Data Check in the sidebar. Scroll to the card "Every input, and when it was pulled" (below Data check). Press "Import DELIVERED" and choose delivered1.csv.',
+        'A message "Import complete": "4 rows: 2 with a date, 2 without. 1 delivered dates filled in, 1 cars marked delivered with no date. 1 already had a date in the book 1 not found."',
+      ),
+      s('In the same card find the row File DELIVERED.', 'Source "Darren by message", Uploaded on "Rules & Data Check", Last uploaded is just now with delivered1.csv under it, By is your name (Dev Tech Support).'),
+      s(
+        'Scroll up to the Data check card, group "Delivery and driveway", line "Delivered on somebody\'s word, not the book". Click its "cars" link.',
+        'The line lists "TDLVR001 (no date)" among the cars (other real cars may be listed too). The list that opens has the row TESTDLVR000000001 · TDLVR001.',
+      ),
+      s('Click Vehicles, search TDLVR002 and open the car.', `Delivered date 2026-11-30 (filled from the sheet). TDLVR003 still has its own delivered date, 12 days before ${TD} (the sheet never replaces a date the book has).`),
+      s(
+        'Click Payroll. Scroll to "Pay run", click the round "Wholesale" pill and "Everything outstanding". In the card "Waiting — earned, gate not met" press "Show" and type TDLVR in its find box.',
+        'Two lines (columns Stock, Person, Role, Waiting on, Commission):\n• TDLVR001, TEST REP E, buyer, "delivered with no date: key the delivered date", $150.00\n• TDLVR002, TEST REP E, buyer, "dealer payment", $150.00',
+      ),
+      s(
+        'Open Settings > Decisions. In "A car delivered with no date can be paid" pick "Pay without a date". Go back to Payroll, Wholesale, Everything outstanding.',
+        'TEST REP E has a pay sheet card with TDLVR001, buyer, Collected 5 days before the test date, $150.00 (it passed the gate on the dealer-paid date). Only TDLVR002 is still waiting.',
+      ),
+      s('Open Settings > Decisions and pick "Wait for a date (chosen, Darren\'s rule)" again.', 'A "Saved" message. On Payroll TDLVR001 is back under Waiting with "delivered with no date: key the delivered date".'),
+      s('Press "Export DELIVERED" in the "Every input" card (shown only with "Export the delivered sheet"). Open DELIVERED.csv.', "Headings STOCK, VIN, DELIVERED, SOURCE and the four rows you uploaded, with 11/30/2026 and 11/29/2026 in DELIVERED for TDLVR002 and TDLVR003 and DELIVERED blank for the other two."),
+      s('On this Testing page press "Clear" on Delivered sheet.', "The test data goes, with the DELIVERED rows for the test VINs."),
+    ],
+  },
+  {
+    id: "rules-open-cars-decision",
+    tab: "Rules & Data Check",
+    title: "Which cars count as open: the Decisions setting changes the count",
+    scenarios: ["delivered-sheet"],
+    steps: [
+      s(`${CREATE("Delivered sheet")}`, "The scenario box says Created."),
+      s('Click Rules & Data Check. In Data check, group "Money", find "How many cars are open". Write down its number (A) and the three numbers in its text.', 'The text starts "Counted as not sold-and-delivered, and the dealer hasn\'t paid (Settings > Decisions)" and the number equals the first of the three "other answers".'),
+      s('Click the line\'s "cars" link and type TDLVR.', "One car: TDLVR002 (sold, not delivered, unpaid). Not TDLVR001 (the dealer paid) and not TDLVR003 (sold and delivered)."),
+      s('Open Settings > Decisions. In "Which cars count as open" pick "Not sold and delivered". Back on Rules & Data Check, look at "How many cars are open" again and click its cars link, typing TDLVR.', 'The text starts "Counted as not sold-and-delivered"; the number equals the second "other answer". The list has TDLVR001 and TDLVR002 (neither delivered), not TDLVR003 (delivered).'),
+      s('Pick "The dealer hasn\'t paid" in Settings > Decisions and look again.', "The list has TDLVR002 and TDLVR003 (unpaid), not TDLVR001 (paid)."),
+      s('Pick "Not sold and delivered, and the dealer hasn\'t paid (chosen)" again.', "The number is back to A. Settings > Change log lists the three changes as \"Decisions: which cars count as open …\"."),
+      s('On this Testing page press "Clear" on Delivered sheet.', "The test data goes."),
+    ],
+  },
+  {
+    id: "recon-retail-pdi-no-date",
+    tab: "Recon",
+    title: "RETAIL PDI lines with no paid date: not on the sheet, not unpaid",
+    scenarios: [],
+    steps: [
+      s('Needs the RETAIL_PDI sheet uploaded at least once (Recon > "Import RETAIL_PDI"). Open Recon and the fold "When the vendors were paid".', 'Under the amber box "Lines with no vendor payment date" a grey box "RETAIL PDI lines: paid date not on the sheet" with a count and an amount, saying they are not counted as unpaid. Write down both counts.'),
+      s('Click the grey box.', 'The line table below filters to them: the "Paid" drop-down reads "Paid date not on the sheet", every line has a RETAIL label and its Vendor paid column reads "paid date not on the sheet" in grey (not "not paid" in red).'),
+      s('Open Settings > Decisions. Under "RETAIL PDI lines with no paid date" pick "Count them as unpaid". Wait a few seconds and open Recon again.', 'Toast "Saved". The grey box is gone; the amber box\'s count is the two counts you wrote down added together. Those lines now read "not paid" in red.'),
+      s('Settings > Decisions: pick "Paid date not on the sheet, not unpaid (chosen)" again.', "Recon is back to the two boxes you wrote down."),
+    ],
+  },
+  {
+    id: "recon-transport-unmatched-lines",
+    tab: "Recon",
+    title: "Lines that match no car are listed, not lost",
+    scenarios: [],
+    steps: [
+      s('Needs a PDI (or IN_TRANS) sheet with a stock number the book does not have. Upload it on Recon ("Import PDI") or Transport ("Import IN_TRANS").', 'The upload message gives "… did not match a car".'),
+      s('Open the fold "Lines that match no car" (above "Every recon line" / "Every load").', 'Its hint shows the count and amount. Each row: Sheet (PDI, RETAIL PDI, IN TRANS, OUT TRANS or KICKED TRANS), Stock, VIN, Date, Vendor or Hauler, the amount and Why ("no car in the book with this stock number or VIN", or "the stock number fits more than one car").'),
+      s('Type one of the listed stock numbers in its find box.', "Only that stock's lines show. The page's totals above do not include them (the note under the fold says so)."),
+      s("Upload the same sheet again.", "The list is the same, not doubled: each upload replaces that sheet's own unmatched lines."),
+    ],
+  },
+  {
+    id: "titles-money-hidden-for-title-staff",
+    tab: "Titles",
+    title: "Title staff see no money on Titles unless Settings says so",
+    scenarios: ["titles-driveway"],
+    steps: [
+      s(`${CREATE("Titles and driveway")}`, "The scenario box says Created."),
+      SIGN_IN(TITLE, "Titles"),
+      s('Look at the tiles at the top of Titles, then scroll to the Driveway part.', 'The tiles show car counts only: no "$… at cost" or "$… owed to us" lines under them. Money columns show "—", and the Driveway tables have no "Sale" column and no Gross.'),
+      BACK_TO_SUPPORT,
+      s('Open Settings > Decisions. Under "Title staff see money on Titles" pick "Show money". Then sign in as Title admin again and open Titles.', 'The tiles now carry "$… at cost" and "$… owed to us", and the Driveway tables have a "Sale" column.'),
+      BACK_TO_SUPPORT,
+      s('Settings > Decisions: pick "Hide money (chosen)" again. On this Testing page press "Clear" on Titles and driveway.', "The setting is back as it started; the test data goes."),
+    ],
+  },
+  {
+    id: "vehicles-auction-fee-paid",
+    tab: "Vehicles",
+    title: "Auction fee paid: typed on the car, counted in total cost",
+    scenarios: ["delivered-sheet"],
+    steps: [
+      s(`${CREATE("Delivered sheet")} Open TDLVR003 (Vehicles, search, click the VIN). Note "less total cost" and "Gross on the car" in its money card.`, "The car page with its money (sold $13,000)."),
+      s('Press "Edit". Find "Auction fee paid" (after Pack override; only for someone with "Edit the auction fee paid") and type 300. Press "Save changes".', 'Toast "Vehicle updated". The car page shows "Auction fee paid $300". "less total cost" is $300 more (its note adds "auction fee $300") and "Gross on the car" $300 lower than before.'),
+      s('Open Activity > Change log.', 'A row for TDLVR003 with "Auction fee paid", before blank, after 300.'),
+      s('Open Settings > Decisions. Under "Count the auction fee paid in total cost" pick "Leave it out". Wait a few seconds and open TDLVR003 again.', "Both figures are back to what you noted; the fee still shows on the car."),
+      s('Pick "Count it (chosen)" again. On this Testing page press "Clear" on Delivered sheet.', "The test data goes."),
+    ],
+  },
+  {
+    id: "crm-check-channel",
+    tab: "CRM",
+    title: "Cars the CRM adds: channel worked out, then checked by a person",
+    scenarios: ["crm-purchase"],
+    steps: [
+      s('Follow the case "Add new purchases from the CRM" until TESTCRMP000000001 is added to the book (Turn on with the test date, Pull now).', 'On the CRM page a card "Check the channel" lists TCRMP001, Bought from DDB PHOENIX, AZ, Why "BC regular: not on the DRIVEWAY register; check it is not fleet or driveway", and a Channel drop-down set to BC regular.'),
+      s('Pick "BC fleet" in its drop-down and press "Confirm".', 'Toast "Channel confirmed". The car leaves the list. Its car page shows Channel BC fleet, and its History has the channel change by you.'),
+      s('Open Activity > Change log.', 'A row "Confirmed a car\'s channel" for TESTCRMP000000001.'),
+      s('Turn "Add new purchases" off again and on this Testing page press "Clear" on CRM purchase.', "The test data goes and the switch is back as it was."),
+    ],
+  },
+  {
+    id: "dealers-spellings-merge",
+    tab: "Dealers",
+    title: "Dealer names that differ only by punctuation count as one, and can be kept apart",
+    scenarios: [],
+    steps: [
+      s('Open Dealers and click "Match dealer names". Scroll to "Spellings kept apart".', 'The card explains that names differing only by spaces, punctuation or capitals count as one dealer, with a "Keep apart" box (for someone with "Keep dealer names apart").'),
+      s('On the local copy of the book, open Dealers and find 77SUBARU.', "Its cars include the ones written \"77 SUBARU\" on the sheet (the two spellings are counted as one)."),
+      s('Back on "Match dealer names" type 77 SUBARU in "The name as written", "test: keep apart" as the reason, and press "Keep apart".', 'Toast "Kept apart". The row "77 SUBARU", status "Kept apart". On Dealers, 77 SUBARU is its own row again.'),
+      s('Press "Undo" on the row, type "test: merge again" and press "Undo".', 'Toast "Merged again"; the row says "Merged again … test: merge again". On Dealers the two spellings are one row again.'),
+      s('Open Settings > Decisions. Under "Merge dealer names that differ only by spaces, punctuation or capitals" pick "Keep every spelling apart", then pick "Merge them (chosen)" again.', 'While off, Dealers shows each spelling as written; back on, they are one again. Activity > Change log has each step.'),
     ],
   },
 ];

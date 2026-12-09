@@ -2,7 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 import db from "../lib/db";
 import { ingestCostLinesCsv } from "../lib/ingestCostLines";
-import { costLines, filtersFrom, reconCars, reconReport } from "../lib/costReports";
+import { costLines, filtersFrom, reconCars, reconReport, unmatchedLines } from "../lib/costReports";
 
 import { requirePermission } from "../middleware/requireAuth";
 const router = Router();
@@ -24,6 +24,18 @@ router.post("/import/:feed", requirePermission("recon.upload"), upload.single("f
   } catch (error) {
     console.error("Failed to ingest cost line CSV", error);
     return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+  }
+});
+
+// titles-dealers-reps package (2026-12-04): the lines of the last PDI / RETAIL PDI uploads that match no car in the
+// book (lib/costReports.ts unmatchedLines). ?feed=pdi|retail_pdi, ?q= finds a stock #, VIN, vendor or invoice.
+router.get("/unmatched", async (req, res) => {
+  try {
+    const data = await unmatchedLines("recon", typeof req.query.feed === "string" ? req.query.feed : undefined, typeof req.query.q === "string" ? req.query.q.trim() : "");
+    return res.json({ success: true, data });
+  } catch (error) {
+    console.error("Failed to list unmatched recon lines", error);
+    return res.status(500).json({ success: false, message: "Failed to list the lines" });
   }
 });
 

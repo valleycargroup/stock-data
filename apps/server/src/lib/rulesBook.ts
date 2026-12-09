@@ -5,6 +5,9 @@ import { businessToday } from "./businessDay";
 import { baseVin } from "./vin";
 import { BC_EXCLUDE, foldName } from "./nameFold";
 import { ensureRepColumns } from "./reps";
+import { auctionFeeCounts, auctionFeeOf, ensureBookExtras } from "./bookExtras";
+import { openCarDefinition } from "./openCars";
+import { getSetting } from "./appSettings";
 import { activeMarkets, foldLocation, bookConfigNow, fleetAccountNames, foldFleetLoose, isBuyCenter, isDriveway, isFleet, loadBookConfig } from "./bookConfig";
 
 // Rules & Data Check (VB-811 rebuild of Darren's "Rules", "Data check" and "Fleet audit" tabs, 17 Sept face,
@@ -150,6 +153,8 @@ export interface BookCar {
   buyFee: number;
   buyFeeKnown: boolean;
   delivered: string | null;
+  // titles-dealers-reps package (2026-12-04): delivered on the DELIVERED sheet's word, with no date (lib/deliveredRegister.ts)
+  deliveredNoDate: boolean;
   dealerPaid: string | null;
   paidFor: string | null;
   cfasFlag: boolean;
@@ -165,7 +170,8 @@ export interface BookCar {
   kickedTrans: number;
   kickedLines: number;
   retailRecon: number;
-  totalCost: number;
+  totalCost: number; // purchase + pack + costs (+ the auction fee paid, while Settings > Decisions counts it)
+  auctionFee: number; // the auction fee paid as it counts in totalCost (0 when the setting is off)
   gross: number | null; // the book's own: sale − total cost − buy fee
   sold: boolean;
   buyer: { name: string; amount: number; paidAt: string | null } | null;
@@ -191,13 +197,13 @@ const isDarren = (name: string) => name.toUpperCase().includes("DARREN");
 // opts.base: only the rows of one car (its base VIN, so the original and any BB rows) - for the car page.
 export async function loadBook(opts: { base?: string } = {}): Promise<BookCar[]> {
   const cfg = await loadBookConfig(); // fleet accounts and channels (Settings > Book setup)
-  await Promise.all([ensureLeadSourceTable(), ensureRepColumns()]);
+  await Promise.all([ensureLeadSourceTable(), ensureRepColumns(), ensureBookExtras()]);
   const d = (col: string) => db.raw(`to_char(${col}, 'YYYY-MM-DD') as ${col}`);
   const one = opts.base !== undefined;
   const vq = db("vehicle").select(
     "id", "vin", "stock_number", "location", "channel", "origin", "from_raw", "fleet_bc_raw", "purchase_price", "pack_amount",
     "sale_price", "sold_to", "buy_fee", "cfas_flag", "title_status", "title_number", "source_total_cost", "source_gross", "source_net",
-    "buyer_rep", "seller_rep",
+    "buyer_rep", "seller_rep", "delivered_no_date", "auction_fee",
     d("purchase_date"), d("sale_date"), d("delivered_at"), d("dealer_paid_at"), d("paid_for_at"), d("cfas_funded_at"),
     d("title_shipped_at"), d("title_present_at"), d("kicked_at"), d("grounded_at"), d("title_sent_at"),
   );
@@ -225,6 +231,7 @@ export async function loadBook(opts: { base?: string } = {}): Promise<BookCar[]>
   ]);
 
   const costBy = new Map(costRows.map((r) => [r.vehicle_id as string, r]));
+  const feeCounts = await auctionFeeCounts();
   const commBy = new Map<string, typeof commRows>();
   for (const c of commRows) {
     const list = commBy.get(c.vehicle_id) || [];
@@ -250,7 +257,8 @@ export async function loadBook(opts: { base?: string } = {}): Promise<BookCar[]>
     const pack = Number(v.pack_amount || 0);
     const sale = num(v.sale_price);
     const buyFee = Number(v.buy_fee || 0);
-    const totalCost = (purchase || 0) + pack + costs;
+    const auctionFee = auctionFeeOf(v, feeCounts);
+    const totalCost = (purchase || 0) + pack + costs + auctionFee;
     const comms = commBy.get(v.id) || [];
     const line = (type: string) => {
       const l = comms.find((x) => x.commission_type === type);
@@ -279,6 +287,7 @@ export async function loadBook(opts: { base?: string } = {}): Promise<BookCar[]>
       buyFee,
       buyFeeKnown: v.buy_fee !== null,
       delivered: v.delivered_at,
+      deliveredNoDate: !v.delivered_at && !!v.delivered_no_date,
       dealerPaid: v.dealer_paid_at,
       paidFor: v.paid_for_at,
       cfasFlag: !!v.cfas_flag,
@@ -295,6 +304,7 @@ export async function loadBook(opts: { base?: string } = {}): Promise<BookCar[]>
       kickedLines: Number(c?.kicked_n || 0),
       retailRecon: Number(c?.retail || 0),
       totalCost,
+      auctionFee,
       gross: sale === null ? null : sale - totalCost - buyFee,
       sold: !!v.sale_date,
       buyer: line("wholesale_buyer"),
@@ -341,7 +351,7 @@ export function moneyRules(book: BookCar[]): RuleResult[] {
     out.push({ key, label, formula, ok: list.length - miss.length, n: list.length, note, kind, missIds: miss.map((v) => v.id) });
   };
   const withSheet = sold.filter((v) => v.sheetTotalCost !== null);
-  rule("cost", "Total cost", "purchase + pack + recon + in trans + out trans + kicked trans", withSheet, (v) => Math.abs(v.totalCost - (v.sheetTotalCost as number)) <= EPS);
+  rule("cost", "Total cost", "purchase + pack + recon + in trans + out trans + kicked trans", withSheet, (v) => Math.abs(v.totalCost - v.auctionFee - (v.sheetTotalCost as number)) <= EPS); // the sheet has no auction fee
   rule("gross", "Gross", "sale price − total cost − buy fee", sold.filter((v) => v.sheetGross !== null), (v) => Math.abs((v.gross as number) - (v.sheetGross as number)) <= EPS);
   rule(
     "net",
@@ -394,6 +404,8 @@ const today = () => businessToday();
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 const titleInHouse = (v: BookCar) => v.titleStatus === "In House" || v.titleStatus === "Clear" || !!v.titleNumber;
 const sum = (list: BookCar[], f: (v: BookCar) => number) => list.reduce((s, v) => s + f(v), 0);
+// titles-dealers-reps package (2026-12-04): delivered = a delivered date, or the DELIVERED sheet's word with no date
+const isDelivered = (v: { delivered: string | null; deliveredNoDate?: boolean }) => !!v.delivered || !!v.deliveredNoDate;
 
 export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
   const cfg = await loadBookConfig();
@@ -421,7 +433,8 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
     add("Money", "unkeyed", unkeyed.length ? "warn" : "ok", unkeyed.length, "Bought with nothing keyed — no funder, no settlement",
       `${money(sum(unkeyed, (v) => v.purchase || 0))} of purchases with no payment record at all. A CFAS draw made since the last keyed payment is invisible until this is filled in.`, unkeyed);
 
-    const paidNoDelv = real.filter((v) => v.dealerPaid && !v.delivered);
+    // a car delivered with no date (DELIVERED sheet) counts as delivered here, as in Darren's v.delivered
+    const paidNoDelv = real.filter((v) => v.dealerPaid && !isDelivered(v));
     const withFlat = paidNoDelv.filter((v) => v.seller && !v.seller.paidAt);
     add("Money", "paidNoDelivery", paidNoDelv.length ? "bad" : "ok", paidNoDelv.length, "The dealer has paid and nothing records a delivery",
       `${money(sum(paidNoDelv, (v) => v.sale || 0))} of collected money against cars with no delivery date in the book.` +
@@ -436,14 +449,18 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
       `${N(unsold.length)} unsold + ${N(owed.length)} sold-not-paid + ${N(paid.length)} paid = ${N(unsold.length + owed.length + paid.length)} against ${N(real.length)} vehicles.` +
         (sums ? "" : " A car can be paid with no sale date: " + N(paid.filter((v) => !v.sold).length) + " are."));
 
-    const defA = real.filter((v) => !(v.sold && v.delivered) && !v.dealerPaid);
-    const defB = real.filter((v) => !(v.sold && v.delivered));
+    // titles-dealers-reps package (2026-12-04): which definition wins is Settings > Decisions "Which cars count as open"
+    const defA = real.filter((v) => !(v.sold && isDelivered(v)) && !v.dealerPaid);
+    const defB = real.filter((v) => !(v.sold && isDelivered(v)));
     const defC = real.filter((v) => !v.dealerPaid);
-    const agree = defA.length === defB.length && defB.length === defC.length;
-    add("Money", "openCars", agree ? "ok" : "warn", agree ? "agree" : "3 answers", "How many cars are open",
-      `Darren's pipeline uses ${N(defA.length)} (not sold-and-delivered, and not yet paid). Not-sold-and-delivered gives ${N(defB.length)}; not-yet-paid gives ${N(defC.length)}. One definition has to win.`, defA);
+    const which = await openCarDefinition();
+    const inUse = which === 2 ? defB : which === 3 ? defC : defA;
+    const words = ["", "not sold-and-delivered, and the dealer hasn't paid", "not sold-and-delivered", "the dealer hasn't paid"];
+    add("Money", "openCars", "ok", inUse.length, "How many cars are open",
+      `Counted as ${words[which]} (Settings > Decisions): ${N(inUse.length)}. ` +
+        `The other answers: not sold-and-delivered and unpaid ${N(defA.length)}; not sold-and-delivered ${N(defB.length)}; the dealer hasn't paid ${N(defC.length)}.`, inUse);
 
-    const blind = real.filter((v) => v.sold && v.delivered && !v.dealerPaid);
+    const blind = real.filter((v) => v.sold && isDelivered(v) && !v.dealerPaid);
     add("Money", "deliveredUnpaid", blind.length ? "warn" : "ok", blind.length, "Delivered and still unpaid",
       `${money(sum(blind, (v) => v.sale || 0))} an open-cars filter would drop.`, blind);
 
@@ -536,14 +553,26 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
     }
     const fcDelivered = await db("vehicle_field_source").where({ field: "delivered_at", source: "fleet_command" }).count({ n: "*" }).first().catch(() => ({ n: 0 }));
     add("Delivery and driveway", "deliveredByFeed", "ok", Number(fcDelivered?.n ?? 0), "Delivered dates written by Fleet Command",
-      "Filled from the day Fleet Command marked the outbound transport delivered — a blank filled, nothing overwritten. Darren's DELIVERED register (dates sent by message) isn't loaded; this takes its place.");
+      "Filled from the day Fleet Command marked the outbound transport delivered — a blank filled, nothing overwritten. The DELIVERED sheet (uploaded on this page) fills only what neither Fleet Command nor a person has.");
+    // titles-dealers-reps package (2026-12-04): Darren's "delivered on somebody's word, not the book"
+    const noDate = real.filter((v) => v.deliveredNoDate);
+    add("Delivery and driveway", "deliveredNoDate", noDate.length ? "warn" : "ok", noDate.length, "Delivered on somebody's word, not the book",
+      noDate.length
+        ? `${noDate.slice(0, 10).map((v) => `${v.stock || v.vin.slice(-6)} (no date)`).join(" · ")}${noDate.length > 10 ? " …" : ""}. The DELIVERED sheet says these left with no date. They count as delivered for open cars and money owed, but the pay run waits for a date: key the delivered date at source.`
+        : "Every car the DELIVERED sheet says has left has a delivered date in the book.", noDate);
   }
 
   // ---- costs and vendors
   {
+    // titles-dealers-reps package (2026-12-04): RETAIL PDI sheet lines with no paid date are "paid date not on the
+    // sheet", not unpaid, unless Settings > Decisions says otherwise
+    const retailNoDateUnpaid = !!(await getSetting("retailPdiNoPaidDateUnpaid"));
     const vendorLines: Record<string, string>[] = await db("vehicle_cost_line")
       .whereIn("cost_type", ["pdi", "retail_pdi", "recon", "transport_in", "transport_out", "other"])
       .whereNull("paid_date")
+      .modify((q) => {
+        if (!retailNoDateUnpaid) q.whereNot((w) => w.where("cost_type", "retail_pdi").whereNull("source_event_id"));
+      })
       .select("vehicle_id")
       .count({ n: "*" })
       .sum({ amt: "amount" })
@@ -552,7 +581,8 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
     const unpaidAmt = vendorLines.reduce((s, r) => s + Number(r.amt), 0);
     const ids = new Set(vendorLines.map((r) => r.vehicle_id as string));
     add("Costs and vendors", "vendorUnpaid", unpaidN ? "warn" : "ok", unpaidN, "Vendor lines with no payment run date",
-      `${money(unpaidAmt)} billed and not shown as paid, across ${N(ids.size)} cars. The run date comes from an unnamed column in the spend sheets (read by position) or from Fleet Command's paid date.`,
+      `${money(unpaidAmt)} billed and not shown as paid, across ${N(ids.size)} cars. The run date comes from an unnamed column in the spend sheets (read by position) or from Fleet Command's paid date.` +
+        (retailNoDateUnpaid ? "" : " RETAIL PDI lines from the sheet with no paid date are left out: the sheet does not carry their paid date (Settings > Decisions)."),
       real.filter((v) => ids.has(v.id)));
 
     const refLines = await db("vehicle_cost_line")
@@ -845,6 +875,7 @@ export async function carMoney(id: string) {
     ? {
         sale: v.sale,
         totalCost: v.totalCost,
+        auctionFee: v.auctionFee, // part of totalCost (Settings > Decisions)
         buyFee: v.buyFee,
         gross: v.gross,
         sheetGross: v.sheetGross,

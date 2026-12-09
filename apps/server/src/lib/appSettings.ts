@@ -46,6 +46,24 @@ export const SETTINGS = {
   d2dFillBlanks: { key: "d2d_fill_blanks", default: true },
   // a D2D unwind: off = Darren's 17 Sept rule, only the BB leg is held out of the figures; on = the original too
   d2dUnwindBothHalves: { key: "d2d_unwind_both_halves", default: false },
+  // titles-dealers-reps package (2026-12-04). Labels and help for each are in lib/decisions.ts (Settings > Decisions).
+  // which cars count as "open": 1 = not sold-and-delivered AND the dealer hasn't paid; 2 = not sold-and-delivered;
+  // 3 = the dealer hasn't paid
+  openCarDefinition: { key: "open_car_definition", default: 1 },
+  // a rep's "at cost" on their own page includes pack (off = without pack, Darren's 7 Sept rule)
+  repAtCostWithPack: { key: "rep_at_cost_with_pack", default: false },
+  // the title role (Titles without "See money") sees sale prices and money at stake on Titles
+  titleRoleSeesMoney: { key: "title_role_sees_money", default: false },
+  // dealer names that are the same once spaces, punctuation and case are ignored count as one dealer
+  dealerNameAutoMerge: { key: "dealer_name_auto_merge", default: true },
+  // cars the CRM feed adds get a channel worked out (BC driveway when the driveway register has the VIN)
+  crmAutoChannel: { key: "crm_auto_channel", default: true },
+  // the auction fee paid is counted in a car's total cost
+  auctionFeeInCost: { key: "auction_fee_in_cost", default: true },
+  // RETAIL PDI lines with no paid date count as unpaid (off = "paid date not on the sheet", not counted)
+  retailPdiNoPaidDateUnpaid: { key: "retail_pdi_no_paid_date_unpaid", default: false },
+  // a car delivered with no date (DELIVERED upload) passes the pay-run delivery gate (off = it waits for a date)
+  datelessDeliveryPays: { key: "dateless_delivery_pays", default: false },
 } satisfies Record<string, SettingDef>;
 
 export type SettingName = keyof typeof SETTINGS;

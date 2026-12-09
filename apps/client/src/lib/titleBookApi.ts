@@ -20,8 +20,8 @@ export interface TitleCar {
   sale_date: string | null;
   sold_to: string | null;
   status: "owed" | "settled" | "unsold";
-  at_stake: number;
-  cost: number;
+  at_stake: number | null; // null when money is hidden (Settings > Decisions "Title staff see money on Titles")
+  cost: number | null;
   title_status: string | null;
   title_number: string | null;
   title_state: string | null;
@@ -45,7 +45,7 @@ export interface StageRow {
   why: string;
   titles: number;
   onOwed: number;
-  moneyWaiting: number;
+  moneyWaiting: number | null;
   stale: number;
   oldest: number;
   ids: string[];
@@ -55,7 +55,7 @@ export interface ExposureRow {
   key: string;
   why: string;
   cars: number;
-  money: number;
+  money: number | null;
   over30: number;
   oldest: number;
   ids: string[];
@@ -64,10 +64,11 @@ export interface ExposureRow {
 export interface TitleBook {
   today: string;
   staleDays: number;
+  showMoney: boolean; // false: every money figure is blank (title staff without "See a car's money")
   tiles: {
-    paidNoTitle: { cars: number; atCost: number; ids: string[] };
-    soldOwed: { cars: number; owed: number; ids: string[] };
-    unsold: { cars: number; atCost: number; ids: string[] };
+    paidNoTitle: { cars: number; atCost: number | null; ids: string[] };
+    soldOwed: { cars: number; owed: number | null; ids: string[] };
+    unsold: { cars: number; atCost: number | null; ids: string[] };
     inbound: { cars: number; atAuction: number; inPost: number; ids: string[] };
   };
   feedsLoaded: { shipped: number; present: number; shipDetails: number };
@@ -85,7 +86,7 @@ export interface TitleBook {
     ids: { onFile: string[]; confirm: string[]; sheetSaysNo: string[] };
     sheetSaysNoList: TitleCar[];
     toQueryList: { id: string; vin: string; stock_number: string | null; title_number: string; title_state: string | null; problem: string }[];
-    owners: { owner: string; titles: number; unsold: number; owed: number; value: number; ids: string[] }[];
+    owners: { owner: string; titles: number; unsold: number; owed: number; value: number | null; ids: string[] }[];
   };
 }
 
@@ -118,13 +119,14 @@ export interface DrivewayLine {
 export interface DrivewayRegister {
   today: string;
   showGross: boolean;
+  showMoney: boolean;
   tiles: {
     onRegister: { lines: number; matched: number; ids: string[] };
     stillStanding: { lines: number; ids: string[] };
     goneNotTicked: { lines: number; ids: string[] };
-    paidStillHere: { lines: number; collected: number; ids: string[] };
+    paidStillHere: { lines: number; collected: number | null; ids: string[] };
     taggedInBook: { cars: number; ids: string[] };
-    tickedNoDelivery: { lines: number; amount: number; ids: string[] };
+    tickedNoDelivery: { lines: number; amount: number | null; ids: string[] };
   };
   checks: {
     taggedNotOnRegister: { count: number; ids: string[] };
@@ -146,8 +148,8 @@ export const titleBookApi = {
     if (!r.data.success) throw new Error(r.data.message ?? "Failed to load titles");
     return r.data.data;
   },
-  async cars(ids: string[], q = ""): Promise<{ total: number; cars: TitleCar[] }> {
-    const r = await api.post<Resp<{ total: number; cars: TitleCar[] }>>("/api/titles/cars", { ids, q });
+  async cars(ids: string[], q = ""): Promise<{ total: number; showMoney: boolean; cars: TitleCar[] }> {
+    const r = await api.post<Resp<{ total: number; showMoney: boolean; cars: TitleCar[] }>>("/api/titles/cars", { ids, q });
     if (!r.data.success) throw new Error(r.data.message ?? "Failed to list the cars");
     return r.data.data;
   },

@@ -209,6 +209,7 @@ export const FIELD_LABELS: Record<string, string> = {
   sale_date: "Sale date",
   sold_to: "Sold to",
   buy_fee: "Buy fee",
+  auction_fee: "Auction fee paid", // titles-dealers-reps package (2026-12-04)
   bought_from: "Bought from",
   buyer: "Buyer",
   seller: "Seller",
@@ -377,6 +378,12 @@ const CATALOGUE: Record<string, { area: string; action: string }> = {
   "POST /api/adjustments/goodwill/import": { area: "Dealer to Dealer", action: "Uploaded the goodwill and assistance sheet" },
   "POST /api/adjustments/d2d-costs/:kind/import": { area: "Dealer to Dealer", action: "Uploaded a D2D transport or PDI sheet" },
   "PUT /api/settings/decisions": { area: "Settings", action: "Changed a book decision setting" },
+  // titles-dealers-reps package (2026-12-04)
+  "POST /api/titles/import/notes": { area: "Titles", action: "Uploaded the title notes sheet" },
+  "POST /api/rules/delivered/import": { area: "Rules & Data Check", action: "Uploaded the delivered sheet" },
+  "POST /api/dealers/names/keep-apart": { area: "Dealers", action: "Kept a dealer name apart" },
+  "POST /api/dealers/names/merges/:id/undo": { area: "Dealers", action: "Merged a kept-apart dealer name again" },
+  "POST /api/crm-feed/channel/:id/confirm": { area: "CRM", action: "Confirmed a car's channel" },
 };
 
 // Writes that change nothing in the book: not logged. (A preview, the Testing tab's own run bookkeeping, and the

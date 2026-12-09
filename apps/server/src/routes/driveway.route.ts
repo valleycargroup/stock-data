@@ -3,7 +3,7 @@ import multer from "multer";
 import db from "../lib/db";
 import { ensureDrivewayRegisterTable, ensureVehiclePayrollColumns } from "../lib/schema";
 import { ingestDrivewayCsv } from "../lib/ingestDriveway";
-import { buildDrivewayRegister } from "../lib/titleBook";
+import { buildDrivewayRegister, drivewayNoMoney, titleMoneyShown } from "../lib/titleBook";
 import { can, requirePermission } from "../middleware/requireAuth";
 
 const router = Router();
@@ -72,7 +72,10 @@ router.get("/summary", async (_req, res) => {
 // "who sells driveway, and how fast they move". Gross per seller is shown to full admins only.
 router.get("/register", async (req, res) => {
   try {
-    return res.json({ success: true, data: await buildDrivewayRegister(can(req, "titles.driveway_gross")) });
+    const reg = await buildDrivewayRegister(can(req, "titles.driveway_gross"));
+    // titles-dealers-reps package (2026-12-04): sale prices blanked for title staff unless Settings > Decisions says so
+    const data = (await titleMoneyShown(can(req, "vehicles.money"))) ? { ...reg, showMoney: true } : drivewayNoMoney(reg);
+    return res.json({ success: true, data });
   } catch (error) {
     console.error("Failed to build the driveway register", error);
     return res.status(500).json({ success: false, message: "Failed to build the driveway register" });

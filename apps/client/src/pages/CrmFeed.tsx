@@ -10,6 +10,7 @@ import FeedChangesCard from "@/components/feeds/FeedChangesCard";
 import PingLine from "@/components/feeds/PingLine";
 import { useFeedRows } from "@/components/feeds/FeedRowFilter";
 import CrmAutoAddCard from "@/components/feeds/CrmAutoAddCard";
+import ChannelCheckCard from "@/components/feeds/ChannelCheckCard";
 import { PauseButton, PausedBanner } from "@/components/feeds/PauseControl";
 import { crmFeedApi, type CrmDifference, type CrmFeedSummary, type CrmOnly } from "@/lib/api";
 
@@ -196,6 +197,7 @@ const CrmFeed = () => {
       </p>
       <PingLine app="The CRM" ping={summary.ping} />
       <CrmAutoAddCard autoAdd={summary.autoAdd} added={summary.recentlyAdded} onChanged={refresh} />
+      <ChannelCheckCard cars={summary.channelsToCheck ?? []} onChanged={refresh} />
 
       {!status.configured && (
         <Card>
