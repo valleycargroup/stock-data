@@ -579,4 +579,25 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
     does: "Only Tech Support has it at first. Anyone else sees no Activity item in the sidebar, and going to the page's address shows \"Not permitted\" instead of anyone's activity. Tech Support can give it to a group or one person in Settings > Access.",
     why: "Activity shows people's sign-ins, IP addresses and where they sign in from, which is private. It must only be shown to the people it was given to.",
   },
+  // payroll package (2026-12-04)
+  "payroll-retail-run": {
+    feature: "The Retail pay run: commission on cars with a RETAIL GROSS, paid once the car is funded, and the two Settings > Payroll switches that shape it.",
+    does: "A retail car's buyer and seller commission goes on the Retail run once it has a Funded date (typed on the car) or, while \"Sale paid date counts as funded\" is on, a sale paid date. Until then it waits on \"not funded yet\". Turning off \"Cars with a retail gross pay in the Retail lane\" sends those cars back to the Wholesale run, as before.",
+    why: "Darren's sheets pay retail commission only when the money is in. Paying it on the wholesale rule would pay people before the bank has funded the deal.",
+  },
+  "payroll-negative-buyer": {
+    feature: "Settings > Payroll: \"Take a negative buyer commission off pay\".",
+    does: "On (the starting choice, as in Darren's code): a car that lost money takes the buyer's negative commission off their pay. Off: the line shows at $0, is listed apart under \"not taken off pay\", and stays unpaid, so turning the switch back on puts it on the next run.",
+    why: "Darren has not said yet whether a loss should come off a buyer's pay. The switch lets him decide without a release, and nothing is lost either way.",
+  },
+  "payroll-weekend-holiday-settings": {
+    feature: "Settings > Payroll: which day a weekend payday is paid, and whether US bank holidays move it too.",
+    does: "A payday on a Saturday or Sunday is paid the Monday after (the starting choice) or the Friday before. With \"Move paydays off US bank holidays\" on, a payday on a bank holiday moves the same way. The Pay run and the list of next paydays follow the setting straight away.",
+    why: "Darren has not said how weekend and holiday paydays should fall. Getting the pay date wrong moves which cars are on which run.",
+  },
+  "payroll-packet-uploads": {
+    feature: "The payroll packet on the Payroll page: uploading and exporting PAYROLL, BC_PAID and CHG_COLLECTED.",
+    does: "PAYROLL shows every cheque as it went out, by run, with the cars behind it. BC_PAID fills the cheque number and paid date on a Buy Center commission line that has none, and lists differences instead of overwriting. CHG_COLLECTED records the buyback chargebacks already taken off people. Each can be exported in the same shape.",
+    why: "These are what was actually paid. Matching them against the book shows a payment that was missed, paid twice or keyed differently.",
+  },
 };

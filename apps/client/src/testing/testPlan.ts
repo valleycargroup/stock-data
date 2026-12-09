@@ -29,7 +29,8 @@ export type ScenarioId =
   | "payroll-run" // wholesale + Buy Center cars with commission lines: some due (gates met), some waiting, one paid; plus a BB buyback row for the $100 chargeback suggestion
   | "rep-cars" // cars bought/sold by the test rep and by another rep, for rep scoping, look-up and no-pack checks
   | "d2d-unwind" // D2D deals in the book: normal, losing, and an original + its BB unwind
-  | "titles-driveway"; // title cases: paid for no title, in the post, title sent; driveway register rows (standing, gone)
+  | "titles-driveway" // title cases: paid for no title, in the post, title sent; driveway register rows (standing, gone)
+  | "payroll-extra"; // retail cars (funded typed, funded by the sale paid date, not funded) and a losing wholesale car, for Settings > Payroll
 
 export interface TestStep {
   do: string;
@@ -716,7 +717,7 @@ export const TEST_PLAN: TestCase[] = [
         'One line (the columns here read Stock, Role, Bought from, We paid, Commission):\n• TPAYR005, buy center, TEST SELLER, 9/18/26 (12 days before the test date), $200.00\nThe car does not need to be sold.',
       ),
       s('In "Waiting — earned, gate not met" press "Show" and type TPAYR in its find box.', 'One line:\n• TPAYR006, TEST REP B, buy center, Waiting on "we have not paid for it yet", $100.00'),
-      s('Click the "Retail" pill.', 'A grey note: "The book has no retail sales or retail commission yet (no RETAIL GROSS or funded date has been loaded), so there is nothing to pay in this lane." No pay sheets.'),
+      s('Click the "Retail" pill.', 'Gate: funded. No TPAYR car is on it (none has a RETAIL GROSS). If the book has no retail cars yet, a grey note says "The book has no retail data yet: no car has a RETAIL GROSS from the Stock Data upload, so there is nothing to pay in this lane." The Retail run itself is tested in "Retail run: funded, sale paid date, waiting".'),
     ],
   },
   {
@@ -735,7 +736,7 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s(
         "In the Pay date box type a 1st or 15th that falls on a weekend: 11/15/2026 (a Sunday).",
-        'The Cycle line adds "· scheduled Sun 11/15/26, paid Mon 11/16/26": a weekend payday moves to the Monday after (marked "Working assumption" in the note under it).',
+        'The Cycle line adds "· scheduled Sunday 11/15/26, paid Monday 11/16/26": a weekend payday moves to the Monday after (marked "Working assumption" in the note under it).',
       ),
       s("Type a date that is not a payday: 11/10/2026.", 'The Cycle line adds "11/10/26 is not a scheduled payday (window of …)".'),
     ],
@@ -2372,6 +2373,64 @@ export const TEST_PLAN: TestCase[] = [
       s(`Go to the Activity page by typing its address: ${ADDR("/activity")}.`, 'The page does not show anyone\'s activity: the tiles do not load and a red message "Not permitted" appears.'),
       BACK_TO_SUPPORT,
       s('Open Settings > Access. Find the heading "Activity" in the permission list.', 'One row "Open Activity", ticked for Tech Support only (Tech Support\'s column is always all ticked).'),
+    ],
+  },
+  // payroll package (2026-12-04)
+  {
+    id: "payroll-retail-run",
+    tab: "Payroll",
+    title: "Retail run: funded, sale paid date, waiting",
+    scenarios: ["payroll-extra"],
+    steps: [
+      s(`${CREATE("Payroll: retail and a losing car")} Then open Settings > Payroll and check every switch says "(the starting choice)".`, 'The scenario box says Created. In Settings > Payroll, "Monday after" is the dark button, "Move paydays off US bank holidays" is Off, and the other three are On.'),
+      s('Click Payroll in the sidebar. In "Pay run" click the round "Retail" pill and, under Include, "Everything outstanding". Press Ctrl+F and type TEST REP E.', 'Gate: "funded by the bank, or cash in the bank". TEST REP E\'s sheet has two lines (columns Stock, VIN, Role, Sold to, Funded, Commission; no Collected column):\n• TPAYX001, buyer, TEST DEALER PAYROLL X, funded 4 days before the test date, $150.00\n• TPAYX002, buyer, TEST DEALER PAYROLL X, funded 3 days before the test date (its sale paid date), $120.00\n"Pays this period · $270.00".'),
+      s('In "Waiting — earned, gate not met" press "Show" and type TPAYX in its find box.', 'One line: TPAYX003, TEST REP E, Waiting on "not funded yet", $100.00.'),
+      s('Click the round "Wholesale" pill (Everything outstanding) and find TEST REP E and TEST REP F.', 'TEST REP E: one line, TPAYX004 seller $100.00. TEST REP F: one line, TPAYX004 buyer -$250.00 (red). No TPAYX001 to TPAYX003 here: retail cars are paid on the Retail run.'),
+      s('Open Settings > Payroll and press "Turn off" on "Sale paid date counts as funded". Back on Payroll, click "Retail".', 'Toast "Saved". TEST REP E now has only TPAYX001 ($150.00); TPAYX002 ($120.00) has moved to Waiting, "not funded yet", beside TPAYX003.'),
+      s('Open Vehicles, search TPAYX002, click its VIN and press "Edit". Type yesterday in "Funded date" (shown for an existing car only, beside the help "Retail cars only…") and press "Save changes". Back on Payroll, click "Retail".', 'Toast "Vehicle updated". TPAYX002 is back on TEST REP E\'s sheet with its Funded date, $270.00 again, with the switch still off.'),
+      s('Open Settings > Payroll and press "Turn off" on "Cars with a retail gross pay in the Retail lane". Back on Payroll, click "Retail", then "Wholesale".', 'Retail: a grey note "The Retail lane is switched off in Settings > Payroll, so cars with a retail gross pay in the wholesale lane." and no sheets. Wholesale: TPAYX001, TPAYX002 and TPAYX003 are in Waiting (not delivered, since they now wait on the wholesale gate).'),
+      s('In Settings > Payroll turn both switches back on ("Turn on"). Then on this Testing page press "Clear" on Payroll: retail and a losing car.', 'Both say On "(the starting choice)" again; the test data goes.'),
+    ],
+  },
+  {
+    id: "payroll-negative-buyer",
+    tab: "Payroll",
+    title: "A losing car's negative buyer commission: taken off pay, or held",
+    scenarios: ["payroll-extra"],
+    steps: [
+      s(`${CREATE("Payroll: retail and a losing car")} On Payroll, in "Pay run", click "Wholesale" and "Everything outstanding"; Ctrl+F TEST REP F.`, 'TEST REP F has a sheet: TPAYX004, buyer, -$250.00 in red, "Pays this period · -$250.00".'),
+      s('Open Settings > Payroll and press "Turn off" on "Take a negative buyer commission off pay". Back on Payroll, click "Wholesale".', 'TEST REP F has no sheet. A card "Negative buyer commission not taken off pay · 1 · -$250.00" lists TPAYX004 with the note that these show as $0 and stay unpaid. TEST REP E still has TPAYX004 seller $100.00. The Run total no longer includes the -$250.00.'),
+      s('Open Settings > Change log.', 'The newest row is "Payroll: take a negative buyer commission off pay", switched off, by you. Activity > Change log has it too ("Changed a payroll setting").'),
+      s('In Settings > Payroll press "Turn on" on that switch. Back on Payroll, click "Wholesale".', 'TEST REP F\'s sheet is back with -$250.00 (nothing was lost while it was off), and the "not taken off pay" card is gone.'),
+      s('On this Testing page press "Clear" on Payroll: retail and a losing car.', "The test data goes."),
+    ],
+  },
+  {
+    id: "payroll-weekend-holiday-settings",
+    tab: "Payroll",
+    title: "Weekend and bank holiday paydays (Settings > Payroll)",
+    scenarios: [],
+    steps: [
+      s('Open Settings > Payroll. Look at the card "The next paydays, with these settings".', 'Three lists: "Wholesale (1st and 15th)", "Buy Center and Retail (every other Friday)", "Next US bank holidays". A Wholesale payday on a weekend says "(moved off Saturday …)" or "(moved off Sunday …)" and shows the Monday after. The note above reads "A payday on a Saturday or Sunday is paid the Monday after. Bank holidays are not moved."'),
+      s('Press "Friday before".', 'Toast "Saved". The note says "the Friday before" and a weekend Wholesale payday now shows the Friday before it.'),
+      s('On Payroll, in "Pay run" click "Wholesale" and type 11/15/2026 (a Sunday) in the Pay date box.', 'The Cycle line ends "· scheduled Sunday 11/15/26, paid Friday 11/13/26". Under it the rule in words, then "Working assumption until Darren decides; Tech Support can change it in Settings > Payroll."'),
+      s('Back in Settings > Payroll press "Turn on" on "Move paydays off US bank holidays". On Payroll type 1/1/2027 (New Year\'s Day, a Friday) in the Pay date box.', 'The Cycle line says "scheduled Friday 1/1/27 (New Year\'s Day), paid Thursday 12/31/26".'),
+      s('In Settings > Payroll press "Monday after". On Payroll type 1/1/2027 again.', '"scheduled Friday 1/1/27 (New Year\'s Day), paid Monday 1/4/27".'),
+      s('Put it back: in Settings > Payroll turn "Move paydays off US bank holidays" off (Monday after is already chosen).', 'Every switch says "(the starting choice)". Settings > Change log has a row for each change you made.'),
+    ],
+  },
+  {
+    id: "payroll-packet-uploads",
+    tab: "Payroll",
+    title: "The payroll packet: PAYROLL, BC_PAID and CHG_COLLECTED uploads",
+    scenarios: [],
+    steps: [
+      s('Needs Darren\'s PAYROLL, BC_PAID and CHG_COLLECTED sheets saved as CSV (the 17 Sept files). On Payroll scroll to the card "The payroll packet — cheques as they went out".', 'Three rows, PAYROLL, BC_PAID and CHG_COLLECTED, each with an "Import …" button, an export button and "not uploaded yet" (or the last upload\'s date, who and rows).'),
+      s('Press "Import PAYROLL" and pick the PAYROLL CSV.', 'A result like "16 cheques in 2 run(s), $25,994.45 before tax; 4 hourly; 0 rows without a person skipped." The card title adds "· 2 runs · $25,994.45 in cheques" and shows a Buy Center run (paid 9/18/26, 15 cheques) and a Retail run (paid 9/16/26, 1 cheque). Clicking a cheque with lines opens the cars paid on it.'),
+      s('Press "Import BC_PAID" and pick the BC_PAID CSV.', 'A result listing lines read, filled, already keyed the same, keyed differently and not on the commission file (on the local copy of the book: 35 read, 32 already the same, 2 keyed differently, 1 not on the commission file). A line already paid is never changed: the 2 differences are listed under the runs.'),
+      s('Press "Import CHG_COLLECTED" and pick the CHG_COLLECTED CSV.', 'A result "1 blanket row(s), 0 per-car row(s) …". The "$100 buyback chargebacks" card on the Wholesale run follows it (a buyback already taken off the seller shows as collected).'),
+      s('Press the export button on each of the three rows.', 'Each downloads a CSV with the sheet\'s own column names, holding what was uploaded.'),
+      s('Open Activity > Change log.', 'One row per upload (Tab "Payroll"), each with the file name and the result.'),
     ],
   },
 ];
