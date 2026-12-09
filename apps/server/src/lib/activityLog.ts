@@ -372,6 +372,11 @@ const CATALOGUE: Record<string, { area: string; action: string }> = {
   "POST /api/testing/scenarios/:id/clear": { area: "Testing", action: "Cleared test data" },
   "POST /api/testing/clear-all": { area: "Testing", action: "Cleared all test data" },
   "POST /api/testing/pull/:feed": { area: "Testing", action: "Pulled a feed from Testing" },
+  // dashboard-d2d package (2026-12-04)
+  "POST /api/adjustments/rules/import": { area: "Rules & Data Check", action: "Uploaded the standing adjustments sheet" },
+  "POST /api/adjustments/goodwill/import": { area: "Dealer to Dealer", action: "Uploaded the goodwill and assistance sheet" },
+  "POST /api/adjustments/d2d-costs/:kind/import": { area: "Dealer to Dealer", action: "Uploaded a D2D transport or PDI sheet" },
+  "PUT /api/settings/decisions": { area: "Settings", action: "Changed a book decision setting" },
 };
 
 // Writes that change nothing in the book: not logged. (A preview, the Testing tab's own run bookkeeping, and the

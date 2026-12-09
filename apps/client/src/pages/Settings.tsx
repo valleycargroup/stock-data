@@ -15,6 +15,8 @@ import BookSetupCard from "@/components/settings/BookSetupCard";
 import PayrollSettingsCard from "@/components/settings/PayrollSettingsCard";
 import { useBookGuard } from "@/components/settings/useBookGuard";
 import { useBookConfig, useReloadBookConfig } from "@/lib/bookConfig";
+// dashboard-d2d package (2026-12-04)
+import DecisionSettings from "@/components/settings/DecisionSettings";
 
 // Settings (Tech Support): every switch for how Stock Data gets its data, in one place. The feed pages keep
 // their own pause and pull buttons; these are the same switches. Tabs along the top (Michael 2026-11-10: "can
@@ -65,6 +67,10 @@ const NAMES: Record<string, string> = {
   pay_negative_buyer_comm: "Payroll: take a negative buyer commission off pay",
   pay_retail_lane: "Payroll: cars with a retail gross pay in the Retail lane",
   pay_retail_sale_paid_funded: "Payroll: sale paid date counts as funded",
+  // dashboard-d2d package (2026-12-04)
+  d2d_auction_costs_against_gross: "Count the D2D deals' own transport and PDI",
+  d2d_fill_blanks: "Work out a D2D deal's blank transport margin and commission",
+  d2d_unwind_both_halves: "Take both halves of a D2D unwind out of the figures",
 };
 const shown = (v: unknown) => (v === null || v === undefined ? "server default" : v === true ? "on" : v === false ? "off" : v === 0 ? "off" : `${v}`);
 
@@ -326,6 +332,9 @@ const Settings = () => {
           }
         />
       </Section>
+
+      {/* dashboard-d2d package (2026-12-04) */}
+      <DecisionSettings onSaved={load} />
       </>
       )}
 

@@ -30,7 +30,13 @@ export type ScenarioId =
   | "rep-cars" // cars bought/sold by the test rep and by another rep, for rep scoping, look-up and no-pack checks
   | "d2d-unwind" // D2D deals in the book: normal, losing, and an original + its BB unwind
   | "titles-driveway" // title cases: paid for no title, in the post, title sent; driveway register rows (standing, gone)
-  | "payroll-extra"; // retail cars (funded typed, funded by the sale paid date, not funded) and a losing wholesale car, for Settings > Payroll
+  | "payroll-extra" // retail cars (funded typed, funded by the sale paid date, not funded) and a losing wholesale car, for Settings > Payroll
+  // dashboard-d2d package (2026-12-04)
+  | "retail-leg" // two cars sold this year that went on to retail, with the sheet's retail columns
+  | "adjustments" // two standing adjustment rules with TEST DEALER ADJ (one running, one ended) and three cars sold to it
+  | "goodwill-register" // a D2D deal and a book car with rows in the goodwill and assistance list, plus a row that matches nothing
+  | "d2d-costs" // two D2D deals with AUCTION_ transport / PDI lines (one with its own IN / OUT TRANS typed), plus a line that matches no deal
+  | "d2d-blanks"; // D2D deals with a blank transport margin, one blank commission side, and an unwind, for the worked-out values and the unwind setting
 
 export interface TestStep {
   do: string;
@@ -2431,6 +2437,165 @@ export const TEST_PLAN: TestCase[] = [
       s('Press "Import CHG_COLLECTED" and pick the CHG_COLLECTED CSV.', 'A result "1 blanket row(s), 0 per-car row(s) …". The "$100 buyback chargebacks" card on the Wholesale run follows it (a buyback already taken off the seller shows as collected).'),
       s('Press the export button on each of the three rows.', 'Each downloads a CSV with the sheet\'s own column names, holding what was uploaded.'),
       s('Open Activity > Change log.', 'One row per upload (Tab "Payroll"), each with the file name and the result.'),
+    ],
+  },
+  // dashboard-d2d package (2026-12-04)
+  {
+    id: "dashboard-retail-back-end",
+    tab: "Dashboard",
+    title: "GPU + back-end, GPU with both, and Retail: the second leg",
+    scenarios: ["retail-leg"],
+    steps: [
+      s(
+        'Before creating anything: on this Testing page make sure "Retail second leg" says "Not created". Click Dashboard in the sidebar (the newest year, 2026, is picked).',
+        'Under the six headline tiles there is a second row with two tiles, GPU + BACK-END and GPU WITH BOTH. While the book has no retail figures both show "—" with "No retail sales in the book yet" under it, and the card "Retail: the second leg" below them says "No retail sales in the book yet. A retailed car earns twice: …". (If they show dollar figures instead, a STOCK_DATA upload with retail columns is loaded: write down the figures in the second-leg table before going on.)',
+      ),
+      s(`${CREATE("Retail second leg (retail-leg)")} Then open Dashboard again (2026). (Back-end = the money a car earns after it leaves wholesale: retail gross, doc fee and recon fee.)`, 'The GPU + BACK-END tile now shows a dollar figure, with "whole book · +$… a car" under it and the blue words "See the cars". GPU WITH BOTH shows a dollar figure with "$… gross" under it.'),
+      s('On the GPU + BACK-END tile click "See the cars". Type TRETL in the list\'s find box.', 'Two rows:\n• TRETL001: Sale $11,000\n• TRETL002: Sale $9,800'),
+      s(
+        'Close the list. Read the small grey paragraph under the two tiles (it starts "Four numbers, one base").',
+        'It says the back-end is:\n• retail gross $2,700\n• doc $450\n• recon fees $300\n• "$3,450 across 2 retailed cars"\nand ends "The book\'s gross already takes off $500 of retail PDI on these cars; … counted once, in the retail leg." (Figures are higher if step 1 showed retail figures already.)',
+      ),
+      s(
+        'Scroll to the card "Retail: the second leg".',
+        'Its sub-title: "2 cars sold in 2026 · $2,325 a car, both legs". The table, column "2 cars":\n• Wholesale leg: gross when it moved to retail $1,200\n• Retail total: the front end $3,200\n• less retail PDI: what the recon cost -$500 (red)\n• Retail gross: front end after PDI $2,700\n• Doc fee $450\n• Recon fee charged $300\n• TOTAL GROSS: both legs $4,650\nColumn "Per car": $600, $1,600, -$250, $1,350, $225, $150, $2,325.',
+      ),
+      s('Read the grey note under that table.', 'It says Retail gross is RETAIL TOTAL less RETAIL PDI, "true on all 2 of these cars", and "TOTAL GROSS from the sheet is $4,650; the wholesale leg in the book plus the retail parts give $4,650."'),
+      s(
+        'Check the GPU + BACK-END tile with a calculator: take the GROSS tile, add $3,950 (the $3,450 back-end plus the $500 retail PDI put back), and divide by the SALES tile.',
+        "The answer equals GPU + BACK-END, give or take $1. Adding the PACK figure (shown under GROSS WITH PACK) to the same sum before dividing gives GPU WITH BOTH.",
+      ),
+      s('Click Vehicles in the sidebar and press "Export STOCK_DATA". Open the file in a spreadsheet and find the row whose VIN is TESTRETL000000001.', 'The last six columns are RETAIL TOTAL, RETAIL PDI, RETAIL GROSS, DOC, RECON FEE, TOTAL GROSS, and on that row:\n• RETAIL TOTAL 2000.00\n• RETAIL PDI 500.00\n• RETAIL GROSS 1500.00\n• DOC 225.00\n• RECON FEE 300.00\n• TOTAL GROSS 2775.00'),
+      s('On this Testing page press "Clear" on Retail second leg. Open Dashboard again.', 'The two tiles show "—" and "No retail sales in the book yet" again (or the figures you wrote down in step 1).'),
+    ],
+  },
+  {
+    id: "rules-standing-adjustments",
+    tab: "Rules & Data Check",
+    title: "Standing adjustments (ADJ_RULES): the list, the cars each rule hits, and the car's Adjustments band",
+    scenarios: ["adjustments"],
+    steps: [
+      s(
+        `${CREATE("Standing adjustments (adjustments)")} Then click Rules & Data Check in the sidebar and scroll to the card "Standing adjustments". (A standing adjustment is an arrangement with one dealer, such as "$200 of the $350 buy fee is transportation assistance", that applies to every car sold to them while it runs.)`,
+        'The card lists two rows for TEST DEALER ADJ (and any rules already loaded):\n• What: transportation assistance · Amount $200 · Comes out of: the buy / sell fees · When buy fee is $350 · Runs: from (60 days before ' + TD + ') and still running · Cars 2 · Total $400\n• What: outside commission · Amount $100 · Comes out of: gross, before the split · When buy fee is: any · Runs: from (60 days before) to (31 days before) · Cars 1 · Total $100',
+      ),
+      s('Click the blue "2" in the Cars column of the transportation assistance row.', 'A line opens under it with two cars (newest first):\n• TADJS001 · sold 20 days before the test date · fee $350\n• TADJS002 · sold 40 days before · fee $350\nTADJS003 is not there (its buy fee is $300).'),
+      s(
+        'Read the grey paragraph under the table.',
+        'If no other rules are loaded it starts "2 cars give $400 back out of the fee: $700 in buy fees, $300 kept. Gross is untouched and no rep\'s cheque moves." and goes on "1 car carry $100 of outside commission, taken off the gross before the split".',
+      ),
+      s(
+        'Click TADJS002 in the opened line. On the car page scroll down past the money card to the card "Adjustments".',
+        'Two rows:\n• What: transportation assistance · Company: TEST DEALER ADJ · Amount $200.00 · Hits: buy / sell fees · Source: by rule\n• What: outside commission · Company: TEST DEALER ADJ · Amount $100.00 · Hits: gross — before the split · Source: by rule',
+      ),
+      s(
+        'Read "After the adjustments" under that table.',
+        'Gross $900.00\n• less outside commission -$100.00\n• Adjusted gross $800.00\n• less seller flat -$100.00\n• The split starts at $700.00\n• Buyer 50% by the rule $350.00, with "-$50.00 against the $400.00 keyed"\n• Buy fee $350.00\n• less given back out of the fee -$200.00\n• Fee the company kept $150.00',
+      ),
+      s('Go back and open TADJS001 (Vehicles, search TADJS001). Scroll to "Adjustments".', 'One row only: transportation assistance $200.00, buy / sell fees, by rule. After the adjustments: Gross $1,400.00, Adjusted gross $1,400.00, Fee the company kept $150.00. (The outside commission rule had ended before this car was sold.)'),
+      s('Open TADJS003 the same way.', 'There is no "Adjustments" card on this car (buy fee $300 does not match the rule\'s $350).'),
+      s(
+        'Back on Rules & Data Check, press "Export ADJ_RULES" on the Standing adjustments card and open the file.',
+        'Headings: DEALER, TYPE, AMOUNT, AGAINST, WHEN BUY FEE, FROM, TO, NOTE. The two TEST DEALER ADJ rows:\n• TEST DEALER ADJ, transportation assistance, 200.00, fees, 350.00, (the from date as M/D/YYYY), (blank), TEST DATA\n• TEST DEALER ADJ, outside commission, 100.00, gross, (blank), (from date), (to date), TEST DATA',
+      ),
+      s('On this Testing page press "Clear" on Standing adjustments, then open Rules & Data Check again.', 'The TEST DEALER ADJ rows are gone from the Standing adjustments card ("No standing adjustments loaded yet." if there were no others).'),
+    ],
+  },
+  {
+    id: "d2d-goodwill-list",
+    tab: "Dealer to Dealer",
+    title: "The goodwill and assistance list (GOODWILL_TP_ASSISTANCE): on a D2D deal, on a car, and a row that matches nothing",
+    scenarios: ["goodwill-register"],
+    steps: [
+      s(
+        `${CREATE("Goodwill and assistance list (goodwill-register)")} Then click Dealer to Dealer in the sidebar, pick "All", and scroll down to the card "Goodwill and assistance list". (Goodwill is money given back to a dealer to settle a complaint; assistance is money given back toward their transport or promotion.)`,
+        'Three TEST rows (with any others already loaded):\n• TGOOD001 · goodwill · TEST DATA paint touch-up · $100 · not paid · Lands on: "D2D deal TGOOD001" (blue link)\n• TESTGOOD000000002 · transportation assistance · $75 · TEST DEALER GW TO · not paid · Lands on: "car TGOOD002"\n• TGOOD999 · goodwill · $40 · Lands on, in red: "Not matched: no deal or car with this stock # / VIN"',
+      ),
+      s(
+        'Click "D2D deal TGOOD001". Read the card "Worked out (Darren\'s rule)".',
+        'Sale fee $300 · Buy fee $300 · Transport margin $0\n• Goodwill line reads "Goodwill ($50 on the deal + $100 from the goodwill and assistance list)" with -$150\n• under it "List: goodwill $100 · TEST DATA paint touch-up · not paid"\n• Gross $450\n• Commission, brought in (TEST REP A) -$30; sold by (TEST REP B) -$30\n• Net $390',
+      ),
+      s('Go back to Dealer to Dealer. In the "Every deal" table find TGOOD001.', 'Its goodwill shows $150 and its gross $450 (not $550): the list\'s $100 is counted on the deal.'),
+      s(
+        'On the Goodwill and assistance card click "car TGOOD002". On the car page scroll to the card "Adjustments".',
+        'One row: What transportation assistance · Company TEST DEALER GW TO · Amount $75.00 · Hits buy / sell fees · Source not paid. After the adjustments: Gross $900.00, Adjusted gross $900.00, Buy fee $350.00, less given back out of the fee -$75.00, Fee the company kept $275.00.',
+      ),
+      s(
+        'Back on Dealer to Dealer press "Export GOODWILL_TP_ASSISTANCE" and open the file.',
+        'Headings: STOCK, VIN, VEHICLE, TYPE, GOODWILL, AGAINST, WHO, COMPANY, DATE, PAID, REASON. Rows include:\n• TGOOD001, (blank VIN), , goodwill, 100.00, , , , (date), , TEST DATA paint touch-up\n• (blank STOCK), TESTGOOD000000002, , transportation assistance, 75.00, , , TEST DEALER GW TO, (date), , TEST DATA\n• TGOOD999, , , goodwill, 40.00, … TEST DATA (matches nothing)',
+      ),
+      s('On this Testing page press "Clear" on Goodwill and assistance list. Open Dealer to Dealer again.', 'The three TEST rows are gone from the card and TGOOD001 is no longer in the book.'),
+    ],
+  },
+  {
+    id: "d2d-auction-costs",
+    tab: "Dealer to Dealer",
+    title: "The D2D deals' own transport and PDI (the four AUCTION_ sheets) and the setting that counts them",
+    scenarios: ["d2d-costs"],
+    steps: [
+      s(
+        'Open Settings > Connections and scroll to the card "How the book decides".',
+        'A row "Count the D2D deals\' own transport and PDI" says On, with "Starts on." under its explanation. (If it says Off, press "Turn on" first.)',
+      ),
+      s(
+        `${CREATE("D2D transport and PDI (d2d-costs)")} Then click Dealer to Dealer, pick "All", and scroll to the card "Transport and PDI on D2D deals (the AUCTION_ sheets)".`,
+        'The sheets table (with any lines already loaded added):\n• AUCTION_IN_TRANS: 2 lines, $500, not matched 0\n• AUCTION_OUT_TRANS: 2 lines, $1,050\n• AUCTION_KICK_TRANS: 1 line, $120\n• AUCTION_PDI: 2 lines, $200, not matched 1 (red)\nIn the lines table, TD2DC999 · PDI · $50 shows in red "Not matched: no D2D deal with this stock # / VIN"; every other TEST line links to TD2DC001 or TD2DC002.',
+      ),
+      s(
+        'Click TD2DC001 in the lines table. Read "Worked out (Darren\'s rule)".',
+        'Sale fee $300 · Buy fee $300 · Transport margin $200, with "Charged $1,000 · in $200 · out $600" under it (no "from AUCTION_" note: the deal\'s own figures are used)\n• "The deal\'s own PDI and kicked transport (AUCTION_PDI, AUCTION_KICK_TRANS)" -$150\n• Gross $650\n• Net $590\nAt the bottom, "Transport and PDI lines from the AUCTION_ sheets" lists Inbound $200, Outbound $650, PDI $150.',
+      ),
+      s(
+        'Go back and open TD2DC002.',
+        'Transport margin $200, labelled "(worked out: charged − in − out, the sheet\'s TRANS PROFIT is blank)", with "Charged $900 · in $300 (from AUCTION_IN_TRANS) · out $400 (from AUCTION_OUT_TRANS)" under it\n• own PDI and kicked transport -$120\n• Gross $580\n• Net $530',
+      ),
+      s(
+        'Back on Dealer to Dealer, scroll to "Data check: the D2D book against itself".',
+        'A line "Transport lines agree with the deal\'s own IN / OUT TRANS" (red) reads "TD2DC001: OUT TRANS $600, lines $650. The deal\'s own figure is used."',
+      ),
+      s(
+        'Open Settings > Connections > How the book decides and press "Turn off" on "Count the D2D deals\' own transport and PDI". Open TD2DC001 and TD2DC002 again (Dealer to Dealer, find TD2DC).',
+        'A "Saved" message. TD2DC001: no PDI line, Gross $800, Net $740. TD2DC002: in / out show $0 with no "from AUCTION_" notes, the worked-out margin is $900 (charged only), Gross $1,400, Net $1,350. Both pages still list their lines, with "Not counted on this deal: …".',
+      ),
+      s('Open Settings > Change log.', 'The newest row is "Count the D2D deals\' own transport and PDI", From on, To off, By your email.'),
+      s('Turn the setting back on in Settings > Connections > How the book decides.', 'It says On again; TD2DC001 is back to Gross $650.'),
+      s(
+        'On Dealer to Dealer press "Export AUCTION_OUT_TRANS" in the Transport and PDI card and open the file.',
+        'Headings: STOCK, TRANSPORT, AMOUNT, VENDOR, CHECK #, DATE, INVOICE #, VIN. The TEST rows:\n• TD2DC001, TEST LOT TO BUYER, 650.00, TEST HAULER, 9002, (date), , \n• TD2DC002, TEST OUTBOUND, 400.00, TEST HAULER, , (date), , ',
+      ),
+      s('On this Testing page press "Clear" on D2D transport and PDI.', 'TD2DC001, TD2DC002 and the seven TEST lines are gone from Dealer to Dealer.'),
+    ],
+  },
+  {
+    id: "d2d-blanks-and-unwinds",
+    tab: "Dealer to Dealer",
+    title: "D2D values worked out when blank (marked on the page), and the setting for both halves of an unwind",
+    scenarios: ["d2d-blanks"],
+    steps: [
+      s(
+        'Open Settings > Connections > "How the book decides".',
+        'Three rows: "Count the D2D deals\' own transport and PDI" On (starts on), "Work out a D2D deal\'s blank transport margin and commission" On (starts on), "Take both halves of a D2D unwind out of the figures" Off (starts off). Put any that differ back to these before going on.',
+      ),
+      s(
+        `${CREATE("D2D blanks and an unwind (d2d-blanks)")} Click Dealer to Dealer, pick "All", and in the "Every deal" table click TD2DB001.`,
+        'In "Worked out (Darren\'s rule)":\n• Transport margin $250, labelled "(worked out: charged − in − out, the sheet\'s TRANS PROFIT is blank)", with "Charged $1,000 · in $250 · out $500" under it\n• Gross $950\n• Commission, brought in (TEST REP A) -$30 (no marker: it was typed)\n• Commission, sold by (TEST REP B) -$40, labelled "worked out: 10% of the buy fee (blank on the sheet)"\n• Net $880',
+      ),
+      s('Go back to Dealer to Dealer and find TD2DB001 in "Every deal".', 'Its Transport cell shows $250 with "worked out" under it; its Commission cell $70 with "one side worked out".'),
+      s('Scroll to "Data check: the D2D book against itself".', 'A line "Blank values worked out" says at least "1 deal with a blank transport margin worked out as charged − in − out; 1 with one side\'s blank commission worked out as 10% of its fee".'),
+      s(
+        'In Settings > Connections > How the book decides press "Turn off" on "Work out a D2D deal\'s blank transport margin and commission". Open TD2DB001 again.',
+        'Transport margin $0 with no "worked out" label · Commission, sold by -$0 · Gross $700 · Net $670. Turn the setting back on: Gross $950 again.',
+      ),
+      s(
+        'On Dealer to Dealer scroll to the "Unwinds" card. (An unwind is a deal that came back through arbitration: a second row ending in BB with the dealers swapped.)',
+        'It lists TD2DB002BB (UNWIND) and its paragraph ends "The deal it reverses still counts, as in Darren\'s book …". TD2DB002 is in "Every deal" tagged UNWOUND, gross $600.',
+      ),
+      s(
+        'Write down the Deals and Gross tiles at the top of Dealer to Dealer. Then in Settings > Connections > How the book decides press "Turn on" on "Take both halves of a D2D unwind out of the figures" and open Dealer to Dealer again.',
+        'Deals is at least 1 lower and Gross at least $600 lower than written down (more if the book has other unwound deals: each deal an unwind reverses drops out too). TD2DB002 has left "Every deal" and is in the Unwinds card, tagged "UNWOUND · LEFT OUT"; the card\'s paragraph now says the deal it reverses is held out too. Opening TD2DB002 shows "unwound: left out of the D2D totals with its unwind" under its VIN.',
+      ),
+      s('Turn "Take both halves of a D2D unwind out of the figures" off again. Open Settings > Change log.', 'The setting says Off. The log shows the two changes of each setting you switched, From / To on and off, By your email.'),
+      s('On this Testing page press "Clear" on D2D blanks and an unwind.', 'TD2DB001, TD2DB002 and TD2DB002BB are gone from Dealer to Dealer.'),
     ],
   },
 ];

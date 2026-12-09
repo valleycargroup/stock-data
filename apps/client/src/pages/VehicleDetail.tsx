@@ -11,6 +11,7 @@ import { vehiclesApi, type VehicleDetail as VehicleDetailType } from "@/lib/api"
 import { packMismatch } from "@/utils/packRule";
 import VehicleStory from "@/components/vehicles/VehicleStory";
 import VehicleMoney from "@/components/vehicles/VehicleMoney";
+import VehicleAdjustments from "@/components/vehicles/VehicleAdjustments";
 import BcEntryDialog from "@/components/buyCenter/BcEntryDialog";
 import { HelpTerm } from "@/components/HelpTerm";
 import { locationLabel, packRuleForm, useBookConfig } from "@/lib/bookConfig";
@@ -238,6 +239,8 @@ const VehicleDetail = () => {
       {/* Darren's money waterfall and the lead / retail / buyback / kicked bands (full admin: other people's
           commission and pack never reach a rep) */}
       {can(user, "vehicles.money") && <VehicleMoney id={vehicle.id} />}
+      {/* dashboard-d2d package (2026-12-04): standing adjustments and goodwill / assistance on this car */}
+      {can(user, "vehicles.money") && <VehicleAdjustments id={vehicle.id} />}
 
       {can(user, "buy_center.hand_entry") && (
         <BcEntryDialog

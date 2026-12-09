@@ -600,4 +600,30 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
     does: "PAYROLL shows every cheque as it went out, by run, with the cars behind it. BC_PAID fills the cheque number and paid date on a Buy Center commission line that has none, and lists differences instead of overwriting. CHG_COLLECTED records the buyback chargebacks already taken off people. Each can be exported in the same shape.",
     why: "These are what was actually paid. Matching them against the book shows a payment that was missed, paid twice or keyed differently.",
   },
+  // dashboard-d2d package (2026-12-04)
+  "dashboard-retail-back-end": {
+    feature: "The \"GPU + back-end\" and \"GPU with both\" tiles and the \"Retail: the second leg\" card on the Dashboard.",
+    does: "A car that goes on to retail earns twice: its wholesale gross, then a retail gross, doc fee and recon fee on top (the back-end, from the STOCK_DATA sheet's retail columns). \"GPU + back-end\" spreads the back-end over every car sold in the year; \"GPU with both\" also adds the pack back. \"Retail: the second leg\" walks the retail cars through both legs to their TOTAL GROSS. With no retail figures in the book the tiles and the card say so instead of showing $0.",
+    why: "The headline GPU is the wholesale gross only, so on its own it makes the business look lighter than it is. If the back-end were missed or the retail recon counted twice, the owners would misjudge what retail adds.",
+  },
+  "rules-standing-adjustments": {
+    feature: "The \"Standing adjustments\" card on Rules & Data Check (the ADJ_RULES sheet) and the \"Adjustments\" card on a car's page.",
+    does: "Lists each standing arrangement with a dealer (what it is, the amount, whether it comes out of the fee or the gross, the buy fee it applies to, the days it runs) with the cars it hits. On a car it hits, the car page shows each adjustment and \"After the adjustments\": the adjusted gross, where the commission split starts, what the buyer's half should be by the rule, and the fee the company kept. The sheet can be imported and exported.",
+    why: "Goodwill and assistance given back to a dealer out of the fee lower what the company keeps without touching anyone's commission, while outside commission comes off the gross before the split. If a rule ran on the wrong cars or dates, the fee kept and the buyer's half would be wrong.",
+  },
+  "d2d-goodwill-list": {
+    feature: "The \"Goodwill and assistance list\" card on Dealer to Dealer (the GOODWILL_TP_ASSISTANCE sheet), the goodwill line on a D2D deal, and the Adjustments card on a car.",
+    does: "Each row on the list is matched to a D2D deal (by VIN, then stock #) or else to a car in the book. On a deal it is added to the deal's own goodwill and comes off its gross and net; on a car it shows in the car's Adjustments and comes out of the fee kept. A row that matches nothing is shown in red and counted nowhere. The sheet can be imported and exported.",
+    why: "Goodwill given to settle a complaint is money the deal did not keep. If it were missed the D2D gross would look higher than it was; if a row landed on the wrong deal, the wrong dealer would look like a loss.",
+  },
+  "d2d-auction-costs": {
+    feature: "The \"Transport and PDI on D2D deals\" card on Dealer to Dealer (the AUCTION_IN_TRANS, AUCTION_OUT_TRANS, AUCTION_KICK_TRANS and AUCTION_PDI sheets), the deal page, and the setting \"Count the D2D deals' own transport and PDI\" in Settings > Connections > How the book decides.",
+    does: "Each line is matched to its D2D deal by VIN or stock #. With the setting on, an inbound or outbound line stands in for the deal's IN TRANS or OUT TRANS only where the AUCTION sheet left it blank, and PDI and kicked-transport lines come off the deal's gross. A line beside a typed IN / OUT TRANS that disagrees is listed in the data check, and the deal's own figure is used. With the setting off the lines are only listed. Each sheet can be imported and exported.",
+    why: "These are bills the company paid for a D2D car. Counted twice, the deal looks worse than it was; missed, it looks better. Darren has not said yet how he uses these sheets, so the choice is one switch that can be put back.",
+  },
+  "d2d-blanks-and-unwinds": {
+    feature: "D2D values worked out when the sheet leaves them blank, and the two settings \"Work out a D2D deal's blank transport margin and commission\" and \"Take both halves of a D2D unwind out of the figures\" (Settings > Connections > How the book decides).",
+    does: "A blank transport margin is worked out as charged less in less out, and one side's blank commission as 10% of its fee when that side has a rep; a typed value is never replaced and every worked-out value is labelled on the deal and in the deal list. The unwind setting decides whether only the BB return row is left out of the D2D figures (Darren's rule, the default) or the deal it reverses too.",
+    why: "A blank on the sheet is not always $0: leaving the margin or a commission at $0 makes a deal look better or worse than it was. Marking what was worked out lets the team check it. Whether an unwound deal should count at all is still Darren's call, so it is one switch.",
+  },
 };

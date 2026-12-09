@@ -14,6 +14,9 @@ import D2dDealsDialog, { D2dDealsTable, dealMatches, type DealsTarget } from "@/
 import FindCarBox, { matchesFind, useFind } from "@/components/FindCarBox";
 import { cn } from "@/lib/utils";
 import { HelpTerm } from "@/components/HelpTerm";
+// dashboard-d2d package (2026-12-04)
+import GoodwillCard from "@/components/d2d/GoodwillCard";
+import D2dCostsCard from "@/components/d2d/D2dCostsCard";
 
 // Dealer to Dealer, as Darren's 17 Sept face had it (source/part4g_d2d.js), plus his 4 Sept grouping fold.
 // Everything is worked out on the server (lib/d2dBook.ts) except the commission rate picker, which only
@@ -109,7 +112,8 @@ const D2D = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [period, toast]);
 
-  const live = useMemo(() => (book ? book.deals.filter((d) => !d.unwind) : []), [book]);
+  // dashboard-d2d package (2026-12-04): held_out = the BB leg, and its original too when that setting is on
+  const live = useMemo(() => (book ? book.deals.filter((d) => !(d.held_out ?? d.unwind)) : []), [book]);
   const dealerRows = useMemo(() => {
     if (!book) return [];
     const f = dealerFind.find;
@@ -120,7 +124,7 @@ const D2D = () => {
       return !!d && dealMatches(f, d);
     }));
   }, [book, dealerFind.find]);
-  const unwinds = useMemo(() => (book ? book.deals.filter((d) => d.unwind) : []), [book]);
+  const unwinds = useMemo(() => (book ? book.deals.filter((d) => d.unwind || d.held_out) : []), [book]);
 
   if (isLoading || !book) {
     return (
@@ -415,10 +419,13 @@ const D2D = () => {
             <p className="rounded-md border px-4 py-3 text-sm">
               An arbitration unwind is a <b>reversal, not a loss</b>. The car goes back the way it came (the two dealers swap sides) and the fees are given back. Darren's book marks the return leg with a stock number ending
               in <b>BB</b>. It is held out of every figure above; counting it as a losing deal would show a loss that never happened. The deal it reverses is tagged UNWOUND.
+              {book.unwindBothHalves
+                ? " The deal it reverses is held out too (Settings > Connections > How the book decides), so it is listed here and counts nowhere."
+                : " The deal it reverses still counts, as in Darren's book (a setting in Settings > Connections > How the book decides can hold it out too)."}
             </p>
             <D2dDealsTable deals={unwinds} />
             {unwinds.map((u) =>
-              u.typed_gross !== null ? (
+              u.unwind && u.typed_gross !== null ? (
                 <p key={u.id} className="text-xs text-muted-foreground">
                   {u.stock_number}: reverses {u.unwind_of || "a deal that could not be found (the dealers do not swap)"}; the sheet's own gross on the return leg is {money(u.typed_gross)}.
                 </p>
@@ -438,6 +445,10 @@ const D2D = () => {
           <D2dDealsTable deals={live} />
         </CardContent>
       </Card>
+
+      {/* dashboard-d2d package (2026-12-04) */}
+      <GoodwillCard onChange={() => refresh()} />
+      <D2dCostsCard onChange={() => refresh()} />
 
       <Card>
         <CardHeader>
@@ -462,6 +473,27 @@ const D2D = () => {
           <CheckLine ok={!c.unlinkedUnwinds.length} badge={String(c.unlinkedUnwinds.length)} title="Unwinds that do not match a deal">
             {c.unlinkedUnwinds.length ? c.unlinkedUnwinds.join(", ") : "Every unwind finds the deal it reverses, with the dealers swapped."}
           </CheckLine>
+          {/* dashboard-d2d package (2026-12-04) */}
+          {!!(c.marginWorked || c.commWorked) && (
+            <CheckLine ok badge={String((c.marginWorked ?? 0) + (c.commWorked ?? 0))} title="Blank values worked out">
+              {c.marginWorked ?? 0} deal{c.marginWorked === 1 ? "" : "s"} with a blank transport margin worked out as charged − in − out; {c.commWorked ?? 0} with one side's
+              blank commission worked out as 10% of its fee. Typed values are never replaced; each is marked "worked out" on the deal (switch in Settings &gt;
+              Connections &gt; How the book decides).
+            </CheckLine>
+          )}
+          {!!c.withCostLines && (
+            <CheckLine
+              ok={!c.costLinesOff?.length}
+              badge={`${c.withCostLines - (c.costLinesOff?.length ?? 0)} / ${c.withCostLines}`}
+              title="Transport lines agree with the deal's own IN / OUT TRANS"
+            >
+              {c.costLinesOff?.length
+                ? c.costLinesOff
+                    .map((x) => `${x.stock}: ${x.typedIn !== null && x.lineIn !== null ? `IN TRANS ${money(x.typedIn)}, lines ${money(x.lineIn)}` : ""}${x.typedOut !== null && x.lineOut !== null ? ` OUT TRANS ${money(x.typedOut)}, lines ${money(x.lineOut)}` : ""}`)
+                    .join(" · ") + ". The deal's own figure is used."
+                : "Every deal with transport lines from the AUCTION_ sheets: where the deal has its own IN / OUT TRANS, the lines say the same."}
+            </CheckLine>
+          )}
           <CheckLine ok badge={String(t.deals)} title="No pack on any of them">
             Correct: a D2D car is never ours to recondition, and the D2D book has no pack.
           </CheckLine>

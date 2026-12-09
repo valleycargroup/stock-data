@@ -423,6 +423,10 @@ const DELETE_ORDER: Record<SystemId, string[]> = {
     "driveway_register",
     "d2d_deal",
     "vehicle",
+    // dashboard-d2d package (2026-12-04)
+    "adj_rule",
+    "car_adjustment",
+    "d2d_cost_line",
   ],
 };
 

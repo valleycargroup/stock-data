@@ -42,6 +42,27 @@ export interface D2dBookDeal {
   unwound_by: string | null;
   from_auction: boolean;
   missing_sale_fee: boolean;
+  // dashboard-d2d package (2026-12-04): goodwill = the deal's own + the goodwill and assistance list's
+  goodwill_typed?: number;
+  goodwill_register?: number;
+  goodwill_lines?: { type: string; amount: number; who: string | null; company: string | null; date: string | null; paid: string | null; note: string | null }[];
+  // the deal's own transport and PDI (the AUCTION_ tabs)
+  charged_trans?: number | null;
+  in_trans?: number | null;
+  out_trans?: number | null;
+  in_from_lines?: boolean;
+  out_from_lines?: boolean;
+  pdi_lines?: number;
+  kick_lines?: number;
+  own_costs?: number;
+  cost_lines?: { kind: string; description: string | null; amount: number; vendor: string | null; date: string | null; check: string | null; invoice: string | null }[];
+  line_in?: number | null;
+  line_out?: number | null;
+  // worked out because the field was blank (Settings > How the book decides)
+  trans_profit_worked?: boolean;
+  buyer_comm_worked?: boolean;
+  seller_comm_worked?: boolean;
+  held_out?: boolean; // left out of every figure (the BB leg; its original too with "both halves" on)
 }
 
 export interface D2dTotals {
@@ -50,6 +71,7 @@ export interface D2dTotals {
   buyFees: number;
   transProfit: number;
   goodwill: number;
+  ownCosts?: number; // dashboard-d2d package: the deals' own PDI and kicked transport
   gross: number;
   commission: number;
   net: number;
@@ -100,6 +122,8 @@ export interface D2dBook {
   mtd: D2dTotals;
   ytd: D2dTotals;
   unwindCount: number;
+  unwoundHeldOut?: string[]; // dashboard-d2d package: originals held out with their unwind
+  unwindBothHalves?: boolean;
   notCollected: { deals: number; gross: number };
   losing: { deals: number; gross: number };
   hauled: number;
@@ -121,6 +145,11 @@ export interface D2dBook {
     unlinkedUnwinds: string[];
     withTypedGross: number;
     withTypedNet: number;
+    // dashboard-d2d package (2026-12-04)
+    costLinesOff?: { id: string; stock: string; typedIn: number | null; lineIn: number | null; typedOut: number | null; lineOut: number | null }[];
+    withCostLines?: number;
+    marginWorked?: number;
+    commWorked?: number;
   };
   deals: D2dBookDeal[];
 }

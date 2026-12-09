@@ -1,5 +1,8 @@
 import { randomUUID } from "crypto";
 import type { Knex } from "knex";
+import { RETAIL_COLUMNS_SQL } from "./retailLeg";
+import { ADJ_RULE_TABLE_SQL } from "./adjustments";
+import { CAR_ADJ_TABLE_SQL, D2D_COST_TABLE_SQL } from "./d2dExtras";
 
 // TEST DATA SCENARIOS for the Testing tab (Tech Support only, never in production: lib/testData.ts holds
 // the switch, the recording and the clear). Each scenario creates a small, fixed set of rows, clearly marked
@@ -37,7 +40,13 @@ export type ScenarioId =
   | "d2d-unwind"
   | "titles-driveway"
   // payroll package (2026-12-04)
-  | "payroll-extra";
+  | "payroll-extra"
+  // dashboard-d2d package (2026-12-04)
+  | "retail-leg"
+  | "adjustments"
+  | "goodwill-register"
+  | "d2d-costs"
+  | "d2d-blanks";
 
 export type SystemId = "stock_data" | "crm" | "fleet_command" | "auction";
 export type FeedId = "crm" | "fleet_command" | "auction";
@@ -78,6 +87,14 @@ export const DEALER = {
   d2dC: "TEST D2D DEALER C", // d2d-unwind
   // payroll package (2026-12-04)
   payrollX: "TEST DEALER PAYROLL X", // payroll-extra
+  // dashboard-d2d package (2026-12-04)
+  adj: "TEST DEALER ADJ", // adjustments
+  gwFrom: "TEST DEALER GW FROM", // goodwill-register
+  gwTo: "TEST DEALER GW TO", // goodwill-register
+  costFrom: "TEST DEALER COST FROM", // d2d-costs
+  costTo: "TEST DEALER COST TO", // d2d-costs
+  blankA: "TEST DEALER BLANK A", // d2d-blanks
+  blankB: "TEST DEALER BLANK B", // d2d-blanks
 } as const;
 
 export const vin = (code: string, n: number, bb = false) => `TEST${code}${String(n).padStart(9, "0")}${bb ? "BB" : ""}`;
@@ -828,6 +845,155 @@ export const SCENARIOS: ScenarioDef[] = [
       const x4 = await car(ctx, "PAYX", { n: 4, ...W, purchase_price: 13000, purchase_date: ctx.d(-30), sale_price: 12000, sale_date: ctx.d(-20), delivered_at: ctx.d(-15), dealer_paid_at: ctx.d(-10), buyer_rep: TEST_REP_F, seller_rep: TEST_REP_E });
       await comm(ctx, x4, "wholesale_buyer", TEST_REP_F, -250);
       await comm(ctx, x4, "wholesale_seller", TEST_REP_E, 100);
+    },
+  },
+  // dashboard-d2d package (2026-12-04)
+  {
+    id: "retail-leg",
+    code: "RETL",
+    label: "Retail second leg",
+    summary: "Two cars sold this year that went on to retail, with the STOCK_DATA sheet's retail columns, for the Dashboard's GPU + back-end tiles and \"Retail: the second leg\".",
+    systems: ["stock_data"],
+    pulls: [],
+    creates: [
+      "R1: TESTRETL000000001, stock TRETL001, Wholesale PHOENIX, bought 40 days ago for $10,000 (pack $250), sold 20 days ago to OVERSTOCK for $11,000, with a retail PDI line of $500 (TEST RETAIL VENDOR). Retail columns: RETAIL TOTAL $2,000, RETAIL PDI $500, RETAIL GROSS $1,500, DOC $225, RECON FEE $300, TOTAL GROSS $2,775. The book's gross is $250 (11,000 - 10,250 - 500 retail PDI); its wholesale leg is $750 (the retail PDI is counted once, in the retail leg).",
+      "R2: TESTRETL000000002, stock TRETL002, Wholesale DALLAS, bought 30 days ago for $9,000 (pack $350), sold 10 days ago to OVERSTOCK for $9,800. Retail columns: RETAIL TOTAL $1,200, RETAIL PDI $0, RETAIL GROSS $1,200, DOC $225, RECON FEE $0, TOTAL GROSS $1,875. Gross $450.",
+      "So, if the book has no other retail figures: back-end $3,450 (retail gross $2,700 + doc $450 + recon fees $300) across 2 cars; the second leg: wholesale leg $1,200, retail total $3,200, less retail PDI $500, retail gross $2,700, doc $450, recon fee $300, TOTAL GROSS $4,650 ($2,325 a car).",
+    ],
+    async create(ctx) {
+      await ctx.sd.raw(RETAIL_COLUMNS_SQL); // the retail columns, in this transaction
+      const r1 = await car(ctx, "RETL", {
+        n: 1, channel: "Wholesale", location: "PHOENIX", purchase_price: 10000, purchase_date: ctx.d(-40), sale_price: 11000, sale_date: ctx.d(-20), sold_to: "OVERSTOCK",
+        extra: { retail_total: 2000, retail_pdi_total: 500, retail_gross: 1500, retail_doc: 225, retail_recon_fee: 300, retail_total_gross: 2775 },
+      });
+      await ctx.insert("stock_data", "vehicle_cost_line", { vehicle_id: r1, cost_type: "retail_pdi", description: "TEST retail recon", amount: 500, vendor: "TEST RETAIL VENDOR", line_date: ctx.d(-15) });
+      await car(ctx, "RETL", {
+        n: 2, channel: "Wholesale", location: "DALLAS", purchase_price: 9000, purchase_date: ctx.d(-30), sale_price: 9800, sale_date: ctx.d(-10), sold_to: "OVERSTOCK",
+        extra: { retail_total: 1200, retail_pdi_total: 0, retail_gross: 1200, retail_doc: 225, retail_recon_fee: 0, retail_total_gross: 1875 },
+      });
+    },
+  },
+  {
+    id: "adjustments",
+    code: "ADJS",
+    label: "Standing adjustments",
+    summary: "Two standing adjustment rules with one test dealer (one still running, one ended) and three cars sold to that dealer, for the Standing adjustments card on Rules & Data Check and the Adjustments band on the car page.",
+    systems: ["stock_data"],
+    pulls: [],
+    creates: [
+      `Rule 1: ${DEALER.adj} · transportation assistance · $200 · against fees · when buy fee is $350 · from 60 days ago, still running.`,
+      `Rule 2: ${DEALER.adj} · outside commission · $100 · against gross · any buy fee · from 60 days ago to 31 days ago (ended).`,
+      `A1: TESTADJS000000001, stock TADJS001, Wholesale PHOENIX, bought 30 days ago for $10,000 (pack $250), sold 20 days ago to ${DEALER.adj} for $12,000, buy fee $350. Gross $1,400. Hit by rule 1 only (rule 2 had ended).`,
+      `A2: TESTADJS000000002, stock TADJS002, Wholesale PHOENIX, bought 50 days ago for $9,000 (pack $250), sold 40 days ago to ${DEALER.adj} for $10,500, buy fee $350. Gross $900. Buyer ${TEST_REP_A} $400 keyed, seller ${TEST_REP_B} $100 flat. Hit by both rules: adjusted gross $800, the split starts at $700, buyer 50% by the rule $350 ($50 under the $400 keyed), fee kept $150.`,
+      `A3: TESTADJS000000003, stock TADJS003, Wholesale PHOENIX, bought 15 days ago for $8,000 (pack $250), sold 10 days ago to ${DEALER.adj} for $9,000, buy fee $300. Gross $450. Hit by neither (buy fee is not $350; rule 2 had ended).`,
+      "So, with no other rules: rule 1 hits 2 cars ($400), rule 2 hits 1 car ($100); 2 cars give $400 back out of $700 of buy fees, $300 kept; 1 car carries $100 of outside commission.",
+    ],
+    async create(ctx) {
+      await ctx.sd.raw(ADJ_RULE_TABLE_SQL); // the register, in this transaction
+      const rule = (o: Record<string, unknown>) => ctx.insert("stock_data", "adj_rule", { dealer: DEALER.adj, note: "TEST DATA", uploaded_by: ctx.by, ...o });
+      await rule({ type: "transportation assistance", amount: 200, against: "fees", when_buy_fee: 350, from_date: ctx.d(-60), to_date: null });
+      await rule({ type: "outside commission", amount: 100, against: "gross", when_buy_fee: null, from_date: ctx.d(-60), to_date: ctx.d(-31) });
+      const W = { channel: "Wholesale" as const, location: "PHOENIX" as const, sold_to: DEALER.adj };
+      await car(ctx, "ADJS", { n: 1, ...W, purchase_price: 10000, purchase_date: ctx.d(-30), sale_price: 12000, sale_date: ctx.d(-20), buy_fee: 350 });
+      const a2 = await car(ctx, "ADJS", { n: 2, ...W, purchase_price: 9000, purchase_date: ctx.d(-50), sale_price: 10500, sale_date: ctx.d(-40), buy_fee: 350, buyer_rep: TEST_REP_A, seller_rep: TEST_REP_B });
+      await comm(ctx, a2, "wholesale_buyer", TEST_REP_A, 400);
+      await comm(ctx, a2, "wholesale_seller", TEST_REP_B, 100);
+      await car(ctx, "ADJS", { n: 3, ...W, purchase_price: 8000, purchase_date: ctx.d(-15), sale_price: 9000, sale_date: ctx.d(-10), buy_fee: 300 });
+    },
+  },
+  {
+    id: "goodwill-register",
+    code: "GOOD",
+    label: "Goodwill and assistance list",
+    summary: "A D2D deal and a book car with goodwill / assistance rows in the GOODWILL_TP_ASSISTANCE list, plus one row that matches nothing, for the Goodwill and assistance card on Dealer to Dealer, the deal page and the car's Adjustments band.",
+    systems: ["stock_data"],
+    pulls: [],
+    creates: [
+      `G1 (D2D deal): TESTGOOD000000001, stock TGOOD001, 2019 Honda Accord EX, sold 10 days ago from ${DEALER.gwFrom} to ${DEALER.gwTo} for $20,000; sale fee $300, buy fee $300, its own GOODWILL $50, buyer commission $30, seller commission $30. Without the list: gross $550, net $490.`,
+      "List row 1: STOCK TGOOD001 · goodwill · $100 · REASON TEST DATA paint touch-up. It lands on G1: goodwill $150 ($50 own + $100 from the list), gross $450, net $390.",
+      `G2 (book car): TESTGOOD000000002, stock TGOOD002, Wholesale PHOENIX, bought 30 days ago for $10,000 (pack $250), sold 15 days ago to ${DEALER.gwTo} for $11,500, buy fee $350. Gross $900.`,
+      `List row 2: VIN TESTGOOD000000002 · transportation assistance · $75 · COMPANY ${DEALER.gwTo} · not paid. It lands on G2's Adjustments band (out of the fee): fee kept $275, gross untouched.`,
+      "List row 3: STOCK TGOOD999 · goodwill · $40. Matches nothing: listed as not matched, counted nowhere.",
+    ],
+    async create(ctx) {
+      await ctx.sd.raw(CAR_ADJ_TABLE_SQL); // the list, in this transaction
+      await ctx.insert("stock_data", "d2d_deal", {
+        vin: vin("GOOD", 1), stock_number: stock("GOOD", 1), enter_date: ctx.d(-10), sale_date: ctx.d(-10), year: "2019", make: "Honda", model: "Accord EX",
+        from_dealer: DEALER.gwFrom, sold_to: DEALER.gwTo, vehicle_price: 20000, sale_fee: 300, buy_fee: 300, goodwill: 50, buyer_comm: 30, seller_comm: 30,
+        buyer_rep: TEST_REP_A, seller_rep: TEST_REP_B, created_by: `test-data:${ctx.scenario}`, updated_at: ctx.sd.fn.now(),
+      });
+      await car(ctx, "GOOD", { n: 2, channel: "Wholesale", location: "PHOENIX", purchase_price: 10000, purchase_date: ctx.d(-30), sale_price: 11500, sale_date: ctx.d(-15), sold_to: DEALER.gwTo, buy_fee: 350 });
+      const row = (o: Record<string, unknown>) => ctx.insert("stock_data", "car_adjustment", { uploaded_by: ctx.by, ...o });
+      await row({ stock_number: stock("GOOD", 1), type: "goodwill", amount: 100, note: "TEST DATA paint touch-up", adj_date: ctx.d(-9) });
+      await row({ vin: vin("GOOD", 2), type: "transportation assistance", amount: 75, company: DEALER.gwTo, note: "TEST DATA", adj_date: ctx.d(-14) });
+      await row({ stock_number: stock("GOOD", 999), type: "goodwill", amount: 40, note: "TEST DATA (matches nothing)" });
+    },
+  },
+  {
+    id: "d2d-costs",
+    code: "D2DC",
+    label: "D2D transport and PDI",
+    summary: "Two D2D deals with lines in the AUCTION_IN_TRANS / OUT_TRANS / KICK_TRANS / PDI sheets (one deal with its own IN / OUT TRANS typed, one without), plus a line that matches no deal, for the Transport and PDI card on Dealer to Dealer, the deal page and the setting \"Count the D2D deals' own transport and PDI\".",
+    systems: ["stock_data"],
+    pulls: [],
+    creates: [
+      `C1 (D2D deal): TESTD2DC000000001, stock TD2DC001, 2018 Ford F-150 XLT, sold 12 days ago from ${DEALER.costFrom} to ${DEALER.costTo}; sale fee $300, buy fee $300, CHARGED TRANS $1,000, IN TRANS $200, OUT TRANS $600, TRANS PROFIT $200, commissions $30 + $30.`,
+      "C1 lines: AUCTION_IN_TRANS $200 (TEST HAULER, the same bill as its IN TRANS), AUCTION_OUT_TRANS $650 (does not agree with its OUT TRANS $600: the deal's own $600 is used and the data check lists it), AUCTION_PDI $150 (TEST PDI VENDOR).",
+      "C1 with the setting on (the default): gross $650 ($300 + $300 + $200 margin - $150 PDI), net $590. Setting off: gross $800, net $740.",
+      `C2 (D2D deal): TESTD2DC000000002, stock TD2DC002, 2017 Nissan Rogue SV, sold 6 days ago from ${DEALER.costFrom} to ${DEALER.costTo}; sale fee $250, buy fee $250, CHARGED TRANS $900, no IN / OUT TRANS or TRANS PROFIT typed, commissions $25 + $25.`,
+      "C2 lines: AUCTION_IN_TRANS $300, AUCTION_OUT_TRANS $400 (they stand in for its blank IN / OUT TRANS), AUCTION_KICK_TRANS $120. Setting on: in $300 and out $400 shown \"from AUCTION_IN_TRANS / OUT_TRANS\", transport margin worked out $200 ($900 - 300 - 400), gross $580 ($500 + $200 - $120 kicked transport), net $530. Setting off: no in / out, margin worked out $900 (charged only, as the sheet's formula would), gross $1,400, net $1,350. With \"Work out a D2D deal's blank transport margin\" also off: margin $0, gross $380 (costs on) or $500 (costs off).",
+      "A line that matches nothing: AUCTION_PDI, STOCK TD2DC999, $50: listed in red as not matched, counted nowhere.",
+    ],
+    async create(ctx) {
+      await ctx.sd.raw(D2D_COST_TABLE_SQL); // the lines' table, in this transaction
+      const deal = (n: number, o: Record<string, unknown>) =>
+        ctx.insert("stock_data", "d2d_deal", {
+          vin: vin("D2DC", n), stock_number: stock("D2DC", n), enter_date: o.sale_date, from_dealer: DEALER.costFrom, sold_to: DEALER.costTo,
+          buyer_rep: TEST_REP_A, seller_rep: TEST_REP_B, created_by: `test-data:${ctx.scenario}`, updated_at: ctx.sd.fn.now(), ...o,
+        });
+      await deal(1, { year: "2018", make: "Ford", model: "F-150 XLT", sale_date: ctx.d(-12), vehicle_price: 24000, sale_fee: 300, buy_fee: 300, charged_trans: 1000, in_trans: 200, out_trans: 600, trans_profit: 200, buyer_comm: 30, seller_comm: 30 });
+      await deal(2, { year: "2017", make: "Nissan", model: "Rogue SV", sale_date: ctx.d(-6), vehicle_price: 15000, sale_fee: 250, buy_fee: 250, charged_trans: 900, buyer_comm: 25, seller_comm: 25 });
+      const line = (o: Record<string, unknown>) => ctx.insert("stock_data", "d2d_cost_line", { uploaded_by: ctx.by, ...o });
+      await line({ kind: "in_trans", stock_number: stock("D2DC", 1), description: "TEST FROM DEALER TO LOT", amount: 200, vendor: "TEST HAULER", check_number: "9001", line_date: ctx.d(-13) });
+      await line({ kind: "out_trans", stock_number: stock("D2DC", 1), description: "TEST LOT TO BUYER", amount: 650, vendor: "TEST HAULER", check_number: "9002", line_date: ctx.d(-11) });
+      await line({ kind: "pdi", stock_number: stock("D2DC", 1), description: "TEST PDI", amount: 150, vendor: "TEST PDI VENDOR", line_date: ctx.d(-12) });
+      await line({ kind: "in_trans", vin: vin("D2DC", 2), description: "TEST INBOUND", amount: 300, vendor: "TEST HAULER", line_date: ctx.d(-7) });
+      await line({ kind: "out_trans", stock_number: stock("D2DC", 2), description: "TEST OUTBOUND", amount: 400, vendor: "TEST HAULER", line_date: ctx.d(-5) });
+      await line({ kind: "kick_trans", stock_number: stock("D2DC", 2), description: "TEST KICKED BACK", amount: 120, vendor: "TEST HAULER", line_date: ctx.d(-3) });
+      await line({ kind: "pdi", stock_number: stock("D2DC", 999), description: "TEST (matches nothing)", amount: 50, vendor: "TEST PDI VENDOR" });
+    },
+  },
+  {
+    id: "d2d-blanks",
+    code: "D2DB",
+    label: "D2D blanks and an unwind",
+    summary: "A D2D deal with its transport margin and one side's commission left blank, and a deal with its unwind (BB), for the values worked out when blank and the setting \"Take both halves of a D2D unwind out of the figures\".",
+    systems: ["stock_data"],
+    pulls: [],
+    creates: [
+      `B1: TESTD2DB000000001, stock TD2DB001, 2019 Chevrolet Equinox LT, sold 15 days ago from ${DEALER.blankA} to ${DEALER.blankB}; sale fee $300, buy fee $400, CHARGED TRANS $1,000, IN TRANS $250, OUT TRANS $500, TRANS PROFIT blank; brought in by ${TEST_REP_A} (BUYER COMM $30), sold by ${TEST_REP_B} (SELLER COMM blank).`,
+      "B1 with \"Work out a D2D deal's blank transport margin and commission\" on (the default): margin $250 worked out (1,000 - 250 - 500), seller commission $40 worked out (10% of the $400 buy fee), gross $950, net $880. Off: margin $0, seller commission $0, gross $700, net $670.",
+      `B2: TESTD2DB000000002, stock TD2DB002, 2016 Honda Civic EX, sold 20 days ago from ${DEALER.blankA} to ${DEALER.blankB}; sale fee $300, buy fee $300, commissions $30 + $30: gross $600, net $540.`,
+      `B2 unwind: TESTD2DB000000002BB, stock TD2DB002BB, 5 days ago from ${DEALER.blankB} back to ${DEALER.blankA}, no fees, the sheet's GROSS -$600. Always left out of the figures. With "Take both halves of a D2D unwind out of the figures" off (the default) B2 still counts; on, B2 is left out too.`,
+      "So these deals add: setting off, 2 deals, gross $1,550 ($950 + $600); setting on, 1 deal, gross $950.",
+    ],
+    async create(ctx) {
+      const deal = (n: number, o: Record<string, unknown>, bb = false) =>
+        ctx.insert("stock_data", "d2d_deal", {
+          vin: vin("D2DB", n, bb), stock_number: stock("D2DB", n, bb), enter_date: o.sale_date, created_by: `test-data:${ctx.scenario}`, updated_at: ctx.sd.fn.now(), ...o,
+        });
+      await deal(1, {
+        year: "2019", make: "Chevrolet", model: "Equinox LT", sale_date: ctx.d(-15), from_dealer: DEALER.blankA, sold_to: DEALER.blankB, vehicle_price: 19000,
+        sale_fee: 300, buy_fee: 400, charged_trans: 1000, in_trans: 250, out_trans: 500, buyer_rep: TEST_REP_A, seller_rep: TEST_REP_B, buyer_comm: 30,
+      });
+      await deal(2, {
+        year: "2016", make: "Honda", model: "Civic EX", sale_date: ctx.d(-20), from_dealer: DEALER.blankA, sold_to: DEALER.blankB, vehicle_price: 12000,
+        sale_fee: 300, buy_fee: 300, buyer_rep: TEST_REP_A, seller_rep: TEST_REP_B, buyer_comm: 30, seller_comm: 30,
+      });
+      await deal(2, {
+        year: "2016", make: "Honda", model: "Civic EX", sale_date: ctx.d(-5), from_dealer: DEALER.blankB, sold_to: DEALER.blankA, vehicle_price: 12000,
+        sale_fee: 0, buy_fee: 0, gross: -600, buyer_comm: 0, seller_comm: 0,
+      }, true);
     },
   },
 ];

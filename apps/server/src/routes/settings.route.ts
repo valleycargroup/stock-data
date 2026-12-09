@@ -13,6 +13,7 @@ import { ensureD2dAuctionColumns } from "../lib/auctionD2d";
 import { ensureFleetCommandTables } from "../lib/schema";
 import bookConfigRouter from "./book-config.route";
 import payrollSettingsRouter from "./payroll-settings.route";
+import decisionSettingsRouter from "./decision-settings.route";
 import { diffFields, noteChange } from "../lib/activityLog";
 
 // Settings (full admin, the mount gate in app.ts): everything about how Stock Data gets its data, in one
@@ -23,6 +24,8 @@ const router = Router();
 router.use("/book", bookConfigRouter);
 // payroll package (2026-12-04): Settings > Payroll, the payroll decisions (routes/payroll-settings.route.ts)
 router.use("/payroll", payrollSettingsRouter);
+// dashboard-d2d package (2026-12-04): Settings > Connections > How the book decides
+router.use("/decisions", decisionSettingsRouter);
 
 const FEEDS: { feed: FeedName; label: string; page: string; configured: () => boolean; minutesSetting: SettingName }[] = [
   { feed: "crm", label: "CRM", page: "/crm-feed", configured: () => !!crmConfig(), minutesSetting: "crmPullMinutes" },

@@ -1,6 +1,9 @@
 import db from "./db";
 import { ensureD2dAuctionColumns } from "./auctionD2d";
 import { bookAsOf } from "./dealerStatements";
+// dashboard-d2d package (2026-12-04)
+import { costLinesByDeal, registerByDeal, type D2dCostLine, type RegisterRow } from "./d2dExtras";
+import { getSetting } from "./appSettings";
 
 // The Dealer to Dealer book worked out the way Darren's 17 Sept face did it (source/part4g_d2d.js,
 // part2_engine.js's AUCTION reader, and his test d2dt.js). Rebuilt 2026-11-10 (VB-811).
@@ -82,7 +85,28 @@ export interface D2dBookDeal {
   buy_fee: number;
   we_hauled: boolean;
   trans_profit: number;
-  goodwill: number;
+  goodwill: number; // typed + the register's
+  goodwill_typed: number; // the deal's own GOODWILL
+  goodwill_register: number; // from the GOODWILL_TP_ASSISTANCE register (lib/d2dExtras.ts)
+  goodwill_lines: { type: string; amount: number; who: string | null; company: string | null; date: string | null; paid: string | null; note: string | null }[];
+  // dashboard-d2d package (2026-12-04): values worked out because the field was blank (setting d2dFillBlanks)
+  trans_profit_worked: boolean; // CHARGED - IN - OUT
+  buyer_comm_worked: boolean; // 10% of the sale fee, the seller's side being recorded
+  seller_comm_worked: boolean; // 10% of the buy fee, the buyer's side being recorded
+  // held out of every figure: an unwind's BB leg, and with d2dUnwindBothHalves also the deal it reverses
+  held_out: boolean;
+  // the deal's own transport and PDI (the AUCTION_ tabs, lib/d2dExtras.ts)
+  charged_trans: number | null;
+  in_trans: number | null; // typed IN TRANS, else the AUCTION_IN_TRANS lines (setting on)
+  out_trans: number | null;
+  in_from_lines: boolean;
+  out_from_lines: boolean;
+  pdi_lines: number;
+  kick_lines: number;
+  own_costs: number; // PDI + kicked transport taken off the gross (0 with the setting off)
+  cost_lines: { kind: string; description: string | null; amount: number; vendor: string | null; date: string | null; check: string | null; invoice: string | null }[];
+  line_in: number | null;
+  line_out: number | null;
   gross: number; // worked out
   typed_gross: number | null; // as typed or uploaded
   buyer_comm: number;
@@ -101,19 +125,74 @@ export interface D2dBookDeal {
   missing_sale_fee: boolean;
 }
 
-export function toDeal(d: Record<string, any>): D2dBookDeal {
+// dashboard-d2d package (2026-12-04): what the deal gets from outside the AUCTION sheet (lib/d2dExtras.ts)
+export interface DealExtras {
+  goodwillRegister: RegisterRow[]; // GOODWILL_TP_ASSISTANCE rows on this deal: added to its goodwill (Darren's gwAmt)
+  costLines: D2dCostLine[]; // the AUCTION_ tabs' lines on this deal
+}
+// the settings for what Darren has not settled (lib/appSettings.ts), read once per book. Absent = the old behaviour.
+export interface D2dBookRules {
+  countCosts: boolean; // d2dAuctionCostsAgainstGross
+  fillBlanks: boolean; // d2dFillBlanks
+  unwindBothHalves: boolean; // d2dUnwindBothHalves
+}
+const OLD_RULES: D2dBookRules = { countCosts: false, fillBlanks: false, unwindBothHalves: false };
+async function loadBookRules(): Promise<D2dBookRules> {
+  const [countCosts, fillBlanks, unwindBothHalves] = await Promise.all([
+    getSetting("d2dAuctionCostsAgainstGross"),
+    getSetting("d2dFillBlanks"),
+    getSetting("d2dUnwindBothHalves"),
+  ]);
+  return { countCosts: !!countCosts, fillBlanks: !!fillBlanks, unwindBothHalves: !!unwindBothHalves };
+}
+async function loadDealExtras(): Promise<Map<string, DealExtras>> {
+  const [reg, costs] = await Promise.all([registerByDeal(), costLinesByDeal()]);
+  const out = new Map<string, DealExtras>();
+  for (const id of new Set([...reg.keys(), ...costs.keys()])) out.set(id, { goodwillRegister: reg.get(id) ?? [], costLines: costs.get(id) ?? [] });
+  return out;
+}
+
+export function toDeal(d: Record<string, any>, x?: DealExtras, rules: D2dBookRules = OLD_RULES): D2dBookDeal {
   const fromAuction = Array.isArray(d.auction_fields) && d.auction_fields.length > 0;
   const auctionRow = !!d.auction_po_id || d.created_by === "auction feed";
   const saleFee = num(d.sale_fee) ?? 0;
   const buyFee = num(d.buy_fee) ?? 0;
-  const transProfit = num(d.trans_profit) ?? 0;
-  const goodwill = num(d.goodwill) ?? 0;
-  const gross = saleFee + buyFee + transProfit - goodwill;
+  const typedTransProfit = num(d.trans_profit);
+  const register = x?.goodwillRegister ?? [];
+  const goodwillTyped = num(d.goodwill) ?? 0;
+  const goodwillRegister = money2(register.reduce((s, r) => s + r.amount, 0));
+  const goodwill = goodwillTyped + goodwillRegister;
+  // the deal's own transport and PDI (the AUCTION_ tabs): IN / OUT lines only where the sheet's IN / OUT TRANS is
+  // blank (never counted twice), PDI and kicked transport off the gross; all only with the setting on
+  const lines = x?.costLines ?? [];
+  const kindSum = (k: string) => money2(lines.filter((l) => l.kind === k).reduce((s, l) => s + l.amount, 0));
+  const lineIn = kindSum("in_trans");
+  const lineOut = kindSum("out_trans");
+  const pdiLines = kindSum("pdi");
+  const kickLines = kindSum("kick_trans");
+  const typedIn = num(d.in_trans);
+  const typedOut = num(d.out_trans);
+  const inUsed = typedIn ?? (rules.countCosts && lines.some((l) => l.kind === "in_trans") ? lineIn : null);
+  const outUsed = typedOut ?? (rules.countCosts && lines.some((l) => l.kind === "out_trans") ? lineOut : null);
+  const ownCosts = rules.countCosts ? money2(pdiLines + kickLines) : 0;
+  // dashboard-d2d package (2026-12-04), setting d2dFillBlanks: a blank TRANS PROFIT is worked out as the sheet's own
+  // formula, CHARGED TRANS - IN TRANS - OUT TRANS (NW175962: 1,236 - 200 - 850 = 186), when any of the three is there.
+  // A typed TRANS PROFIT (even 0) is never replaced. Off: a blank margin is 0, as before.
+  const chargedTrans = num(d.charged_trans);
+  const marginWorked = typedTransProfit === null && rules.fillBlanks && (chargedTrans !== null || inUsed !== null || outUsed !== null);
+  const transProfit = typedTransProfit ?? (marginWorked ? money2((chargedTrans ?? 0) - (inUsed ?? 0) - (outUsed ?? 0)) : 0);
+  const gross = saleFee + buyFee + transProfit - goodwill - ownCosts;
   const recordedBuyer = num(d.buyer_comm);
   const recordedSeller = num(d.seller_comm);
   const byRule = recordedBuyer === null && recordedSeller === null;
-  const buyerComm = byRule ? saleFee * FEE_COMM_PCT : recordedBuyer ?? 0;
-  const sellerComm = byRule ? buyFee * FEE_COMM_PCT : recordedSeller ?? 0;
+  const broughtInBy = d.buyer_rep || null;
+  const soldBy = d.seller_rep || (auctionRow ? null : d.seller) || null;
+  // d2dFillBlanks, one side recorded and the other blank: the blank side is 10% of its own fee when that side has a
+  // rep (Darren's 10% rule); with no rep on that side it stays 0. Both blank: the 10% rule on both, as before.
+  const buyerWorked = !byRule && recordedBuyer === null && rules.fillBlanks && !!broughtInBy;
+  const sellerWorked = !byRule && recordedSeller === null && rules.fillBlanks && !!soldBy;
+  const buyerComm = byRule || buyerWorked ? saleFee * FEE_COMM_PCT : recordedBuyer ?? 0;
+  const sellerComm = byRule || sellerWorked ? buyFee * FEE_COMM_PCT : recordedSeller ?? 0;
   const vehicle = [d.year, d.make, d.model].filter((x) => x && String(x).trim()).join(" ") || null;
   const stock = d.stock_number ? String(d.stock_number).trim() : null;
   return {
@@ -124,14 +203,33 @@ export function toDeal(d: Record<string, any>): D2dBookDeal {
     sale_date: iso(d.sale_date),
     from_dealer: d.from_dealer || (auctionRow ? d.seller : null) || null,
     sold_to: d.sold_to || null,
-    brought_in_by: d.buyer_rep || null,
-    sold_by: d.seller_rep || (auctionRow ? null : d.seller) || null,
+    brought_in_by: broughtInBy,
+    sold_by: soldBy,
     vehicle_price: num(d.vehicle_price) ?? 0,
     sale_fee: saleFee,
     buy_fee: buyFee,
-    we_hauled: (num(d.charged_trans) ?? 0) > 0 || (num(d.in_trans) ?? 0) > 0 || (num(d.out_trans) ?? 0) > 0,
+    we_hauled: (num(d.charged_trans) ?? 0) > 0 || (inUsed ?? 0) > 0 || (outUsed ?? 0) > 0,
     trans_profit: transProfit,
+    trans_profit_worked: marginWorked,
+    buyer_comm_worked: buyerWorked,
+    seller_comm_worked: sellerWorked,
+    held_out: false, // set after the unwinds are linked (allDeals)
+    charged_trans: chargedTrans,
+    in_trans: inUsed,
+    out_trans: outUsed,
+    in_from_lines: typedIn === null && inUsed !== null,
+    out_from_lines: typedOut === null && outUsed !== null,
+    pdi_lines: pdiLines,
+    kick_lines: kickLines,
+    own_costs: ownCosts,
+    cost_lines: lines.map((l) => ({ kind: l.kind, description: l.description, amount: l.amount, vendor: l.vendor, date: l.date, check: l.check, invoice: l.invoice })),
+    // the lines beside a typed IN / OUT TRANS, for the data check (the typed one is used)
+    line_in: lines.some((l) => l.kind === "in_trans") ? lineIn : null,
+    line_out: lines.some((l) => l.kind === "out_trans") ? lineOut : null,
     goodwill,
+    goodwill_typed: goodwillTyped,
+    goodwill_register: goodwillRegister,
+    goodwill_lines: register.map((r) => ({ type: r.type, amount: r.amount, who: r.who, company: r.company, date: r.date, paid: r.paid, note: r.note })),
     gross,
     typed_gross: num(d.gross),
     buyer_comm: buyerComm,
@@ -174,9 +272,7 @@ function linkUnwinds(deals: D2dBookDeal[]) {
 // One deal worked out, with its unwind link both ways ("Unwound by" on the original, "Reverses" on the BB
 // leg). The link needs the other deals, so the whole book is read, as buildD2dBook does.
 export async function workedDeal(row: Record<string, any>): Promise<D2dBookDeal> {
-  await ensureD2dBookColumns();
-  const every = (await db("d2d_deal")).map(toDeal);
-  linkUnwinds(every);
+  const every = await allDeals();
   return every.find((d) => d.id === row.id) ?? toDeal(row);
 }
 
@@ -199,6 +295,7 @@ function totals(live: D2dBookDeal[]) {
     buyFees: money2(sum(live, (d) => d.buy_fee)),
     transProfit: money2(sum(live, (d) => d.trans_profit)),
     goodwill: money2(sum(live, (d) => d.goodwill)),
+    ownCosts: money2(sum(live, (d) => d.own_costs)), // dashboard-d2d package: the deals' own PDI and kicked transport
     gross: money2(sum(live, (d) => d.gross)),
     commission: money2(sum(live, (d) => d.buyer_comm + d.seller_comm)),
     net: money2(sum(live, (d) => d.net)),
@@ -208,17 +305,33 @@ function totals(live: D2dBookDeal[]) {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+// dashboard-d2d package (2026-12-04): every deal worked out with its extras and unwind links, newest first
+async function allDeals(): Promise<D2dBookDeal[]> {
+  await ensureD2dBookColumns();
+  const rows = await db("d2d_deal").orderBy("sale_date", "desc");
+  const [extras, rules] = await Promise.all([loadDealExtras(), loadBookRules()]);
+  const every = rows.map((d) => toDeal(d, extras.get(d.id), rules));
+  linkUnwinds(every);
+  // Darren's 17 Sept code holds out only the BB leg (the original stays in). Setting d2dUnwindBothHalves (off) holds
+  // out the original it reverses too, so an unwound deal counts nowhere.
+  for (const d of every) d.held_out = d.unwind || (rules.unwindBothHalves && !!d.unwound_by);
+  return every;
+}
+/** The deals every figure counts (unwinds held out), for the Dashboard's D2D line. */
+export async function liveD2dDeals(): Promise<D2dBookDeal[]> {
+  return (await allDeals()).filter((d) => !d.held_out);
+}
+
 // Periods count to the book's as-of date (the newest date in the book, never after today in Phoenix), the
 // same date the Dashboard, Dealers and the test scenarios use, not the server's UTC clock.
 export async function buildD2dBook(period: D2dPeriod = "all", asOf?: string) {
   const today = asOf || (await bookAsOf());
-  await ensureD2dBookColumns();
-  const rows = await db("d2d_deal").orderBy("sale_date", "desc");
-  const every = rows.map(toDeal);
-  linkUnwinds(every);
+  const every = await allDeals();
   const all = every.filter((d) => inPeriod(d.sale_date, period, today));
-  const live = all.filter((d) => !d.unwind);
+  // dashboard-d2d package (2026-12-04): held_out = the BB leg, and its original too with d2dUnwindBothHalves on
+  const live = all.filter((d) => !d.held_out);
   const unwinds = all.filter((d) => d.unwind);
+  const heldOriginals = all.filter((d) => d.held_out && !d.unwind);
   const notCollected = live.filter((d) => !d.collected);
   const losing = live.filter((d) => d.gross < 0);
   const hauled = live.filter((d) => d.we_hauled);
@@ -315,6 +428,10 @@ export async function buildD2dBook(period: D2dPeriod = "all", asOf?: string) {
     (d) => !d.comm_by_rule && (Math.abs(d.buyer_comm - d.sale_fee * FEE_COMM_PCT) > CENT || Math.abs(d.seller_comm - d.buy_fee * FEE_COMM_PCT) > CENT),
   );
   const unlinkedUnwinds = unwinds.filter((d) => !d.unwind_of);
+  // dashboard-d2d package (2026-12-04): an AUCTION_IN / OUT_TRANS line beside a typed IN / OUT TRANS that disagrees
+  const costLinesOff = live.filter(
+    (d) => (!d.in_from_lines && d.line_in !== null && d.in_trans !== null && Math.abs(d.line_in - d.in_trans) > CENT) || (!d.out_from_lines && d.line_out !== null && d.out_trans !== null && Math.abs(d.line_out - d.out_trans) > CENT),
+  );
   const check = {
     grossOff: grossOff.map((d) => ({ id: d.id, stock: d.stock_number || d.vin, typed: d.typed_gross, worked: d.gross })),
     netOff: netOff.map((d) => ({ id: d.id, stock: d.stock_number || d.vin, typed: d.typed_net, worked: d.net })),
@@ -326,10 +443,15 @@ export async function buildD2dBook(period: D2dPeriod = "all", asOf?: string) {
     unlinkedUnwinds: unlinkedUnwinds.map((d) => d.stock_number || d.vin),
     withTypedGross: live.filter((d) => d.typed_gross !== null).length,
     withTypedNet: live.filter((d) => d.typed_net !== null).length,
+    // dashboard-d2d package (2026-12-04)
+    costLinesOff: costLinesOff.map((d) => ({ id: d.id, stock: d.stock_number || d.vin, typedIn: d.in_from_lines ? null : d.in_trans, lineIn: d.line_in, typedOut: d.out_from_lines ? null : d.out_trans, lineOut: d.line_out })),
+    withCostLines: live.filter((d) => d.cost_lines.length).length,
+    marginWorked: live.filter((d) => d.trans_profit_worked).length,
+    commWorked: live.filter((d) => d.buyer_comm_worked || d.seller_comm_worked).length,
   };
 
   // month to date and year to date are always given, whatever period is picked
-  const periodTotals = (p: D2dPeriod) => totals(every.filter((d) => !d.unwind && inPeriod(d.sale_date, p, today)));
+  const periodTotals = (p: D2dPeriod) => totals(every.filter((d) => !d.held_out && inPeriod(d.sale_date, p, today)));
 
   return {
     period,
@@ -339,6 +461,9 @@ export async function buildD2dBook(period: D2dPeriod = "all", asOf?: string) {
     mtd: periodTotals("mtd"),
     ytd: periodTotals("ytd"),
     unwindCount: unwinds.length,
+    // dashboard-d2d package (2026-12-04): originals held out with their unwind (d2dUnwindBothHalves on)
+    unwoundHeldOut: ids(heldOriginals),
+    unwindBothHalves: !!(await getSetting("d2dUnwindBothHalves")),
     notCollected: { deals: notCollected.length, gross: money2(sum(notCollected, (d) => d.gross)) },
     losing: { deals: losing.length, gross: money2(sum(losing, (d) => d.gross)) },
     hauled: hauled.length,

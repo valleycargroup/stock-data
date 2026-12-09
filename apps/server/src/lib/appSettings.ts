@@ -36,6 +36,16 @@ export const SETTINGS = {
   payRetailLane: { key: "pay_retail_lane", default: true },
   // with no funded date typed on a retail car, its SALE PAID DATE counts as funded (Darren's code does this)
   payRetailSalePaidFunded: { key: "pay_retail_sale_paid_funded", default: true },
+  // dashboard-d2d package (2026-12-04): how the book reads what Darren has not settled yet (shown on Settings >
+  // Connections > "How the book decides", routes/decision-settings.route.ts)
+  // the four AUCTION_ tabs are the D2D deals' own transport and PDI: IN / OUT lines stand in for a blank IN / OUT TRANS,
+  // PDI and kicked-transport lines come off the deal's gross (lib/d2dExtras.ts, lib/d2dBook.ts)
+  d2dAuctionCostsAgainstGross: { key: "d2d_auction_costs_against_gross", default: true },
+  // a D2D deal's blank TRANS PROFIT worked as CHARGED - IN - OUT, and a blank commission on one side as 10% of its fee
+  // when that side has a rep; typed values are never replaced, and worked ones are marked on the page (lib/d2dBook.ts)
+  d2dFillBlanks: { key: "d2d_fill_blanks", default: true },
+  // a D2D unwind: off = Darren's 17 Sept rule, only the BB leg is held out of the figures; on = the original too
+  d2dUnwindBothHalves: { key: "d2d_unwind_both_halves", default: false },
 } satisfies Record<string, SettingDef>;
 
 export type SettingName = keyof typeof SETTINGS;

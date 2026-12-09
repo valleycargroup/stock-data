@@ -1,6 +1,7 @@
 import { Router } from "express";
 import db from "../lib/db";
 import { carsBehind, dashboardPanels } from "../lib/dashboardPanels";
+import { dashboardRetail } from "../lib/retailLeg";
 
 const router = Router();
 
@@ -130,6 +131,17 @@ router.get("/panels", async (req, res) => {
   } catch (error) {
     console.error("Failed to build dashboard panels", error);
     return res.status(500).json({ success: false, message: "Failed to build dashboard panels" });
+  }
+});
+
+// dashboard-d2d package (2026-12-04): the retail back-end tiles and the retail second leg (lib/retailLeg.ts)
+router.get("/retail", async (req, res) => {
+  try {
+    const year = Number(req.query.year) || new Date().getFullYear();
+    return res.json({ success: true, data: await dashboardRetail(year) });
+  } catch (error) {
+    console.error("Failed to build the retail figures", error);
+    return res.status(500).json({ success: false, message: "Failed to build the retail figures" });
   }
 });
 
