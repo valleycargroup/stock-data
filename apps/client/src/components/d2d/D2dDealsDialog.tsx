@@ -15,7 +15,7 @@ export interface DealsTarget {
 
 export function D2dDealTag({ d }: { d: D2dBookDeal }) {
   if (d.unwind) return <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">UNWIND</span>;
-  if (d.unwound_by) return <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">UNWOUND</span>;
+  if (d.unwound_by) return <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">UNWOUND{d.held_out ? " · LEFT OUT" : ""}</span>;
   return null;
 }
 
@@ -23,7 +23,7 @@ export function D2dDealTag({ d }: { d: D2dBookDeal }) {
 // gross, commission, net, collected
 export function D2dDealsTable({ deals, onOpen }: { deals: D2dBookDeal[]; onOpen?: () => void }) {
   const sorted = deals.slice().sort((a, b) => (b.sale_date || "").localeCompare(a.sale_date || ""));
-  const tot = (f: (d: D2dBookDeal) => number) => sorted.filter((d) => !d.unwind).reduce((s, d) => s + f(d), 0);
+  const tot = (f: (d: D2dBookDeal) => number) => sorted.filter((d) => !(d.held_out ?? d.unwind)).reduce((s, d) => s + f(d), 0);
   return (
     <div className="overflow-x-auto">
       <Table>
@@ -75,6 +75,7 @@ export function D2dDealsTable({ deals, onOpen }: { deals: D2dBookDeal[]; onOpen?
                 <TableCell className="text-right tabular-nums">{d.buy_fee ? money(d.buy_fee) : "—"}</TableCell>
                 <TableCell className="text-right tabular-nums">
                   {d.we_hauled ? (d.trans_profit ? money(d.trans_profit) : <span className="text-muted-foreground">no margin</span>) : <span className="text-muted-foreground">they collected</span>}
+                  {d.trans_profit_worked && <div className="text-[10px] text-muted-foreground">worked out</div>}
                 </TableCell>
                 <TableCell className={`text-right tabular-nums ${d.goodwill ? "text-destructive" : ""}`}>{d.goodwill ? `-${money(d.goodwill)}` : "—"}</TableCell>
                 <TableCell className={`text-right tabular-nums ${d.gross < 0 && !d.unwind ? "text-destructive" : ""}`}>
@@ -84,6 +85,7 @@ export function D2dDealsTable({ deals, onOpen }: { deals: D2dBookDeal[]; onOpen?
                 <TableCell className="text-right tabular-nums">
                   {d.buyer_comm + d.seller_comm ? money(d.buyer_comm + d.seller_comm) : "—"}
                   {d.comm_by_rule && d.buyer_comm + d.seller_comm > 0 && <div className="text-[10px] text-muted-foreground">by the rule</div>}
+                  {!d.comm_by_rule && (d.buyer_comm_worked || d.seller_comm_worked) && <div className="text-[10px] text-muted-foreground">one side worked out</div>}
                 </TableCell>
                 <TableCell className={`text-right tabular-nums ${d.net < 0 && !d.unwind ? "text-destructive" : ""}`}>{money(d.net)}</TableCell>
                 <TableCell className="whitespace-nowrap">{d.sale_paid_at || <span className="text-destructive">not paid</span>}</TableCell>
@@ -116,7 +118,7 @@ const D2dDealsDialog = ({ target, deals, onClose }: { target: DealsTarget | null
   const all = deals.filter((d) => want.has(d.id));
   const list = all.filter((d) => dealMatches(find, d));
   const fees = list.reduce((s, d) => s + d.sale_fee + d.buy_fee, 0);
-  const gross = list.filter((d) => !d.unwind).reduce((s, d) => s + d.gross, 0);
+  const gross = list.filter((d) => !(d.held_out ?? d.unwind)).reduce((s, d) => s + d.gross, 0);
   return (
     <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[85vh] w-[95vw] max-w-[95vw] overflow-y-auto">

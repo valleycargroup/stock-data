@@ -23,6 +23,22 @@ export const DECISIONS: Decision[] = [
       "On: an inbound or outbound transport line stands in for the deal's IN TRANS or OUT TRANS only where the AUCTION sheet left it blank (so the same bill is never counted twice), and PDI and kicked-transport lines come off the deal's gross. " +
       "Off: the lines are only listed on the deal and counted nowhere.",
   },
+  {
+    name: "d2dFillBlanks",
+    label: "Work out a D2D deal's blank transport margin and commission",
+    explain:
+      "On: where the AUCTION sheet leaves TRANS PROFIT blank, it is worked out as CHARGED TRANS less IN TRANS less OUT TRANS (the sheet's own formula), and where one side's commission is recorded and the other side's is blank, the blank side is 10% of its own fee if that side has a rep. " +
+      "A value typed in the sheet or on the deal is never replaced, and every worked-out value is marked \"worked out\" on the deal page. Gross and net are always worked out from their parts. " +
+      "Off: a blank margin counts as $0 and a blank commission on one side as $0 (Darren's spreadsheet). When neither commission is recorded, both are 10% of their fee either way.",
+  },
+  {
+    name: "d2dUnwindBothHalves",
+    label: "Take both halves of a D2D unwind out of the figures",
+    explain:
+      "An unwind is a D2D deal that came back through arbitration: a second row ending in BB with the dealers swapped. " +
+      "Off (Darren's rule): only the BB row is left out of the D2D figures; the original deal still counts. " +
+      "On: the original deal it reverses is left out too (it moves to the Unwinds card on Dealer to Dealer), so an unwound deal counts nowhere. Either way both rows stay in the book.",
+  },
 ];
 
 router.get("/", async (_req, res) => {

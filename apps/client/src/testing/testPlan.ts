@@ -34,7 +34,8 @@ export type ScenarioId =
   | "retail-leg" // two cars sold this year that went on to retail, with the sheet's retail columns
   | "adjustments" // two standing adjustment rules with TEST DEALER ADJ (one running, one ended) and three cars sold to it
   | "goodwill-register" // a D2D deal and a book car with rows in the goodwill and assistance list, plus a row that matches nothing
-  | "d2d-costs"; // two D2D deals with AUCTION_ transport / PDI lines (one with its own IN / OUT TRANS typed), plus a line that matches no deal
+  | "d2d-costs" // two D2D deals with AUCTION_ transport / PDI lines (one with its own IN / OUT TRANS typed), plus a line that matches no deal
+  | "d2d-blanks"; // D2D deals with a blank transport margin, one blank commission side, and an unwind, for the worked-out values and the unwind setting
 
 export interface TestStep {
   do: string;
@@ -2487,7 +2488,7 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s(
         'Go back and open TD2DC002.',
-        'Transport margin $0, with "Charged $900 · in $300 (from AUCTION_IN_TRANS) · out $400 (from AUCTION_OUT_TRANS)" under it\n• own PDI and kicked transport -$120\n• Gross $380\n• Net $330',
+        'Transport margin $200, labelled "(worked out: charged − in − out, the sheet\'s TRANS PROFIT is blank)", with "Charged $900 · in $300 (from AUCTION_IN_TRANS) · out $400 (from AUCTION_OUT_TRANS)" under it\n• own PDI and kicked transport -$120\n• Gross $580\n• Net $530',
       ),
       s(
         'Back on Dealer to Dealer, scroll to "Data check: the D2D book against itself".',
@@ -2495,7 +2496,7 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s(
         'Open Settings > Connections > How the book decides and press "Turn off" on "Count the D2D deals\' own transport and PDI". Open TD2DC001 and TD2DC002 again (Dealer to Dealer, find TD2DC).',
-        'A "Saved" message. TD2DC001: no PDI line, Gross $800, Net $740. TD2DC002: in / out show $0 with no "from AUCTION_" notes, Gross $500, Net $450. Both pages still list their lines, with "Not counted on this deal: …".',
+        'A "Saved" message. TD2DC001: no PDI line, Gross $800, Net $740. TD2DC002: in / out show $0 with no "from AUCTION_" notes, the worked-out margin is $900 (charged only), Gross $1,400, Net $1,350. Both pages still list their lines, with "Not counted on this deal: …".',
       ),
       s('Open Settings > Change log.', 'The newest row is "Count the D2D deals\' own transport and PDI", From on, To off, By your email.'),
       s('Turn the setting back on in Settings > Connections > How the book decides.', 'It says On again; TD2DC001 is back to Gross $650.'),
@@ -2504,6 +2505,38 @@ export const TEST_PLAN: TestCase[] = [
         'Headings: STOCK, TRANSPORT, AMOUNT, VENDOR, CHECK #, DATE, INVOICE #, VIN. The TEST rows:\n• TD2DC001, TEST LOT TO BUYER, 650.00, TEST HAULER, 9002, (date), , \n• TD2DC002, TEST OUTBOUND, 400.00, TEST HAULER, , (date), , ',
       ),
       s('On this Testing page press "Clear" on D2D transport and PDI.', 'TD2DC001, TD2DC002 and the seven TEST lines are gone from Dealer to Dealer.'),
+    ],
+  },
+  {
+    id: "d2d-blanks-and-unwinds",
+    tab: "Dealer to Dealer",
+    title: "D2D values worked out when blank (marked on the page), and the setting for both halves of an unwind",
+    scenarios: ["d2d-blanks"],
+    steps: [
+      s(
+        'Open Settings > Connections > "How the book decides".',
+        'Three rows: "Count the D2D deals\' own transport and PDI" On (starts on), "Work out a D2D deal\'s blank transport margin and commission" On (starts on), "Take both halves of a D2D unwind out of the figures" Off (starts off). Put any that differ back to these before going on.',
+      ),
+      s(
+        `${CREATE("D2D blanks and an unwind (d2d-blanks)")} Click Dealer to Dealer, pick "All", and in the "Every deal" table click TD2DB001.`,
+        'In "Worked out (Darren\'s rule)":\n• Transport margin $250, labelled "(worked out: charged − in − out, the sheet\'s TRANS PROFIT is blank)", with "Charged $1,000 · in $250 · out $500" under it\n• Gross $950\n• Commission, brought in (TEST REP A) -$30 (no marker: it was typed)\n• Commission, sold by (TEST REP B) -$40, labelled "worked out: 10% of the buy fee (blank on the sheet)"\n• Net $880',
+      ),
+      s('Go back to Dealer to Dealer and find TD2DB001 in "Every deal".', 'Its Transport cell shows $250 with "worked out" under it; its Commission cell $70 with "one side worked out".'),
+      s('Scroll to "Data check: the D2D book against itself".', 'A line "Blank values worked out" says at least "1 deal with a blank transport margin worked out as charged − in − out; 1 with one side\'s blank commission worked out as 10% of its fee".'),
+      s(
+        'In Settings > Connections > How the book decides press "Turn off" on "Work out a D2D deal\'s blank transport margin and commission". Open TD2DB001 again.',
+        'Transport margin $0 with no "worked out" label · Commission, sold by -$0 · Gross $700 · Net $670. Turn the setting back on: Gross $950 again.',
+      ),
+      s(
+        'On Dealer to Dealer scroll to the "Unwinds" card. (An unwind is a deal that came back through arbitration: a second row ending in BB with the dealers swapped.)',
+        'It lists TD2DB002BB (UNWIND) and its paragraph ends "The deal it reverses still counts, as in Darren\'s book …". TD2DB002 is in "Every deal" tagged UNWOUND, gross $600.',
+      ),
+      s(
+        'Write down the Deals and Gross tiles at the top of Dealer to Dealer. Then in Settings > Connections > How the book decides press "Turn on" on "Take both halves of a D2D unwind out of the figures" and open Dealer to Dealer again.',
+        'Deals is at least 1 lower and Gross at least $600 lower than written down (more if the book has other unwound deals: each deal an unwind reverses drops out too). TD2DB002 has left "Every deal" and is in the Unwinds card, tagged "UNWOUND · LEFT OUT"; the card\'s paragraph now says the deal it reverses is held out too. Opening TD2DB002 shows "unwound: left out of the D2D totals with its unwind" under its VIN.',
+      ),
+      s('Turn "Take both halves of a D2D unwind out of the figures" off again. Open Settings > Change log.', 'The setting says Off. The log shows the two changes of each setting you switched, From / To on and off, By your email.'),
+      s('On this Testing page press "Clear" on D2D blanks and an unwind.', 'TD2DB001, TD2DB002 and TD2DB002BB are gone from Dealer to Dealer.'),
     ],
   },
 ];

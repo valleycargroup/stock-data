@@ -43,7 +43,8 @@ export type ScenarioId =
   | "retail-leg"
   | "adjustments"
   | "goodwill-register"
-  | "d2d-costs";
+  | "d2d-costs"
+  | "d2d-blanks";
 
 export type SystemId = "stock_data" | "crm" | "fleet_command" | "auction";
 export type FeedId = "crm" | "fleet_command" | "auction";
@@ -85,6 +86,8 @@ export const DEALER = {
   gwTo: "TEST DEALER GW TO", // goodwill-register
   costFrom: "TEST DEALER COST FROM", // d2d-costs
   costTo: "TEST DEALER COST TO", // d2d-costs
+  blankA: "TEST DEALER BLANK A", // d2d-blanks
+  blankB: "TEST DEALER BLANK B", // d2d-blanks
 } as const;
 
 export const vin = (code: string, n: number, bb = false) => `TEST${code}${String(n).padStart(9, "0")}${bb ? "BB" : ""}`;
@@ -901,7 +904,7 @@ export const SCENARIOS: ScenarioDef[] = [
       "C1 lines: AUCTION_IN_TRANS $200 (TEST HAULER, the same bill as its IN TRANS), AUCTION_OUT_TRANS $650 (does not agree with its OUT TRANS $600: the deal's own $600 is used and the data check lists it), AUCTION_PDI $150 (TEST PDI VENDOR).",
       "C1 with the setting on (the default): gross $650 ($300 + $300 + $200 margin - $150 PDI), net $590. Setting off: gross $800, net $740.",
       `C2 (D2D deal): TESTD2DC000000002, stock TD2DC002, 2017 Nissan Rogue SV, sold 6 days ago from ${DEALER.costFrom} to ${DEALER.costTo}; sale fee $250, buy fee $250, CHARGED TRANS $900, no IN / OUT TRANS or TRANS PROFIT typed, commissions $25 + $25.`,
-      "C2 lines: AUCTION_IN_TRANS $300, AUCTION_OUT_TRANS $400 (they stand in for its blank IN / OUT TRANS), AUCTION_KICK_TRANS $120. Setting on: in $300 and out $400 shown \"from AUCTION_IN_TRANS / OUT_TRANS\", gross $380 ($500 - $120 kicked transport), net $330. Setting off: gross $500, net $450.",
+      "C2 lines: AUCTION_IN_TRANS $300, AUCTION_OUT_TRANS $400 (they stand in for its blank IN / OUT TRANS), AUCTION_KICK_TRANS $120. Setting on: in $300 and out $400 shown \"from AUCTION_IN_TRANS / OUT_TRANS\", transport margin worked out $200 ($900 - 300 - 400), gross $580 ($500 + $200 - $120 kicked transport), net $530. Setting off: no in / out, margin worked out $900 (charged only, as the sheet's formula would), gross $1,400, net $1,350. With \"Work out a D2D deal's blank transport margin\" also off: margin $0, gross $380 (costs on) or $500 (costs off).",
       "A line that matches nothing: AUCTION_PDI, STOCK TD2DC999, $50: listed in red as not matched, counted nowhere.",
     ],
     async create(ctx) {
@@ -921,6 +924,39 @@ export const SCENARIOS: ScenarioDef[] = [
       await line({ kind: "out_trans", stock_number: stock("D2DC", 2), description: "TEST OUTBOUND", amount: 400, vendor: "TEST HAULER", line_date: ctx.d(-5) });
       await line({ kind: "kick_trans", stock_number: stock("D2DC", 2), description: "TEST KICKED BACK", amount: 120, vendor: "TEST HAULER", line_date: ctx.d(-3) });
       await line({ kind: "pdi", stock_number: stock("D2DC", 999), description: "TEST (matches nothing)", amount: 50, vendor: "TEST PDI VENDOR" });
+    },
+  },
+  {
+    id: "d2d-blanks",
+    code: "D2DB",
+    label: "D2D blanks and an unwind",
+    summary: "A D2D deal with its transport margin and one side's commission left blank, and a deal with its unwind (BB), for the values worked out when blank and the setting \"Take both halves of a D2D unwind out of the figures\".",
+    systems: ["stock_data"],
+    pulls: [],
+    creates: [
+      `B1: TESTD2DB000000001, stock TD2DB001, 2019 Chevrolet Equinox LT, sold 15 days ago from ${DEALER.blankA} to ${DEALER.blankB}; sale fee $300, buy fee $400, CHARGED TRANS $1,000, IN TRANS $250, OUT TRANS $500, TRANS PROFIT blank; brought in by ${TEST_REP_A} (BUYER COMM $30), sold by ${TEST_REP_B} (SELLER COMM blank).`,
+      "B1 with \"Work out a D2D deal's blank transport margin and commission\" on (the default): margin $250 worked out (1,000 - 250 - 500), seller commission $40 worked out (10% of the $400 buy fee), gross $950, net $880. Off: margin $0, seller commission $0, gross $700, net $670.",
+      `B2: TESTD2DB000000002, stock TD2DB002, 2016 Honda Civic EX, sold 20 days ago from ${DEALER.blankA} to ${DEALER.blankB}; sale fee $300, buy fee $300, commissions $30 + $30: gross $600, net $540.`,
+      `B2 unwind: TESTD2DB000000002BB, stock TD2DB002BB, 5 days ago from ${DEALER.blankB} back to ${DEALER.blankA}, no fees, the sheet's GROSS -$600. Always left out of the figures. With "Take both halves of a D2D unwind out of the figures" off (the default) B2 still counts; on, B2 is left out too.`,
+      "So these deals add: setting off, 2 deals, gross $1,550 ($950 + $600); setting on, 1 deal, gross $950.",
+    ],
+    async create(ctx) {
+      const deal = (n: number, o: Record<string, unknown>, bb = false) =>
+        ctx.insert("stock_data", "d2d_deal", {
+          vin: vin("D2DB", n, bb), stock_number: stock("D2DB", n, bb), enter_date: o.sale_date, created_by: `test-data:${ctx.scenario}`, updated_at: ctx.sd.fn.now(), ...o,
+        });
+      await deal(1, {
+        year: "2019", make: "Chevrolet", model: "Equinox LT", sale_date: ctx.d(-15), from_dealer: DEALER.blankA, sold_to: DEALER.blankB, vehicle_price: 19000,
+        sale_fee: 300, buy_fee: 400, charged_trans: 1000, in_trans: 250, out_trans: 500, buyer_rep: TEST_REP_A, seller_rep: TEST_REP_B, buyer_comm: 30,
+      });
+      await deal(2, {
+        year: "2016", make: "Honda", model: "Civic EX", sale_date: ctx.d(-20), from_dealer: DEALER.blankA, sold_to: DEALER.blankB, vehicle_price: 12000,
+        sale_fee: 300, buy_fee: 300, buyer_rep: TEST_REP_A, seller_rep: TEST_REP_B, buyer_comm: 30, seller_comm: 30,
+      });
+      await deal(2, {
+        year: "2016", make: "Honda", model: "Civic EX", sale_date: ctx.d(-5), from_dealer: DEALER.blankB, sold_to: DEALER.blankA, vehicle_price: 12000,
+        sale_fee: 0, buy_fee: 0, gross: -600, buyer_comm: 0, seller_comm: 0,
+      }, true);
     },
   },
 ];

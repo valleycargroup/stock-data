@@ -112,7 +112,8 @@ const D2D = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [period, toast]);
 
-  const live = useMemo(() => (book ? book.deals.filter((d) => !d.unwind) : []), [book]);
+  // dashboard-d2d package (2026-12-04): held_out = the BB leg, and its original too when that setting is on
+  const live = useMemo(() => (book ? book.deals.filter((d) => !(d.held_out ?? d.unwind)) : []), [book]);
   const dealerRows = useMemo(() => {
     if (!book) return [];
     const f = dealerFind.find;
@@ -123,7 +124,7 @@ const D2D = () => {
       return !!d && dealMatches(f, d);
     }));
   }, [book, dealerFind.find]);
-  const unwinds = useMemo(() => (book ? book.deals.filter((d) => d.unwind) : []), [book]);
+  const unwinds = useMemo(() => (book ? book.deals.filter((d) => d.unwind || d.held_out) : []), [book]);
 
   if (isLoading || !book) {
     return (
@@ -418,10 +419,13 @@ const D2D = () => {
             <p className="rounded-md border px-4 py-3 text-sm">
               An arbitration unwind is a <b>reversal, not a loss</b>. The car goes back the way it came (the two dealers swap sides) and the fees are given back. Darren's book marks the return leg with a stock number ending
               in <b>BB</b>. It is held out of every figure above; counting it as a losing deal would show a loss that never happened. The deal it reverses is tagged UNWOUND.
+              {book.unwindBothHalves
+                ? " The deal it reverses is held out too (Settings > Connections > How the book decides), so it is listed here and counts nowhere."
+                : " The deal it reverses still counts, as in Darren's book (a setting in Settings > Connections > How the book decides can hold it out too)."}
             </p>
             <D2dDealsTable deals={unwinds} />
             {unwinds.map((u) =>
-              u.typed_gross !== null ? (
+              u.unwind && u.typed_gross !== null ? (
                 <p key={u.id} className="text-xs text-muted-foreground">
                   {u.stock_number}: reverses {u.unwind_of || "a deal that could not be found (the dealers do not swap)"}; the sheet's own gross on the return leg is {money(u.typed_gross)}.
                 </p>
@@ -470,6 +474,13 @@ const D2D = () => {
             {c.unlinkedUnwinds.length ? c.unlinkedUnwinds.join(", ") : "Every unwind finds the deal it reverses, with the dealers swapped."}
           </CheckLine>
           {/* dashboard-d2d package (2026-12-04) */}
+          {!!(c.marginWorked || c.commWorked) && (
+            <CheckLine ok badge={String((c.marginWorked ?? 0) + (c.commWorked ?? 0))} title="Blank values worked out">
+              {c.marginWorked ?? 0} deal{c.marginWorked === 1 ? "" : "s"} with a blank transport margin worked out as charged − in − out; {c.commWorked ?? 0} with one side's
+              blank commission worked out as 10% of its fee. Typed values are never replaced; each is marked "worked out" on the deal (switch in Settings &gt;
+              Connections &gt; How the book decides).
+            </CheckLine>
+          )}
           {!!c.withCostLines && (
             <CheckLine
               ok={!c.costLinesOff?.length}

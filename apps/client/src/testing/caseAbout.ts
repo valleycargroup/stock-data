@@ -600,4 +600,9 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
     does: "Each line is matched to its D2D deal by VIN or stock #. With the setting on, an inbound or outbound line stands in for the deal's IN TRANS or OUT TRANS only where the AUCTION sheet left it blank, and PDI and kicked-transport lines come off the deal's gross. A line beside a typed IN / OUT TRANS that disagrees is listed in the data check, and the deal's own figure is used. With the setting off the lines are only listed. Each sheet can be imported and exported.",
     why: "These are bills the company paid for a D2D car. Counted twice, the deal looks worse than it was; missed, it looks better. Darren has not said yet how he uses these sheets, so the choice is one switch that can be put back.",
   },
+  "d2d-blanks-and-unwinds": {
+    feature: "D2D values worked out when the sheet leaves them blank, and the two settings \"Work out a D2D deal's blank transport margin and commission\" and \"Take both halves of a D2D unwind out of the figures\" (Settings > Connections > How the book decides).",
+    does: "A blank transport margin is worked out as charged less in less out, and one side's blank commission as 10% of its fee when that side has a rep; a typed value is never replaced and every worked-out value is labelled on the deal and in the deal list. The unwind setting decides whether only the BB return row is left out of the D2D figures (Darren's rule, the default) or the deal it reverses too.",
+    why: "A blank on the sheet is not always $0: leaving the margin or a commission at $0 makes a deal look better or worse than it was. Marking what was worked out lets the team check it. Whether an unwound deal should count at all is still Darren's call, so it is one switch.",
+  },
 };

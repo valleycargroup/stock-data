@@ -58,6 +58,11 @@ export interface D2dBookDeal {
   cost_lines?: { kind: string; description: string | null; amount: number; vendor: string | null; date: string | null; check: string | null; invoice: string | null }[];
   line_in?: number | null;
   line_out?: number | null;
+  // worked out because the field was blank (Settings > How the book decides)
+  trans_profit_worked?: boolean;
+  buyer_comm_worked?: boolean;
+  seller_comm_worked?: boolean;
+  held_out?: boolean; // left out of every figure (the BB leg; its original too with "both halves" on)
 }
 
 export interface D2dTotals {
@@ -117,6 +122,8 @@ export interface D2dBook {
   mtd: D2dTotals;
   ytd: D2dTotals;
   unwindCount: number;
+  unwoundHeldOut?: string[]; // dashboard-d2d package: originals held out with their unwind
+  unwindBothHalves?: boolean;
   notCollected: { deals: number; gross: number };
   losing: { deals: number; gross: number };
   hauled: number;
@@ -141,6 +148,8 @@ export interface D2dBook {
     // dashboard-d2d package (2026-12-04)
     costLinesOff?: { id: string; stock: string; typedIn: number | null; lineIn: number | null; typedOut: number | null; lineOut: number | null }[];
     withCostLines?: number;
+    marginWorked?: number;
+    commWorked?: number;
   };
   deals: D2dBookDeal[];
 }
