@@ -5,10 +5,10 @@ import { findCars } from "../lib/findCars";
 import { ensureVehicleTitleColumns } from "../lib/schema";
 import { titleUpdateSchema } from "../schemas/title.schema";
 import { ingestTitlePresentCsv, ingestTitlesInHouseCsv, ingestTitlesShippedCsv } from "../lib/ingestTitles";
-import { buildTitleBook, titleCarsByIds } from "../lib/titleBook";
+import { buildTitleBook, titleBookNoMoney, titleCarNoMoney, titleCarsByIds, titleMoneyShown } from "../lib/titleBook";
 import { ingestTitleNotesCsv, titleNotesFor } from "../lib/titleNotes";
 
-import { requirePermission } from "../middleware/requireAuth";
+import { can, requirePermission } from "../middleware/requireAuth";
 import { carLabel, diffFields, noteChange } from "../lib/activityLog";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });

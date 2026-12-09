@@ -41,7 +41,7 @@ function StageTable({ rows, first, staleDays, open }: { rows: StageRow[]; first:
             </TableCell>
             <TableCell className="text-right tabular-nums">{r.titles}</TableCell>
             <TableCell className={cn("text-right tabular-nums", r.onOwed > 0 && "text-destructive")}>{r.onOwed || "—"}</TableCell>
-            <TableCell className={cn("text-right tabular-nums", r.moneyWaiting > 0 && "text-destructive")}>{money(r.moneyWaiting)}</TableCell>
+            <TableCell className={cn("text-right tabular-nums", (r.moneyWaiting ?? 0) > 0 && "text-destructive")}>{money(r.moneyWaiting)}</TableCell>
             <TableCell className={cn("text-right tabular-nums", r.stale > 0 && "text-destructive")}>{r.stale || "—"}</TableCell>
             <TableCell className="text-right tabular-nums">{r.oldest}d</TableCell>
           </TableRow>
@@ -117,7 +117,7 @@ const TitleBookSections = ({ book, open }: { book: TitleBook; open: (title: stri
                             Total: {book.atAuction.length} at the auction{presOwed.length ? `, ${presOwed.length} on cars a dealer owes us for` : ", none on an owed car"}
                           </TableCell>
                           <TableCell colSpan={2} />
-                          <TableCell className="text-right tabular-nums">{money(presOwed.reduce((s, c) => s + c.at_stake, 0))}</TableCell>
+                          <TableCell className="text-right tabular-nums">{money(presOwed.some((c) => c.at_stake === null) ? null : presOwed.reduce((s, c) => s + (c.at_stake ?? 0), 0))}</TableCell>
                         </TableRow>
                       </TableBody>
                     </Table>
@@ -180,7 +180,7 @@ const TitleBookSections = ({ book, open }: { book: TitleBook; open: (title: stri
                       Total: {book.inPost.length} in the post{postOwed.length ? `, ${postOwed.length} on cars a dealer owes us for` : ", none on an owed car"}
                     </TableCell>
                     <TableCell colSpan={2} />
-                    <TableCell className="text-right tabular-nums">{money(postOwed.reduce((s, c) => s + c.at_stake, 0))}</TableCell>
+                    <TableCell className="text-right tabular-nums">{money(postOwed.some((c) => c.at_stake === null) ? null : postOwed.reduce((s, c) => s + (c.at_stake ?? 0), 0))}</TableCell>
                   </TableRow>
                 </TableBody>
               </Table>
@@ -198,7 +198,7 @@ const TitleBookSections = ({ book, open }: { book: TitleBook; open: (title: stri
       <Card>
         <CardHeader>
           <Title>
-            Paid for, no title in house · {book.tiles.paidNoTitle.cars} cars · {money(book.tiles.soldOwed.owed)} owed, {money(book.tiles.unsold.atCost)} unsold
+            Paid for, no title in house · {book.tiles.paidNoTitle.cars} cars{book.showMoney && <> · {money(book.tiles.soldOwed.owed)} owed, {money(book.tiles.unsold.atCost)} unsold</>}
           </Title>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">

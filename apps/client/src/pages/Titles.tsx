@@ -135,9 +135,9 @@ const Titles = () => {
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <Tile label="Paid for, no title" value={book.tiles.paidNoTitle.cars.toLocaleString()} sub={`${money(book.tiles.paidNoTitle.atCost)} at cost`} negative={book.tiles.paidNoTitle.cars > 0} onClick={() => open("Paid for and no title in house", book.tiles.paidNoTitle.ids)} />
-        <Tile label="Sold and still owed" value={book.tiles.soldOwed.cars.toLocaleString()} sub={`${money(book.tiles.soldOwed.owed)} owed to us`} negative={book.tiles.soldOwed.cars > 0} onClick={() => open("Sold, owed, no title in house", book.tiles.soldOwed.ids)} />
-        <Tile label="Unsold" value={book.tiles.unsold.cars.toLocaleString()} sub={`${money(book.tiles.unsold.atCost)} at cost`} onClick={() => open("Unsold, paid for, no title in house", book.tiles.unsold.ids)} />
+        <Tile label="Paid for, no title" value={book.tiles.paidNoTitle.cars.toLocaleString()} sub={book.tiles.paidNoTitle.atCost !== null ? `${money(book.tiles.paidNoTitle.atCost)} at cost` : undefined} negative={book.tiles.paidNoTitle.cars > 0} onClick={() => open("Paid for and no title in house", book.tiles.paidNoTitle.ids)} />
+        <Tile label="Sold and still owed" value={book.tiles.soldOwed.cars.toLocaleString()} sub={book.tiles.soldOwed.owed !== null ? `${money(book.tiles.soldOwed.owed)} owed to us` : undefined} negative={book.tiles.soldOwed.cars > 0} onClick={() => open("Sold, owed, no title in house", book.tiles.soldOwed.ids)} />
+        <Tile label="Unsold" value={book.tiles.unsold.cars.toLocaleString()} sub={book.tiles.unsold.atCost !== null ? `${money(book.tiles.unsold.atCost)} at cost` : undefined} onClick={() => open("Unsold, paid for, no title in house", book.tiles.unsold.ids)} />
         <Tile label="Inbound" value={book.tiles.inbound.cars.toLocaleString()} sub={book.feedsLoaded.shipped || book.feedsLoaded.present ? `${book.tiles.inbound.atAuction} at the auction · ${book.tiles.inbound.inPost} in the post` : "no feed loaded"} onClick={() => open("Title inbound: somebody has told us it is coming", book.tiles.inbound.ids)} />
       </div>
       <p className="text-xs text-muted-foreground">

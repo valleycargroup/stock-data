@@ -11,7 +11,7 @@ import { bookConfigNow, kindLabel } from "@/lib/bookConfig";
 // Darren's Driveway tab (source/part4f_driveway.js): the register, and what the book says about it.
 // The register raises a chase; the book closes it.
 
-function RegisterTable({ lines, money: showMoney }: { lines: DrivewayLine[]; money?: boolean }) {
+function RegisterTable({ lines, money: showMoney, sale = true }: { lines: DrivewayLine[]; money?: boolean; sale?: boolean }) {
   const sorted = lines.slice().sort((a, b) => (b.sold_date || "").localeCompare(a.sold_date || ""));
   return (
     <div className="overflow-x-auto">
@@ -24,7 +24,7 @@ function RegisterTable({ lines, money: showMoney }: { lines: DrivewayLine[]; mon
             <TableHead>To</TableHead>
             <TableHead>State</TableHead>
             <TableHead>Seller</TableHead>
-            {showMoney && <TableHead className="text-right">Sale</TableHead>}
+            {showMoney && sale && <TableHead className="text-right">Sale</TableHead>}
             {showMoney && <TableHead>Dealer paid</TableHead>}
             <TableHead>Picked up</TableHead>
             <TableHead>Book delivery</TableHead>
@@ -58,7 +58,7 @@ function RegisterTable({ lines, money: showMoney }: { lines: DrivewayLine[]; mon
                 <TableCell>{l.sold_to || "—"}</TableCell>
                 <TableCell>{l.state || "—"}</TableCell>
                 <TableCell>{l.seller || "—"}</TableCell>
-                {showMoney && <TableCell className="text-right tabular-nums">{money(l.sale_price)}</TableCell>}
+                {showMoney && sale && <TableCell className="text-right tabular-nums">{money(l.sale_price)}</TableCell>}
                 {showMoney && <TableCell className="whitespace-nowrap">{l.dealer_paid_at || <span className="text-muted-foreground">not yet</span>}</TableCell>}
                 <TableCell className="whitespace-nowrap">
                   {l.marked_delivered ? (
@@ -96,18 +96,18 @@ const DrivewaySection = ({ reg, open }: { reg: DrivewayRegister; open: (title: s
             <Tile label="On the register" value={t.onRegister.lines.toLocaleString()} sub={`${t.onRegister.matched} matched to a car`} onClick={() => open("Every driveway deal on the register", t.onRegister.ids)} />
             <Tile label="Still standing" value={t.stillStanding.lines.toLocaleString()} sub="not ticked, no delivery in the book" negative={t.stillStanding.lines > 0} onClick={t.stillStanding.ids.length ? () => open("Still standing", t.stillStanding.ids) : undefined} />
             <Tile label="Gone, register not ticked" value={t.goneNotTicked.lines.toLocaleString()} sub="the book has a delivery date" onClick={t.goneNotTicked.ids.length ? () => open("Delivered per the book, still open on the register", t.goneNotTicked.ids) : undefined} />
-            <Tile label="Paid for and still here" value={t.paidStillHere.lines.toLocaleString()} sub={`${money(t.paidStillHere.collected)} collected`} negative={t.paidStillHere.lines > 0} onClick={t.paidStillHere.ids.length ? () => open("Dealer paid, car not picked up", t.paidStillHere.ids) : undefined} />
+            <Tile label="Paid for and still here" value={t.paidStillHere.lines.toLocaleString()} sub={t.paidStillHere.collected !== null ? `${money(t.paidStillHere.collected)} collected` : undefined} negative={t.paidStillHere.lines > 0} onClick={t.paidStillHere.ids.length ? () => open("Dealer paid, car not picked up", t.paidStillHere.ids) : undefined} />
             <Tile label="Tagged in the book" value={t.taggedInBook.cars.toLocaleString()} sub={`channel ${kindLabel(bookConfigNow(), "driveway")}`} onClick={() => open(`Cars on channel ${kindLabel(bookConfigNow(), "driveway")} in the book`, t.taggedInBook.ids)} />
-            <Tile label="Ticked, no delivery date" value={t.tickedNoDelivery.lines.toLocaleString()} sub={`${money(t.tickedNoDelivery.amount)} in sales`} negative={t.tickedNoDelivery.lines > 0} onClick={t.tickedNoDelivery.ids.length ? () => open("Ticked off the register, no delivery date in the book", t.tickedNoDelivery.ids) : undefined} />
+            <Tile label="Ticked, no delivery date" value={t.tickedNoDelivery.lines.toLocaleString()} sub={t.tickedNoDelivery.amount !== null ? `${money(t.tickedNoDelivery.amount)} in sales` : undefined} negative={t.tickedNoDelivery.lines > 0} onClick={t.tickedNoDelivery.ids.length ? () => open("Ticked off the register, no delivery date in the book", t.tickedNoDelivery.ids) : undefined} />
           </div>
 
           <div>
             <h3 className="mb-1 text-sm font-semibold">Not picked up</h3>
             <p className="mb-2 text-xs text-muted-foreground">
               The register is not ticked and the book has no delivery date. The note is what is written on the register; it is the only record of who is chasing it.
-              {t.paidStillHere.lines ? ` ${t.paidStillHere.lines} of these have already been paid for: ${money(t.paidStillHere.collected)} of a dealer's money against a car on our ground.` : ""}
+              {t.paidStillHere.lines ? ` ${t.paidStillHere.lines} of these have already been paid for${t.paidStillHere.collected !== null ? `: ${money(t.paidStillHere.collected)} of a dealer's money against a car on our ground` : ""}.` : ""}
             </p>
-            {reg.notPickedUp.length ? <RegisterTable lines={reg.notPickedUp} money /> : <p className="rounded-md border px-4 py-3 text-sm">Nothing is still standing: every car on the register is ticked off on it or carries a delivery date in the book.</p>}
+            {reg.notPickedUp.length ? <RegisterTable lines={reg.notPickedUp} money sale={reg.showMoney} /> : <p className="rounded-md border px-4 py-3 text-sm">Nothing is still standing: every car on the register is ticked off on it or carries a delivery date in the book.</p>}
           </div>
 
           {reg.goneNotTicked.length > 0 && (
@@ -116,7 +116,7 @@ const DrivewaySection = ({ reg, open }: { reg: DrivewayRegister; open: (title: s
               <p className="mb-2 text-xs text-muted-foreground">
                 {reg.goneNotTicked.length} were open only because nobody ticked the register: the book carries a delivery date for every one. <b>The book closes a row; the register only raises one.</b>
               </p>
-              <RegisterTable lines={reg.goneNotTicked} money />
+              <RegisterTable lines={reg.goneNotTicked} money sale={reg.showMoney} />
             </div>
           )}
 
@@ -126,7 +126,7 @@ const DrivewaySection = ({ reg, open }: { reg: DrivewayRegister; open: (title: s
               <p className="mb-2 text-xs text-muted-foreground">
                 This gap costs money rather than time: the wholesale commission gate needs the delivery date, so until it is entered the seller is not paid on a car that has already gone.
               </p>
-              <RegisterTable lines={reg.tickedNoDelivery} money />
+              <RegisterTable lines={reg.tickedNoDelivery} money sale={reg.showMoney} />
             </div>
           )}
         </CardContent>
@@ -227,7 +227,7 @@ const DrivewaySection = ({ reg, open }: { reg: DrivewayRegister; open: (title: s
         </CardHeader>
         {showAll && (
           <CardContent>
-            <RegisterTable lines={reg.register} money />
+            <RegisterTable lines={reg.register} money sale={reg.showMoney} />
           </CardContent>
         )}
       </Card>
