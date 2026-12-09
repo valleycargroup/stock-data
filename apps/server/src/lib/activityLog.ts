@@ -359,6 +359,7 @@ const CATALOGUE: Record<string, { area: string; action: string }> = {
   "POST /api/settings/book/restore/:id": { area: "Settings", action: "Restored a Book setup change" },
   "POST /api/people/names/link": { area: "People", action: "Linked a name to a person" },
   "POST /api/people/names/new": { area: "People", action: "Made a new person from a name" },
+  "POST /api/people/add": { area: "People", action: "Added a person by hand" },
   "POST /api/people/names/skip": { area: "People", action: "Skipped a name" },
   "POST /api/people/names/unskip": { area: "People", action: "Brought a skipped name back" },
   "POST /api/people/aliases/:id/unlink": { area: "People", action: "Unlinked a name from a person" },

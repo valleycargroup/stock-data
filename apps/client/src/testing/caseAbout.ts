@@ -549,6 +549,11 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
     does: "A spelling linked to a person (by hand, by the number in brackets, or a login's name in the CRM, Auction or Fleet Command) adds its cars and pay to that person's row instead of a row of its own. A rename keeps the old name as a spelling, so history stays with them. Totals never change, only which row they sit in. Off: each spelling counts on its own, as before.",
     why: "One person typed two ways was two people: split commission, a pay sheet each, and a rep who lost their own cars when a spelling was corrected.",
   },
+  "people-add-by-hand": {
+    feature: "\"Add a person\" on People, and \"Add a bonus for someone not on this run\" on the pay run.",
+    does: "Adds someone who is in no sheet and has no login (refusing a one-word name, a name already someone's, and asking first when it is close to someone). Anyone current on People can then be given a bonus on a run they have no car on; their pay sheet appears with it.",
+    why: "Being paid or tracked must not depend on a login or on already having a car in the book: a new hire or an outside booker owed only a bonus could not be paid before.",
+  },
   "people-access": {
     feature: "Who can open People and who can change it (Settings > Access).",
     does: "\"Open People\" lets someone read the directory (Tech Support and Full admin at first); \"Manage People\" lets them link, skip, unlink, rename, archive and restore (Tech Support only at first).",

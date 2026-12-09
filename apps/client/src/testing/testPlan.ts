@@ -2292,6 +2292,19 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
   {
+    id: "people-add-by-hand",
+    tab: "People",
+    title: "Add a person who is in no sheet and has no login, and give them a bonus",
+    scenarios: [],
+    steps: [
+      s('Open People. In the People card, type Casey in "Add a person" and press Add.', 'Red message "Type their first and last name."'),
+      s('Type Casey Aragn and press Add.', 'An amber box: "CASEY ARAGN is close to someone already here: CASEY ARAGON (1 letter different)", with Cancel and "It is someone else: add them". Press Cancel: nothing is added.'),
+      s('Type Pat Testhire and press Add.', 'Toast "Pat Testhire added to People". Search Pat: one person, no logins, nothing used yet. Recent changes has "added" by you.'),
+      s('Open Payroll > Pay run (Wholesale). Scroll below the pay sheets to "Add a bonus for someone not on this run". Pick Pat Testhire, type 250 and "Test bonus", press Add bonus.', 'Toast "Bonus added". A pay sheet PAT TESTHIRE appears with no cars, the bonus $250.00 and total $250.00, asking for payment details like any other sheet. Pat is no longer offered in the picker.'),
+      s("Press \"remove\" on Pat's bonus line. On People, archive Pat Testhire with a reason.", 'The sheet is gone from the run; Pat is under Archived.'),
+    ],
+  },
+  {
     id: "people-access",
     tab: "People",
     title: "Who can see People and who can change it",

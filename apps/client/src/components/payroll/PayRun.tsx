@@ -11,6 +11,7 @@ import { payrollRunsApi, cents, fmtDate, weekday, LANE_LABEL, PayrollError, type
 import PaySheetCard from "./PaySheetCard";
 import PastRuns from "./PastRuns";
 import PayPacket from "./PayPacket";
+import BonusForSomeoneElse from "./BonusForSomeoneElse";
 
 const WAITING_PAGE = 250;
 import { printRun, runCsv, runText } from "./payrollText";
@@ -303,6 +304,8 @@ const PayRun = () => {
           {run.sheets.map((s) => (
             <PaySheetCard key={s.staff_id} sheet={s} lane={run.lane} accounts={accounts} onChanged={() => load(true)} />
           ))}
+
+          <BonusForSomeoneElse lane={run.lane} onSheet={new Set(run.sheets.map((s) => s.staff_id))} onAdded={() => load(true)} />
 
           {run.not_taken.length > 0 && (
             <Card>

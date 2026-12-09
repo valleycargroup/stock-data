@@ -1832,6 +1832,11 @@ export const peopleApi = {
   },
   link: (alias: string, personId: string) => api.post("/api/people/names/link", { alias, personId }),
   newPerson: (alias: string, name: string | null) => api.post("/api/people/names/new", { alias, name }),
+  // add someone by hand (no name in the book yet); returns close matches instead until confirmed
+  async add(name: string, confirmed: boolean): Promise<{ id?: string; close?: { name: string; why: string }[] }> {
+    const r = await api.post<ApiResponse<{ id?: string; close?: { name: string; why: string }[] }>>("/api/people/add", { name, confirmed });
+    return r.data.data;
+  },
   skip: (alias: string, reason: string | null) => api.post("/api/people/names/skip", { alias, reason }),
   unskip: (alias: string) => api.post("/api/people/names/unskip", { alias }),
   unlink: (aliasId: string, reason: string) => api.post(`/api/people/aliases/${aliasId}/unlink`, { reason }),

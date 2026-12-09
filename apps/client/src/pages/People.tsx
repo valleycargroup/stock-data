@@ -929,6 +929,68 @@ function ArchiveDialog({ open, p, reason, setReason, onClose, onConfirm }: { ope
   );
 }
 
+// Add a person by hand (Michael 2026-12-09): someone to pay or track who is in no sheet and has no login yet. A name close
+// to someone already here is shown first, so a typo does not become a second person.
+function AddPersonBox({ onAdded }: { onAdded: () => void }) {
+  const { toast } = useToast();
+  const [name, setName] = useState("");
+  const [close, setClose] = useState<{ name: string; why: string }[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const add = async (confirmed: boolean) => {
+    setBusy(true);
+    try {
+      const r = await peopleApi.add(name, confirmed);
+      if (r.close) {
+        setClose(r.close);
+        return;
+      }
+      toast({ title: "Saved", description: `${name.trim()} added to People` });
+      setName("");
+      setClose(null);
+      onAdded();
+    } catch (e) {
+      toast({ variant: "destructive", title: "Could not add", description: e instanceof Error ? e.message : undefined });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-2 rounded-md border p-3 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">Add a person</span>
+        <Input {...NO_PASSWORD_MANAGER} className="h-8 w-64" placeholder="First and last name" value={name} onChange={(e) => { setName(e.target.value); setClose(null); }} aria-label="New person's name" />
+        <Button size="sm" className="h-8" disabled={busy || !name.trim()} onClick={() => add(false)}>
+          Add
+        </Button>
+        <span className="text-xs text-muted-foreground">For someone to pay or track who is in no sheet yet (a new hire, an outside booker). No login needed. Their cars and bonuses count as them once typed with this name.</span>
+      </div>
+      {close && (
+        <div className="rounded-md border border-amber-300 bg-amber-50 p-2 dark:bg-amber-950/30">
+          <p>
+            <b>{name.trim().toUpperCase()}</b> is close to someone already here:
+          </p>
+          <ul className="ml-5 list-disc">
+            {close.map((c) => (
+              <li key={c.name}>
+                {c.name} ({c.why})
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1">If it is the same person, press Cancel: they are already here, and this spelling, once typed in the book, is asked about under Names to check. Only add a new person if it really is someone else.</p>
+          <div className="mt-2 flex gap-2">
+            <Button size="sm" variant="outline" className="h-7" onClick={() => setClose(null)}>
+              Cancel
+            </Button>
+            <Button size="sm" className="h-7" disabled={busy} onClick={() => add(true)}>
+              It is someone else: add them
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function People() {
   const { toast } = useToast();
   const { user } = useAuth();
@@ -1075,6 +1137,7 @@ export default function People() {
           <p className="text-sm text-muted-foreground">Busiest first. "Used on" counts the cars, commission lines, pay lines and so on that carry any of the person's names. Click a person for their names and links.</p>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
+          {manage && <AddPersonBox onAdded={load} />}
           <div className="flex flex-wrap items-center gap-3">
             <Input {...NO_PASSWORD_MANAGER} className="h-9 w-72" placeholder="Find a person or a spelling" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a person" />
             <select className="h-9 rounded-md border bg-background px-2 text-sm" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="Status">

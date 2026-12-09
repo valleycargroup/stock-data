@@ -4,6 +4,7 @@ import { requirePermission } from "../middleware/requireAuth";
 import { refreshNameDirectory } from "../lib/nameDirectory";
 import {
   PersonError,
+  addPersonByHand,
   linkAppUser,
   newPersonFromAppUser,
   skipAppUser,
@@ -64,6 +65,18 @@ router.post("/names/new", manage, async (req, res) => {
   try {
     const id = await newPerson(b.data.alias, b.data.name ?? null, who(req));
     return res.json({ success: true, data: { id } });
+  } catch (error) {
+    return fail(res, error, "add the person");
+  }
+});
+
+// Add a person by hand: { name, confirmed } -> { id }, or { close: [...] } when the name is close to someone (send again
+// with confirmed: true to add anyway)
+router.post("/add", manage, async (req, res) => {
+  const b = z.object({ name: z.string().trim().min(1).max(120), confirmed: z.boolean().optional() }).safeParse(req.body);
+  if (!b.success) return res.status(400).json({ success: false, message: "Type their name" });
+  try {
+    return res.json({ success: true, data: await addPersonByHand(b.data.name, !!b.data.confirmed, who(req)) });
   } catch (error) {
     return fail(res, error, "add the person");
   }

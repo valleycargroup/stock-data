@@ -601,6 +601,44 @@ export async function newPerson(alias: string, name: string | null, by: string):
   });
 }
 
+// Add a person by hand (Michael 2026-12-09): someone to be paid or tracked who is in no sheet and has no login yet (a
+// new hire before their first car, an outside booker). Their name becomes their first spelling, so the first car or
+// bonus typed with it counts as them. A name close to someone already here is refused until confirmed, so a typo of an
+// existing person is not made into a second one.
+export async function addPersonByHand(name: string, confirmed: boolean, by: string): Promise<{ id: string } | { close: { name: string; why: string }[] }> {
+  await ensurePeopleTables();
+  const display = name.trim().replace(/\s+/g, " ");
+  const key = personKey(display);
+  if (!key || bare(key).split(" ").length < 2) throw new PersonError("Type their first and last name.");
+  if (PLACEHOLDERS.has(key)) throw new PersonError(`"${key}" stands for no person in the sheets.`);
+  return db.transaction(async (trx) => {
+    const taken = await trx("person_alias as a").join("person as p", "p.id", "a.person_id").where("a.alias", key).first("p.name");
+    if (taken) throw new PersonError(`"${key}" is already one of ${taken.name}'s names.`);
+    if (!confirmed) {
+      const close: { name: string; why: string }[] = [];
+      for (const p of await peopleWithAliases(trx)) {
+        const why = p.aliases.map((a) => closeness(key, a)).find(Boolean);
+        if (why) close.push({ name: p.name, why });
+      }
+      if (close.length) return { close };
+    }
+    const [p] = await trx("person").insert({ name: display, created_by: by }).returning("id");
+    const id = p.id ?? p;
+    await trx("person_alias").insert({ person_id: id, alias: key, source: "hand", created_by: by });
+    await trx("person_name_skip").where({ alias: key }).del();
+    await log(trx, { by, action: "added", personId: id, personName: display, alias: key, detail: confirmed ? "added by hand (close to someone, confirmed)" : "added by hand" });
+    return { id };
+  });
+}
+
+// Everyone current, by their own name as the totals key them (foldName), for pickers outside People (Payroll's
+// "bonus for someone not on this run").
+export async function currentPeopleNames(): Promise<{ name: string; key: string }[]> {
+  await ensurePeopleTables();
+  const rows: { name: string }[] = await db("person").where({ status: "current" }).select("name");
+  return rows.map((r) => ({ name: r.name, key: foldSpelling(r.name) })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export async function skipName(alias: string, reason: string | null, by: string): Promise<void> {
   await ensurePeopleTables();
   const key = personKey(alias);

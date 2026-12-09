@@ -354,7 +354,7 @@ footer { font-size: 13px; color: var(--muted); }
       <p class="summary">What each person has earned, been paid, is due and is waiting on, and Darren's pay run: pay sheets, bonuses, chargebacks, payment details and closing the run.</p>
       <div class="guide"><h3>Quick guide</h3><ol>
         <li>Pick the lane (Wholesale, Retail or Buy Center) and the pay date, or "everything outstanding".</li>
-        <li>Check each person's pay sheet. Add a bonus (reason required) or charge a car back if needed.</li>
+        <li>Check each person's pay sheet. Add a bonus (reason required) or charge a car back if needed. Someone owed a bonus with no car on the run: <b>Add a bonus for someone not on this run</b>, below the sheets (anyone on People; no login needed).</li>
         <li>Enter how each person is paid: Pay Velocity, ACH or Check, with the reference or check number, date and account.</li>
         <li>Print the sheets or copy them, then press <b>Close the run</b>. It refuses while anything is missing, then stamps the paid dates and saves the run.</li>
         <li>Past runs are under <b>Runs already paid</b>.</li>
@@ -627,7 +627,7 @@ footer { font-size: 13px; color: var(--muted); }
 
     <section class="tab" id="tab-testing">
       <div class="tab-head"><h2>Testing</h2><div class="roles"><span class="chip">tech support only</span></div></div>
-      <p class="summary">The full test plan (133 cases) with step-by-step walkthroughs, the test data each case needs, and a record of each test run.</p>
+      <p class="summary">The full test plan (134 cases) with step-by-step walkthroughs, the test data each case needs, and a record of each test run.</p>
       <div class="guide"><h3>Quick guide</h3><ol>
         <li>Type a run name (e.g. "10 Nov full") and press <b>Start a new run</b>.</li>
         <li>Pick a case on the left. If it needs test data, press <b>Create</b> on its scenario; for cases across apps, press <b>Pull now</b> when offered.</li>
@@ -712,6 +712,7 @@ footer { font-size: 13px; color: var(--muted); }
       <div class="tablewrap"><table>
         <thead><tr><th>Date</th><th>Tab</th><th>Change</th></tr></thead>
         <tbody>
+          <tr><td>9 Dec 2026</td><td>People, Payroll</td><td><b>Add a person</b> on People: someone to pay or track who is in no sheet and has no login (a new hire, an outside booker); a name close to someone already here is shown first. <b>Add a bonus for someone not on this run</b> on the pay run: anyone current on People, who then gets a pay sheet with it. Nobody needs a Stock Data login to be paid or tracked. One test case.</td></tr>
           <tr><td>9 Dec 2026</td><td>People, Payroll, Buyers &amp; Sellers, Buy Center</td><td><b>Counting by person</b>: every spelling linked to a person on People (by hand, the number in brackets, or a login's name in the CRM, Auction or Fleet Command, which now becomes one of their spellings) counts as that person on Payroll, the boards and a rep's own cars; a rename keeps their history. Checked on the local book: every Payroll total identical both ways, AARON CARO (392671) folds into AARON CARO. Settings &gt; Decisions "Count people by the People directory" (by person) can switch back. The person record's four unused per-app id columns were removed (each app's login is linked by its own id on People). One test case.</td></tr>
           <tr><td>9 Dec 2026</td><td>Payroll, Settings</td><td><b>Retail pay run</b> (gate: funded; a <b>Funded date</b> on the car's Edit form) and the <b>payroll packet</b>: PAYROLL, BC_PAID and CHG_COLLECTED upload and export. New <b>Settings &gt; Payroll</b> tab with five switches: weekend payday (Monday after), bank holidays (not moved), negative buyer commission (taken off pay), Retail lane (on), sale paid date counts as funded (on). Four test cases.</td></tr>
           <tr><td>9 Dec 2026</td><td>Dashboard, Rules &amp; Data Check, Dealer to Dealer, Vehicles</td><td><b>GPU + back-end</b>, <b>GPU with both</b> and <b>Retail: the second leg</b> on the Dashboard (the sheet's retail columns, now read and exported with STOCK_DATA). <b>Standing adjustments</b> (ADJ_RULES) on Rules &amp; Data Check; <b>goodwill and assistance</b> (GOODWILL_TP_ASSISTANCE) and the four <b>AUCTION_ transport / PDI</b> sheets on Dealer to Dealer, each with upload, export and a "matches nothing" list; an Adjustments band on the car. Three switches under Settings &gt; Connections &gt; How the book decides. Five test cases.</td></tr>

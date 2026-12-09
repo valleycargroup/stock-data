@@ -186,6 +186,8 @@ export const payrollRunsApi = {
   accounts: () => call(api.get<Resp<PayAccount[]>>("/api/payroll/accounts"), "Failed to load accounts"),
   addAdjustment: (body: { lane: Lane; staff_id: string; kind: "bonus" | "chargeback"; amount: number; reason: string; stock_or_vin?: string }) =>
     call(api.post<Resp<unknown>>("/api/payroll/adjustments", body), "Failed to add the line"),
+  // everyone current on People (for a bonus to someone with no car on this run)
+  people: () => call(api.get<Resp<{ name: string; key: string }[]>>("/api/payroll/adjustments/people"), "Failed to load people"),
   removeAdjustment: (id: string) => call(api.delete<Resp<unknown>>(`/api/payroll/adjustments/${id}`), "Failed to remove the line"),
   applyBuyback: (lane: Lane, b: BuybackSuggestion) =>
     call(api.post<Resp<unknown>>("/api/payroll/buybacks/apply", { lane, bb_vehicle_id: b.bb_vehicle_id, staff_id: b.staff_id }), "Failed to apply the buyback chargeback"),

@@ -23,6 +23,7 @@ import { loadUserAccess } from "../lib/access";
 import multer from "multer";
 import { buildPacket, ingestBcPaidCsv, ingestPayrollCsv } from "../lib/payroll/packet";
 import { ingestChgCollectedCsv } from "../lib/payroll/chgCollected";
+import { currentPeopleNames } from "../lib/people";
 
 const router = Router();
 
@@ -150,6 +151,16 @@ const adjustmentSchema = z.object({
   amount: z.number().positive(),
   reason: z.string().trim().min(1, "A reason is required"),
   stock_or_vin: z.string().trim().optional(),
+});
+
+// Everyone current on People, for "Add a bonus for someone not on this run" (they need no car on the run and no login)
+router.get("/adjustments/people", async (_req, res) => {
+  try {
+    return res.json({ success: true, data: await currentPeopleNames() });
+  } catch (error) {
+    console.error("Failed to load people", error);
+    return res.status(500).json({ success: false, message: "Failed to load people" });
+  }
 });
 
 // + Add bonus (reason required) / + Charge it back (refused if never paid on that car)
