@@ -544,6 +544,11 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
     does: "Each CRM pull brings every CRM login (id, name, email, deleted or not). A login whose name is exactly one person's name is matched to them by itself; logins that worked a purchased car but match nobody wait under Logins to check (who is it, a new person, or not a real person); any person can be given a login by hand with \"Add a CRM login…\". The match is kept by the CRM's own id, so it holds if the name changes in the CRM. A deleted login is marked, and the person keeps all their history.",
     why: "Once the spreadsheet is no longer used, the CRM is where Stock Data learns who bought each car. Knowing which login is which person, by id, keeps their cars and pay together even when names are typed differently or changed.",
   },
+  "people-count-as-one": {
+    feature: "Payroll, Buyers & Sellers, Buy Center and a rep's own cars counting by person: every spelling linked on People is that person. Settings > Decisions \"Count people by the People directory\".",
+    does: "A spelling linked to a person (by hand, by the number in brackets, or a login's name in the CRM, Auction or Fleet Command) adds its cars and pay to that person's row instead of a row of its own. A rename keeps the old name as a spelling, so history stays with them. Totals never change, only which row they sit in. Off: each spelling counts on its own, as before.",
+    why: "One person typed two ways was two people: split commission, a pay sheet each, and a rep who lost their own cars when a spelling was corrected.",
+  },
   "people-access": {
     feature: "Who can open People and who can change it (Settings > Access).",
     does: "\"Open People\" lets someone read the directory (Tech Support and Full admin at first); \"Manage People\" lets them link, skip, unlink, rename, archive and restore (Tech Support only at first).",

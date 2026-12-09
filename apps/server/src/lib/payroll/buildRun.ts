@@ -1,4 +1,5 @@
 import db from "../db";
+import { foldName } from "../nameFold";
 import { baseVin } from "../vin";
 import { ensurePayrollRunTables, round2, type Lane, type PayMethod, type Sweep } from "./schema";
 import { nextPayDate, notAPayday, scheduledFor, scheduledOnOrBefore, shiftOffWeekend, upcomingPaydays, windowOf } from "./calendar";
@@ -161,9 +162,11 @@ async function loadAdjustments(lane: Lane): Promise<Map<string, RunAdjustment[]>
       created_by: r.created_by,
       created_at: new Date(r.created_at).toISOString(),
     };
-    const list = out.get(r.staff_id);
+    // a name kept on a bonus is who it is now in People (lib/nameDirectory.ts)
+    const who = foldName(r.staff_id);
+    const list = out.get(who);
     if (list) list.push(a);
-    else out.set(r.staff_id, [a]);
+    else out.set(who, [a]);
   }
   return out;
 }
@@ -174,7 +177,7 @@ async function loadDetails(lane: Lane): Promise<Map<string, SheetDetail>> {
     .select("staff_id", "method", "reference", db.raw("to_char(paid_date, 'YYYY-MM-DD') as paid_date"), "account_id", "email");
   return new Map(
     rows.map((r: Record<string, unknown>) => [
-      r.staff_id as string,
+      foldName(r.staff_id as string),
       {
         method: (r.method as PayMethod | null) ?? null,
         reference: (r.reference as string | null) ?? null,

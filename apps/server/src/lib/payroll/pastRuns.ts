@@ -1,4 +1,5 @@
 import db from "../db";
+import { foldName } from "../nameFold";
 import { ensurePayrollRunTables, round2, type Lane } from "./schema";
 import { laneOf, loadBookLines, roleOf } from "./bookLines";
 
@@ -82,13 +83,13 @@ export async function pastRun(date: string): Promise<{ date: string; sheets: Pas
     const runIds = runs.map((r: { id: string }) => r.id);
     const adj = await db("pay_run_line").whereIn("pay_run_id", runIds).whereNot("kind", "commission").select("*");
     for (const a of adj) {
-      const p = slot(a.staff_id);
+      const p = slot(foldName(a.staff_id));
       p.lines.push({ kind: a.kind, vehicle_id: a.vehicle_id, vin: a.vin, stock_number: a.stock_number, role: a.kind, sold_to: null, delivered_at: null, dealer_paid_at: null, amount: Number(a.amount), reason: a.reason });
       p.total += Number(a.amount);
     }
     const sheets = await db("pay_run_sheet").whereIn("pay_run_id", runIds).select("*", db.raw("to_char(paid_date, 'YYYY-MM-DD') as paid_date_s"));
     for (const s of sheets) {
-      const p = people.get(s.staff_id);
+      const p = people.get(foldName(s.staff_id));
       const lane = runs.find((r: { id: string; lane: Lane }) => r.id === s.pay_run_id)?.lane ?? "wholesale";
       if (p) p.payment = { method: s.method, reference: s.reference, paid_date: s.paid_date_s, account: s.account_label, email: s.email, lane };
     }

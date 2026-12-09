@@ -64,6 +64,9 @@ export const SETTINGS = {
   retailPdiNoPaidDateUnpaid: { key: "retail_pdi_no_paid_date_unpaid", default: false },
   // a car delivered with no date (DELIVERED upload) passes the pay-run delivery gate (off = it waits for a date)
   datelessDeliveryPays: { key: "dateless_delivery_pays", default: false },
+  // People directory (2026-12-09): every spelling linked to a person on People counts as that person in every total
+  // (lib/nameDirectory.ts); off = each spelling on its own, as before
+  peopleDirectoryCounts: { key: "people_directory_counts", default: true },
 } satisfies Record<string, SettingDef>;
 
 export type SettingName = keyof typeof SETTINGS;

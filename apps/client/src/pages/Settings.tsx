@@ -83,6 +83,7 @@ const NAMES: Record<string, string> = {
   auction_fee_in_cost: "Decisions: count the auction fee paid in total cost",
   retail_pdi_no_paid_date_unpaid: "Decisions: RETAIL PDI lines with no paid date count as unpaid",
   dateless_delivery_pays: "Decisions: a car delivered with no date can be paid",
+  people_directory_counts: "Decisions: count people by the People directory",
 };
 const shown = (v: unknown) => (v === null || v === undefined ? "server default" : v === true ? "on" : v === false ? "off" : v === 0 ? "off" : `${v}`);
 

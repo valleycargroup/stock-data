@@ -98,6 +98,16 @@ export const DECISIONS: Decision[] = [
       { value: true, label: "Pay without a date" },
     ],
   },
+  {
+    name: "peopleDirectoryCounts",
+    label: "Count people by the People directory",
+    help:
+      "On: every spelling linked to a person on People (\"JOHN SMITH\", \"JOHN SMITH (392671)\", \"JON SMITH\") counts as that one person on Payroll, Buyers & Sellers, Buy Center and a rep's own cars, and a renamed person keeps their history. Off: each spelling counts on its own (with Darren's few fixed spellings folded), as before.",
+    choices: [
+      { value: true, label: "By person (chosen)" },
+      { value: false, label: "By spelling" },
+    ],
+  },
 ];
 
 export async function decisionsNow() {

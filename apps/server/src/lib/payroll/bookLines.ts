@@ -137,7 +137,7 @@ async function matchClosedRuns(lines: BookLine[]) {
   const used = new Set<string>();
   const lost: { key: string; date: string }[] = [];
   for (const c of closed) {
-    const k = lineKey(c.vehicle_id, c.commission_type, c.staff_id, Number(c.amount));
+    const k = lineKey(c.vehicle_id, c.commission_type, foldName(c.staff_id), Number(c.amount));
     const hit = (byKey.get(k) ?? []).find((l) => !used.has(l.id) && l.paid_at === c.pay_date);
     if (hit) used.add(hit.id);
     else lost.push({ key: k, date: c.pay_date });

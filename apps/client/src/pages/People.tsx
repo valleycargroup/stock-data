@@ -11,7 +11,7 @@ import { can, peopleApi, usersApi, type UnlinkedLogin, type AppUserToCheck, type
 
 // People (Michael 2026-11-18): one record per person who buys, sells, books or is paid a commission, with a permanent
 // id. Their names are every spelling the book uses ("also known as"); a person needs no login in any app. Step 1: the
-// directory and its matching. The board, commissions and payroll still count by name until the next step.
+// directory and its matching. Payroll, the boards and a rep's own cars count by person (lib/nameDirectory.ts on the server).
 
 const when = (v: string | null | undefined) => (v ? new Date(v).toLocaleString() : "—");
 const n = (x: number) => x.toLocaleString();
@@ -136,8 +136,9 @@ const FAQ: [string, ReactNode][] = [
   [
     "Does any of this change the money?",
     <>
-      Not yet. Today the board, commissions and payroll still count by the typed name. In the next step they count by person, and that switch only goes in
-      after a check that every person's and every total's figures are the same before and after.
+      It changes which row the money is in, never the totals. Payroll, Buyers &amp; Sellers, Buy Center and a rep's own cars count by person: every
+      spelling linked here is that person. Before this was switched on, every total was checked to be the same counted by spelling and by person. Tech
+      Support can switch back to counting by spelling in Settings &gt; Decisions.
     </>,
   ],
 ];
@@ -990,8 +991,8 @@ export default function People() {
           </ul>
           <p className="text-muted-foreground">
             Nothing here changes any car, commission or payment: it only records who is who. Nobody needs a login, nobody is deleted (someone no longer with the company is
-            archived, and can be restored), and every answer can be undone. The board, commissions and payroll start counting by person in the next step, with a check that
-            every total stays the same.
+            archived, and can be restored), and every answer can be undone. Payroll, the boards and a rep's own cars count by person, so a name linked here moves its
+            cars and pay into that person's row (every total stays the same).
           </p>
           <Faq />
         </div>

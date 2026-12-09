@@ -64,7 +64,7 @@ export function collectedBy(
       if (r.through && c.cameBack && c.cameBack <= r.through) return r;
       continue;
     }
-    if (r.who && r.who !== c.staff) continue;
+    if (r.who && foldName(r.who) !== c.staff) continue;
     if (r.base_vin && r.base_vin === base) return r;
     const s = cleanStock(r.stock);
     if (s && (s === cleanStock(c.bbStock) || s === cleanStock(c.origStock))) return r;

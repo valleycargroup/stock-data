@@ -1,6 +1,7 @@
 import { Router, type Response } from "express";
 import { z } from "zod";
 import { requirePermission } from "../middleware/requireAuth";
+import { refreshNameDirectory } from "../lib/nameDirectory";
 import {
   PersonError,
   linkAppUser,
@@ -21,6 +22,12 @@ import {
 // People (lib/people.ts): the directory of everyone who buys, sells, books or is paid a commission. Reading needs
 // "people.view" (the mount in app.ts); every change needs "people.manage".
 const router = Router();
+
+// any change on People applies to every total at once on this server (lib/nameDirectory.ts)
+router.use((req, res, next) => {
+  if (req.method !== "GET") res.on("finish", () => void refreshNameDirectory(true));
+  next();
+});
 
 const fail = (res: Response, error: unknown, what: string) => {
   if (error instanceof PersonError) return res.status(400).json({ success: false, message: error.message });

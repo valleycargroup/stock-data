@@ -1,6 +1,6 @@
 import type { Knex } from "knex";
 import db from "./db";
-import { foldName } from "./nameFold";
+import { foldSpelling } from "./nameFold";
 
 // THE PEOPLE DIRECTORY (Michael 2026-11-18). Reps, Buy Center bookers and buyers, everyone paid a commission: today
 // they exist only as typed names on cars, commission lines and pay runs, so a name spelled two ways is two people and a
@@ -8,8 +8,9 @@ import { foldName } from "./nameFold";
 // apps use is kept as one of their names ("also known as", person_alias); links to their logins in the apps are
 // optional, because many are not users of anything (someone who left, a booker who never signs in).
 //
-// Step 1 (this file): the directory and its matching only. Nothing is counted by person yet: the board, commissions and
-// payroll still go by name; the next step switches them over with a before / after check that every total is the same.
+// Step 3 (2026-12-09): everything that groups by name counts by person through foldName() (lib/nameFold.ts, loaded by
+// lib/nameDirectory.ts): a spelling linked here is that person on Payroll, the boards and a rep's own cars. Rows keep the
+// name as typed; who it is is decided here, at the moment it is counted.
 //
 // Matching works like dealer names (lib/dealerBook.ts): a name is folded (capitals, spaces, Darren's NAME_FOLD); a full
 // name nobody else is close to becomes a person by itself; a name close to an existing person (a typo, a first name
@@ -52,11 +53,6 @@ export function ensurePeopleTables(): Promise<void> {
         status text NOT NULL DEFAULT 'current' CHECK (status IN ('current', 'left')),
         status_reason text,
         note text,
-        -- optional links to the person's own accounts; filled in later steps (a person needs none of them)
-        app_user_id uuid UNIQUE REFERENCES app_user(id) ON DELETE SET NULL,
-        crm_user_id text,
-        auction_user_id text,
-        fleet_command_user_id text,
         created_by text,
         created_at timestamptz NOT NULL DEFAULT now(),
         updated_at timestamptz NOT NULL DEFAULT now()
@@ -105,6 +101,9 @@ export function ensurePeopleTables(): Promise<void> {
         UNIQUE (system, external_id)
       );
       CREATE INDEX IF NOT EXISTS idx_person_link_person ON person_link(person_id);
+      -- 2026-12-09: the first plan's one-id-per-app columns on person were never filled; person_link (below, by each
+      -- app's own user id, any number per person) replaced them
+      ALTER TABLE person DROP COLUMN IF EXISTS app_user_id, DROP COLUMN IF EXISTS crm_user_id, DROP COLUMN IF EXISTS auction_user_id, DROP COLUMN IF EXISTS fleet_command_user_id;
       CREATE TABLE IF NOT EXISTS person_link_skip (
         system text NOT NULL,
         external_id text NOT NULL,
@@ -125,7 +124,19 @@ export function ensurePeopleTables(): Promise<void> {
 }
 
 // the name as the directory keys it
-export const personKey = (raw: string | null | undefined): string => foldName(String(raw ?? ""));
+// (the spelling only: People decides who a spelling is, so it must not ask itself; lib/nameDirectory.ts)
+export const personKey = (raw: string | null | undefined): string => foldSpelling(String(raw ?? ""));
+
+// A login's name in its app becomes one of the person's spellings when nobody has it yet, so the name that app sends
+// on cars (the CRM's buyer / booker) counts as them too. Returns whether it was added.
+async function addAppSpelling(q: Knex | Knex.Transaction, personId: string, name: string | null | undefined, by: string): Promise<boolean> {
+  const key = personKey(name);
+  if (!key || PLACEHOLDERS.has(key)) return false;
+  if (await q("person_alias").where({ alias: key }).first()) return false;
+  if (await q("person_name_skip").where({ alias: key }).first()) return false;
+  await q("person_alias").insert({ person_id: personId, alias: key, source: "app", created_by: by });
+  return true;
+}
 // for comparing spellings: no bracketed number ("AARON CARO (392671)"), letters and spaces only
 const bare = (k: string) => k.replace(/\(\s*\d+\s*\)/g, "").replace(/[^A-Z ]/g, "").replace(/\s+/g, " ").trim();
 
@@ -340,6 +351,7 @@ export async function syncAppLinks(by = "the apps' users"): Promise<number> {
         const p = people.find((x) => x.id === pid);
         await trx("person_link").insert({ person_id: pid, system: u.system, external_id: u.externalId, name: u.name, email: u.email, how: "the same email as their other login", linked_by: by });
         await log(trx, { by, action: `linked to a ${APP_LABEL[u.system]} user`, personId: pid, personName: p?.name ?? null, alias: u.name, detail: `${APP_LABEL[u.system]} user ${u.email}, the same email` });
+        if (await addAppSpelling(trx, pid, u.name, by)) p?.aliases.push(personKey(u.name));
         linked.add(id);
         made += 1;
         continue;
@@ -372,6 +384,7 @@ export async function linkAppUser(system: AppSystem, externalId: string, personI
     const u = (await collectAppUsers(trx)).find((x) => x.system === system && x.externalId === externalId);
     await trx("person_link").insert({ person_id: personId, system, external_id: externalId, name: u?.name ?? null, email: u?.email ?? null, how: "linked by hand", linked_by: by });
     await trx("person_link_skip").where({ system, external_id: externalId }).del();
+    await addAppSpelling(trx, personId, u?.name, by);
     await log(trx, { by, action: `linked to a ${APP_LABEL[system]} user`, personId, personName: p.name, alias: u?.name ?? null, detail: `${APP_LABEL[system]} user ${u?.email || externalId}, by hand` });
   });
 }
@@ -483,7 +496,6 @@ export async function peopleDirectory() {
       note: p.note,
       createdBy: p.created_by,
       createdAt: p.created_at,
-      links: { appUserId: p.app_user_id, crmUserId: p.crm_user_id, auctionUserId: p.auction_user_id, fleetCommandUserId: p.fleet_command_user_id },
       logins: loginsForNames,
       // their accounts in the apps, by that app's user id
       apps: (linksBy.get(p.id) || []).map((l) => {

@@ -33,6 +33,7 @@ import activityRouter from "./routes/activity.route";
 import exportsRouter from "./routes/exports.route";
 import peopleRouter from "./routes/people.route";
 import { changeLogMiddleware } from "./lib/activityLog";
+import { nameDirectoryMiddleware } from "./lib/nameDirectory";
 // dashboard-d2d package (2026-12-04)
 import adjustmentsRouter from "./routes/adjustments.route";
 
@@ -42,6 +43,8 @@ app.use(cors());
 app.use(express.json());
 // Activity > Change log: every write a signed-in person makes is logged after it succeeds (lib/activityLog.ts)
 app.use(changeLogMiddleware);
+// People directory: who each typed name is (lib/nameDirectory.ts), fresh within 15 s, before anything counts by name
+app.use("/api", nameDirectoryMiddleware);
 
 app.use("/api/health", healthRouter);
 // The apps' "something changed, pull me" pings (VB-811, lib/feedPings.ts): no session, each app

@@ -2279,6 +2279,19 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
   {
+    id: "people-count-as-one",
+    tab: "People",
+    title: "Every spelling of a person counts as that person in the totals",
+    scenarios: [],
+    steps: [
+      s('Open Payroll (Wholesale lane) and look for AARON CARO in the summary.', 'One row AARON CARO. There is no separate row "AARON CARO (392671)": that spelling is one of his names on People, so its lines are in his row.'),
+      s("Open Buy Center, pick the year MARILENA TREVINO's cars are in, and note her commission and car count.", 'Note the figures. MARILENA on her own is a separate spelling (held off the board under 3 cars).'),
+      s('Open People. In "Names to check", on MARILENA press "Yes, same person" next to MARILENA TREVINO. Go back to Buy Center and reload the page.', "MARILENA TREVINO's figures now include MARILENA's 2 rows. The totals at the bottom are the same as before."),
+      s('Open Settings > Decisions. Under "Count people by the People directory" pick "By spelling" and save. Wait 15 seconds, then reload Buy Center and Payroll.', 'MARILENA TREVINO is back to the figures you noted, and Payroll has a row "AARON CARO (392671)" beside AARON CARO. Every total at the bottom is unchanged.'),
+      s('Pick "By person (chosen)" again and save. On People, Unlink… MARILENA from MARILENA TREVINO with a reason, to put the book back as it was.', 'Buy Center and Payroll are as at the start of this test.'),
+    ],
+  },
+  {
     id: "people-access",
     tab: "People",
     title: "Who can see People and who can change it",

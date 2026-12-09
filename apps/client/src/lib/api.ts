@@ -1765,7 +1765,6 @@ export interface Person {
   note: string | null;
   createdBy: string | null;
   createdAt: string;
-  links: { appUserId: string | null; crmUserId: string | null; auctionUserId: string | null; fleetCommandUserId: string | null };
   logins: { id: string; email: string; full_name: string | null; active: boolean }[];
   // their accounts in the apps, by that app's user id
   apps: PersonApp[];

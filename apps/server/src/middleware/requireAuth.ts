@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { verifyToken, type AuthTokenPayload } from "../lib/auth";
 import { loadUserAccess, type UserAccess } from "../lib/access";
 import { recordUserActivity } from "../lib/activityLog";
+import { foldName } from "../lib/nameFold";
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -45,7 +46,8 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       return res.status(403).json({ success: false, code: "must_change_password", message: "Choose a new password first" });
     }
     // the group comes from the database, so a group change in Access applies to an existing session
-    req.user = { ...user, role: access.group || user.role };
+    // a rep's name is who they are in People (any of their spellings), so their own cars follow a corrected spelling
+    req.user = { ...user, role: access.group || user.role, staffId: user.staffId ? foldName(user.staffId) : null };
     req.access = access;
     // Activity: who is using Stock Data now (throttled, never awaited; lib/activityLog.ts)
     recordUserActivity(req, user.sub);

@@ -1,4 +1,5 @@
 import db from "../db";
+import { foldName } from "../nameFold";
 import { baseVin } from "../vin";
 import { laneOf, NOT_A_PERSON, type BookLine } from "./bookLines";
 import type { Lane, Sweep } from "./schema";
@@ -60,8 +61,9 @@ export async function buildBuybacks(lines: BookLine[], lane: Lane, sweep: Sweep,
     if (list) list.push(l);
     else sellerLines.set(l.vehicle_id, [l]);
   }
-  const waives = await db("pay_buyback_waive").whereNull("removed_at").select("id", "bb_vehicle_id", "staff_id", "reason");
-  const applied = await db("pay_adjustment").where({ kind: "buyback" }).whereNull("removed_at").select("id", "bb_vehicle_id", "staff_id");
+  // names kept on waives / chargebacks are who they are now in People (lib/nameDirectory.ts)
+  const waives = ((await db("pay_buyback_waive").whereNull("removed_at").select("id", "bb_vehicle_id", "staff_id", "reason")) as { id: string; bb_vehicle_id: string; staff_id: string; reason: string | null }[]).map((w) => ({ ...w, staff_id: foldName(w.staff_id) }));
+  const applied = ((await db("pay_adjustment").where({ kind: "buyback" }).whereNull("removed_at").select("id", "bb_vehicle_id", "staff_id")) as { id: string; bb_vehicle_id: string; staff_id: string }[]).map((a) => ({ ...a, staff_id: foldName(a.staff_id) }));
   const rules = await collectedRules();
 
   const out: BuybackSuggestion[] = [];
