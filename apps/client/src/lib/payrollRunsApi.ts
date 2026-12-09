@@ -45,6 +45,7 @@ export interface RunCarLine {
   other_party: string | null;
   gate_date_1: string | null;
   gate_date_2: string | null;
+  funded?: string | null; // retail: funded (typed, or the sale paid date)
   amount: number;
 }
 
@@ -108,6 +109,17 @@ export interface BuybackSuggestion {
   waive_id: string | null;
   waive_reason: string | null;
   adjustment_id: string | null;
+  collected_note?: string | null; // the CHG_COLLECTED row (or Michelle's blanket) that says it was already taken
+}
+
+// a negative buyer commission Settings > Payroll says is not taken off pay
+export interface NotTakenLine {
+  vehicle_id: string;
+  vin: string;
+  stock_number: string | null;
+  staff_id: string;
+  amount: number;
+  sold_to: string | null;
 }
 
 export interface PayRun {
@@ -115,6 +127,8 @@ export interface PayRun {
   pay_date: string;
   scheduled_date: string;
   moved_off_weekend: boolean;
+  moved_reason: string | null;
+  calendar_note: string;
   on_schedule: boolean;
   sweep: Sweep;
   window: { start: string; end: string };
@@ -128,8 +142,10 @@ export interface PayRun {
   car_count: number;
   line_count: number;
   missing_count: number;
-  upcoming: { scheduled: string; pay_date: string }[];
+  upcoming: { scheduled: string; pay_date: string; moved: string | null }[];
   note: string | null;
+  not_taken: NotTakenLine[];
+  not_taken_total: number;
 }
 
 export interface PayAccount {
@@ -186,7 +202,84 @@ export const payrollRunsApi = {
   pastRuns: (limit: number) => call(api.get<Resp<PastRunSummary[]>>("/api/payroll/runs", { params: { limit } }), "Failed to list runs already paid"),
   pastRun: (date: string) => call(api.get<Resp<PastRun>>(`/api/payroll/runs/${date}`), "Failed to load the run"),
   // who may open and close pay runs is set in Settings > Access (components/settings/AccessCard.tsx)
+  // payroll package (2026-12-04): the payroll packet and its three sheets
+  packet: () => call(api.get<Resp<PayrollPacket>>("/api/payroll/packet"), "Failed to load the payroll packet"),
+  importSheet: async (sheet: PacketSheet, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return call(api.post<Resp<Record<string, unknown>>>(`/api/payroll/import/${sheet}`, form), "The upload failed");
+  },
+  settings: () => call(api.get<Resp<PayrollSettings>>("/api/settings/payroll"), "Failed to load the payroll settings"),
+  saveSetting: (name: string, value: boolean | number) => call(api.put<Resp<unknown>>("/api/settings/payroll", { name, value }), "Failed to save the setting"),
 };
+
+// ---------------------------------------------------------------------------------------------
+// payroll package (2026-12-04): the payroll packet (server lib/payroll/packet.ts) and Settings > Payroll
+
+export type PacketSheet = "payroll" | "bc-paid" | "chg-collected";
+
+export interface PacketLine {
+  stock: string | null;
+  vin: string | null;
+  vehicle: string | null;
+  in_book: boolean;
+  check_number: string | null;
+  paid: string | null;
+  vendor: string | null;
+  amount: number;
+  from_packet_only: boolean;
+}
+
+export interface PacketCheque {
+  check_number: string | null;
+  person: string;
+  person_raw: string | null;
+  entity: string | null;
+  base: number;
+  commission: number;
+  other: number;
+  other_note: string | null;
+  cheque: number;
+  hourly: boolean;
+  hours: number | null;
+  ot: number | null;
+  holiday: number | null;
+  note: string | null;
+  lines: PacketLine[];
+  lines_total: number;
+}
+
+export interface PacketRun {
+  key: string;
+  pay_date: string | null;
+  channel: string;
+  cheques: PacketCheque[];
+  base: number;
+  commission: number;
+  other: number;
+  cash: number;
+  hourly: number;
+}
+
+type LastUpload = { file_name: string | null; rows: number; uploaded_by: string | null; uploaded_at: string } | null;
+
+export interface PayrollPacket {
+  runs: PacketRun[];
+  cash: number;
+  gaps: number[];
+  zero: { person: string; pay_date: string | null; check_number: string | null; note: string | null }[];
+  bc_paid: { rows: number; filled: number; already: number; clash: number; orphan: number; not_in_book: number; ambiguous: number };
+  orphans: { stock: string | null; person: string; amount: number; date_paid: string | null; vehicle_text: string | null }[];
+  clashes: { stock: string | null; person: string; amount: number; packet_date: string | null; packet_check: string | null; line_date: string | null; line_check: string | null }[];
+  uploads: { PAYROLL: LastUpload; BC_PAID: LastUpload; CHG_COLLECTED: LastUpload };
+}
+
+export interface PayrollSettings {
+  settings: { name: string; label: string; help: string; key: string; default: boolean | number; value: boolean | number }[];
+  rule_text: string;
+  upcoming: { wholesale: { scheduled: string; pay_date: string; moved: string | null }[]; bc: { scheduled: string; pay_date: string; moved: string | null }[] };
+  holidays: { date: string; name: string }[];
+}
 
 // ---------------------------------------------------------------------------------------------
 // formatting shared by the pay run, the print view and the text copy

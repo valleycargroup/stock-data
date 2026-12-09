@@ -47,20 +47,21 @@ const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&
 // A plain page with one sheet per person, opened in a new window for the browser's own print.
 export function printRun(run: PayRun, accounts: PayAccount[]) {
   const bc = run.lane === "bc";
+  const one = run.lane !== "wholesale"; // Buy Center and retail have one gate date
   const sheets = run.sheets
     .map((p) => {
       const d = p.detail;
       const acct = accounts.find((a) => a.id === d.account_id);
       const rows = p.lines
-        .map((l) => `<tr><td>${esc(l.stock_number)}</td><td>${esc(l.vin)}</td><td>${esc(l.role)}</td><td>${esc(l.other_party)}</td><td>${fmtDate(l.gate_date_1)}</td>${bc ? "" : `<td>${fmtDate(l.gate_date_2)}</td>`}<td class="r">${cents(l.amount)}</td></tr>`)
+        .map((l) => `<tr><td>${esc(l.stock_number)}</td><td>${esc(l.vin)}</td><td>${esc(l.role)}</td><td>${esc(l.other_party)}</td><td>${fmtDate(l.gate_date_1)}</td>${one ? "" : `<td>${fmtDate(l.gate_date_2)}</td>`}<td class="r">${cents(l.amount)}</td></tr>`)
         .join("");
       const adj = p.adjustments
-        .map((a) => `<tr class="${a.amount < 0 ? "neg" : ""}"><td>${esc(a.stock_number ?? "")}</td><td colspan="${bc ? 3 : 4}">${esc(a.kind === "bonus" ? "Bonus" : a.kind === "buyback" ? "Buyback chargeback" : "Chargeback")}: ${esc(a.reason)}</td><td></td><td class="r">${cents(a.amount)}</td></tr>`)
+        .map((a) => `<tr class="${a.amount < 0 ? "neg" : ""}"><td>${esc(a.stock_number ?? "")}</td><td colspan="${one ? 3 : 4}">${esc(a.kind === "bonus" ? "Bonus" : a.kind === "buyback" ? "Buyback chargeback" : "Chargeback")}: ${esc(a.reason)}</td><td></td><td class="r">${cents(a.amount)}</td></tr>`)
         .join("");
       return `<section class="sheet"><h2>${esc(p.staff_id)}</h2>
         <p class="meta">${LANE_LABEL[run.lane]} · pay date ${fmtDate(run.pay_date)} · ${d.method ? METHOD_LABEL[d.method] : "no method"}${d.reference ? ` · ${d.method === "check" ? "check" : "ref"} ${esc(d.reference)}` : ""}${d.paid_date ? ` · ${d.method === "check" ? "written" : "sent"} ${fmtDate(d.paid_date)}` : ""}${acct ? ` · from ${esc(acctLabel(acct))}` : ""}</p>
-        <table><thead><tr><th>Stock</th><th>VIN</th><th>Role</th><th>${bc ? "Bought from" : "Sold to"}</th><th>${bc ? "We paid" : "Delivered"}</th>${bc ? "" : "<th>Collected</th>"}<th class="r">Amount</th></tr></thead>
-        <tbody>${rows}${adj}<tr class="tot"><td colspan="${bc ? 5 : 6}">Pays this period</td><td class="r">${cents(p.total)}</td></tr></tbody></table></section>`;
+        <table><thead><tr><th>Stock</th><th>VIN</th><th>Role</th><th>${bc ? "Bought from" : "Sold to"}</th><th>${bc ? "We paid" : run.lane === "retail" ? "Funded" : "Delivered"}</th>${one ? "" : "<th>Collected</th>"}<th class="r">Amount</th></tr></thead>
+        <tbody>${rows}${adj}<tr class="tot"><td colspan="${one ? 5 : 6}">Pays this period</td><td class="r">${cents(p.total)}</td></tr></tbody></table></section>`;
     })
     .join("");
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Payroll ${LANE_LABEL[run.lane]} ${run.pay_date}</title>

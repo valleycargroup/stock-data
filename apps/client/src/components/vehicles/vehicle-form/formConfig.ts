@@ -29,6 +29,8 @@ export const vehicleFormSchema = z.object({
   sale_price: optionalNumber,
   sale_date: optionalTrimmedString,
   title_status: optionalTrimmedString,
+  // payroll package (2026-12-04): the retail gate, editable on an existing car only (left out when a car is created)
+  funded_at: optionalTrimmedString,
 });
 
 export type VehicleFormSchema = z.infer<typeof vehicleFormSchema>;

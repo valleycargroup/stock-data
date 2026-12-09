@@ -20,6 +20,9 @@ import { diffFields, noteChange } from "../lib/activityLog";
 import { can, requirePermission } from "../middleware/requireAuth";
 import { setPayrollRunGrant } from "../lib/accessChanges";
 import { loadUserAccess } from "../lib/access";
+import multer from "multer";
+import { buildPacket, ingestBcPaidCsv, ingestPayrollCsv } from "../lib/payroll/packet";
+import { ingestChgCollectedCsv } from "../lib/payroll/chgCollected";
 
 const router = Router();
 
@@ -141,7 +144,7 @@ router.get("/accounts", async (_req, res) => {
 });
 
 const adjustmentSchema = z.object({
-  lane: z.enum(["wholesale", "bc"]),
+  lane: laneSchema,
   staff_id: z.string().trim().min(1),
   kind: z.enum(["bonus", "chargeback"]),
   amount: z.number().positive(),
@@ -212,7 +215,7 @@ router.delete("/adjustments/:id", async (req, res) => {
   }
 });
 
-const buybackSchema = z.object({ lane: z.enum(["wholesale", "bc"]), bb_vehicle_id: z.string().uuid(), staff_id: z.string().trim().min(1), reason: z.string().trim().optional() });
+const buybackSchema = z.object({ lane: laneSchema, bb_vehicle_id: z.string().uuid(), staff_id: z.string().trim().min(1), reason: z.string().trim().optional() });
 
 // Take a suggested $100 buyback chargeback onto the person's sheet.
 router.post("/buybacks/apply", async (req, res) => {
@@ -265,7 +268,7 @@ router.delete("/buybacks/waive/:id", async (req, res) => {
 });
 
 const detailSchema = z.object({
-  lane: z.enum(["wholesale", "bc"]),
+  lane: laneSchema,
   staff_id: z.string().trim().min(1),
   method: z.enum(["pay_velocity", "ach", "check"]).nullable(),
   reference: z.string().trim().max(200).nullable().optional(),
@@ -314,6 +317,40 @@ router.post("/run/close", async (req, res) => {
   } catch (error) {
     console.error("Failed to close the run", error);
     return res.status(500).json({ success: false, message: "Failed to close the run" });
+  }
+});
+
+// ------------------------------------------------------------------- payroll package (2026-12-04)
+// The payroll packet (the cheques as they went out) and its three sheets. Seeing the packet is part of the pay run
+// (payroll.view + payroll.run); uploading a sheet needs "Upload the payroll sheets" as well. Each upload replaces
+// that sheet's previous upload.
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+const SHEET_INGEST: Record<string, { sheet: string; ingest: (csv: string, opts: { by: string; fileName: string | null }) => Promise<unknown> }> = {
+  payroll: { sheet: "PAYROLL", ingest: ingestPayrollCsv },
+  "bc-paid": { sheet: "BC_PAID", ingest: ingestBcPaidCsv },
+  "chg-collected": { sheet: "CHG_COLLECTED", ingest: ingestChgCollectedCsv },
+};
+
+router.get("/packet", requirePayrollAccess, async (_req, res) => {
+  try {
+    return res.json({ success: true, data: await buildPacket() });
+  } catch (error) {
+    console.error("Failed to build the payroll packet", error);
+    return res.status(500).json({ success: false, message: "Failed to build the payroll packet" });
+  }
+});
+
+router.post("/import/:sheet", requirePayrollAccess, requirePermission("payroll.upload"), upload.single("file"), async (req, res) => {
+  const s = SHEET_INGEST[req.params.sheet];
+  if (!s) return res.status(404).json({ success: false, message: "Unknown payroll sheet" });
+  if (!req.file) return res.status(400).json({ success: false, message: `Choose the ${s.sheet} CSV file` });
+  try {
+    const result = await s.ingest(req.file.buffer.toString("utf8"), { by: who(req), fileName: req.file.originalname || null });
+    noteChange(req, { recordType: "payroll_sheet_upload", recordId: s.sheet, recordLabel: `${s.sheet} upload`, changes: diffFields(null, { sheet: s.sheet, file: req.file.originalname || "" }) });
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    console.error(`Failed to import ${s.sheet}`, error);
+    return res.status(400).json({ success: false, message: error instanceof Error ? error.message : `Failed to import ${s.sheet}` });
   }
 });
 

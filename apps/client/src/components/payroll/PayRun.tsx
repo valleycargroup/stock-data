@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { payrollRunsApi, cents, fmtDate, weekday, LANE_LABEL, PayrollError, type BuybackSuggestion, type Lane, type PayAccount, type PayRun as PayRunData, type Sweep } from "@/lib/payrollRunsApi";
 import PaySheetCard from "./PaySheetCard";
 import PastRuns from "./PastRuns";
+import PayPacket from "./PayPacket";
 
 const WAITING_PAGE = 250;
 import { printRun, runCsv, runText } from "./payrollText";
@@ -133,7 +134,7 @@ const PayRun = () => {
             {run?.upcoming && (
               <span className="flex flex-wrap gap-1">
                 {run.upcoming.slice(0, 4).map((u) => (
-                  <button key={u.pay_date} className="text-primary hover:underline" onClick={() => setPayDate(u.pay_date)}>
+                  <button key={u.pay_date} className="text-primary hover:underline" title={u.moved ? `Moved off ${u.moved} ${fmtDate(u.scheduled)}` : undefined} onClick={() => setPayDate(u.pay_date)}>
                     {fmtDate(u.pay_date)}
                   </button>
                 ))}
@@ -156,13 +157,15 @@ const PayRun = () => {
             {run && (
               <span className="text-sm text-foreground">
                 {lane === "wholesale" ? "Semi-monthly, the 1st and the 15th" : "Biweekly, Wednesday to Tuesday, paid the Friday"} · this run covers {fmtDate(run.window.start)} to {fmtDate(run.window.end)}
-                {run.moved_off_weekend && ` · scheduled ${weekday(run.scheduled_date)} ${fmtDate(run.scheduled_date)}, paid ${weekday(run.pay_date)} ${fmtDate(run.pay_date)}`}
+                {run.moved_off_weekend && ` · scheduled ${weekday(run.scheduled_date)} ${fmtDate(run.scheduled_date)}${run.moved_reason && run.moved_reason !== weekday(run.scheduled_date) ? ` (${run.moved_reason})` : ""}, paid ${weekday(run.pay_date)} ${fmtDate(run.pay_date)}`}
                 {!run.on_schedule && ` · ${fmtDate(run.pay_date)} is not a scheduled payday (window of ${fmtDate(run.scheduled_date)})`}
               </span>
             )}
-            <span>
-              Weekends: a payday that falls on a Saturday or Sunday is paid the Monday after. <b>Working assumption</b> — the weekend and holiday rule was never decided; holidays are not moved.
-            </span>
+            {run && (
+              <span>
+                {run.calendar_note} <b>Working assumption</b> until Darren decides; Tech Support can change it in Settings &gt; Payroll.
+              </span>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -276,8 +279,13 @@ const PayRun = () => {
                 )}
                 {bbCollected.length > 0 && (
                   <p className="text-xs text-muted-foreground">
-                    {bbCollected.length} more buyback{bbCollected.length === 1 ? "" : "s"} ({cents(bbCollected.reduce((s, b) => s + b.amount, 0))}) came back on or before {fmtDate(run.buybacks_collected_through)} and are counted as already collected: Michelle, 16 Sept, "All the buybacks have been
-                    deducted from the sellers. Jen has the spreadsheet." That register has not been loaded.
+                    {bbCollected.length} more buyback{bbCollected.length === 1 ? "" : "s"} ({cents(bbCollected.reduce((s, b) => s + b.amount, 0))}) are counted as already collected, so they are not offered again.{" "}
+                    {Array.from(new Set(bbCollected.map((b) => b.collected_note).filter(Boolean))).slice(0, 3).map((n) => (
+                      <span key={n} className="block">
+                        {n}
+                      </span>
+                    ))}
+                    The register is the CHG_COLLECTED sheet in the payroll packet below.
                   </p>
                 )}
               </CardContent>
@@ -295,6 +303,49 @@ const PayRun = () => {
           {run.sheets.map((s) => (
             <PaySheetCard key={s.staff_id} sheet={s} lane={run.lane} accounts={accounts} onChanged={() => load(true)} />
           ))}
+
+          {run.not_taken.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm font-semibold text-muted-foreground">
+                  Negative buyer commission not taken off pay · {run.not_taken.length} · {cents(run.not_taken_total)}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2">
+                <p className="text-xs text-muted-foreground">
+                  These cars lost money, so the buyer's commission is negative. Settings &gt; Payroll says not to take it off pay, so each shows as $0 on the run and is not in any total. They stay unpaid, so turning the setting back on puts them on the next run.
+                </p>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Buyer</TableHead>
+                      <TableHead>Stock</TableHead>
+                      <TableHead>VIN</TableHead>
+                      <TableHead>Sold to</TableHead>
+                      <TableHead className="text-right">Commission</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {run.not_taken.map((n) => (
+                      <TableRow key={`${n.vehicle_id}-${n.staff_id}`}>
+                        <TableCell className="font-medium">{n.staff_id}</TableCell>
+                        <TableCell>{n.stock_number || "—"}</TableCell>
+                        <TableCell>
+                          <Link to={`/vehicles/${n.vehicle_id}`} className="hover:underline">
+                            {n.vin}
+                          </Link>
+                        </TableCell>
+                        <TableCell>{n.sold_to || "—"}</TableCell>
+                        <TableCell className="text-right tabular-nums text-muted-foreground">
+                          {cents(n.amount)} <span className="text-xs">(paid as $0)</span>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardContent className="flex flex-col gap-3 p-4">
@@ -418,6 +469,8 @@ const PayRun = () => {
       )}
 
       <PastRuns refreshKey={refreshKey} />
+
+      <PayPacket onUploaded={() => load(true)} />
 
       <Dialog open={confirmClose} onOpenChange={setConfirmClose}>
         <DialogContent>

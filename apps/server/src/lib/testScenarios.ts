@@ -35,7 +35,9 @@ export type ScenarioId =
   | "payroll-run"
   | "rep-cars"
   | "d2d-unwind"
-  | "titles-driveway";
+  | "titles-driveway"
+  // payroll package (2026-12-04)
+  | "payroll-extra";
 
 export type SystemId = "stock_data" | "crm" | "fleet_command" | "auction";
 export type FeedId = "crm" | "fleet_command" | "auction";
@@ -55,6 +57,9 @@ export const TEST_REP_B = "TEST REP B";
 export const TEST_REP_C = "TEST REP C"; // rep-cars only, so its lines never mix with payroll-run's
 export const TEST_REP_D = "TEST REP D"; // rep-cars only
 export const CASEY = "CASEY ARAGON"; // the dev wholesale rep login's staff id
+// payroll package (2026-12-04): payroll-extra only, so its lines never mix with payroll-run's
+export const TEST_REP_E = "TEST REP E";
+export const TEST_REP_F = "TEST REP F";
 
 export const DEALER = {
   owed1: "TEST DEALER 1", // owed-exposed
@@ -71,6 +76,8 @@ export const DEALER = {
   d2dA: "TEST D2D DEALER A", // d2d-unwind
   d2dB: "TEST D2D DEALER B", // d2d-unwind
   d2dC: "TEST D2D DEALER C", // d2d-unwind
+  // payroll package (2026-12-04)
+  payrollX: "TEST DEALER PAYROLL X", // payroll-extra
 } as const;
 
 export const vin = (code: string, n: number, bb = false) => `TEST${code}${String(n).padStart(9, "0")}${bb ? "BB" : ""}`;
@@ -791,6 +798,36 @@ export const SCENARIOS: ScenarioDef[] = [
       await reg(5, { sold_date: ctx.d(-10), year: "2018", make: "Nissan", model: "Altima", seller: TEST_REP_A });
       await reg(6, { sold_date: ctx.d(-20), year: "2017", make: "Ford", model: "Fusion", seller: TEST_REP_A });
       await reg(7, { sold_date: ctx.d(-9), year: "2015", make: "Kia", model: "Optima", seller: TEST_REP_B });
+    },
+  },
+  // payroll package (2026-12-04): the retail lane and a negative buyer commission
+  {
+    id: "payroll-extra",
+    code: "PAYX",
+    label: "Payroll: retail and a losing car",
+    summary: "Retail cars (funded typed, funded by the sale paid date, not funded) for the Retail pay run, and a wholesale car with a negative buyer commission for Settings > Payroll.",
+    systems: ["stock_data"],
+    pulls: [],
+    creates: [
+      "All: PHOENIX, sold to TEST DEALER PAYROLL X. X1 to X3 are retail cars (they have a RETAIL GROSS), so with Settings > Payroll as it starts they pay on the Retail run, not the Wholesale one.",
+      "X1 TESTPAYX000000001 (TPAYX001): Wholesale, bought 30 days ago $15,000, sold 20 days ago $18,000, RETAIL GROSS $2,000, FUNDED DATE typed 4 days ago, no sale paid date. Buyer TEST REP E $150: DUE on the Retail run (funded).",
+      "X2 TESTPAYX000000002 (TPAYX002): Wholesale, bought 25 days ago $12,000, sold 15 days ago $14,000, RETAIL GROSS $1,200, no funded date, SALE PAID DATE 3 days ago. Buyer TEST REP E $120: DUE on the Retail run only while 'Sale paid date counts as funded' is on; off, it waits on 'not funded yet'.",
+      "X3 TESTPAYX000000003 (TPAYX003): Wholesale, bought 10 days ago $11,000, sold 5 days ago $12,500, RETAIL GROSS $900, not funded, not paid. Buyer TEST REP E $100: WAITING on 'not funded yet' on the Retail run.",
+      "X4 TESTPAYX000000004 (TPAYX004): Wholesale, no retail gross, bought 30 days ago $13,000, sold 20 days ago $12,000 (a losing car), delivered 15 days ago, dealer paid 10 days ago. Buyer TEST REP F -$250, seller TEST REP E $100: both due on the Wholesale run. With 'Take a negative buyer commission off pay' off, TEST REP F's -$250 is listed under 'Negative buyer commission not taken off pay' and TEST REP F has no sheet.",
+      "So, as Settings > Payroll starts: Retail run TEST REP E $270 (X1 $150 + X2 $120), waiting $100 (X3); Wholesale run TEST REP E $100, TEST REP F -$250.",
+    ],
+    async create(ctx) {
+      await ctx.sd.raw("ALTER TABLE vehicle ADD COLUMN IF NOT EXISTS retail_gross numeric(12,2), ADD COLUMN IF NOT EXISTS funded_at date");
+      const W = { channel: "Wholesale" as const, location: "PHOENIX" as const, sold_to: DEALER.payrollX };
+      const x1 = await car(ctx, "PAYX", { n: 1, ...W, purchase_price: 15000, purchase_date: ctx.d(-30), sale_price: 18000, sale_date: ctx.d(-20), buyer_rep: TEST_REP_E, extra: { retail_gross: 2000, funded_at: ctx.d(-4) } });
+      await comm(ctx, x1, "wholesale_buyer", TEST_REP_E, 150);
+      const x2 = await car(ctx, "PAYX", { n: 2, ...W, purchase_price: 12000, purchase_date: ctx.d(-25), sale_price: 14000, sale_date: ctx.d(-15), dealer_paid_at: ctx.d(-3), buyer_rep: TEST_REP_E, extra: { retail_gross: 1200 } });
+      await comm(ctx, x2, "wholesale_buyer", TEST_REP_E, 120);
+      const x3 = await car(ctx, "PAYX", { n: 3, ...W, purchase_price: 11000, purchase_date: ctx.d(-10), sale_price: 12500, sale_date: ctx.d(-5), buyer_rep: TEST_REP_E, extra: { retail_gross: 900 } });
+      await comm(ctx, x3, "wholesale_buyer", TEST_REP_E, 100);
+      const x4 = await car(ctx, "PAYX", { n: 4, ...W, purchase_price: 13000, purchase_date: ctx.d(-30), sale_price: 12000, sale_date: ctx.d(-20), delivered_at: ctx.d(-15), dealer_paid_at: ctx.d(-10), buyer_rep: TEST_REP_F, seller_rep: TEST_REP_E });
+      await comm(ctx, x4, "wholesale_buyer", TEST_REP_F, -250);
+      await comm(ctx, x4, "wholesale_seller", TEST_REP_E, 100);
     },
   },
 ];

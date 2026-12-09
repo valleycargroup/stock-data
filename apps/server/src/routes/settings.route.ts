@@ -12,6 +12,7 @@ import { costLineSummary, ensureCostSetAsideTable } from "../lib/fleetCommandCos
 import { ensureD2dAuctionColumns } from "../lib/auctionD2d";
 import { ensureFleetCommandTables } from "../lib/schema";
 import bookConfigRouter from "./book-config.route";
+import payrollSettingsRouter from "./payroll-settings.route";
 import { diffFields, noteChange } from "../lib/activityLog";
 
 // Settings (full admin, the mount gate in app.ts): everything about how Stock Data gets its data, in one
@@ -20,6 +21,8 @@ const router = Router();
 
 // Settings > Book setup: channels, markets, pack, the upload's channel rules, fleet accounts (lib/bookConfig.ts)
 router.use("/book", bookConfigRouter);
+// payroll package (2026-12-04): Settings > Payroll, the payroll decisions (routes/payroll-settings.route.ts)
+router.use("/payroll", payrollSettingsRouter);
 
 const FEEDS: { feed: FeedName; label: string; page: string; configured: () => boolean; minutesSetting: SettingName }[] = [
   { feed: "crm", label: "CRM", page: "/crm-feed", configured: () => !!crmConfig(), minutesSetting: "crmPullMinutes" },

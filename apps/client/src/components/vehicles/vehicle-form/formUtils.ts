@@ -17,5 +17,6 @@ export function mapVehicleToFormValues(vehicle: Vehicle): VehicleFormSchema {
     sale_price: vehicle.sale_price !== null ? Number(vehicle.sale_price) : undefined,
     sale_date: vehicle.sale_date?.slice(0, 10) ?? undefined,
     title_status: vehicle.title_status ?? undefined,
+    funded_at: (vehicle as { funded_at?: string | null }).funded_at?.slice(0, 10) ?? undefined,
   };
 }

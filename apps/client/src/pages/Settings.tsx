@@ -12,6 +12,7 @@ import UsersCard from "@/components/settings/UsersCard";
 import { useAccessChange } from "@/components/settings/useAccessChange";
 import { useAuth } from "@/contexts/AuthContext";
 import BookSetupCard from "@/components/settings/BookSetupCard";
+import PayrollSettingsCard from "@/components/settings/PayrollSettingsCard";
 import { useBookGuard } from "@/components/settings/useBookGuard";
 import { useBookConfig, useReloadBookConfig } from "@/lib/bookConfig";
 
@@ -28,6 +29,8 @@ const TABS = [
   { id: "users", label: "Users" },
   { id: "help", label: "Help" },
   { id: "log", label: "Change log" },
+  // payroll package (2026-12-04): the open payroll questions, each a setting (components/settings/PayrollSettingsCard.tsx)
+  { id: "payroll", label: "Payroll" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
@@ -56,6 +59,12 @@ const NAMES: Record<string, string> = {
   access_user_active: "Users: turned off / on",
   access_user_password: "Users: password reset",
   access_user_own_password: "Users: changed their own password",
+  // payroll package (2026-12-04)
+  pay_weekend_rule: "Payroll: a weekend payday is paid (0 = Monday after, 1 = Friday before)",
+  pay_holidays_move: "Payroll: move paydays off US bank holidays",
+  pay_negative_buyer_comm: "Payroll: take a negative buyer commission off pay",
+  pay_retail_lane: "Payroll: cars with a retail gross pay in the Retail lane",
+  pay_retail_sale_paid_funded: "Payroll: sale paid date counts as funded",
 };
 const shown = (v: unknown) => (v === null || v === undefined ? "server default" : v === true ? "on" : v === false ? "off" : v === 0 ? "off" : `${v}`);
 
@@ -337,6 +346,8 @@ const Settings = () => {
       {tab === "access" && <AccessCard />}
 
       {tab === "users" && <UsersCard />}
+
+      {tab === "payroll" && <PayrollSettingsCard />}
 
       {tab === "log" && (
       <Section title="Change log" note="The latest 30 changes. A Book setup change keeps why it was made, how many cars it touched and what was there before; Restore puts that back (with the same warning if it touches cars).">

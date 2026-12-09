@@ -215,6 +215,7 @@ export const FIELD_LABELS: Record<string, string> = {
   delivered_at: "Delivered",
   dealer_paid_at: "Dealer paid",
   paid_for_at: "Paid for",
+  funded_at: "Funded", // payroll package (2026-12-04): the retail gate
   title_status: "Title status",
   title_shipped_at: "Title shipped",
   title_present_at: "Title in house",
@@ -309,6 +310,7 @@ const CATALOGUE: Record<string, { area: string; action: string }> = {
   "DELETE /api/payroll/buybacks/waive/:id": { area: "Payroll", action: "Undid a buyback waiver" },
   "PUT /api/payroll/sheet-detail": { area: "Payroll", action: "Entered payment details" },
   "POST /api/payroll/run/close": { area: "Payroll", action: "Closed a pay run" },
+  "POST /api/payroll/import/:sheet": { area: "Payroll", action: "Uploaded a payroll packet sheet" }, // payroll package (2026-12-04)
   "POST /api/recon/import/:feed": { area: "Recon", action: "Uploaded a recon sheet" },
   "POST /api/transport/import/:feed": { area: "Transport", action: "Uploaded a transport sheet" },
   "POST /api/dealers/import/check-status": { area: "Dealers", action: "Uploaded the check status sheet" },
@@ -336,6 +338,7 @@ const CATALOGUE: Record<string, { area: string; action: string }> = {
   "POST /api/auction-feed/pull": { area: "Auction", action: "Pulled the Auction now" },
   "POST /api/connections/:feed/pause": { area: "Settings", action: "Paused or resumed a feed" },
   "PUT /api/settings": { area: "Settings", action: "Changed a setting" },
+  "PUT /api/settings/payroll": { area: "Settings", action: "Changed a payroll setting" }, // payroll package (2026-12-04)
   "POST /api/settings/access/change": { area: "Settings", action: "Changed access" },
   "POST /api/settings/access/restore/:id": { area: "Settings", action: "Restored an access change" },
   "POST /api/settings/users/change": { area: "Settings", action: "Changed a person's sign-in" },
