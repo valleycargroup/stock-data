@@ -585,4 +585,14 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
     does: "Each row of the title notes sheet (the auctions' dated updates on a title) is kept as its own entry on the car, newest first. Uploading the same sheet again adds nothing twice, and nothing already kept is changed. A note for a car not in the book yet is kept for when the car arrives. The notes never change the title status or the title notes typed on the car.",
     why: "Darren's sheet used to overwrite the notes each time, so the history of who said what about a title was lost. Title staff need the whole story to chase a title, and a re-upload must never wipe or double it.",
   },
+  "rules-delivered-upload": {
+    feature: "The \"Import DELIVERED\" and \"Export DELIVERED\" buttons and the \"Every input, and when it was pulled\" card on Rules & Data Check, the data check line \"Delivered on somebody's word, not the book\", and the Payroll waiting list.",
+    does: "A row with a date fills a car's delivered date only where the book has none (a date from Fleet Command or a person is never replaced). A row with no date marks the car \"delivered, no date\": it counts as delivered for open cars and money owed, but its commission waits on the pay run until a date is keyed, unless Settings > Decisions allows paying without a date. The card shows when each sheet was last uploaded and by whom.",
+    why: "Cars sometimes leave with nobody writing down the day. Making up a date would put wrong dates in the book and pay commission early; ignoring the message would leave paid cars looking undelivered. Knowing when each sheet was last uploaded shows which numbers may be out of date.",
+  },
+  "rules-open-cars-decision": {
+    feature: "\"How many cars are open\" in the Data check on Rules & Data Check, and \"Which cars count as open\" in Settings > Decisions.",
+    does: "There are three ways to count open cars. The count uses the one chosen in Settings > Decisions (Darren's own: not sold-and-delivered and the dealer hasn't paid), and the line still shows the other two answers. Each rep's open cars follow the same choice.",
+    why: "The three answers differ by dozens of cars. One has to be used everywhere so the open-car numbers agree, and it must be possible to change the choice without a new release.",
+  },
 };

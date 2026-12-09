@@ -17,6 +17,7 @@ import {
 } from "@/lib/rulesExtrasApi";
 import RulesCarsDialog, { type RulesCarsTarget } from "@/components/rules/RulesCarsDialog";
 import { bookConfigNow, kindLabel } from "@/lib/bookConfig";
+import UploadsCard from "@/components/rules/UploadsCard";
 
 // Darren's Rules, Data check and Fleet audit tabs (17 Sept face), on one page. Every number is recomputed from the
 // book each time the page opens; a count that is a set of cars opens the list.
@@ -222,11 +223,14 @@ const Rules = () => {
           <p className="text-xs text-muted-foreground">
             Darren's checks that need a sheet the app doesn't take yet are left out: the payroll packet (PAYROLL, BC_PAID),
             chargebacks collected (CHG_COLLECTED), standing adjustments (ADJ_RULES), TOTAL GROSS against its retail parts, the
-            transport per-car columns, Buy Center lines with no car (the upload drops those), and "Every input, and when it was
-            pulled" (the Connections strip covers the live feeds).
+            transport per-car columns, and Buy Center lines with no car (the upload drops those). "Every input, and when it was
+            pulled" is the card below.
           </p>
         </CardContent>
       </Card>
+
+      {/* titles-dealers-reps package (2026-12-04): the DELIVERED sheet, and when each sheet was last uploaded */}
+      <UploadsCard onChanged={() => rulesExtrasApi.checks().then((d) => setChecks(d.lines)).catch(() => undefined)} />
 
       {/* ---- who is credited on fleet cars */}
       {credit && (

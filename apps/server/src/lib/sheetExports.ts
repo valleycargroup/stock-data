@@ -8,6 +8,7 @@ import { ensureDealerChaseNotes } from "./dealerStatements";
 import { ensureLeadSourceTable } from "./rulesBook";
 import { ensureRepColumns } from "./reps";
 import { allTitleNotes } from "./titleNotes";
+import { deliveredRegisterRows } from "./deliveredRegister";
 import { ensureBankAccountTables, ensureCfasTables, ensureVehicleAuditColumns, ensureVehiclePayrollColumns, ensureVehicleSoldToColumn } from "./schema";
 
 // Every sheet Stock Data takes in can be taken out again in the same shape (Michael, 2026-12-02): one export per
@@ -326,6 +327,15 @@ export const SHEETS: SheetExport[] = [
     page: "Titles",
     headers: ["VIN", "DATE", "SOURCE", "STATUS", "NOTE"],
     rows: async () => (await allTitleNotes()).map((n) => [n.vin, dateCell(n.note_date), n.source, n.status, n.note]),
+  },
+  {
+    // the last DELIVERED upload as it was sent (a blank DELIVERED = delivered with no date)
+    key: "delivered",
+    tab: "DELIVERED",
+    permission: "rules.export_delivered",
+    page: "Rules & Data Check",
+    headers: ["STOCK", "VIN", "DELIVERED", "SOURCE"],
+    rows: async () => (await deliveredRegisterRows()).map((r) => [r.stock_number, r.vin, dateCell(r.delivered_date), r.source]),
   },
 ];
 

@@ -5,6 +5,8 @@ import { businessToday } from "./businessDay";
 import { baseVin } from "./vin";
 import { BC_EXCLUDE, foldName } from "./nameFold";
 import { ensureRepColumns } from "./reps";
+import { ensureBookExtras } from "./bookExtras";
+import { openCarDefinition } from "./openCars";
 import { activeMarkets, foldLocation, bookConfigNow, fleetAccountNames, foldFleetLoose, isBuyCenter, isDriveway, isFleet, loadBookConfig } from "./bookConfig";
 
 // Rules & Data Check (VB-811 rebuild of Darren's "Rules", "Data check" and "Fleet audit" tabs, 17 Sept face,
@@ -150,6 +152,8 @@ export interface BookCar {
   buyFee: number;
   buyFeeKnown: boolean;
   delivered: string | null;
+  // titles-dealers-reps package (2026-12-04): delivered on the DELIVERED sheet's word, with no date (lib/deliveredRegister.ts)
+  deliveredNoDate: boolean;
   dealerPaid: string | null;
   paidFor: string | null;
   cfasFlag: boolean;
@@ -191,13 +195,13 @@ const isDarren = (name: string) => name.toUpperCase().includes("DARREN");
 // opts.base: only the rows of one car (its base VIN, so the original and any BB rows) - for the car page.
 export async function loadBook(opts: { base?: string } = {}): Promise<BookCar[]> {
   const cfg = await loadBookConfig(); // fleet accounts and channels (Settings > Book setup)
-  await Promise.all([ensureLeadSourceTable(), ensureRepColumns()]);
+  await Promise.all([ensureLeadSourceTable(), ensureRepColumns(), ensureBookExtras()]);
   const d = (col: string) => db.raw(`to_char(${col}, 'YYYY-MM-DD') as ${col}`);
   const one = opts.base !== undefined;
   const vq = db("vehicle").select(
     "id", "vin", "stock_number", "location", "channel", "origin", "from_raw", "fleet_bc_raw", "purchase_price", "pack_amount",
     "sale_price", "sold_to", "buy_fee", "cfas_flag", "title_status", "title_number", "source_total_cost", "source_gross", "source_net",
-    "buyer_rep", "seller_rep",
+    "buyer_rep", "seller_rep", "delivered_no_date", "auction_fee",
     d("purchase_date"), d("sale_date"), d("delivered_at"), d("dealer_paid_at"), d("paid_for_at"), d("cfas_funded_at"),
     d("title_shipped_at"), d("title_present_at"), d("kicked_at"), d("grounded_at"), d("title_sent_at"),
   );
@@ -279,6 +283,7 @@ export async function loadBook(opts: { base?: string } = {}): Promise<BookCar[]>
       buyFee,
       buyFeeKnown: v.buy_fee !== null,
       delivered: v.delivered_at,
+      deliveredNoDate: !v.delivered_at && !!v.delivered_no_date,
       dealerPaid: v.dealer_paid_at,
       paidFor: v.paid_for_at,
       cfasFlag: !!v.cfas_flag,
@@ -394,6 +399,8 @@ const today = () => businessToday();
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 const titleInHouse = (v: BookCar) => v.titleStatus === "In House" || v.titleStatus === "Clear" || !!v.titleNumber;
 const sum = (list: BookCar[], f: (v: BookCar) => number) => list.reduce((s, v) => s + f(v), 0);
+// titles-dealers-reps package (2026-12-04): delivered = a delivered date, or the DELIVERED sheet's word with no date
+const isDelivered = (v: { delivered: string | null; deliveredNoDate?: boolean }) => !!v.delivered || !!v.deliveredNoDate;
 
 export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
   const cfg = await loadBookConfig();
@@ -421,7 +428,8 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
     add("Money", "unkeyed", unkeyed.length ? "warn" : "ok", unkeyed.length, "Bought with nothing keyed — no funder, no settlement",
       `${money(sum(unkeyed, (v) => v.purchase || 0))} of purchases with no payment record at all. A CFAS draw made since the last keyed payment is invisible until this is filled in.`, unkeyed);
 
-    const paidNoDelv = real.filter((v) => v.dealerPaid && !v.delivered);
+    // a car delivered with no date (DELIVERED sheet) counts as delivered here, as in Darren's v.delivered
+    const paidNoDelv = real.filter((v) => v.dealerPaid && !isDelivered(v));
     const withFlat = paidNoDelv.filter((v) => v.seller && !v.seller.paidAt);
     add("Money", "paidNoDelivery", paidNoDelv.length ? "bad" : "ok", paidNoDelv.length, "The dealer has paid and nothing records a delivery",
       `${money(sum(paidNoDelv, (v) => v.sale || 0))} of collected money against cars with no delivery date in the book.` +
@@ -436,14 +444,18 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
       `${N(unsold.length)} unsold + ${N(owed.length)} sold-not-paid + ${N(paid.length)} paid = ${N(unsold.length + owed.length + paid.length)} against ${N(real.length)} vehicles.` +
         (sums ? "" : " A car can be paid with no sale date: " + N(paid.filter((v) => !v.sold).length) + " are."));
 
-    const defA = real.filter((v) => !(v.sold && v.delivered) && !v.dealerPaid);
-    const defB = real.filter((v) => !(v.sold && v.delivered));
+    // titles-dealers-reps package (2026-12-04): which definition wins is Settings > Decisions "Which cars count as open"
+    const defA = real.filter((v) => !(v.sold && isDelivered(v)) && !v.dealerPaid);
+    const defB = real.filter((v) => !(v.sold && isDelivered(v)));
     const defC = real.filter((v) => !v.dealerPaid);
-    const agree = defA.length === defB.length && defB.length === defC.length;
-    add("Money", "openCars", agree ? "ok" : "warn", agree ? "agree" : "3 answers", "How many cars are open",
-      `Darren's pipeline uses ${N(defA.length)} (not sold-and-delivered, and not yet paid). Not-sold-and-delivered gives ${N(defB.length)}; not-yet-paid gives ${N(defC.length)}. One definition has to win.`, defA);
+    const which = await openCarDefinition();
+    const inUse = which === 2 ? defB : which === 3 ? defC : defA;
+    const words = ["", "not sold-and-delivered, and the dealer hasn't paid", "not sold-and-delivered", "the dealer hasn't paid"];
+    add("Money", "openCars", "ok", inUse.length, "How many cars are open",
+      `Counted as ${words[which]} (Settings > Decisions): ${N(inUse.length)}. ` +
+        `The other answers: not sold-and-delivered and unpaid ${N(defA.length)}; not sold-and-delivered ${N(defB.length)}; the dealer hasn't paid ${N(defC.length)}.`, inUse);
 
-    const blind = real.filter((v) => v.sold && v.delivered && !v.dealerPaid);
+    const blind = real.filter((v) => v.sold && isDelivered(v) && !v.dealerPaid);
     add("Money", "deliveredUnpaid", blind.length ? "warn" : "ok", blind.length, "Delivered and still unpaid",
       `${money(sum(blind, (v) => v.sale || 0))} an open-cars filter would drop.`, blind);
 
@@ -536,7 +548,13 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
     }
     const fcDelivered = await db("vehicle_field_source").where({ field: "delivered_at", source: "fleet_command" }).count({ n: "*" }).first().catch(() => ({ n: 0 }));
     add("Delivery and driveway", "deliveredByFeed", "ok", Number(fcDelivered?.n ?? 0), "Delivered dates written by Fleet Command",
-      "Filled from the day Fleet Command marked the outbound transport delivered — a blank filled, nothing overwritten. Darren's DELIVERED register (dates sent by message) isn't loaded; this takes its place.");
+      "Filled from the day Fleet Command marked the outbound transport delivered — a blank filled, nothing overwritten. The DELIVERED sheet (uploaded on this page) fills only what neither Fleet Command nor a person has.");
+    // titles-dealers-reps package (2026-12-04): Darren's "delivered on somebody's word, not the book"
+    const noDate = real.filter((v) => v.deliveredNoDate);
+    add("Delivery and driveway", "deliveredNoDate", noDate.length ? "warn" : "ok", noDate.length, "Delivered on somebody's word, not the book",
+      noDate.length
+        ? `${noDate.slice(0, 10).map((v) => `${v.stock || v.vin.slice(-6)} (no date)`).join(" · ")}${noDate.length > 10 ? " …" : ""}. The DELIVERED sheet says these left with no date. They count as delivered for open cars and money owed, but the pay run waits for a date: key the delivered date at source.`
+        : "Every car the DELIVERED sheet says has left has a delivered date in the book.", noDate);
   }
 
   // ---- costs and vendors

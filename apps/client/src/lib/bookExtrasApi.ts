@@ -52,3 +52,33 @@ export const titleNotesApi = {
   import: (file: File) => upload<TitleNotesResult>("/api/titles/import/notes", file),
   forCar: (id: string) => get<TitleNote[]>(`/api/titles/${id}/notes`),
 };
+
+// ---------------------------------------------------------------- DELIVERED and the uploads list
+
+export interface DeliveredResult {
+  rawRows: number;
+  rows: number;
+  dated: number;
+  dateless: number;
+  datesWritten: number;
+  flagged: number;
+  flagsCleared: number;
+  bookHasDate: number;
+  keptByOwner: number;
+  notFound: number;
+  ambiguous: number;
+}
+export interface UploadRow {
+  file: string;
+  source: string;
+  page: string;
+  lastAt: string | null;
+  by: string | null;
+  fileName: string | null;
+  result: Record<string, number> | null;
+  uploads: number;
+}
+export const deliveredApi = {
+  import: (file: File) => upload<DeliveredResult>("/api/rules/delivered/import", file),
+  uploads: () => get<{ rows: UploadRow[]; loggedSince: string | null }>("/api/rules/uploads"),
+};

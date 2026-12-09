@@ -6,6 +6,7 @@ import { foldName } from "../lib/nameFold";
 import { can, requirePermission } from "../middleware/requireAuth";
 import { ingestWholesaleCommCsv } from "../lib/ingestWholesaleComm";
 import { carRow, pickYear, repBoard, repCars, repPage, salesYears } from "../lib/reps";
+import { repAtCostWithPack } from "../lib/openCars";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -127,7 +128,9 @@ router.get("/cars", async (req, res) => {
     const years = await salesYears();
     const year = pickYear(years, req.query.year);
     const cars = findCars(await repCars(who || "", set, year), req.query.q, (c) => [c.vin, c.stock_number, c.sold_to]);
-    return res.json({ success: true, data: { total: cars.length, cars: cars.slice(0, 1000).map((c) => carRow(c, isRep)) } });
+    // titles-dealers-reps package (2026-12-04): Settings > Decisions "A rep's own at cost includes pack"
+    const repWithPack = isRep && (await repAtCostWithPack());
+    return res.json({ success: true, data: { total: cars.length, cars: cars.slice(0, 1000).map((c) => carRow(c, isRep, repWithPack)) } });
   } catch (error) {
     console.error("Failed to list a rep's cars", error);
     return res.status(500).json({ success: false, message: "Failed to list the cars" });

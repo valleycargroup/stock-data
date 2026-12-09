@@ -35,7 +35,9 @@ export type ScenarioId =
   | "payroll-run"
   | "rep-cars"
   | "d2d-unwind"
-  | "titles-driveway";
+  | "titles-driveway"
+  // titles-dealers-reps package (2026-12-04)
+  | "delivered-sheet";
 
 export type SystemId = "stock_data" | "crm" | "fleet_command" | "auction";
 export type FeedId = "crm" | "fleet_command" | "auction";
@@ -71,7 +73,10 @@ export const DEALER = {
   d2dA: "TEST D2D DEALER A", // d2d-unwind
   d2dB: "TEST D2D DEALER B", // d2d-unwind
   d2dC: "TEST D2D DEALER C", // d2d-unwind
+  // titles-dealers-reps package (2026-12-04)
+  delivered: "TEST DEALER DELIVERED", // delivered-sheet
 } as const;
+export const TEST_REP_E = "TEST REP E"; // delivered-sheet only
 
 export const vin = (code: string, n: number, bb = false) => `TEST${code}${String(n).padStart(9, "0")}${bb ? "BB" : ""}`;
 export const stock = (code: string, n: number, bb = false) => `T${code}${String(n).padStart(3, "0")}${bb ? "BB" : ""}`;
@@ -791,6 +796,29 @@ export const SCENARIOS: ScenarioDef[] = [
       await reg(5, { sold_date: ctx.d(-10), year: "2018", make: "Nissan", model: "Altima", seller: TEST_REP_A });
       await reg(6, { sold_date: ctx.d(-20), year: "2017", make: "Ford", model: "Fusion", seller: TEST_REP_A });
       await reg(7, { sold_date: ctx.d(-9), year: "2015", make: "Kia", model: "Optima", seller: TEST_REP_B });
+    },
+  },
+  // titles-dealers-reps package (2026-12-04)
+  {
+    id: "delivered-sheet",
+    code: "DLVR",
+    label: "Delivered sheet",
+    summary: "Sold cars with no delivered date, for the DELIVERED upload: one the dealer has paid (its commission waits for a delivered date), one unpaid, one the book already has a date for.",
+    systems: ["stock_data"],
+    pulls: [],
+    creates: [
+      "All: Wholesale PHOENIX, pack $250, sold to TEST DEALER DELIVERED, buyer TEST REP E.",
+      "L1 TESTDLVR000000001 (TDLVR001): bought 30 days ago $10,000, sold 15 days ago $12,000, dealer PAID 5 days ago, NOT delivered. Buyer TEST REP E $150, waiting on 'delivery date'.",
+      "L2 TESTDLVR000000002 (TDLVR002): bought 20 days ago $9,000, sold 10 days ago $10,500, not paid, not delivered. Buyer TEST REP E $150.",
+      "L3 TESTDLVR000000003 (TDLVR003): bought 25 days ago $11,000, sold 18 days ago $13,000, DELIVERED 12 days ago in the book, not paid.",
+    ],
+    async create(ctx) {
+      const W = { channel: "Wholesale" as const, location: "PHOENIX" as const, sold_to: DEALER.delivered, buyer_rep: TEST_REP_E };
+      const l1 = await car(ctx, "DLVR", { n: 1, ...W, purchase_price: 10000, purchase_date: ctx.d(-30), sale_price: 12000, sale_date: ctx.d(-15), dealer_paid_at: ctx.d(-5) });
+      await comm(ctx, l1, "wholesale_buyer", TEST_REP_E, 150);
+      const l2 = await car(ctx, "DLVR", { n: 2, ...W, purchase_price: 9000, purchase_date: ctx.d(-20), sale_price: 10500, sale_date: ctx.d(-10) });
+      await comm(ctx, l2, "wholesale_buyer", TEST_REP_E, 150);
+      await car(ctx, "DLVR", { n: 3, ...W, purchase_price: 11000, purchase_date: ctx.d(-25), sale_price: 13000, sale_date: ctx.d(-18), delivered_at: ctx.d(-12) });
     },
   },
 ];

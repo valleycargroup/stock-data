@@ -3,6 +3,8 @@ import { ensureVehiclePayrollColumns, ensureVehicleSoldToColumn, ensureUserTable
 import { foldName } from "./nameFold";
 import { baseVin } from "./vin";
 import { bookConfigNow, isBuyCenter, loadBookConfig } from "./bookConfig";
+import { ensureBookExtras } from "./bookExtras";
+import { datelessDeliveryPays } from "./openCars";
 
 // THE PAY RUN - Darren's Payroll tab (17 Sept face, source/part4c_payroll.js), rebuilt so it
 // writes. His words (8 Sept): "when we hit that payroll point ... we can run a report and pay
@@ -261,12 +263,18 @@ interface BookLine {
   dealer_paid_at: string | null;
   paid_for_at: string | null;
   purchase_date: string | null;
+  // titles-dealers-reps package (2026-12-04): the DELIVERED sheet says delivered with no date, and whether that may
+  // pass the gate (Settings > Decisions "A car delivered with no date can be paid"; off = Darren's rule, it waits)
+  delivered_no_date?: boolean;
+  dateless_pays?: boolean;
 }
 
 const lineKey = (vehicleId: string, type: string, staff: string, amount: number) => `${vehicleId}|${type}|${staff}|${amount.toFixed(2)}`;
 
 async function loadBookLines(): Promise<BookLine[]> {
   await loadBookConfig(); // laneOf reads the channels (Settings > Book setup)
+  await ensureBookExtras();
+  const datelessPays = await datelessDeliveryPays();
   const rows = await db("vehicle_commission as c")
     .join("vehicle as v", "v.id", "c.vehicle_id")
     .select(
@@ -286,6 +294,7 @@ async function loadBookLines(): Promise<BookLine[]> {
       db.raw("to_char(v.dealer_paid_at, 'YYYY-MM-DD') as dealer_paid_at"),
       db.raw("to_char(v.paid_for_at, 'YYYY-MM-DD') as paid_for_at"),
       db.raw("to_char(v.purchase_date, 'YYYY-MM-DD') as purchase_date"),
+      "v.delivered_no_date",
     );
   const lines: BookLine[] = rows.map((r: Record<string, unknown>) => ({
     id: r.id as string,
@@ -305,6 +314,8 @@ async function loadBookLines(): Promise<BookLine[]> {
     dealer_paid_at: (r.dealer_paid_at as string | null) ?? null,
     paid_for_at: (r.paid_for_at as string | null) ?? null,
     purchase_date: (r.purchase_date as string | null) ?? null,
+    delivered_no_date: !r.delivered_at && !!r.delivered_no_date,
+    dateless_pays: datelessPays,
   }));
   await matchClosedRuns(lines);
   return lines;
@@ -360,12 +371,15 @@ export function laneOf(l: { commission_type: string; channel: string | null; sal
 // The date a car cleared its gate - the later of the two things the wholesale gate needs.
 function gateMet(l: BookLine, lane: Lane): string | null {
   if (lane === "bc") return l.paid_for_at;
+  // delivered with no date (DELIVERED sheet): passes only when Settings > Decisions allows it, on the dealer-paid date
+  if (!l.delivered_at && l.delivered_no_date && l.dateless_pays && l.dealer_paid_at) return l.dealer_paid_at;
   if (!l.delivered_at || !l.dealer_paid_at) return null;
   return l.delivered_at > l.dealer_paid_at ? l.delivered_at : l.dealer_paid_at;
 }
 
 function gateMissing(l: BookLine, lane: Lane): string {
   if (lane === "bc") return "we have not paid for it yet";
+  if (!l.delivered_at && l.delivered_no_date && !l.dateless_pays) return l.dealer_paid_at ? "delivered with no date: key the delivered date" : "delivered with no date: key the delivered date + dealer payment";
   if (!l.delivered_at && !l.dealer_paid_at) return "delivery + dealer payment";
   return !l.delivered_at ? "delivery date" : "dealer payment";
 }

@@ -1,5 +1,6 @@
 import db from "./db";
 import { ensureRepColumns } from "./reps";
+import { ensureBookExtras } from "./bookExtras";
 import { foldLocation, loadBookConfig } from "./bookConfig";
 import { bookAsOf } from "./dealerStatements";
 import { ensureD2dBookColumns, toDeal } from "./d2dBook";
@@ -50,10 +51,10 @@ const iso = (d: unknown): string | null => {
 };
 
 export async function loadBookCars(): Promise<BookCar[]> {
-  await ensureRepColumns(); // title_sent_at
+  await Promise.all([ensureRepColumns(), ensureBookExtras()]); // title_sent_at; delivered_no_date
   const cfg = await loadBookConfig(); // a market's other spellings read as the market (Settings > Book setup)
   const [rows, costs] = await Promise.all([
-    db("vehicle").select("id", "vin", "stock_number", "location", "channel", "purchase_price", "purchase_date", "pack_amount", "sale_price", "sale_date", "sold_to", "buy_fee", "dealer_paid_at", "delivered_at", "title_sent_at"),
+    db("vehicle").select("id", "vin", "stock_number", "location", "channel", "purchase_price", "purchase_date", "pack_amount", "sale_price", "sale_date", "sold_to", "buy_fee", "dealer_paid_at", "delivered_at", "title_sent_at", "delivered_no_date"),
     db("vehicle_cost_line").whereIn("cost_type", COST_TYPES).select("vehicle_id").sum("amount as total").groupBy("vehicle_id"),
   ]);
   const costBy = new Map(costs.map((c) => [c.vehicle_id, Number(c.total) || 0]));
@@ -83,7 +84,8 @@ export async function loadBookCars(): Promise<BookCar[]> {
       cost,
       gross: sold ? (sale as number) - cost - Number(v.buy_fee || 0) : null,
       owed,
-      exposed: owed && !!v.delivered_at && titleGone,
+      // delivered includes the DELIVERED sheet's "delivered, no date" (Darren's dealer exposure uses v.delivered)
+      exposed: owed && (!!v.delivered_at || !!v.delivered_no_date) && titleGone,
       delivered_at: iso(v.delivered_at),
       title_sent_at: iso(v.title_sent_at),
       dealer_paid_at: iso(v.dealer_paid_at),

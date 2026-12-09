@@ -18,6 +18,8 @@ import {
 import { fleetAccountNames, fleetRuleText, isFleet, loadBookConfig, packRuleText } from "../lib/bookConfig";
 
 import { requirePermission } from "../middleware/requireAuth";
+import { ingestDeliveredCsv } from "../lib/deliveredRegister";
+import { lastUploads } from "../lib/uploadLog";
 const router = Router();
 const leadUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -214,7 +216,7 @@ router.get("/commission", async (_req, res) => {
     ];
     const open = [
       "Does a kick charge the seller or the buyer?",
-      "Sold-not-delivered is defined two ways (see \"How many cars are open\" in the data check).",
+      "Which cars count as open is chosen in Settings > Decisions (see \"How many cars are open\" in the data check for all three answers).",
       "Is there a bonus rung above 21 cars?",
       "How much of the last fortnight of buying CFAS funded — no payment is keyed on those yet, so the book cannot say.",
       `${n.toLocaleString("en-US")} vendor lines worth $${amt.toLocaleString("en-US")} show no payment run — billed and unpaid, or just unkeyed?`,
@@ -302,6 +304,32 @@ router.get("/cars", async (req, res) => {
   } catch (error) {
     console.error("Failed to list the cars", error);
     return res.status(500).json({ success: false, message: "Failed to list the cars" });
+  }
+});
+
+// ---------------------------------------------------------------- titles-dealers-reps package (2026-12-04)
+
+// POST /rules/delivered/import - Darren's DELIVERED sheet (STOCK, VIN, DELIVERED, SOURCE): deliveries the book has no
+// date for. A date fills a blank delivered date (who wins: a person's or Fleet Command's date stays); no date marks
+// the car "delivered, no date" (lib/deliveredRegister.ts). Replaces the previous upload.
+router.post("/delivered/import", requirePermission("rules.upload_delivered"), leadUpload.single("file"), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ success: false, message: "Choose the DELIVERED CSV file" });
+    const result = await ingestDeliveredCsv(req.file.buffer.toString("utf8"), { by: req.user?.email ?? null });
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    console.error("Failed to import DELIVERED", error);
+    return res.status(400).json({ success: false, message: error instanceof Error ? error.message : "Failed to import DELIVERED" });
+  }
+});
+
+// GET /rules/uploads - Darren's MANIFEST: every sheet, where it comes from, and when it was last uploaded (lib/uploadLog.ts)
+router.get("/uploads", async (_req, res) => {
+  try {
+    return res.json({ success: true, data: await lastUploads() });
+  } catch (error) {
+    console.error("Failed to list the uploads", error);
+    return res.status(500).json({ success: false, message: "Failed to list the uploads" });
   }
 });
 

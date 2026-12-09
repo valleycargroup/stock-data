@@ -29,7 +29,9 @@ export type ScenarioId =
   | "payroll-run" // wholesale + Buy Center cars with commission lines: some due (gates met), some waiting, one paid; plus a BB buyback row for the $100 chargeback suggestion
   | "rep-cars" // cars bought/sold by the test rep and by another rep, for rep scoping, look-up and no-pack checks
   | "d2d-unwind" // D2D deals in the book: normal, losing, and an original + its BB unwind
-  | "titles-driveway"; // title cases: paid for no title, in the post, title sent; driveway register rows (standing, gone)
+  | "titles-driveway" // title cases: paid for no title, in the post, title sent; driveway register rows (standing, gone)
+  // titles-dealers-reps package (2026-12-04)
+  | "delivered-sheet"; // sold cars with no delivered date for the DELIVERED upload (one dealer-paid with a waiting commission)
 
 export interface TestStep {
   do: string;
@@ -2386,7 +2388,7 @@ export const TEST_PLAN: TestCase[] = [
         'Open Notepad and type these three lines exactly (the first is the heading row):\nVIN,DATE,SOURCE,STATUS,NOTE\nTESTTITL000000002,11/20/2026,TEST AUCTION,chasing the seller,Seller says title is in the mail\nTESTTITL000000002,11/25/2026,TEST AUCTION,title received,Shipping to Phoenix Monday\nSave it on the Desktop as notes1.csv (in "Save as type" pick "All files").',
         "A file notes1.csv on the Desktop.",
       ),
-      s('Click Titles in the sidebar. Press "Import TITLE_NOTES" (top right) and choose notes1.csv.', 'A green message: "2 new notes kept, 0 already there (2 rows with a VIN). 1 cars in the book, 0 not in the book yet (kept for when they arrive)."'),
+      s('Click Titles in the sidebar. Press "Import TITLE_NOTES" (top right) and choose notes1.csv.', 'A message "Import complete": "2 new notes kept, 0 already there (2 rows with a VIN). 1 cars in the book, 0 not in the book yet (kept for when they arrive)."'),
       s('In the card "Find a vehicle" type TTITL002, press "Search" and click the VIN TESTTITL000000002.', 'Below "Title information" a card "Title updates from the TITLE_NOTES sheet" lists, newest first:\n• Date 2026-11-25 (with a "latest" label), From TEST AUCTION, Status title received, Note Shipping to Phoenix Monday\n• Date 2026-11-20, From TEST AUCTION, Status chasing the seller, Note Seller says title is in the mail\nThe "Title notes" box and the title status above are unchanged (the upload never writes them).'),
       s('Go back to Titles and press "Import TITLE_NOTES" again with the same notes1.csv.', 'The message says "0 new notes kept, 2 already there". The car\'s card still has exactly the two rows.'),
       s(
@@ -2395,6 +2397,55 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s('Press "Export TITLE_NOTES" (shown only with "Export the title notes sheet"; Tech Support has it). Open TITLE_NOTES.csv.', "The heading row VIN, DATE, SOURCE, STATUS, NOTE and, among the rows, the three TESTTITL rows above with dates 11/20/2026, 11/25/2026 and 11/26/2026."),
       s('On this Testing page press "Clear" on Titles and driveway.', "The test data goes, the test title notes with it (the Clear result lists Stock Data: title_note 3)."),
+    ],
+  },
+  {
+    id: "rules-delivered-upload",
+    tab: "Rules & Data Check",
+    title: "DELIVERED upload: a date fills a blank, no date marks the car delivered with no date",
+    scenarios: ["delivered-sheet"],
+    steps: [
+      s(`${CREATE("Delivered sheet")}`, "The scenario box says Created."),
+      s(
+        'Open Notepad and type these five lines exactly:\nSTOCK,VIN,DELIVERED,SOURCE\nTDLVR001,TESTDLVR000000001,,Darren by message\nTDLVR002,TESTDLVR000000002,11/30/2026,Darren by message\nTDLVR003,TESTDLVR000000003,11/29/2026,Darren by message\nTDLVR099,TESTDLVR000000099,,Darren by message\nSave it on the Desktop as delivered1.csv (in "Save as type" pick "All files").',
+        "A file delivered1.csv on the Desktop.",
+      ),
+      s(
+        'Click Rules & Data Check in the sidebar. Scroll to the card "Every input, and when it was pulled" (below Data check). Press "Import DELIVERED" and choose delivered1.csv.',
+        'A message "Import complete": "4 rows: 2 with a date, 2 without. 1 delivered dates filled in, 1 cars marked delivered with no date. 1 already had a date in the book 1 not found."',
+      ),
+      s('In the same card find the row File DELIVERED.', 'Source "Darren by message", Uploaded on "Rules & Data Check", Last uploaded is just now with delivered1.csv under it, By is your name (Dev Tech Support).'),
+      s(
+        'Scroll up to the Data check card, group "Delivery and driveway", line "Delivered on somebody\'s word, not the book". Click its "cars" link.',
+        'The line lists "TDLVR001 (no date)" among the cars (other real cars may be listed too). The list that opens has the row TESTDLVR000000001 · TDLVR001.',
+      ),
+      s('Click Vehicles, search TDLVR002 and open the car.', `Delivered date 2026-11-30 (filled from the sheet). TDLVR003 still has its own delivered date, 12 days before ${TD} (the sheet never replaces a date the book has).`),
+      s(
+        'Click Payroll. Scroll to "Pay run", click the round "Wholesale" pill and "Everything outstanding". In the card "Waiting — earned, gate not met" press "Show" and type TDLVR in its find box.',
+        'Two lines (columns Stock, Person, Role, Waiting on, Commission):\n• TDLVR001, TEST REP E, buyer, "delivered with no date: key the delivered date", $150.00\n• TDLVR002, TEST REP E, buyer, "dealer payment", $150.00',
+      ),
+      s(
+        'Open Settings > Decisions. In "A car delivered with no date can be paid" pick "Pay without a date". Go back to Payroll, Wholesale, Everything outstanding.',
+        'TEST REP E has a pay sheet card with TDLVR001, buyer, Collected 5 days before the test date, $150.00 (it passed the gate on the dealer-paid date). Only TDLVR002 is still waiting.',
+      ),
+      s('Open Settings > Decisions and pick "Wait for a date (chosen, Darren\'s rule)" again.', 'A "Saved" message. On Payroll TDLVR001 is back under Waiting with "delivered with no date: key the delivered date".'),
+      s('Press "Export DELIVERED" in the "Every input" card (shown only with "Export the delivered sheet"). Open DELIVERED.csv.', "Headings STOCK, VIN, DELIVERED, SOURCE and the four rows you uploaded, with 11/30/2026 and 11/29/2026 in DELIVERED for TDLVR002 and TDLVR003 and DELIVERED blank for the other two."),
+      s('On this Testing page press "Clear" on Delivered sheet.', "The test data goes, with the DELIVERED rows for the test VINs."),
+    ],
+  },
+  {
+    id: "rules-open-cars-decision",
+    tab: "Rules & Data Check",
+    title: "Which cars count as open: the Decisions setting changes the count",
+    scenarios: ["delivered-sheet"],
+    steps: [
+      s(`${CREATE("Delivered sheet")}`, "The scenario box says Created."),
+      s('Click Rules & Data Check. In Data check, group "Money", find "How many cars are open". Write down its number (A) and the three numbers in its text.', 'The text starts "Counted as not sold-and-delivered, and the dealer hasn\'t paid (Settings > Decisions)" and the number equals the first of the three "other answers".'),
+      s('Click the line\'s "cars" link and type TDLVR.', "One car: TDLVR002 (sold, not delivered, unpaid). Not TDLVR001 (the dealer paid) and not TDLVR003 (sold and delivered)."),
+      s('Open Settings > Decisions. In "Which cars count as open" pick "Not sold and delivered". Back on Rules & Data Check, look at "How many cars are open" again and click its cars link, typing TDLVR.', 'The text starts "Counted as not sold-and-delivered"; the number equals the second "other answer". The list has TDLVR001 and TDLVR002 (neither delivered), not TDLVR003 (delivered).'),
+      s('Pick "The dealer hasn\'t paid" in Settings > Decisions and look again.', "The list has TDLVR002 and TDLVR003 (unpaid), not TDLVR001 (paid)."),
+      s('Pick "Not sold and delivered, and the dealer hasn\'t paid (chosen)" again.', "The number is back to A. Settings > Change log lists the three changes as \"Decisions: which cars count as open …\"."),
+      s('On this Testing page press "Clear" on Delivered sheet.', "The test data goes."),
     ],
   },
 ];
