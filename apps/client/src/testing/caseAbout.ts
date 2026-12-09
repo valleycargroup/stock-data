@@ -595,4 +595,34 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
     does: "There are three ways to count open cars. The count uses the one chosen in Settings > Decisions (Darren's own: not sold-and-delivered and the dealer hasn't paid), and the line still shows the other two answers. Each rep's open cars follow the same choice.",
     why: "The three answers differ by dozens of cars. One has to be used everywhere so the open-car numbers agree, and it must be possible to change the choice without a new release.",
   },
+  "recon-retail-pdi-no-date": {
+    feature: "Recon: RETAIL PDI lines with no paid date, and Settings > Decisions \"RETAIL PDI lines with no paid date\".",
+    does: "Darren's RETAIL PDI sheet has no payment column, so its lines with no paid date show \"paid date not on the sheet\" and are not counted as unpaid (the starting choice). The other choice counts them as unpaid, as before.",
+    why: "Counting them as unpaid made it look as if most retail recon was still owed to vendors, when the sheet simply never says.",
+  },
+  "recon-transport-unmatched-lines": {
+    feature: "\"Lines that match no car\" on Recon and Transport.",
+    does: "Each upload keeps the lines whose stock number or VIN is not a car in the book (or fits more than one), with why, and lists them. They are not in any total until the car is in the book and the sheet is uploaded again.",
+    why: "Before, those lines were only a count in the upload message, so a bill for a car not yet in the book could be missed.",
+  },
+  "titles-money-hidden-for-title-staff": {
+    feature: "Money on Titles and the Driveway register for title staff, and Settings > Decisions \"Title staff see money on Titles\".",
+    does: "Someone who can open Titles but not see a car's money gets the cars, stages, dates and counts with no money figures (blanked on the server). The setting shows them the money again.",
+    why: "Title work needs the cars and dates, not sale prices and amounts owed.",
+  },
+  "vehicles-auction-fee-paid": {
+    feature: "The auction fee paid on a car, and Settings > Decisions \"Count the auction fee paid in total cost\".",
+    does: "Someone with \"Edit the auction fee paid\" types the fee on the car; it is counted in total cost and gross while the setting is on (the starting choice). The check against the sheet's TOTAL COST leaves it out.",
+    why: "A car bought at a third-party auction costs the fee too; without it its gross looks higher than it is.",
+  },
+  "crm-check-channel": {
+    feature: "The channel of cars the CRM adds, and the \"Check the channel\" list on the CRM page.",
+    does: "A car the CRM adds comes in as BC driveway when the DRIVEWAY register has its VIN, otherwise the apps' channel, with the reason. Each is listed until a person confirms or corrects it (or changes the channel on the car).",
+    why: "The CRM does not say whether a buy was fleet or driveway, and the channel decides the pack and how the car is counted.",
+  },
+  "dealers-spellings-merge": {
+    feature: "Dealer names that differ only by spaces, punctuation or capitals, Settings > Decisions \"Merge dealer names…\", and \"Spellings kept apart\".",
+    does: "Such spellings count as one dealer under the most used spelling, and a spelling with no link of its own takes the link of the linked one. A person can keep a spelling apart with a reason, and undo it. No stored name is changed.",
+    why: "The same dealer typed two ways split its cars and its money owed across two rows.",
+  },
 };

@@ -83,7 +83,7 @@ const VehicleMoney = ({ id }: { id: string }) => {
               </TableHeader>
               <TableBody>
                 <Row label="Sale price" amount={w.sale} />
-                <Row label="less total cost" amount={-w.totalCost} sub="purchase, pack, recon, transport" />
+                <Row label="less total cost" amount={-w.totalCost} sub={`purchase, pack, recon, transport${w.auctionFee ? `, auction fee ${money(w.auctionFee)}` : ""}`} />
                 <Row label="less buy fee" amount={-w.buyFee} />
                 <Row label="Gross on the car" amount={w.gross} total sub={w.sheetGross !== null && Math.abs(w.sheetGross - w.gross) >= 1 ? `the sheet's GROSS is ${money(w.sheetGross)}` : undefined} />
                 <Row label="less seller flat" amount={-(w.seller?.amount || 0)} sub={[w.seller?.name || w.sellerRep || "nobody", paid(w.seller)].filter(Boolean).join(" · ")} />
