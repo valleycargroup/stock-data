@@ -29,6 +29,8 @@ export const vehicleFormSchema = z.object({
   sale_price: optionalNumber,
   sale_date: optionalTrimmedString,
   title_status: optionalTrimmedString,
+  // titles-dealers-reps package (2026-12-04): edit only, with "Edit the auction fee paid"
+  auction_fee: optionalNumber,
 });
 
 export type VehicleFormSchema = z.infer<typeof vehicleFormSchema>;

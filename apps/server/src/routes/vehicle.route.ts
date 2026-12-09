@@ -6,6 +6,7 @@ import { ensureVehicleChangeTables } from "../lib/schema";
 import { recordChanges, sameValue, type Change } from "../lib/vehicleChanges";
 import { carLabel, diffFields, fieldLabel, noteChange, valueText } from "../lib/activityLog";
 import { can, requirePermission } from "../middleware/requireAuth";
+import { ensureBookExtras } from "../lib/bookExtras";
 import { carMoney } from "../lib/rulesBook";
 import { activeMarkets, foldLocation, loadBookConfig, marketLocations } from "../lib/bookConfig";
 import {
@@ -308,9 +309,14 @@ router.put("/:id", requirePermission("vehicles.edit"), async (req, res) => {
   if (!parsed.success) {
     return res.status(400).json({ success: false, message: parsed.error.message });
   }
+  // the auction fee paid has its own permission (titles-dealers-reps package, 2026-12-04)
+  if (parsed.data.auction_fee !== undefined && !can(req, "vehicles.auction_fee")) {
+    return res.status(403).json({ success: false, message: "Not permitted to change the auction fee paid" });
+  }
 
   try {
     await ensureVehicleChangeTables();
+    await ensureBookExtras();
     // A field edited here is the person's from now on: no feed overwrites it (lib/vehicleChanges.ts).
     const vehicle = await db.transaction(async (trx) => {
       const before = await trx("vehicle")

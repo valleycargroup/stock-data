@@ -72,7 +72,7 @@ export const DECISIONS: Decision[] = [
   {
     name: "auctionFeeInCost",
     label: "Count the auction fee paid in total cost",
-    help: "The fee paid to a third-party auction when we bought the car, typed on the car by a full admin or read from the upload's AUCTION FEE column.",
+    help: "The fee paid to a third-party auction when we bought the car, typed on the car (Edit, \"Auction fee paid\") by someone with \"Edit the auction fee paid\". Darren's STOCK_DATA sheet has no column for it. The check against the sheet's TOTAL COST leaves it out.",
     choices: [
       { value: true, label: "Count it (chosen)" },
       { value: false, label: "Leave it out" },

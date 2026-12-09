@@ -5,7 +5,7 @@ import { businessToday } from "./businessDay";
 import { baseVin } from "./vin";
 import { BC_EXCLUDE, foldName } from "./nameFold";
 import { ensureRepColumns } from "./reps";
-import { ensureBookExtras } from "./bookExtras";
+import { auctionFeeCounts, auctionFeeOf, ensureBookExtras } from "./bookExtras";
 import { openCarDefinition } from "./openCars";
 import { getSetting } from "./appSettings";
 import { activeMarkets, foldLocation, bookConfigNow, fleetAccountNames, foldFleetLoose, isBuyCenter, isDriveway, isFleet, loadBookConfig } from "./bookConfig";
@@ -170,7 +170,8 @@ export interface BookCar {
   kickedTrans: number;
   kickedLines: number;
   retailRecon: number;
-  totalCost: number;
+  totalCost: number; // purchase + pack + costs (+ the auction fee paid, while Settings > Decisions counts it)
+  auctionFee: number; // the auction fee paid as it counts in totalCost (0 when the setting is off)
   gross: number | null; // the book's own: sale − total cost − buy fee
   sold: boolean;
   buyer: { name: string; amount: number; paidAt: string | null } | null;
@@ -230,6 +231,7 @@ export async function loadBook(opts: { base?: string } = {}): Promise<BookCar[]>
   ]);
 
   const costBy = new Map(costRows.map((r) => [r.vehicle_id as string, r]));
+  const feeCounts = await auctionFeeCounts();
   const commBy = new Map<string, typeof commRows>();
   for (const c of commRows) {
     const list = commBy.get(c.vehicle_id) || [];
@@ -255,7 +257,8 @@ export async function loadBook(opts: { base?: string } = {}): Promise<BookCar[]>
     const pack = Number(v.pack_amount || 0);
     const sale = num(v.sale_price);
     const buyFee = Number(v.buy_fee || 0);
-    const totalCost = (purchase || 0) + pack + costs;
+    const auctionFee = auctionFeeOf(v, feeCounts);
+    const totalCost = (purchase || 0) + pack + costs + auctionFee;
     const comms = commBy.get(v.id) || [];
     const line = (type: string) => {
       const l = comms.find((x) => x.commission_type === type);
@@ -301,6 +304,7 @@ export async function loadBook(opts: { base?: string } = {}): Promise<BookCar[]>
       kickedLines: Number(c?.kicked_n || 0),
       retailRecon: Number(c?.retail || 0),
       totalCost,
+      auctionFee,
       gross: sale === null ? null : sale - totalCost - buyFee,
       sold: !!v.sale_date,
       buyer: line("wholesale_buyer"),
@@ -347,7 +351,7 @@ export function moneyRules(book: BookCar[]): RuleResult[] {
     out.push({ key, label, formula, ok: list.length - miss.length, n: list.length, note, kind, missIds: miss.map((v) => v.id) });
   };
   const withSheet = sold.filter((v) => v.sheetTotalCost !== null);
-  rule("cost", "Total cost", "purchase + pack + recon + in trans + out trans + kicked trans", withSheet, (v) => Math.abs(v.totalCost - (v.sheetTotalCost as number)) <= EPS);
+  rule("cost", "Total cost", "purchase + pack + recon + in trans + out trans + kicked trans", withSheet, (v) => Math.abs(v.totalCost - v.auctionFee - (v.sheetTotalCost as number)) <= EPS); // the sheet has no auction fee
   rule("gross", "Gross", "sale price − total cost − buy fee", sold.filter((v) => v.sheetGross !== null), (v) => Math.abs((v.gross as number) - (v.sheetGross as number)) <= EPS);
   rule(
     "net",
@@ -871,6 +875,7 @@ export async function carMoney(id: string) {
     ? {
         sale: v.sale,
         totalCost: v.totalCost,
+        auctionFee: v.auctionFee, // part of totalCost (Settings > Decisions)
         buyFee: v.buyFee,
         gross: v.gross,
         sheetGross: v.sheetGross,

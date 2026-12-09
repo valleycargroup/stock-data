@@ -104,6 +104,8 @@ export interface Vehicle {
   title_status: string | null;
   // the sheet's BUY FEE or the Auction's; taken off gross
   buy_fee?: string | null;
+  // the fee paid to an auction when we bought the car; counted in total cost while Settings > Decisions says so
+  auction_fee?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -177,6 +179,7 @@ export interface VehicleFormValues {
   sale_price?: number | null;
   sale_date?: string | null;
   title_status?: string | null;
+  auction_fee?: number | null; // edit only, "Edit the auction fee paid"
 }
 
 interface ApiResponse<T> {

@@ -30,6 +30,10 @@ export const vehicleCreateSchema = z.object({
 
 export type VehicleCreateInput = z.infer<typeof vehicleCreateSchema>;
 
-export const vehicleUpdateSchema = vehicleCreateSchema.partial();
+// titles-dealers-reps package (2026-12-04): the auction fee paid, edited on an existing car only, by people with
+// "Edit the auction fee paid" (checked in routes/vehicle.route.ts)
+export const vehicleUpdateSchema = vehicleCreateSchema.partial().extend({
+  auction_fee: z.coerce.number().min(0).nullish(),
+});
 
 export type VehicleUpdateInput = z.infer<typeof vehicleUpdateSchema>;

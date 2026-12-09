@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { vehiclesApi, type Vehicle } from "@/lib/api";
+import { can, vehiclesApi, type Vehicle } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 import { scrollToFirstError, getFirstErrorMessage } from "@/utils/formErrors";
 import { expectedPack, packMismatch } from "@/utils/packRule";
 import { vehicleFormSchema, type VehicleFormSchema } from "./formConfig";
@@ -32,6 +33,8 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
   const book = useBookConfig(); // channel suggestions and the pack rule (Settings > Book setup)
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { user } = useAuth();
+  const canFee = mode === "edit" && can(user, "vehicles.auction_fee"); // the auction fee paid has its own permission
 
   const {
     register,
@@ -55,12 +58,13 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
 
   const onSubmit = async (values: VehicleFormSchema) => {
     try {
+      const { auction_fee: fee, ...rest } = values;
       if (mode === "create") {
-        const created = await vehiclesApi.create(values);
+        const created = await vehiclesApi.create(rest);
         toast({ title: "Vehicle created" });
         navigate(`/vehicles/${created.id}`);
       } else if (vehicle) {
-        await vehiclesApi.update(vehicle.id, values);
+        await vehiclesApi.update(vehicle.id, canFee ? { ...rest, auction_fee: fee ?? null } : rest);
         toast({ title: "Vehicle updated" });
         navigate(`/vehicles/${vehicle.id}`);
       }
@@ -151,6 +155,13 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
           <input id="pack_override" type="checkbox" className="h-4 w-4" {...register("pack_override")} />
           <Label htmlFor="pack_override">Pack override</Label>
         </div>
+        {canFee && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="auction_fee">Auction fee paid</Label>
+            <Input id="auction_fee" type="number" step="0.01" min="0" {...register("auction_fee")} />
+            <span className="text-xs text-muted-foreground">The fee we paid the auction when we bought this car. Counted in total cost while Settings &gt; Decisions says so.</span>
+          </div>
+        )}
       </div>
 
       {showPackWarning && (

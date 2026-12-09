@@ -1,6 +1,7 @@
 import { Router } from "express";
 import db from "../lib/db";
 import { carsBehind, dashboardPanels } from "../lib/dashboardPanels";
+import { auctionFeeCounts, auctionFeeOf, ensureBookExtras } from "../lib/bookExtras";
 
 const router = Router();
 
@@ -27,6 +28,9 @@ router.get("/summary", async (req, res) => {
       });
     }
 
+    // titles-dealers-reps package (2026-12-04): the auction fee paid counts in cost while Settings > Decisions says so
+    await ensureBookExtras();
+    const feeCounts = await auctionFeeCounts();
     const yearRows = await db("vehicle")
       .whereNotNull("sale_date")
       .whereNotNull("sale_price")
@@ -43,8 +47,9 @@ router.get("/summary", async (req, res) => {
       : [];
     const costByVehicle = new Map(costRows.map((r) => [r.vehicle_id, Number(r.total)]));
 
+    const feeBy = new Map(yearRows.map((v) => [v.id, auctionFeeOf(v, feeCounts)]));
     function otherCosts(vehicleId: string): number {
-      return costByVehicle.get(vehicleId) || 0;
+      return (costByVehicle.get(vehicleId) || 0) + (feeBy.get(vehicleId) || 0);
     }
 
     const units = yearRows.length;
@@ -95,7 +100,7 @@ router.get("/summary", async (req, res) => {
       : [];
     const unsoldCostByVehicle = new Map(unsoldCostRows.map((r) => [r.vehicle_id, Number(r.total)]));
     const unsoldCost = unsold.reduce(
-      (s, v) => s + Number(v.purchase_price || 0) + Number(v.pack_amount || 0) + (unsoldCostByVehicle.get(v.id) || 0),
+      (s, v) => s + Number(v.purchase_price || 0) + Number(v.pack_amount || 0) + (unsoldCostByVehicle.get(v.id) || 0) + auctionFeeOf(v, feeCounts),
       0,
     );
 

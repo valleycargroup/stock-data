@@ -153,6 +153,7 @@ const VehicleDetail = () => {
           <Field label="Sale date" value={day(vehicle.sale_date)} missing={!blank(vehicle.sale_price) && !sold} />
           <Field label="Sold to" value={more.sold_to ?? "—"} missing={sold && blank(more.sold_to)} />
           {!blank(vehicle.buy_fee) && <Field label="Buy fee" value={formatMoney(vehicle.buy_fee ?? null)} />}
+          {!blank(vehicle.auction_fee) && <Field label="Auction fee paid" value={formatMoney(vehicle.auction_fee ?? null)} />}
           <Field label="Delivered" value={day(more.delivered_at)} missing={sold && blank(more.delivered_at)} />
           <Field label="Date dealer paid us" value={more.dealer_paid_at ? day(more.dealer_paid_at) : "—"} missing={sold && blank(more.dealer_paid_at)} />
         </CardContent>

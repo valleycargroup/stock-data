@@ -209,6 +209,7 @@ export const FIELD_LABELS: Record<string, string> = {
   sale_date: "Sale date",
   sold_to: "Sold to",
   buy_fee: "Buy fee",
+  auction_fee: "Auction fee paid", // titles-dealers-reps package (2026-12-04)
   bought_from: "Bought from",
   buyer: "Buyer",
   seller: "Seller",
