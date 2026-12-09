@@ -1019,6 +1019,7 @@ export interface CrmOnly {
 export interface CrmFeedSummary {
   autoAdd?: CrmAutoAdd;
   recentlyAdded?: CrmAddedCar[];
+  channelsToCheck?: import("@/lib/bookExtrasApi").ChannelToCheck[]; // titles-dealers-reps package (2026-12-04)
   ping?: PingStatus;
   pause?: PauseState;
   status: {

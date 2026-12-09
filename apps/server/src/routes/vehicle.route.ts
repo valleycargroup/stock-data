@@ -325,7 +325,8 @@ router.put("/:id", requirePermission("vehicles.edit"), async (req, res) => {
       if (!before) return null;
       const [updated] = await trx("vehicle")
         .where({ id: req.params.id })
-        .update({ ...parsed.data, updated_at: trx.fn.now() })
+        // a channel changed by hand is a checked channel (titles-dealers-reps package: "check channel" on the CRM page)
+        .update({ ...parsed.data, ...(parsed.data.channel !== undefined && parsed.data.channel !== before.channel ? { channel_check: null, channel_checked_by: req.user?.email ?? null, channel_checked_at: trx.fn.now() } : {}), updated_at: trx.fn.now() })
         .returning("*");
       const changes: Change[] = Object.entries(parsed.data)
         .filter(([field, value]) => value !== undefined && !sameValue(before[field], value))

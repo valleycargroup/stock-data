@@ -2,6 +2,8 @@ import type { Knex } from "knex";
 import db from "./db";
 import { recordChanges, type Change } from "./vehicleChanges";
 import { channelName, loadBookConfig } from "./bookConfig";
+import { getSetting } from "./appSettings";
+import { ensureBookExtras } from "./bookExtras";
 
 // New CRM purchases into the book by themselves (VB-811, Michael 2026-11-10: "a setting to auto pull new
 // purchased vehicles from the CRM with the status purchased, but also keep the spreadsheet option").
@@ -84,7 +86,19 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
   const state = await crmAutoAddState(trx);
   if (!state.enabled || !state.fromDate) return { carsAdded: 0, added: [] };
   // Settings > Book setup > "Channel the apps add cars on" (set up as BC regular)
-  const crmChannel = await loadBookConfig().then((cfg) => channelName(cfg, cfg.crmChannelId, "BC regular"));
+  const cfg = await loadBookConfig();
+  const crmChannel = channelName(cfg, cfg.crmChannelId, "BC regular");
+  // titles-dealers-reps package (2026-12-04): Settings > Decisions "Work out the channel of cars the CRM adds" (on):
+  // a VIN on the DRIVEWAY register is BC driveway. Either way every added car is marked "check channel" until a
+  // person confirms it on the CRM page (vehicle.channel_check).
+  await ensureBookExtras();
+  const workOut = !!(await getSetting("crmAutoChannel"));
+  const drivewayChannel = cfg.channels.find((c) => c.active && c.counts_as === "buy_center" && c.bc_kind === "driveway")?.name ?? null;
+  const onRegister = new Set<string>(
+    workOut && drivewayChannel
+      ? (await trx("driveway_register").select(trx.raw("regexp_replace(upper(trim(vin)), '(BB)+$', '') as base")).catch(() => [])).map((r: { base: string }) => r.base)
+      : [],
+  );
   const crm: CrmCopyRow[] = await trx("crm_vehicle").select(
     "vin", "base_vin", "stock_number", "purchase_date", "purchase_price", "buy_center", "city", "state", "make", "model", "year",
   );
@@ -102,13 +116,21 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
     if (inBook.has(r.base_vin)) continue;
     const price = r.purchase_price === null || r.purchase_price === "" ? null : Number(r.purchase_price);
     const where = [r.city, r.state].filter(Boolean).join(", ").toUpperCase() || null;
+    const driveway = onRegister.has(r.base_vin);
+    const channel = driveway ? (drivewayChannel as string) : crmChannel;
+    const check = driveway
+      ? `${channel}: the VIN is on the DRIVEWAY register`
+      : workOut
+        ? `${channel}: not on the DRIVEWAY register; check it is not fleet or driveway`
+        : `${channel}: the channel the apps add cars on`;
     const [row] = await trx("vehicle")
       .insert({
         vin: r.base_vin,
         stock_number: r.stock_number?.trim() || null,
         purchase_price: Number.isFinite(price) ? price : null,
         purchase_date: date,
-        channel: crmChannel,
+        channel,
+        channel_check: check,
         origin: where,
         from_raw: r.buy_center ? r.buy_center.toUpperCase() : "CRM",
         created_by: "crm feed",
@@ -134,4 +156,26 @@ export async function recentlyAddedFromCrm(limit = 100) {
     .orderBy("created_at", "desc")
     .limit(limit)
     .select("id", "vin", "stock_number", "purchase_price", "purchase_date", "channel", "origin", "from_raw", "created_at");
+}
+
+// titles-dealers-reps package (2026-12-04): cars an app added whose channel a person has not confirmed yet
+export async function channelsToCheck(limit = 200) {
+  await ensureBookExtras();
+  return db("vehicle")
+    .whereNotNull("channel_check")
+    .orderBy("created_at", "desc")
+    .limit(limit)
+    .select("id", "vin", "stock_number", "channel", "channel_check", "from_raw", "origin", "created_at");
+}
+
+/** Confirm (or correct) the channel of a car an app added. The channel becomes the person's (a hand edit). */
+export async function confirmChannel(id: string, channel: string, by: string): Promise<boolean> {
+  await ensureBookExtras();
+  return db.transaction(async (trx) => {
+    const before = await trx("vehicle").where({ id }).first("id", "channel", "channel_check");
+    if (!before) return false;
+    await trx("vehicle").where({ id }).update({ channel, channel_check: null, channel_checked_by: by, channel_checked_at: trx.fn.now(), updated_at: trx.fn.now() });
+    if (before.channel !== channel) await recordChanges(trx, [{ vehicleId: id, field: "channel", oldValue: before.channel, newValue: channel, source: "hand", by }]);
+    return true;
+  });
 }

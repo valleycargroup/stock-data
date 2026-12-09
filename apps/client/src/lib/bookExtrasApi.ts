@@ -82,3 +82,19 @@ export const deliveredApi = {
   import: (file: File) => upload<DeliveredResult>("/api/rules/delivered/import", file),
   uploads: () => get<{ rows: UploadRow[]; loggedSince: string | null }>("/api/rules/uploads"),
 };
+
+// ---------------------------------------------------------------- CRM: cars whose channel a person has not checked
+
+export interface ChannelToCheck {
+  id: string;
+  vin: string;
+  stock_number: string | null;
+  channel: string | null;
+  channel_check: string;
+  from_raw: string | null;
+  origin: string | null;
+  created_at: string;
+}
+export const channelCheckApi = {
+  confirm: (id: string, channel: string) => post<unknown>(`/api/crm-feed/channel/${id}/confirm`, { channel }),
+};
