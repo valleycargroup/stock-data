@@ -32,7 +32,8 @@ export type ScenarioId =
   | "titles-driveway" // title cases: paid for no title, in the post, title sent; driveway register rows (standing, gone)
   // dashboard-d2d package (2026-12-04)
   | "retail-leg" // two cars sold this year that went on to retail, with the sheet's retail columns
-  | "adjustments"; // two standing adjustment rules with TEST DEALER ADJ (one running, one ended) and three cars sold to it
+  | "adjustments" // two standing adjustment rules with TEST DEALER ADJ (one running, one ended) and three cars sold to it
+  | "goodwill-register"; // a D2D deal and a book car with rows in the goodwill and assistance list, plus a row that matches nothing
 
 export interface TestStep {
   do: string;
@@ -2437,6 +2438,32 @@ export const TEST_PLAN: TestCase[] = [
         'Headings: DEALER, TYPE, AMOUNT, AGAINST, WHEN BUY FEE, FROM, TO, NOTE. The two TEST DEALER ADJ rows:\n• TEST DEALER ADJ, transportation assistance, 200.00, fees, 350.00, (the from date as M/D/YYYY), (blank), TEST DATA\n• TEST DEALER ADJ, outside commission, 100.00, gross, (blank), (from date), (to date), TEST DATA',
       ),
       s('On this Testing page press "Clear" on Standing adjustments, then open Rules & Data Check again.', 'The TEST DEALER ADJ rows are gone from the Standing adjustments card ("No standing adjustments loaded yet." if there were no others).'),
+    ],
+  },
+  {
+    id: "d2d-goodwill-list",
+    tab: "Dealer to Dealer",
+    title: "The goodwill and assistance list (GOODWILL_TP_ASSISTANCE): on a D2D deal, on a car, and a row that matches nothing",
+    scenarios: ["goodwill-register"],
+    steps: [
+      s(
+        `${CREATE("Goodwill and assistance list (goodwill-register)")} Then click Dealer to Dealer in the sidebar, pick "All", and scroll down to the card "Goodwill and assistance list". (Goodwill is money given back to a dealer to settle a complaint; assistance is money given back toward their transport or promotion.)`,
+        'Three TEST rows (with any others already loaded):\n• TGOOD001 · goodwill · TEST DATA paint touch-up · $100 · not paid · Lands on: "D2D deal TGOOD001" (blue link)\n• TESTGOOD000000002 · transportation assistance · $75 · TEST DEALER GW TO · not paid · Lands on: "car TGOOD002"\n• TGOOD999 · goodwill · $40 · Lands on, in red: "Not matched: no deal or car with this stock # / VIN"',
+      ),
+      s(
+        'Click "D2D deal TGOOD001". Read the card "Worked out (Darren\'s rule)".',
+        'Sale fee $300 · Buy fee $300 · Transport margin $0\n• Goodwill line reads "Goodwill ($50 on the deal + $100 from the goodwill and assistance list)" with -$150\n• under it "List: goodwill $100 · TEST DATA paint touch-up · not paid"\n• Gross $450\n• Commission, brought in (TEST REP A) -$30; sold by (TEST REP B) -$30\n• Net $390',
+      ),
+      s('Go back to Dealer to Dealer. In the "Every deal" table find TGOOD001.', 'Its goodwill shows $150 and its gross $450 (not $550): the list\'s $100 is counted on the deal.'),
+      s(
+        'On the Goodwill and assistance card click "car TGOOD002". On the car page scroll to the card "Adjustments".',
+        'One row: What transportation assistance · Company TEST DEALER GW TO · Amount $75.00 · Hits buy / sell fees · Source not paid. After the adjustments: Gross $900.00, Adjusted gross $900.00, Buy fee $350.00, less given back out of the fee -$75.00, Fee the company kept $275.00.',
+      ),
+      s(
+        'Back on Dealer to Dealer press "Export GOODWILL_TP_ASSISTANCE" and open the file.',
+        'Headings: STOCK, VIN, VEHICLE, TYPE, GOODWILL, AGAINST, WHO, COMPANY, DATE, PAID, REASON. Rows include:\n• TGOOD001, (blank VIN), , goodwill, 100.00, , , , (date), , TEST DATA paint touch-up\n• (blank STOCK), TESTGOOD000000002, , transportation assistance, 75.00, , , TEST DEALER GW TO, (date), , TEST DATA\n• TGOOD999, , , goodwill, 40.00, … TEST DATA (matches nothing)',
+      ),
+      s('On this Testing page press "Clear" on Goodwill and assistance list. Open Dealer to Dealer again.', 'The three TEST rows are gone from the card and TGOOD001 is no longer in the book.'),
     ],
   },
 ];

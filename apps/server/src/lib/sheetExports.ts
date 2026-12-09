@@ -11,6 +11,7 @@ import { ensureBankAccountTables, ensureCfasTables, ensureVehicleAuditColumns, e
 import { RETAIL_SHEET_COLUMNS, ensureVehicleRetailColumns } from "./retailLeg";
 // dashboard-d2d package (2026-12-04)
 import { ADJ_RULES_HEADERS, adjRuleRows } from "./adjustments";
+import { GOODWILL_HEADERS, registerRows } from "./d2dExtras";
 
 // Every sheet Stock Data takes in can be taken out again in the same shape (Michael, 2026-12-02): one export per
 // upload, with the sheet's own tab name and column headings, so a file exported here can be opened in a
@@ -332,6 +333,15 @@ export const SHEETS: SheetExport[] = [
     headers: ADJ_RULES_HEADERS,
     rows: async () =>
       (await adjRuleRows()).map((r) => [r.dealer, r.type, moneyCell(r.amount), r.against, moneyCell(r.when_buy_fee), dateCell(r.from_date), dateCell(r.to_date), r.note]),
+  },
+  {
+    key: "goodwill",
+    tab: "GOODWILL_TP_ASSISTANCE",
+    permission: "d2d.export_goodwill",
+    page: "Dealer to Dealer",
+    headers: GOODWILL_HEADERS,
+    rows: async () =>
+      (await registerRows()).map((r) => [r.stock, r.vin, r.vehicle, r.type, moneyCell(r.amount), r.against, r.who, r.company, dateCell(r.date), dateCell(r.paid), r.note]),
   },
 ];
 

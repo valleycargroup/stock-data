@@ -2,6 +2,7 @@ import { parse } from "csv-parse/sync";
 import db from "./db";
 import { baseVin } from "./vin";
 import { loadBook, type BookCar } from "./rulesBook";
+import { placeRegister, registerForCar, type RegisterRow } from "./d2dExtras";
 
 // Standing adjustments (Darren's ADJ_RULES tab), built 2026-12-04 (dashboard-d2d package), the way his 17 Sept
 // code applies them (source/part2_engine.js, the "Adjustments" band in part4_faces.js, the checks in part5_checks.js).
@@ -195,7 +196,9 @@ export async function adjRulesView(book?: BookCar[]) {
     };
   });
   // Darren's check lines: what comes out of the fee, what comes out of gross
-  const perCar = carAdjustmentTotals(rules, cars);
+  const onCars = new Map<string, RegisterRow[]>();
+  for (const p of await placeRegister()) if (p.car) onCars.set(p.car, [...(onCars.get(p.car) || []), p.row]);
+  const perCar = carAdjustmentTotals(rules, cars, onCars);
   return {
     rules: list,
     cars: hitIds.size,
@@ -207,11 +210,13 @@ export async function adjRulesView(book?: BookCar[]) {
   };
 }
 
-function carAdjustmentTotals(rules: AdjRule[], cars: BookCar[]) {
+// the rules plus the register's rows on cars (Darren's "Per-car adjustments applied")
+function carAdjustmentTotals(rules: AdjRule[], cars: BookCar[], register: Map<string, RegisterRow[]>) {
   const fee = { cars: 0, given: 0, collected: 0 };
   const out = { cars: 0, amount: 0 };
   for (const c of cars) {
-    const hits = rules.filter((r) => ruleHitsCar(r, c));
+    const hits: { hits: AdjHits; amount: number }[] = rules.filter((r) => ruleHitsCar(r, c));
+    for (const g of register.get(c.id) || []) hits.push({ hits: adjHits(g.against, g.type), amount: g.amount });
     if (!hits.length) continue;
     const g = hits.filter((h) => h.hits === "fees").reduce((s, h) => s + h.amount, 0);
     const o = hits.filter((h) => h.hits === "gross").reduce((s, h) => s + h.amount, 0);
@@ -254,8 +259,20 @@ export async function carAdjustments(id: string) {
   const lines: CarAdjustmentLine[] = rules
     .filter((r) => ruleHitsCar(r, car))
     .map((r) => ({ what: r.type, who: null, company: r.dealer, amount: r.amount, hits: r.hits, source: "by rule", note: r.note, ruleId: r.id }));
+  // the goodwill and assistance register's rows on this car (lib/d2dExtras.ts)
+  for (const g of await registerForCar(car.id)) lines.push(registerLine(g));
   return { id: car.id, lines, after: afterAdjustments(car, lines) };
 }
+
+const registerLine = (g: RegisterRow): CarAdjustmentLine => ({
+  what: g.type,
+  who: g.who,
+  company: g.company,
+  amount: g.amount,
+  hits: adjHits(g.against, g.type),
+  source: g.paid ? `paid ${g.paid}` : "not paid",
+  note: g.note,
+});
 
 // Darren's "After the adjustments" band
 export function afterAdjustments(car: Pick<BookCar, "gross" | "sheetGross" | "buyFee" | "seller" | "buyer">, lines: Pick<CarAdjustmentLine, "amount" | "hits">[]) {

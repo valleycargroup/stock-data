@@ -42,6 +42,10 @@ export interface D2dBookDeal {
   unwound_by: string | null;
   from_auction: boolean;
   missing_sale_fee: boolean;
+  // dashboard-d2d package (2026-12-04): goodwill = the deal's own + the goodwill and assistance list's
+  goodwill_typed?: number;
+  goodwill_register?: number;
+  goodwill_lines?: { type: string; amount: number; who: string | null; company: string | null; date: string | null; paid: string | null; note: string | null }[];
 }
 
 export interface D2dTotals {

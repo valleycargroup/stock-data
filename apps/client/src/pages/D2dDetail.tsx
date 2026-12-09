@@ -77,7 +77,20 @@ const D2dDetail = () => {
             <Line label="Sale fee (from the dealer we took it from)" value={w.sale_fee} />
             <Line label="Buy fee (from the dealer we sold it to)" value={w.buy_fee} />
             <Line label={w.we_hauled ? "Transport margin" : "Transport margin (the dealer collected)"} value={w.trans_profit} />
-            <Line label="Goodwill" value={-w.goodwill} negative={w.goodwill > 0} />
+            <Line
+              label={w.goodwill_register ? `Goodwill (${money(w.goodwill_typed ?? 0)} on the deal + ${money(w.goodwill_register)} from the goodwill and assistance list)` : "Goodwill"}
+              value={-w.goodwill}
+              negative={w.goodwill > 0}
+            />
+            {(w.goodwill_lines ?? []).map((g, i) => (
+              <p key={i} className="pb-1 pl-4 text-xs text-muted-foreground">
+                List: {g.type} {money(g.amount)}
+                {g.company ? ` · ${g.company}` : ""}
+                {g.who ? ` · ${g.who}` : ""}
+                {g.note ? ` · ${g.note}` : ""}
+                {g.paid ? ` · paid ${g.paid}` : " · not paid"}
+              </p>
+            ))}
             <Line label="Gross" value={w.gross} typed={w.typed_gross} negative={w.gross < 0 && !w.unwind} strong />
             <Line label={`Commission, brought in (${w.brought_in_by || "no rep"})${w.comm_by_rule ? ", 10% of the sale fee" : ""}`} value={-w.buyer_comm} />
             <Line label={`Commission, sold by (${w.sold_by || "no rep"})${w.comm_by_rule ? ", 10% of the buy fee" : ""}`} value={-w.seller_comm} />

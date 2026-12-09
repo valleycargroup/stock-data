@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import type { Knex } from "knex";
 import { RETAIL_COLUMNS_SQL } from "./retailLeg";
 import { ADJ_RULE_TABLE_SQL } from "./adjustments";
+import { CAR_ADJ_TABLE_SQL } from "./d2dExtras";
 
 // TEST DATA SCENARIOS for the Testing tab (Tech Support only, never in production: lib/testData.ts holds
 // the switch, the recording and the clear). Each scenario creates a small, fixed set of rows, clearly marked
@@ -40,7 +41,8 @@ export type ScenarioId =
   | "titles-driveway"
   // dashboard-d2d package (2026-12-04)
   | "retail-leg"
-  | "adjustments";
+  | "adjustments"
+  | "goodwill-register";
 
 export type SystemId = "stock_data" | "crm" | "fleet_command" | "auction";
 export type FeedId = "crm" | "fleet_command" | "auction";
@@ -78,6 +80,8 @@ export const DEALER = {
   d2dC: "TEST D2D DEALER C", // d2d-unwind
   // dashboard-d2d package (2026-12-04)
   adj: "TEST DEALER ADJ", // adjustments
+  gwFrom: "TEST DEALER GW FROM", // goodwill-register
+  gwTo: "TEST DEALER GW TO", // goodwill-register
 } as const;
 
 export const vin = (code: string, n: number, bb = false) => `TEST${code}${String(n).padStart(9, "0")}${bb ? "BB" : ""}`;
@@ -852,6 +856,34 @@ export const SCENARIOS: ScenarioDef[] = [
       await comm(ctx, a2, "wholesale_buyer", TEST_REP_A, 400);
       await comm(ctx, a2, "wholesale_seller", TEST_REP_B, 100);
       await car(ctx, "ADJS", { n: 3, ...W, purchase_price: 8000, purchase_date: ctx.d(-15), sale_price: 9000, sale_date: ctx.d(-10), buy_fee: 300 });
+    },
+  },
+  {
+    id: "goodwill-register",
+    code: "GOOD",
+    label: "Goodwill and assistance list",
+    summary: "A D2D deal and a book car with goodwill / assistance rows in the GOODWILL_TP_ASSISTANCE list, plus one row that matches nothing, for the Goodwill and assistance card on Dealer to Dealer, the deal page and the car's Adjustments band.",
+    systems: ["stock_data"],
+    pulls: [],
+    creates: [
+      `G1 (D2D deal): TESTGOOD000000001, stock TGOOD001, 2019 Honda Accord EX, sold 10 days ago from ${DEALER.gwFrom} to ${DEALER.gwTo} for $20,000; sale fee $300, buy fee $300, its own GOODWILL $50, buyer commission $30, seller commission $30. Without the list: gross $550, net $490.`,
+      "List row 1: STOCK TGOOD001 · goodwill · $100 · REASON TEST DATA paint touch-up. It lands on G1: goodwill $150 ($50 own + $100 from the list), gross $450, net $390.",
+      `G2 (book car): TESTGOOD000000002, stock TGOOD002, Wholesale PHOENIX, bought 30 days ago for $10,000 (pack $250), sold 15 days ago to ${DEALER.gwTo} for $11,500, buy fee $350. Gross $900.`,
+      `List row 2: VIN TESTGOOD000000002 · transportation assistance · $75 · COMPANY ${DEALER.gwTo} · not paid. It lands on G2's Adjustments band (out of the fee): fee kept $275, gross untouched.`,
+      "List row 3: STOCK TGOOD999 · goodwill · $40. Matches nothing: listed as not matched, counted nowhere.",
+    ],
+    async create(ctx) {
+      await ctx.sd.raw(CAR_ADJ_TABLE_SQL); // the list, in this transaction
+      await ctx.insert("stock_data", "d2d_deal", {
+        vin: vin("GOOD", 1), stock_number: stock("GOOD", 1), enter_date: ctx.d(-10), sale_date: ctx.d(-10), year: "2019", make: "Honda", model: "Accord EX",
+        from_dealer: DEALER.gwFrom, sold_to: DEALER.gwTo, vehicle_price: 20000, sale_fee: 300, buy_fee: 300, goodwill: 50, buyer_comm: 30, seller_comm: 30,
+        buyer_rep: TEST_REP_A, seller_rep: TEST_REP_B, created_by: `test-data:${ctx.scenario}`, updated_at: ctx.sd.fn.now(),
+      });
+      await car(ctx, "GOOD", { n: 2, channel: "Wholesale", location: "PHOENIX", purchase_price: 10000, purchase_date: ctx.d(-30), sale_price: 11500, sale_date: ctx.d(-15), sold_to: DEALER.gwTo, buy_fee: 350 });
+      const row = (o: Record<string, unknown>) => ctx.insert("stock_data", "car_adjustment", { uploaded_by: ctx.by, ...o });
+      await row({ stock_number: stock("GOOD", 1), type: "goodwill", amount: 100, note: "TEST DATA paint touch-up", adj_date: ctx.d(-9) });
+      await row({ vin: vin("GOOD", 2), type: "transportation assistance", amount: 75, company: DEALER.gwTo, note: "TEST DATA", adj_date: ctx.d(-14) });
+      await row({ stock_number: stock("GOOD", 999), type: "goodwill", amount: 40, note: "TEST DATA (matches nothing)" });
     },
   },
 ];

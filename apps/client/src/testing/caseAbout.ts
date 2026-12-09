@@ -590,4 +590,9 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
     does: "Lists each standing arrangement with a dealer (what it is, the amount, whether it comes out of the fee or the gross, the buy fee it applies to, the days it runs) with the cars it hits. On a car it hits, the car page shows each adjustment and \"After the adjustments\": the adjusted gross, where the commission split starts, what the buyer's half should be by the rule, and the fee the company kept. The sheet can be imported and exported.",
     why: "Goodwill and assistance given back to a dealer out of the fee lower what the company keeps without touching anyone's commission, while outside commission comes off the gross before the split. If a rule ran on the wrong cars or dates, the fee kept and the buyer's half would be wrong.",
   },
+  "d2d-goodwill-list": {
+    feature: "The \"Goodwill and assistance list\" card on Dealer to Dealer (the GOODWILL_TP_ASSISTANCE sheet), the goodwill line on a D2D deal, and the Adjustments card on a car.",
+    does: "Each row on the list is matched to a D2D deal (by VIN, then stock #) or else to a car in the book. On a deal it is added to the deal's own goodwill and comes off its gross and net; on a car it shows in the car's Adjustments and comes out of the fee kept. A row that matches nothing is shown in red and counted nowhere. The sheet can be imported and exported.",
+    why: "Goodwill given to settle a complaint is money the deal did not keep. If it were missed the D2D gross would look higher than it was; if a row landed on the wrong deal, the wrong dealer would look like a loss.",
+  },
 };

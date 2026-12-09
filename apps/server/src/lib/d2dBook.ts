@@ -1,6 +1,8 @@
 import db from "./db";
 import { ensureD2dAuctionColumns } from "./auctionD2d";
 import { bookAsOf } from "./dealerStatements";
+// dashboard-d2d package (2026-12-04)
+import { registerByDeal, type RegisterRow } from "./d2dExtras";
 
 // The Dealer to Dealer book worked out the way Darren's 17 Sept face did it (source/part4g_d2d.js,
 // part2_engine.js's AUCTION reader, and his test d2dt.js). Rebuilt 2026-11-10 (VB-811).
@@ -82,7 +84,10 @@ export interface D2dBookDeal {
   buy_fee: number;
   we_hauled: boolean;
   trans_profit: number;
-  goodwill: number;
+  goodwill: number; // typed + the register's
+  goodwill_typed: number; // the deal's own GOODWILL
+  goodwill_register: number; // from the GOODWILL_TP_ASSISTANCE register (lib/d2dExtras.ts)
+  goodwill_lines: { type: string; amount: number; who: string | null; company: string | null; date: string | null; paid: string | null; note: string | null }[];
   gross: number; // worked out
   typed_gross: number | null; // as typed or uploaded
   buyer_comm: number;
@@ -101,13 +106,27 @@ export interface D2dBookDeal {
   missing_sale_fee: boolean;
 }
 
-export function toDeal(d: Record<string, any>): D2dBookDeal {
+// dashboard-d2d package (2026-12-04): what the deal gets from outside the AUCTION sheet (lib/d2dExtras.ts)
+export interface DealExtras {
+  goodwillRegister: RegisterRow[]; // GOODWILL_TP_ASSISTANCE rows on this deal: added to its goodwill (Darren's gwAmt)
+}
+async function loadDealExtras(): Promise<Map<string, DealExtras>> {
+  const reg = await registerByDeal();
+  const out = new Map<string, DealExtras>();
+  reg.forEach((rows, id) => out.set(id, { goodwillRegister: rows }));
+  return out;
+}
+
+export function toDeal(d: Record<string, any>, x?: DealExtras): D2dBookDeal {
   const fromAuction = Array.isArray(d.auction_fields) && d.auction_fields.length > 0;
   const auctionRow = !!d.auction_po_id || d.created_by === "auction feed";
   const saleFee = num(d.sale_fee) ?? 0;
   const buyFee = num(d.buy_fee) ?? 0;
   const transProfit = num(d.trans_profit) ?? 0;
-  const goodwill = num(d.goodwill) ?? 0;
+  const register = x?.goodwillRegister ?? [];
+  const goodwillTyped = num(d.goodwill) ?? 0;
+  const goodwillRegister = Math.round(register.reduce((s, r) => s + r.amount, 0) * 100) / 100;
+  const goodwill = goodwillTyped + goodwillRegister;
   const gross = saleFee + buyFee + transProfit - goodwill;
   const recordedBuyer = num(d.buyer_comm);
   const recordedSeller = num(d.seller_comm);
@@ -132,6 +151,9 @@ export function toDeal(d: Record<string, any>): D2dBookDeal {
     we_hauled: (num(d.charged_trans) ?? 0) > 0 || (num(d.in_trans) ?? 0) > 0 || (num(d.out_trans) ?? 0) > 0,
     trans_profit: transProfit,
     goodwill,
+    goodwill_typed: goodwillTyped,
+    goodwill_register: goodwillRegister,
+    goodwill_lines: register.map((r) => ({ type: r.type, amount: r.amount, who: r.who, company: r.company, date: r.date, paid: r.paid, note: r.note })),
     gross,
     typed_gross: num(d.gross),
     buyer_comm: buyerComm,
@@ -174,9 +196,7 @@ function linkUnwinds(deals: D2dBookDeal[]) {
 // One deal worked out, with its unwind link both ways ("Unwound by" on the original, "Reverses" on the BB
 // leg). The link needs the other deals, so the whole book is read, as buildD2dBook does.
 export async function workedDeal(row: Record<string, any>): Promise<D2dBookDeal> {
-  await ensureD2dBookColumns();
-  const every = (await db("d2d_deal")).map(toDeal);
-  linkUnwinds(every);
+  const every = await allDeals();
   return every.find((d) => d.id === row.id) ?? toDeal(row);
 }
 
@@ -208,14 +228,25 @@ function totals(live: D2dBookDeal[]) {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+// dashboard-d2d package (2026-12-04): every deal worked out with its extras and unwind links, newest first
+async function allDeals(): Promise<D2dBookDeal[]> {
+  await ensureD2dBookColumns();
+  const rows = await db("d2d_deal").orderBy("sale_date", "desc");
+  const extras = await loadDealExtras();
+  const every = rows.map((d) => toDeal(d, extras.get(d.id)));
+  linkUnwinds(every);
+  return every;
+}
+/** The deals every figure counts (unwinds held out), for the Dashboard's D2D line. */
+export async function liveD2dDeals(): Promise<D2dBookDeal[]> {
+  return (await allDeals()).filter((d) => !d.unwind);
+}
+
 // Periods count to the book's as-of date (the newest date in the book, never after today in Phoenix), the
 // same date the Dashboard, Dealers and the test scenarios use, not the server's UTC clock.
 export async function buildD2dBook(period: D2dPeriod = "all", asOf?: string) {
   const today = asOf || (await bookAsOf());
-  await ensureD2dBookColumns();
-  const rows = await db("d2d_deal").orderBy("sale_date", "desc");
-  const every = rows.map(toDeal);
-  linkUnwinds(every);
+  const every = await allDeals();
   const all = every.filter((d) => inPeriod(d.sale_date, period, today));
   const live = all.filter((d) => !d.unwind);
   const unwinds = all.filter((d) => d.unwind);

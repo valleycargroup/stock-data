@@ -125,6 +125,46 @@ export interface CarAdjustments {
   } | null;
   register?: { unmatched: number };
 }
+// ---------------------------------------------------------------- the goodwill and assistance list (GOODWILL_TP_ASSISTANCE)
+export interface GoodwillRow {
+  id: string;
+  vin: string | null;
+  stock: string | null;
+  vehicle: string | null;
+  type: string;
+  amount: number;
+  against: string | null;
+  who: string | null;
+  company: string | null;
+  date: string | null;
+  paid: string | null;
+  note: string | null;
+  deal: string | null;
+  car: string | null;
+  landsOn: string | null;
+  why: string | null;
+}
+export interface GoodwillView {
+  rows: GoodwillRow[];
+  onDeals: { rows: number; total: number };
+  onCars: { rows: number; total: number };
+  unmatched: { rows: number; total: number };
+  uploadedAt: string | null;
+  uploadedBy: string | null;
+}
+export interface GoodwillUpload {
+  rows: number;
+  loaded: number;
+  skipped: string[];
+  onDeals: number;
+  onCars: number;
+  unmatched: number;
+}
+export const goodwillApi = {
+  get: () => get<GoodwillView>("/api/adjustments/goodwill", undefined, "Failed to load the goodwill and assistance list"),
+  upload: (file: File) => upload<GoodwillUpload>("/api/adjustments/goodwill/import", file),
+};
+
 export const adjustmentsApi = {
   rules: () => get<AdjRulesView>("/api/adjustments/rules", undefined, "Failed to load the standing adjustments"),
   uploadRules: (file: File) => upload<AdjRulesUpload>("/api/adjustments/rules/import", file),

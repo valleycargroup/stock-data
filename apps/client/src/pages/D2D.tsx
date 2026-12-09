@@ -14,6 +14,8 @@ import D2dDealsDialog, { D2dDealsTable, dealMatches, type DealsTarget } from "@/
 import FindCarBox, { matchesFind, useFind } from "@/components/FindCarBox";
 import { cn } from "@/lib/utils";
 import { HelpTerm } from "@/components/HelpTerm";
+// dashboard-d2d package (2026-12-04)
+import GoodwillCard from "@/components/d2d/GoodwillCard";
 
 // Dealer to Dealer, as Darren's 17 Sept face had it (source/part4g_d2d.js), plus his 4 Sept grouping fold.
 // Everything is worked out on the server (lib/d2dBook.ts) except the commission rate picker, which only
@@ -438,6 +440,9 @@ const D2D = () => {
           <D2dDealsTable deals={live} />
         </CardContent>
       </Card>
+
+      {/* dashboard-d2d package (2026-12-04) */}
+      <GoodwillCard onChange={() => refresh()} />
 
       <Card>
         <CardHeader>

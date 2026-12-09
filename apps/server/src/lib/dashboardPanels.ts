@@ -2,7 +2,7 @@ import db from "./db";
 import { ensureRepColumns } from "./reps";
 import { foldLocation, loadBookConfig } from "./bookConfig";
 import { bookAsOf } from "./dealerStatements";
-import { ensureD2dBookColumns, toDeal } from "./d2dBook";
+import { ensureD2dBookColumns, liveD2dDeals } from "./d2dBook";
 import { retailCarIds } from "./retailLeg";
 
 const sum2 = <T>(xs: T[], f: (x: T) => number) => Math.round(xs.reduce((s, x) => s + f(x), 0) * 100) / 100;
@@ -197,8 +197,9 @@ export async function dashboardPanels(year: number) {
   let d2d = { deals: 0, saleFees: 0, buyFees: 0, goodwill: 0 };
   try {
     await ensureD2dBookColumns();
-    const rows = await db("d2d_deal").whereRaw("extract(year from sale_date) = ?", [year]);
-    const live = rows.map(toDeal).filter((d) => !d.unwind);
+    // dashboard-d2d package (2026-12-04): the D2D tab's own list, so the register, the deals' own costs and the
+    // settings count here exactly as there
+    const live = (await liveD2dDeals()).filter((d) => (d.sale_date || "").slice(0, 4) === String(year));
     d2d = {
       deals: live.length,
       saleFees: sum2(live, (d) => d.sale_fee),

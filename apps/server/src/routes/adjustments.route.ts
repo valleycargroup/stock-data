@@ -1,7 +1,8 @@
 import { Router } from "express";
 import multer from "multer";
 import { requirePermission } from "../middleware/requireAuth";
-import { adjRulesView, carAdjustments, ingestAdjRulesCsv } from "../lib/adjustments";
+import { adjRulesView, carAdjustments, ingestAdjRulesCsv, readSheet } from "../lib/adjustments";
+import { ingestGoodwillCsv, registerView } from "../lib/d2dExtras";
 
 // The dashboard-d2d package (2026-12-04): the standing adjustments (ADJ_RULES). Mounted at /api/adjustments
 // behind requireAuth only; each route names its own permission.
@@ -25,6 +26,26 @@ router.post("/rules/import", requirePermission("rules.upload_adj_rules"), upload
   } catch (error) {
     console.error("Failed to import ADJ_RULES", error);
     return res.status(400).json({ success: false, message: error instanceof Error ? error.message : "Failed to import the ADJ_RULES sheet" });
+  }
+});
+
+// The goodwill and assistance register (GOODWILL_TP_ASSISTANCE), on the D2D page
+router.get("/goodwill", requirePermission("d2d.view"), async (_req, res) => {
+  try {
+    return res.json({ success: true, data: await registerView() });
+  } catch (error) {
+    console.error("Failed to load the goodwill register", error);
+    return res.status(500).json({ success: false, message: "Failed to load the goodwill and assistance list" });
+  }
+});
+
+router.post("/goodwill/import", requirePermission("d2d.upload_goodwill"), upload.single("file"), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ success: false, message: "Choose the GOODWILL_TP_ASSISTANCE CSV file" });
+    return res.json({ success: true, data: await ingestGoodwillCsv(readSheet(req.file.buffer.toString("utf8")), req.user?.email ?? null) });
+  } catch (error) {
+    console.error("Failed to import GOODWILL_TP_ASSISTANCE", error);
+    return res.status(400).json({ success: false, message: error instanceof Error ? error.message : "Failed to import the goodwill sheet" });
   }
 });
 
