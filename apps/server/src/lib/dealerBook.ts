@@ -1,3 +1,4 @@
+import { autoAliasLookup, nameMerger } from "./dealerNameMerge";
 import type { Knex } from "knex";
 import db from "./db";
 import { ensureAuctionFeedTables, ensureVehicleSoldToColumn } from "./schema";
@@ -22,7 +23,8 @@ import { belongsToRow, loadBook } from "./auctionFeed";
 //                 was made from).
 //   dealer_name_skip  sheet names a person chose to leave for now on the matching screen.
 //   dealer_change     who did what: links, unlinks, local dealers, skips, and each pull's summary.
-//   vehicle.dealer_id (+ dealer_link: 'auction' | 'alias')  which dealer bought the car.
+//   vehicle.dealer_id (+ dealer_link: 'auction' | 'alias' | 'alias_auto')  which dealer bought the car ('alias_auto': a
+//                                                       spelling that differs only by punctuation, lib/dealerNameMerge.ts).
 //                 vehicle.sold_to is never touched; it stays exactly as the sheet / feeds wrote it.
 //
 // LINKING A CAR (relinkDealerCars, after each pull, each alias change and before the Dealers tab
@@ -394,6 +396,9 @@ async function doRelink(): Promise<RelinkResult> {
   ]);
   const byAuctionId = new Map<string, string>(dealers.filter((d) => d.auction_dealership_id).map((d) => [String(d.auction_dealership_id), d.id]));
   const byAlias = new Map<string, string>(aliases.map((a) => [a.alias, a.dealer_id]));
+  // titles-dealers-reps package (2026-12-04): a spelling that differs only by spaces / punctuation / capitals takes the
+  // link of the linked spelling (Settings > Decisions; lib/dealerNameMerge.ts)
+  const autoAlias = autoAliasLookup(aliases, await nameMerger(cars.map((c) => c.sold_to)));
 
   // the Auction's buyer for each car it sold, onto the book's current row for that VIN
   const auctionBuyer = new Map<string, string>(); // vehicle id -> dealer id
@@ -414,9 +419,13 @@ async function doRelink(): Promise<RelinkResult> {
       const alias = foldDealerName(car.sold_to);
       dealerId = alias ? byAlias.get(alias) ?? null : null;
       link = dealerId ? "alias" : null;
+      if (!dealerId && alias) {
+        dealerId = autoAlias(alias);
+        link = dealerId ? "alias_auto" : null;
+      }
     }
     if (link === "auction") out.byAuction += 1;
-    else if (link === "alias") out.byAlias += 1;
+    else if (link === "alias" || link === "alias_auto") out.byAlias += 1;
     else if (foldDealerName(car.sold_to)) out.unlinked += 1;
     if ((car.dealer_id ?? null) !== dealerId || (car.dealer_link ?? null) !== link) updates.push({ id: car.id, dealer_id: dealerId, dealer_link: link });
   }

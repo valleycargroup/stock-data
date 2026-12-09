@@ -1,3 +1,4 @@
+import { nameMerger } from "./dealerNameMerge";
 import { parse } from "csv-parse/sync";
 import db from "./db";
 import { businessToday } from "./businessDay";
@@ -131,7 +132,8 @@ export interface DealerCar {
   title_gone: boolean;
   exposed: boolean;
   chase_note: string | null;
-  sold_to: string | null;
+  sold_to: string | null; // the spelling counted (lib/dealerNameMerge.ts)
+  sold_to_written?: string | null; // as the sheet / app wrote it
 }
 
 // Darren's as-of date: the newest date in the book (sale, sale paid, purchase, delivered), never later than
@@ -160,6 +162,9 @@ export async function loadDealerCars(): Promise<{ asOf: string; cars: DealerCar[
   ]);
   const asOfMs = Date.parse(asOf);
   const extraBy = new Map(extra.map((e) => [e.id, e]));
+  // titles-dealers-reps package (2026-12-04): spellings that differ only by spaces / punctuation / capitals are
+  // counted under the most used one (Settings > Decisions; lib/dealerNameMerge.ts). The stored SOLD TO is unchanged.
+  const merger = await nameMerger(book.map((c) => c.sold_to));
   const cars = book.map((c) => {
     const e = extraBy.get(c.id) || {};
     // Darren: the title is gone when it was sent to the dealer (DATE TITLE SENT), not when it was shipped to us
@@ -181,7 +186,8 @@ export async function loadDealerCars(): Promise<{ asOf: string; cars: DealerCar[
       title_gone: titleGone,
       exposed: c.exposed,
       chase_note: chase.byVin.get(String(c.vin).trim().toUpperCase()) ?? null,
-      sold_to: c.sold_to,
+      sold_to: merger.on && c.sold_to ? merger.canonical(c.sold_to) || c.sold_to : c.sold_to,
+      sold_to_written: c.sold_to,
     };
   });
   return { asOf, cars };

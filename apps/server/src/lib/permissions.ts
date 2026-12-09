@@ -103,7 +103,7 @@ export const PERMISSIONS: PermissionDef[] = [
   p("titles.export_notes", "Titles", "Export the title notes sheet", "Download every title note kept as the TITLE_NOTES sheet."),
   p("rules.upload_delivered", "Rules & Data Check", "Upload the delivered sheet", "Upload the DELIVERED sheet: cars delivered that the book has no delivered date for."),
   p("rules.export_delivered", "Rules & Data Check", "Export the delivered sheet", "Download the last DELIVERED upload as the DELIVERED sheet."),
-  p("dealers.merge_names", "Dealers", "Merge dealer names", "Count two spellings of a dealer's name as one dealer (with a reason), keep two names apart, and undo a merge. Stored names are never changed."),
+  p("dealers.merge_names", "Dealers", "Keep dealer names apart", "Spellings that differ only by spaces, punctuation or capitals count as one dealer (Settings). Keep one apart (with a reason), and undo that. Stored names are never changed; to count two different names as one dealer, link both to it."),
   p("crm_feed.confirm_channel", "App feeds", "Confirm a car's channel", "On the CRM page, confirm (or correct) the channel of a car the CRM added."),
   p("vehicles.auction_fee", "Vehicles", "Edit the auction fee paid", "Type the fee paid to an auction when we bought a car (counted in total cost while Settings says so)."),
 ];

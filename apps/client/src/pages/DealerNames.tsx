@@ -10,6 +10,7 @@ import FindCarBox, { matchesFind, useFind } from "@/components/FindCarBox";
 import DangerConfirm from "@/components/DangerConfirm";
 import { HelpTerm } from "@/components/HelpTerm";
 import DealerReportsCard from "@/components/dealers/DealerReportsCard";
+import KeptApartCard from "@/components/dealers/KeptApartCard";
 import {
   dealerBookApi,
   errorText,
@@ -400,6 +401,8 @@ const DealerNames = () => {
       </Card>
 
       <DealerReportsCard refreshKey={reportsKey} />
+
+      <KeptApartCard onChanged={() => refresh()} />
 
       <Card>
         <CardHeader>

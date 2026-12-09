@@ -373,9 +373,8 @@ const CATALOGUE: Record<string, { area: string; action: string }> = {
   // titles-dealers-reps package (2026-12-04)
   "POST /api/titles/import/notes": { area: "Titles", action: "Uploaded the title notes sheet" },
   "POST /api/rules/delivered/import": { area: "Rules & Data Check", action: "Uploaded the delivered sheet" },
-  "POST /api/dealers/names/merge": { area: "Dealers", action: "Merged two dealer names" },
-  "POST /api/dealers/names/keep-apart": { area: "Dealers", action: "Kept two dealer names apart" },
-  "POST /api/dealers/names/merges/:id/undo": { area: "Dealers", action: "Undid a dealer name merge" },
+  "POST /api/dealers/names/keep-apart": { area: "Dealers", action: "Kept a dealer name apart" },
+  "POST /api/dealers/names/merges/:id/undo": { area: "Dealers", action: "Merged a kept-apart dealer name again" },
   "POST /api/crm-feed/channel/:id/confirm": { area: "CRM", action: "Confirmed a car's channel" },
 };
 

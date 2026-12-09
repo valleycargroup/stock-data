@@ -53,7 +53,7 @@ export const DECISIONS: Decision[] = [
     name: "dealerNameAutoMerge",
     label: "Merge dealer names that differ only by spaces, punctuation or capitals",
     help:
-      "\"ABC MOTORS, LLC\" and \"abc motors llc\" count as one dealer. Names that differ in any other way (a city, a group name) stay apart until a person merges them. Stored names are never changed.",
+      "\"ABC MOTORS, LLC\" and \"abc motors llc\" count as one dealer. Names that differ in any other way (a city, a group name) stay apart until a person links them to the same dealer. A spelling can be kept apart on Dealers > names. Stored names are never changed.",
     choices: [
       { value: true, label: "Merge them (chosen)" },
       { value: false, label: "Keep every spelling apart" },

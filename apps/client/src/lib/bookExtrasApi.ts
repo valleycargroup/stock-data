@@ -98,3 +98,21 @@ export interface ChannelToCheck {
 export const channelCheckApi = {
   confirm: (id: string, channel: string) => post<unknown>(`/api/crm-feed/channel/${id}/confirm`, { channel }),
 };
+
+// ---------------------------------------------------------------- dealer names kept apart from the automatic merge
+
+export interface KeptApartName {
+  id: string;
+  name: string;
+  reason: string;
+  created_by: string | null;
+  created_at: string;
+  undone_at: string | null;
+  undone_by: string | null;
+  undo_reason: string | null;
+}
+export const dealerKeepApartApi = {
+  list: () => get<KeptApartName[]>("/api/dealers/names/kept-apart"),
+  keepApart: (name: string, reason: string) => post<unknown>("/api/dealers/names/keep-apart", { name, reason }),
+  undo: (id: string, reason: string) => post<unknown>(`/api/dealers/names/merges/${id}/undo`, { reason }),
+};
