@@ -2,7 +2,7 @@ import { getSetting } from "../appSettings";
 
 // The payroll decisions Darren has not made yet (Michael, 2026-12-04: "do what's logical and most practical now,
 // we ask Darren later and tell him how we handled it; code it so it can be undone"). Each is a setting on
-// Settings > Payroll (lib/appSettings.ts), read when a run is built, so a change applies from the next page load
+// Settings > Decisions (Payroll) (lib/appSettings.ts), read when a run is built, so a change applies from the next page load
 // and nothing has to be released. Every change is in Settings > Change log and Activity > Change log.
 
 export interface PayDayRule {

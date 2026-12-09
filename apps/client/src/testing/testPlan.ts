@@ -30,7 +30,7 @@ export type ScenarioId =
   | "rep-cars" // cars bought/sold by the test rep and by another rep, for rep scoping, look-up and no-pack checks
   | "d2d-unwind" // D2D deals in the book: normal, losing, and an original + its BB unwind
   | "titles-driveway" // title cases: paid for no title, in the post, title sent; driveway register rows (standing, gone)
-  | "payroll-extra" // retail cars (funded typed, funded by the sale paid date, not funded) and a losing wholesale car, for Settings > Payroll
+  | "payroll-extra" // retail cars (funded typed, funded by the sale paid date, not funded) and a losing wholesale car, for Settings > Decisions (Payroll)
   // dashboard-d2d package (2026-12-04)
   | "retail-leg" // two cars sold this year that went on to retail, with the sheet's retail columns
   | "adjustments" // two standing adjustment rules with TEST DEALER ADJ (one running, one ended) and three cars sold to it
@@ -2188,6 +2188,19 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
   {
+    id: "settings-decisions-grouped",
+    tab: "Settings",
+    title: "Decisions: every open choice in one place, grouped, with what Darren was asked",
+    scenarios: [],
+    steps: [
+      s('Signed in as Tech Support, open Settings and click the "Decisions" tab.', 'Tabs read Connections, Book setup, Decisions, Access, Users, Help, Change log (no Payroll tab). An intro box explains the badges. Six cards in this order: Payroll, Dealer to Dealer, Cars and costs, Reps and people, Titles, Dealers, each with one line on what it covers.'),
+      s('Read the badges on each choice.', 'The ticked answer of each choice is the one in use; the starting answer is marked "Starting choice". "Asked Darren" is on the 5 choices behind the 4 questions emailed to him (a losing car\'s negative buyer commission; the Retail run and when a retail car counts as funded; what "BC fleet" means; the four AUCTION_ sheets on a D2D deal). "Darren\'s rule" is on choices his files already settle.'),
+      s('In the Payroll card, find the payday preview at the bottom of the card. Pick "The Friday before" for a weekend payday.', 'The preview of the next paydays moves at once, the choice shows "Changed", and a toast says it was saved. Pick "The Monday after" again: back to "Starting choice".'),
+      s('In "Cars and costs", find "What \"BC fleet\" means" and pick "Our standard car inventory".', 'Saved. From now on a car the CRM adds that is not on the DRIVEWAY register goes on BC fleet, and its channel note says "standard inventory". Cars already in the book keep their channel. Pick "Cars bought from a fleet account" again.'),
+      s('Open the "Change log" tab.', 'Four new rows (two changes and two put back), each naming the group and the choice (Payroll: weekend payday; Cars and costs: what BC fleet means), with from / to and who.'),
+    ],
+  },
+  {
     id: "dealers-from-auction",
     tab: "Dealers",
     title: "Dealers copied from the Auction, and matching the sheet's dealer names",
@@ -2287,8 +2300,8 @@ export const TEST_PLAN: TestCase[] = [
       s('Open Payroll (Wholesale lane) and look for AARON CARO in the summary.', 'One row AARON CARO. There is no separate row "AARON CARO (392671)": that spelling is one of his names on People, so its lines are in his row.'),
       s("Open Buy Center, pick the year MARILENA TREVINO's cars are in, and note her commission and car count.", 'Note the figures. MARILENA on her own is a separate spelling (held off the board under 3 cars).'),
       s('Open People. In "Names to check", on MARILENA press "Yes, same person" next to MARILENA TREVINO. Go back to Buy Center and reload the page.', "MARILENA TREVINO's figures now include MARILENA's 2 rows. The totals at the bottom are the same as before."),
-      s('Open Settings > Decisions. Under "Count people by the People directory" pick "By spelling" and save. Wait 15 seconds, then reload Buy Center and Payroll.', 'MARILENA TREVINO is back to the figures you noted, and Payroll has a row "AARON CARO (392671)" beside AARON CARO. Every total at the bottom is unchanged.'),
-      s('Pick "By person (chosen)" again and save. On People, Unlink… MARILENA from MARILENA TREVINO with a reason, to put the book back as it was.', 'Buy Center and Payroll are as at the start of this test.'),
+      s('Open Settings > Decisions. Under "Who a typed name is, in every total" (Reps and people) pick "By spelling". Wait 15 seconds, then reload Buy Center and Payroll.', 'MARILENA TREVINO is back to the figures you noted, and Payroll has a row "AARON CARO (392671)" beside AARON CARO. Every total at the bottom is unchanged.'),
+      s('Pick "By person (People)" again. On People, Unlink… MARILENA from MARILENA TREVINO with a reason, to put the book back as it was.', 'Buy Center and Payroll are as at the start of this test.'),
     ],
   },
   {
@@ -2416,14 +2429,14 @@ export const TEST_PLAN: TestCase[] = [
     title: "Retail run: funded, sale paid date, waiting",
     scenarios: ["payroll-extra"],
     steps: [
-      s(`${CREATE("Payroll: retail and a losing car")} Then open Settings > Payroll and check every switch says "(the starting choice)".`, 'The scenario box says Created. In Settings > Payroll, "Monday after" is the dark button, "Move paydays off US bank holidays" is Off, and the other three are On.'),
+      s(`${CREATE("Payroll: retail and a losing car")} Then open Settings > Decisions and look at the Payroll group.`, 'The scenario box says Created. In the Payroll group none of the settings says "Changed": each has its "Starting choice" ticked ("The Monday after", "Stays on the holiday", "Taken off the buyer\'s pay", "The Retail run, once funded", "On its funded date, or its sale paid date if none is typed", "Waits until a delivered date is typed").'),
       s('Click Payroll in the sidebar. In "Pay run" click the round "Retail" pill and, under Include, "Everything outstanding". Press Ctrl+F and type TEST REP E.', 'Gate: "funded by the bank, or cash in the bank". TEST REP E\'s sheet has two lines (columns Stock, VIN, Role, Sold to, Funded, Commission; no Collected column):\n• TPAYX001, buyer, TEST DEALER PAYROLL X, funded 4 days before the test date, $150.00\n• TPAYX002, buyer, TEST DEALER PAYROLL X, funded 3 days before the test date (its sale paid date), $120.00\n"Pays this period · $270.00".'),
       s('In "Waiting — earned, gate not met" press "Show" and type TPAYX in its find box.', 'One line: TPAYX003, TEST REP E, Waiting on "not funded yet", $100.00.'),
       s('Click the round "Wholesale" pill (Everything outstanding) and find TEST REP E and TEST REP F.', 'TEST REP E: one line, TPAYX004 seller $100.00. TEST REP F: one line, TPAYX004 buyer -$250.00 (red). No TPAYX001 to TPAYX003 here: retail cars are paid on the Retail run.'),
-      s('Open Settings > Payroll and press "Turn off" on "Sale paid date counts as funded". Back on Payroll, click "Retail".', 'Toast "Saved". TEST REP E now has only TPAYX001 ($150.00); TPAYX002 ($120.00) has moved to Waiting, "not funded yet", beside TPAYX003.'),
+      s('Open Settings > Decisions (Payroll) and under "A retail car counts as funded" pick "Only on a funded date typed on the car". Back on Payroll, click "Retail".', 'Toast "Saved". TEST REP E now has only TPAYX001 ($150.00); TPAYX002 ($120.00) has moved to Waiting, "not funded yet", beside TPAYX003.'),
       s('Open Vehicles, search TPAYX002, click its VIN and press "Edit". Type yesterday in "Funded date" (shown for an existing car only, beside the help "Retail cars only…") and press "Save changes". Back on Payroll, click "Retail".', 'Toast "Vehicle updated". TPAYX002 is back on TEST REP E\'s sheet with its Funded date, $270.00 again, with the switch still off.'),
-      s('Open Settings > Payroll and press "Turn off" on "Cars with a retail gross pay in the Retail lane". Back on Payroll, click "Retail", then "Wholesale".', 'Retail: a grey note "The Retail lane is switched off in Settings > Payroll, so cars with a retail gross pay in the wholesale lane." and no sheets. Wholesale: TPAYX001, TPAYX002 and TPAYX003 are in Waiting (not delivered, since they now wait on the wholesale gate).'),
-      s('In Settings > Payroll turn both switches back on ("Turn on"). Then on this Testing page press "Clear" on Payroll: retail and a losing car.', 'Both say On "(the starting choice)" again; the test data goes.'),
+      s('Open Settings > Decisions (Payroll) and under "Cars with a RETAIL GROSS are paid on" pick "The Wholesale run, like any other car". Back on Payroll, click "Retail", then "Wholesale".', 'Retail: a grey note "The Retail lane is switched off in Settings > Decisions (Payroll), so cars with a retail gross pay in the wholesale lane." and no sheets. Wholesale: TPAYX001, TPAYX002 and TPAYX003 are in Waiting (not delivered, since they now wait on the wholesale gate).'),
+      s('In Settings > Decisions (Payroll) pick the "Starting choice" again in both. Then on this Testing page press "Clear" on Payroll: retail and a losing car.', 'Neither says "Changed" any more; the test data goes.'),
     ],
   },
   {
@@ -2433,24 +2446,24 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: ["payroll-extra"],
     steps: [
       s(`${CREATE("Payroll: retail and a losing car")} On Payroll, in "Pay run", click "Wholesale" and "Everything outstanding"; Ctrl+F TEST REP F.`, 'TEST REP F has a sheet: TPAYX004, buyer, -$250.00 in red, "Pays this period · -$250.00".'),
-      s('Open Settings > Payroll and press "Turn off" on "Take a negative buyer commission off pay". Back on Payroll, click "Wholesale".', 'TEST REP F has no sheet. A card "Negative buyer commission not taken off pay · 1 · -$250.00" lists TPAYX004 with the note that these show as $0 and stay unpaid. TEST REP E still has TPAYX004 seller $100.00. The Run total no longer includes the -$250.00.'),
+      s('Open Settings > Decisions (Payroll) and under "A car that lost money: the buyer\'s negative commission" pick "Not taken off pay (listed apart)". Back on Payroll, click "Wholesale".', 'TEST REP F has no sheet. A card "Negative buyer commission not taken off pay · 1 · -$250.00" lists TPAYX004 with the note that these show as $0 and stay unpaid. TEST REP E still has TPAYX004 seller $100.00. The Run total no longer includes the -$250.00.'),
       s('Open Settings > Change log.', 'The newest row is "Payroll: take a negative buyer commission off pay", switched off, by you. Activity > Change log has it too ("Changed a payroll setting").'),
-      s('In Settings > Payroll press "Turn on" on that switch. Back on Payroll, click "Wholesale".', 'TEST REP F\'s sheet is back with -$250.00 (nothing was lost while it was off), and the "not taken off pay" card is gone.'),
+      s('In Settings > Decisions (Payroll) pick "Taken off the buyer\'s pay" again. Back on Payroll, click "Wholesale".', 'TEST REP F\'s sheet is back with -$250.00 (nothing was lost while it was off), and the "not taken off pay" card is gone.'),
       s('On this Testing page press "Clear" on Payroll: retail and a losing car.', "The test data goes."),
     ],
   },
   {
     id: "payroll-weekend-holiday-settings",
     tab: "Payroll",
-    title: "Weekend and bank holiday paydays (Settings > Payroll)",
+    title: "Weekend and bank holiday paydays (Settings > Decisions (Payroll))",
     scenarios: [],
     steps: [
-      s('Open Settings > Payroll. Look at the card "The next paydays, with these settings".', 'Three lists: "Wholesale (1st and 15th)", "Buy Center and Retail (every other Friday)", "Next US bank holidays". A Wholesale payday on a weekend says "(moved off Saturday …)" or "(moved off Sunday …)" and shows the Monday after. The note above reads "A payday on a Saturday or Sunday is paid the Monday after. Bank holidays are not moved."'),
-      s('Press "Friday before".', 'Toast "Saved". The note says "the Friday before" and a weekend Wholesale payday now shows the Friday before it.'),
-      s('On Payroll, in "Pay run" click "Wholesale" and type 11/15/2026 (a Sunday) in the Pay date box.', 'The Cycle line ends "· scheduled Sunday 11/15/26, paid Friday 11/13/26". Under it the rule in words, then "Working assumption until Darren decides; Tech Support can change it in Settings > Payroll."'),
-      s('Back in Settings > Payroll press "Turn on" on "Move paydays off US bank holidays". On Payroll type 1/1/2027 (New Year\'s Day, a Friday) in the Pay date box.', 'The Cycle line says "scheduled Friday 1/1/27 (New Year\'s Day), paid Thursday 12/31/26".'),
-      s('In Settings > Payroll press "Monday after". On Payroll type 1/1/2027 again.', '"scheduled Friday 1/1/27 (New Year\'s Day), paid Monday 1/4/27".'),
-      s('Put it back: in Settings > Payroll turn "Move paydays off US bank holidays" off (Monday after is already chosen).', 'Every switch says "(the starting choice)". Settings > Change log has a row for each change you made.'),
+      s('Open Settings > Decisions. At the bottom of the Payroll group, look at the box "The next paydays, with these settings".', 'Three lists: "Wholesale (1st and 15th)", "Buy Center and Retail (every other Friday)", "Next US bank holidays". A Wholesale payday on a weekend says "(moved off Saturday …)" or "(moved off Sunday …)" and shows the Monday after. The note above reads "A payday on a Saturday or Sunday is paid the Monday after. Bank holidays are not moved."'),
+      s('Under "A payday that falls on a Saturday or Sunday is paid" pick "The Friday before".', 'Toast "Saved". The note says "the Friday before" and a weekend Wholesale payday now shows the Friday before it.'),
+      s('On Payroll, in "Pay run" click "Wholesale" and type 11/15/2026 (a Sunday) in the Pay date box.', 'The Cycle line ends "· scheduled Sunday 11/15/26, paid Friday 11/13/26". Under it the rule in words, then "Working assumption until Darren decides; Tech Support can change it in Settings > Decisions (Payroll)."'),
+      s('Back in Settings > Decisions (Payroll) under "A payday on a US bank holiday" pick "Moves off the holiday". On Payroll type 1/1/2027 (New Year\'s Day, a Friday) in the Pay date box.', 'The Cycle line says "scheduled Friday 1/1/27 (New Year\'s Day), paid Thursday 12/31/26".'),
+      s('In Settings > Decisions (Payroll) pick "The Monday after". On Payroll type 1/1/2027 again.', '"scheduled Friday 1/1/27 (New Year\'s Day), paid Monday 1/4/27".'),
+      s('Put it back: in Settings > Decisions (Payroll) pick "Stays on the holiday" (The Monday after is already picked).', 'No Payroll setting says "Changed". Settings > Change log has a row for each change you made.'),
     ],
   },
   {
@@ -2562,8 +2575,8 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: ["d2d-costs"],
     steps: [
       s(
-        'Open Settings > Connections and scroll to the card "How the book decides".',
-        'A row "Count the D2D deals\' own transport and PDI" says On, with "Starts on." under its explanation. (If it says Off, press "Turn on" first.)',
+        'Open Settings > Decisions and find the Dealer to Dealer group.',
+        'Under "The four AUCTION_ sheets (IN_TRANS, OUT_TRANS, KICK_TRANS, PDI)" the ticked choice is "Counted in the deal\'s figures", marked "Starting choice" and "Asked Darren". (If not, pick it first.)',
       ),
       s(
         `${CREATE("D2D transport and PDI (d2d-costs)")} Then click Dealer to Dealer, pick "All", and scroll to the card "Transport and PDI on D2D deals (the AUCTION_ sheets)".`,
@@ -2582,11 +2595,11 @@ export const TEST_PLAN: TestCase[] = [
         'A line "Transport lines agree with the deal\'s own IN / OUT TRANS" (red) reads "TD2DC001: OUT TRANS $600, lines $650. The deal\'s own figure is used."',
       ),
       s(
-        'Open Settings > Connections > How the book decides and press "Turn off" on "Count the D2D deals\' own transport and PDI". Open TD2DC001 and TD2DC002 again (Dealer to Dealer, find TD2DC).',
+        'Open Settings > Decisions (Dealer to Dealer) and under "The four AUCTION_ sheets …" pick "Only listed on the deal". Open TD2DC001 and TD2DC002 again (Dealer to Dealer, find TD2DC).',
         'A "Saved" message. TD2DC001: no PDI line, Gross $800, Net $740. TD2DC002: in / out show $0 with no "from AUCTION_" notes, the worked-out margin is $900 (charged only), Gross $1,400, Net $1,350. Both pages still list their lines, with "Not counted on this deal: …".',
       ),
-      s('Open Settings > Change log.', 'The newest row is "Count the D2D deals\' own transport and PDI", From on, To off, By your email.'),
-      s('Turn the setting back on in Settings > Connections > How the book decides.', 'It says On again; TD2DC001 is back to Gross $650.'),
+      s('Open Settings > Change log.', 'The newest row is for the AUCTION_ sheets setting, From "Counted in the deal\'s figures" to "Only listed on the deal", By your email.'),
+      s('Pick "Counted in the deal\'s figures" again in Settings > Decisions (Dealer to Dealer).', 'Its "Changed" label goes; TD2DC001 is back to Gross $650.'),
       s(
         'On Dealer to Dealer press "Export AUCTION_OUT_TRANS" in the Transport and PDI card and open the file.',
         'Headings: STOCK, TRANSPORT, AMOUNT, VENDOR, CHECK #, DATE, INVOICE #, VIN. The TEST rows:\n• TD2DC001, TEST LOT TO BUYER, 650.00, TEST HAULER, 9002, (date), , \n• TD2DC002, TEST OUTBOUND, 400.00, TEST HAULER, , (date), , ',
@@ -2601,8 +2614,8 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: ["d2d-blanks"],
     steps: [
       s(
-        'Open Settings > Connections > "How the book decides".',
-        'Three rows: "Count the D2D deals\' own transport and PDI" On (starts on), "Work out a D2D deal\'s blank transport margin and commission" On (starts on), "Take both halves of a D2D unwind out of the figures" Off (starts off). Put any that differ back to these before going on.',
+        'Open Settings > Decisions (Dealer to Dealer).',
+        'Three settings, none marked "Changed": the AUCTION_ sheets "Counted in the deal\'s figures", a blank margin or commission "Worked out", an unwound deal "The original deal still counts". Put any that differ back to their "Starting choice" before going on.',
       ),
       s(
         `${CREATE("D2D blanks and an unwind (d2d-blanks)")} Click Dealer to Dealer, pick "All", and in the "Every deal" table click TD2DB001.`,
@@ -2611,18 +2624,18 @@ export const TEST_PLAN: TestCase[] = [
       s('Go back to Dealer to Dealer and find TD2DB001 in "Every deal".', 'Its Transport cell shows $250 with "worked out" under it; its Commission cell $70 with "one side worked out".'),
       s('Scroll to "Data check: the D2D book against itself".', 'A line "Blank values worked out" says at least "1 deal with a blank transport margin worked out as charged − in − out; 1 with one side\'s blank commission worked out as 10% of its fee".'),
       s(
-        'In Settings > Connections > How the book decides press "Turn off" on "Work out a D2D deal\'s blank transport margin and commission". Open TD2DB001 again.',
-        'Transport margin $0 with no "worked out" label · Commission, sold by -$0 · Gross $700 · Net $670. Turn the setting back on: Gross $950 again.',
+        'In Settings > Decisions (Dealer to Dealer) under "A D2D deal with its transport margin or one commission left blank" pick "Counted as $0". Open TD2DB001 again.',
+        'Transport margin $0 with no "worked out" label · Commission, sold by -$0 · Gross $700 · Net $670. Pick "Worked out" again: Gross $950 again.',
       ),
       s(
         'On Dealer to Dealer scroll to the "Unwinds" card. (An unwind is a deal that came back through arbitration: a second row ending in BB with the dealers swapped.)',
         'It lists TD2DB002BB (UNWIND) and its paragraph ends "The deal it reverses still counts, as in Darren\'s book …". TD2DB002 is in "Every deal" tagged UNWOUND, gross $600.',
       ),
       s(
-        'Write down the Deals and Gross tiles at the top of Dealer to Dealer. Then in Settings > Connections > How the book decides press "Turn on" on "Take both halves of a D2D unwind out of the figures" and open Dealer to Dealer again.',
+        'Write down the Deals and Gross tiles at the top of Dealer to Dealer. Then in Settings > Decisions (Dealer to Dealer) under "A D2D deal that was unwound" pick "The original deal is left out too" and open Dealer to Dealer again.',
         'Deals is at least 1 lower and Gross at least $600 lower than written down (more if the book has other unwound deals: each deal an unwind reverses drops out too). TD2DB002 has left "Every deal" and is in the Unwinds card, tagged "UNWOUND · LEFT OUT"; the card\'s paragraph now says the deal it reverses is held out too. Opening TD2DB002 shows "unwound: left out of the D2D totals with its unwind" under its VIN.',
       ),
-      s('Turn "Take both halves of a D2D unwind out of the figures" off again. Open Settings > Change log.', 'The setting says Off. The log shows the two changes of each setting you switched, From / To on and off, By your email.'),
+      s('Pick "The original deal still counts" again. Open Settings > Change log.', 'Its "Changed" label goes. The log shows the two changes of each setting you switched, From / To, By your email.'),
       s('On this Testing page press "Clear" on D2D blanks and an unwind.', 'TD2DB001, TD2DB002 and TD2DB002BB are gone from Dealer to Dealer.'),
     ],
   },
@@ -2675,10 +2688,10 @@ export const TEST_PLAN: TestCase[] = [
         'Two lines (columns Stock, Person, Role, Waiting on, Commission):\n• TDLVR001, TEST REP E, buyer, "delivered with no date: key the delivered date", $150.00\n• TDLVR002, TEST REP E, buyer, "dealer payment", $150.00',
       ),
       s(
-        'Open Settings > Decisions. In "A car delivered with no date can be paid" pick "Pay without a date". Go back to Payroll, Wholesale, Everything outstanding.',
+        'Open Settings > Decisions. Under "A car marked delivered with no date (the DELIVERED sheet)" pick "Can be paid once the dealer has paid". Go back to Payroll, Wholesale, Everything outstanding.',
         'TEST REP E has a pay sheet card with TDLVR001, buyer, Collected 5 days before the test date, $150.00 (it passed the gate on the dealer-paid date). Only TDLVR002 is still waiting.',
       ),
-      s('Open Settings > Decisions and pick "Wait for a date (chosen, Darren\'s rule)" again.', 'A "Saved" message. On Payroll TDLVR001 is back under Waiting with "delivered with no date: key the delivered date".'),
+      s('Open Settings > Decisions and pick "Waits until a delivered date is typed" again.', 'A "Saved" message. On Payroll TDLVR001 is back under Waiting with "delivered with no date: key the delivered date".'),
       s('Press "Export DELIVERED" in the "Every input" card (shown only with "Export the delivered sheet"). Open DELIVERED.csv.', "Headings STOCK, VIN, DELIVERED, SOURCE and the four rows you uploaded, with 11/30/2026 and 11/29/2026 in DELIVERED for TDLVR002 and TDLVR003 and DELIVERED blank for the other two."),
       s('On this Testing page press "Clear" on Delivered sheet.', "The test data goes, with the DELIVERED rows for the test VINs."),
     ],
@@ -2694,7 +2707,7 @@ export const TEST_PLAN: TestCase[] = [
       s('Click the line\'s "cars" link and type TDLVR.', "One car: TDLVR002 (sold, not delivered, unpaid). Not TDLVR001 (the dealer paid) and not TDLVR003 (sold and delivered)."),
       s('Open Settings > Decisions. In "Which cars count as open" pick "Not sold and delivered". Back on Rules & Data Check, look at "How many cars are open" again and click its cars link, typing TDLVR.', 'The text starts "Counted as not sold-and-delivered"; the number equals the second "other answer". The list has TDLVR001 and TDLVR002 (neither delivered), not TDLVR003 (delivered).'),
       s('Pick "The dealer hasn\'t paid" in Settings > Decisions and look again.', "The list has TDLVR002 and TDLVR003 (unpaid), not TDLVR001 (paid)."),
-      s('Pick "Not sold and delivered, and the dealer hasn\'t paid (chosen)" again.', "The number is back to A. Settings > Change log lists the three changes as \"Decisions: which cars count as open …\"."),
+      s('Pick "Not sold and delivered, and the dealer hasn\'t paid" again.', "The number is back to A. Settings > Change log lists the three changes as \"Decisions: which cars count as open …\"."),
       s('On this Testing page press "Clear" on Delivered sheet.', "The test data goes."),
     ],
   },
@@ -2706,8 +2719,8 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s('Needs the RETAIL_PDI sheet uploaded at least once (Recon > "Import RETAIL_PDI"). Open Recon and the fold "When the vendors were paid".', 'Under the amber box "Lines with no vendor payment date" a grey box "RETAIL PDI lines: paid date not on the sheet" with a count and an amount, saying they are not counted as unpaid. Write down both counts.'),
       s('Click the grey box.', 'The line table below filters to them: the "Paid" drop-down reads "Paid date not on the sheet", every line has a RETAIL label and its Vendor paid column reads "paid date not on the sheet" in grey (not "not paid" in red).'),
-      s('Open Settings > Decisions. Under "RETAIL PDI lines with no paid date" pick "Count them as unpaid". Wait a few seconds and open Recon again.', 'Toast "Saved". The grey box is gone; the amber box\'s count is the two counts you wrote down added together. Those lines now read "not paid" in red.'),
-      s('Settings > Decisions: pick "Paid date not on the sheet, not unpaid (chosen)" again.', "Recon is back to the two boxes you wrote down."),
+      s('Open Settings > Decisions. Under "RETAIL PDI lines with no paid date" pick "Counted as unpaid". Wait a few seconds and open Recon again.', 'Toast "Saved". The grey box is gone; the amber box\'s count is the two counts you wrote down added together. Those lines now read "not paid" in red.'),
+      s('Settings > Decisions: pick "Shown as \"paid date not on the sheet\", not counted as unpaid" again.', "Recon is back to the two boxes you wrote down."),
     ],
   },
   {
@@ -2732,9 +2745,9 @@ export const TEST_PLAN: TestCase[] = [
       SIGN_IN(TITLE, "Titles"),
       s('Look at the tiles at the top of Titles, then scroll to the Driveway part.', 'The tiles show car counts only: no "$… at cost" or "$… owed to us" lines under them. Money columns show "—", and the Driveway tables have no "Sale" column and no Gross.'),
       BACK_TO_SUPPORT,
-      s('Open Settings > Decisions. Under "Title staff see money on Titles" pick "Show money". Then sign in as Title admin again and open Titles.', 'The tiles now carry "$… at cost" and "$… owed to us", and the Driveway tables have a "Sale" column.'),
+      s('Open Settings > Decisions. Under "Title staff (Titles without \"See money\") on Titles" pick "See money". Then sign in as Title admin again and open Titles.', 'The tiles now carry "$… at cost" and "$… owed to us", and the Driveway tables have a "Sale" column.'),
       BACK_TO_SUPPORT,
-      s('Settings > Decisions: pick "Hide money (chosen)" again. On this Testing page press "Clear" on Titles and driveway.', "The setting is back as it started; the test data goes."),
+      s('Settings > Decisions: pick "Don\'t see money" again. On this Testing page press "Clear" on Titles and driveway.', "The setting is back as it started; the test data goes."),
     ],
   },
   {
@@ -2746,8 +2759,8 @@ export const TEST_PLAN: TestCase[] = [
       s(`${CREATE("Delivered sheet")} Open TDLVR003 (Vehicles, search, click the VIN). Note "less total cost" and "Gross on the car" in its money card.`, "The car page with its money (sold $13,000)."),
       s('Press "Edit". Find "Auction fee paid" (after Pack override; only for someone with "Edit the auction fee paid") and type 300. Press "Save changes".', 'Toast "Vehicle updated". The car page shows "Auction fee paid $300". "less total cost" is $300 more (its note adds "auction fee $300") and "Gross on the car" $300 lower than before.'),
       s('Open Activity > Change log.', 'A row for TDLVR003 with "Auction fee paid", before blank, after 300.'),
-      s('Open Settings > Decisions. Under "Count the auction fee paid in total cost" pick "Leave it out". Wait a few seconds and open TDLVR003 again.', "Both figures are back to what you noted; the fee still shows on the car."),
-      s('Pick "Count it (chosen)" again. On this Testing page press "Clear" on Delivered sheet.', "The test data goes."),
+      s('Open Settings > Decisions. Under "The auction fee paid when we bought a car" pick "Left out of cost". Wait a few seconds and open TDLVR003 again.', "Both figures are back to what you noted; the fee still shows on the car."),
+      s('Pick "Counted in the car\'s total cost" again. On this Testing page press "Clear" on Delivered sheet.', "The test data goes."),
     ],
   },
   {
@@ -2772,7 +2785,7 @@ export const TEST_PLAN: TestCase[] = [
       s('On the local copy of the book, open Dealers and find 77SUBARU.', "Its cars include the ones written \"77 SUBARU\" on the sheet (the two spellings are counted as one)."),
       s('Back on "Match dealer names" type 77 SUBARU in "The name as written", "test: keep apart" as the reason, and press "Keep apart".', 'Toast "Kept apart". The row "77 SUBARU", status "Kept apart". On Dealers, 77 SUBARU is its own row again.'),
       s('Press "Undo" on the row, type "test: merge again" and press "Undo".', 'Toast "Merged again"; the row says "Merged again … test: merge again". On Dealers the two spellings are one row again.'),
-      s('Open Settings > Decisions. Under "Merge dealer names that differ only by spaces, punctuation or capitals" pick "Keep every spelling apart", then pick "Merge them (chosen)" again.', 'While off, Dealers shows each spelling as written; back on, they are one again. Activity > Change log has each step.'),
+      s('Open Settings > Decisions. Under "Dealer names that differ only by spaces, punctuation or capitals" pick "Separate dealers", then pick "One dealer" again.', 'While off, Dealers shows each spelling as written; back on, they are one again. Activity > Change log has each step.'),
     ],
   },
 ];

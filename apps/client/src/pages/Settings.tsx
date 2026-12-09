@@ -12,12 +12,10 @@ import UsersCard from "@/components/settings/UsersCard";
 import { useAccessChange } from "@/components/settings/useAccessChange";
 import { useAuth } from "@/contexts/AuthContext";
 import BookSetupCard from "@/components/settings/BookSetupCard";
-import PayrollSettingsCard from "@/components/settings/PayrollSettingsCard";
 import DecisionsCard from "@/components/settings/DecisionsCard";
 import { useBookGuard } from "@/components/settings/useBookGuard";
 import { useBookConfig, useReloadBookConfig } from "@/lib/bookConfig";
 // dashboard-d2d package (2026-12-04)
-import DecisionSettings from "@/components/settings/DecisionSettings";
 
 // Settings (Tech Support): every switch for how Stock Data gets its data, in one place. The feed pages keep
 // their own pause and pull buttons; these are the same switches. Tabs along the top (Michael 2026-11-10: "can
@@ -26,16 +24,15 @@ import DecisionSettings from "@/components/settings/DecisionSettings";
 const TABS = [
   { id: "connections", label: "Connections" },
   { id: "book", label: "Book setup" },
+  // every choice about how the book counts, grouped by area (lib/decisions.ts on the server); since 2026-12-09 it also
+  // holds the payroll choices (was a Payroll tab) and the D2D ones (was "How the book decides" on Connections)
+  { id: "decisions", label: "Decisions" },
   // who may see and do what (Manage access); it took over the old Payroll access tab
   { id: "access", label: "Access" },
   // Stock Data's own logins: add a person, edit, reset a password, turn off / on (Manage access, like Access)
   { id: "users", label: "Users" },
   { id: "help", label: "Help" },
   { id: "log", label: "Change log" },
-  // payroll package (2026-12-04): the open payroll questions, each a setting (components/settings/PayrollSettingsCard.tsx)
-  { id: "payroll", label: "Payroll" },
-  // titles-dealers-reps package (2026-12-04): the choices made where the old sheets didn't settle a question
-  { id: "decisions", label: "Decisions" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
@@ -64,26 +61,25 @@ const NAMES: Record<string, string> = {
   access_user_active: "Users: turned off / on",
   access_user_password: "Users: password reset",
   access_user_own_password: "Users: changed their own password",
-  // payroll package (2026-12-04)
-  pay_weekend_rule: "Payroll: a weekend payday is paid (0 = Monday after, 1 = Friday before)",
-  pay_holidays_move: "Payroll: move paydays off US bank holidays",
-  pay_negative_buyer_comm: "Payroll: take a negative buyer commission off pay",
-  pay_retail_lane: "Payroll: cars with a retail gross pay in the Retail lane",
-  pay_retail_sale_paid_funded: "Payroll: sale paid date counts as funded",
-  // dashboard-d2d package (2026-12-04)
-  d2d_auction_costs_against_gross: "Count the D2D deals' own transport and PDI",
-  d2d_fill_blanks: "Work out a D2D deal's blank transport margin and commission",
-  d2d_unwind_both_halves: "Take both halves of a D2D unwind out of the figures",
-  // titles-dealers-reps package (2026-12-04)
-  open_car_definition: "Decisions: which cars count as open (1 = not sold-and-delivered and unpaid, 2 = not sold-and-delivered, 3 = unpaid)",
-  rep_at_cost_with_pack: "Decisions: a rep's own at cost includes pack",
-  title_role_sees_money: "Decisions: title staff see money on Titles",
-  dealer_name_auto_merge: "Decisions: merge dealer names that differ only by spaces, punctuation or capitals",
-  crm_auto_channel: "Decisions: work out the channel of cars the CRM adds",
-  auction_fee_in_cost: "Decisions: count the auction fee paid in total cost",
-  retail_pdi_no_paid_date_unpaid: "Decisions: RETAIL PDI lines with no paid date count as unpaid",
-  dateless_delivery_pays: "Decisions: a car delivered with no date can be paid",
-  people_directory_counts: "Decisions: count people by the People directory",
+  // Settings > Decisions, by group (server lib/decisions.ts)
+  pay_weekend_rule: "Decisions, Payroll: a weekend payday is paid (0 = the Monday after, 1 = the Friday before)",
+  pay_holidays_move: "Decisions, Payroll: a payday on a bank holiday moves off it",
+  pay_negative_buyer_comm: "Decisions, Payroll: a losing car's negative buyer commission is taken off pay",
+  pay_retail_lane: "Decisions, Payroll: cars with a RETAIL GROSS are paid on the Retail run",
+  pay_retail_sale_paid_funded: "Decisions, Payroll: the sale paid date counts as funded when none is typed",
+  dateless_delivery_pays: "Decisions, Payroll: a car delivered with no date can be paid",
+  d2d_auction_costs_against_gross: "Decisions, Dealer to Dealer: the AUCTION_ sheets are counted in the deal's figures",
+  d2d_fill_blanks: "Decisions, Dealer to Dealer: a blank margin or commission is worked out",
+  d2d_unwind_both_halves: "Decisions, Dealer to Dealer: an unwound deal's original is left out too",
+  crm_auto_channel: "Decisions, Cars and costs: the channel of a car the CRM adds is worked out",
+  fleet_meaning: "Decisions, Cars and costs: what BC fleet means (1 = cars bought from a fleet account, 2 = our standard car inventory)",
+  auction_fee_in_cost: "Decisions, Cars and costs: the auction fee paid counts in total cost",
+  retail_pdi_no_paid_date_unpaid: "Decisions, Cars and costs: RETAIL PDI lines with no paid date count as unpaid",
+  open_car_definition: "Decisions, Reps and people: which cars count as open (1 = not sold-and-delivered and unpaid, 2 = not sold-and-delivered, 3 = unpaid)",
+  rep_at_cost_with_pack: "Decisions, Reps and people: a rep's own at cost includes pack",
+  people_directory_counts: "Decisions, Reps and people: count by person (People), not by spelling",
+  title_role_sees_money: "Decisions, Titles: title staff see money",
+  dealer_name_auto_merge: "Decisions, Dealers: names that differ only by spaces, punctuation or capitals are one dealer",
 };
 const shown = (v: unknown) => (v === null || v === undefined ? "server default" : v === true ? "on" : v === false ? "off" : v === 0 ? "off" : `${v}`);
 
@@ -346,8 +342,7 @@ const Settings = () => {
         />
       </Section>
 
-      {/* dashboard-d2d package (2026-12-04) */}
-      <DecisionSettings onSaved={load} />
+      <p className="text-sm text-muted-foreground">How the book counts what these feeds bring in (D2D costs, blanks, unwinds and the rest) is on the Decisions tab.</p>
       </>
       )}
 
@@ -369,9 +364,8 @@ const Settings = () => {
 
       {tab === "users" && <UsersCard />}
 
-      {tab === "payroll" && <PayrollSettingsCard />}
       {tab === "decisions" && (
-        <DecisionsCard decisions={data.decisions ?? []} busy={busy} onSave={(name, value, label) => save({ setting: "decision", name, value }, label)} />
+        <DecisionsCard decisions={data.decisions ?? []} groups={data.decisionGroups ?? []} busy={busy} onSave={(name, value, label) => save({ setting: "decision", name, value }, label)} />
       )}
 
       {tab === "log" && (

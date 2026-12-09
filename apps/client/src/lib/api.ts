@@ -1386,9 +1386,13 @@ export interface StockDataSettings {
   changes: SettingChange[];
   // titles-dealers-reps package (2026-12-04): Settings > Decisions
   decisions?: DecisionSetting[];
+  decisionGroups?: { group: string; about: string }[];
 }
 export interface DecisionSetting {
   name: string;
+  group: string;
+  darren?: "rule" | "asked";
+  starting: boolean | number;
   label: string;
   help: string;
   choices: { value: boolean | number; label: string }[];

@@ -24,7 +24,7 @@ export const SETTINGS = {
   auctionPullMinutes: { key: "auction_pull_minutes", default: -1 },
   fleetCommandPullMinutes: { key: "fleet_command_pull_minutes", default: -1 },
   // payroll package (2026-12-04): Darren's open questions on Payroll, each answered the practical way for now and
-  // switchable here (Settings > Payroll; lib/payroll/settings.ts reads them at the time a run is built).
+  // switchable here (Settings > Decisions (Payroll); lib/payroll/settings.ts reads them at the time a run is built).
   // a payday on a Saturday or Sunday: 0 = paid the Monday after (default), 1 = paid the Friday before
   payWeekendRule: { key: "pay_weekend_rule", default: 0 },
   // a payday on a US bank holiday moves the same way as a weekend one (off by default: holidays are not moved)
@@ -67,6 +67,9 @@ export const SETTINGS = {
   // People directory (2026-12-09): every spelling linked to a person on People counts as that person in every total
   // (lib/nameDirectory.ts); off = each spelling on its own, as before
   peopleDirectoryCounts: { key: "people_directory_counts", default: true },
+  // what "BC fleet" means (asked Darren 2026-12-09): 1 = a car bought from a fleet account (Book setup), 2 = our
+  // standard car inventory, so a car the CRM adds (not on the DRIVEWAY register) comes in as BC fleet (lib/crmAutoAdd.ts)
+  fleetMeaning: { key: "fleet_meaning", default: 1 },
 } satisfies Record<string, SettingDef>;
 
 export type SettingName = keyof typeof SETTINGS;

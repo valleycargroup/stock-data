@@ -112,7 +112,7 @@ export interface BuybackSuggestion {
   collected_note?: string | null; // the CHG_COLLECTED row (or Michelle's blanket) that says it was already taken
 }
 
-// a negative buyer commission Settings > Payroll says is not taken off pay
+// a negative buyer commission Settings > Decisions (Payroll) says is not taken off pay
 export interface NotTakenLine {
   vehicle_id: string;
   vin: string;
@@ -212,11 +212,10 @@ export const payrollRunsApi = {
     return call(api.post<Resp<Record<string, unknown>>>(`/api/payroll/import/${sheet}`, form), "The upload failed");
   },
   settings: () => call(api.get<Resp<PayrollSettings>>("/api/settings/payroll"), "Failed to load the payroll settings"),
-  saveSetting: (name: string, value: boolean | number) => call(api.put<Resp<unknown>>("/api/settings/payroll", { name, value }), "Failed to save the setting"),
 };
 
 // ---------------------------------------------------------------------------------------------
-// payroll package (2026-12-04): the payroll packet (server lib/payroll/packet.ts) and Settings > Payroll
+// payroll package (2026-12-04): the payroll packet (server lib/payroll/packet.ts) and Settings > Decisions (Payroll)
 
 export type PacketSheet = "payroll" | "bc-paid" | "chg-collected";
 
@@ -277,7 +276,7 @@ export interface PayrollPacket {
 }
 
 export interface PayrollSettings {
-  settings: { name: string; label: string; help: string; key: string; default: boolean | number; value: boolean | number }[];
+
   rule_text: string;
   upcoming: { wholesale: { scheduled: string; pay_date: string; moved: string | null }[]; bc: { scheduled: string; pay_date: string; moved: string | null }[] };
   holidays: { date: string; name: string }[];

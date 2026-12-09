@@ -339,7 +339,6 @@ const CATALOGUE: Record<string, { area: string; action: string }> = {
   "POST /api/auction-feed/pull": { area: "Auction", action: "Pulled the Auction now" },
   "POST /api/connections/:feed/pause": { area: "Settings", action: "Paused or resumed a feed" },
   "PUT /api/settings": { area: "Settings", action: "Changed a setting" },
-  "PUT /api/settings/payroll": { area: "Settings", action: "Changed a payroll setting" }, // payroll package (2026-12-04)
   "POST /api/settings/access/change": { area: "Settings", action: "Changed access" },
   "POST /api/settings/access/restore/:id": { area: "Settings", action: "Restored an access change" },
   "POST /api/settings/users/change": { area: "Settings", action: "Changed a person's sign-in" },
@@ -378,7 +377,6 @@ const CATALOGUE: Record<string, { area: string; action: string }> = {
   "POST /api/adjustments/rules/import": { area: "Rules & Data Check", action: "Uploaded the standing adjustments sheet" },
   "POST /api/adjustments/goodwill/import": { area: "Dealer to Dealer", action: "Uploaded the goodwill and assistance sheet" },
   "POST /api/adjustments/d2d-costs/:kind/import": { area: "Dealer to Dealer", action: "Uploaded a D2D transport or PDI sheet" },
-  "PUT /api/settings/decisions": { area: "Settings", action: "Changed a book decision setting" },
   // titles-dealers-reps package (2026-12-04)
   "POST /api/titles/import/notes": { area: "Titles", action: "Uploaded the title notes sheet" },
   "POST /api/rules/delivered/import": { area: "Rules & Data Check", action: "Uploaded the delivered sheet" },

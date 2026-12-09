@@ -66,7 +66,7 @@ const D2dDetail = () => {
           Stock #{deal.stock_number ?? "—"}
           {w?.vehicle ? ` · ${w.vehicle}` : ""}
           {w?.unwind ? " · an unwind: a reversal, not a loss, and left out of the D2D totals" : ""}
-          {w && !w.unwind && w.held_out ? " · unwound: left out of the D2D totals with its unwind (Settings > Connections > How the book decides)" : ""}
+          {w && !w.unwind && w.held_out ? " · unwound: left out of the D2D totals with its unwind (Settings > Decisions (Dealer to Dealer))" : ""}
         </p>
       </div>
       {w && (
@@ -133,7 +133,7 @@ const D2dDetail = () => {
                 {!w.own_costs && !w.in_from_lines && !w.out_from_lines && (
                   <p className="text-muted-foreground">
                     Not counted on this deal: transport lines count only where the deal's own IN / OUT TRANS is blank (never twice), and only while
-                    "Count the D2D deals' own transport and PDI" is on (Settings &gt; Connections &gt; How the book decides).
+                    Settings &gt; Decisions (Dealer to Dealer) has the AUCTION_ sheets "Counted in the deal's figures".
                   </p>
                 )}
               </div>

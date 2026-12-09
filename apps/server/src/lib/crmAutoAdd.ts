@@ -94,6 +94,11 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
   await ensureBookExtras();
   const workOut = !!(await getSetting("crmAutoChannel"));
   const drivewayChannel = cfg.channels.find((c) => c.active && c.counts_as === "buy_center" && c.bc_kind === "driveway")?.name ?? null;
+  // Settings > Decisions "What \"BC fleet\" means" (asked Darren 2026-12-09): standard inventory = a car the CRM adds
+  // (not on the DRIVEWAY register) comes in as BC fleet instead of the apps' channel
+  const fleetChannel = cfg.channels.find((c) => c.active && c.counts_as === "buy_center" && c.bc_kind === "fleet")?.name ?? null;
+  const fleetIsStandard = Number(await getSetting("fleetMeaning")) === 2 && !!fleetChannel;
+  const baseChannel = fleetIsStandard ? (fleetChannel as string) : crmChannel;
   const onRegister = new Set<string>(
     workOut && drivewayChannel
       ? (await trx("driveway_register").select(trx.raw("regexp_replace(upper(trim(vin)), '(BB)+$', '') as base")).catch(() => [])).map((r: { base: string }) => r.base)
@@ -117,10 +122,12 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
     const price = r.purchase_price === null || r.purchase_price === "" ? null : Number(r.purchase_price);
     const where = [r.city, r.state].filter(Boolean).join(", ").toUpperCase() || null;
     const driveway = onRegister.has(r.base_vin);
-    const channel = driveway ? (drivewayChannel as string) : crmChannel;
+    const channel = driveway ? (drivewayChannel as string) : baseChannel;
     const check = driveway
       ? `${channel}: the VIN is on the DRIVEWAY register`
-      : workOut
+      : fleetIsStandard
+        ? `${channel}: standard inventory (Settings > Decisions, what BC fleet means); check it is not driveway`
+        : workOut
         ? `${channel}: not on the DRIVEWAY register; check it is not fleet or driveway`
         : `${channel}: the channel the apps add cars on`;
     const [row] = await trx("vehicle")

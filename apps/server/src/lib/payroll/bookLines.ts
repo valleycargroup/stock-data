@@ -13,9 +13,9 @@ import { datelessDeliveryPays } from "../openCars";
 //   wholesale   a non-Buy-Center car with a sale price; delivered AND the buying dealer paid
 //   bc          a Buy Center car (a channel that counts as Buy Center in Settings > Book setup), or a Buy Center commission line; we paid for it
 //   retail      a car with RETAIL GROSS (his pool: v.retailGross !== 0): its buyer / seller commission; funded.
-//               Funded = the funded date typed on the car, or (Settings > Payroll, on by default, as his code
+//               Funded = the funded date typed on the car, or (Settings > Decisions (Payroll), on by default, as his code
 //               does: gateMet retail = v.dPaid) its SALE PAID DATE. Such a car pays in the retail lane only, so
-//               it is never paid twice (his code offered it on the wholesale run as well). Settings > Payroll
+//               it is never paid twice (his code offered it on the wholesale run as well). Settings > Decisions (Payroll)
 //               "Retail cars pay in the Retail lane" off puts them back in the wholesale lane.
 
 // Names on a side that are not a person to pay (his HOUSE_BUYER / HOUSE_SELLER / TRADE_BUYER / OWNER_NAME).
@@ -156,7 +156,7 @@ export const isPaid = (l: BookLine) => !!l.paid_at || !!l.paid_here;
 // Which lane a commission line pays in (his buildRun pool): the CAR's channel decides.
 export function laneOf(l: { commission_type: string; channel: string | null; sale_price: number | null; retail?: boolean }): Lane | null {
   if (l.commission_type === "bc_buyer") return "bc";
-  if (l.retail) return "retail"; // a car with RETAIL GROSS (Settings > Payroll: retail lane on)
+  if (l.retail) return "retail"; // a car with RETAIL GROSS (Settings > Decisions (Payroll): retail lane on)
   if (isBuyCenter(bookConfigNow(), l.channel, { anyCase: true })) return "bc"; // a channel that counts as Buy Center
   if ((l.sale_price ?? 0) > 0) return "wholesale";
   return null; // not sold yet: not on any run (his pool needs v.sale > 0)

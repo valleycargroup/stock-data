@@ -1,117 +1,241 @@
-import { getSetting, setSetting, type SettingName } from "./appSettings";
+import { getSetting, setSetting, SETTINGS, type SettingName } from "./appSettings";
 
-// Settings > Decisions: the choices made where Darren's code or notes didn't settle a question (titles / dealers /
-// reps package, 2026-12-04). Each is a setting in appSettings.ts, read at the moment it is used (cached 15 s), so
-// changing one here takes effect without a release, and every change is kept in app_setting_change and the
-// Activity change log. The default is the behaviour chosen; switching back undoes it.
+// Settings > Decisions: every choice about HOW THE BOOK COUNTS, in one place, grouped by area (Michael 2026-12-09:
+// "make it a setting wherever we can, and all the settings grouped and clear"). Each one is a choice made where
+// Darren's code or notes didn't settle a question, or where he has been asked. Each is a setting in appSettings.ts,
+// read at the moment it is used (cached 15 s), so changing one takes effect without a release; every change is kept
+// in app_setting_change and the Activity change log. The starting choice is the setting's default; picking it again
+// undoes a change. (Until 2026-12-09 the payroll ones had their own Settings > Payroll tab and the D2D ones were on Connections.)
 
 export interface DecisionChoice {
   value: boolean | number;
   label: string;
 }
 
+export type DecisionGroup = "Payroll" | "Dealer to Dealer" | "Cars and costs" | "Reps and people" | "Titles" | "Dealers";
+export const DECISION_GROUPS: { group: DecisionGroup; about: string }[] = [
+  { group: "Payroll", about: "When people are paid, and what comes off their pay." },
+  { group: "Dealer to Dealer", about: "How the D2D book counts a deal." },
+  { group: "Cars and costs", about: "A car's channel and what counts in its cost." },
+  { group: "Reps and people", about: "What a rep sees, and who a typed name is." },
+  { group: "Titles", about: "What title staff see." },
+  { group: "Dealers", about: "When two dealer names are one dealer." },
+];
+
 export interface Decision {
   name: SettingName;
+  group: DecisionGroup;
   label: string;
   help: string;
   choices: DecisionChoice[];
+  // "rule": the starting choice is what Darren's code or notes do; "asked": the question is with Darren
+  darren?: "rule" | "asked";
 }
 
 export const DECISIONS: Decision[] = [
+  // ------------------------------------------------------------------------------------------------- Payroll
   {
-    name: "openCarDefinition",
-    label: "Which cars count as open",
-    help:
-      "Used by the open-car count in Rules & Data check and by each rep's open cars. A car delivered with no date counts as delivered here.",
+    name: "payWeekendRule",
+    group: "Payroll",
+    label: "A payday that falls on a Saturday or Sunday is paid",
+    help: "Wholesale is paid on the 1st and 15th. When one of those is a weekend day, this decides the day the run is paid and stamped.",
     choices: [
-      { value: 1, label: "Not sold and delivered, and the dealer hasn't paid (chosen)" },
-      { value: 2, label: "Not sold and delivered" },
-      { value: 3, label: "The dealer hasn't paid" },
+      { value: 0, label: "The Monday after" },
+      { value: 1, label: "The Friday before" },
     ],
   },
   {
-    name: "repAtCostWithPack",
-    label: "A rep's own \"at cost\" includes pack",
-    help:
-      "Darren's rule (7 Sept) is that pack is a company charge and never appears on a rep's numbers, so a rep's own page shows what their open cars cost without pack. Admins always see cost with pack.",
+    name: "payHolidaysMove",
+    group: "Payroll",
+    label: "A payday on a US bank holiday",
+    help: "The Federal Reserve's bank holidays. When moved, it moves the same way as a weekend payday (above).",
     choices: [
-      { value: false, label: "Without pack (chosen, Darren's rule)" },
-      { value: true, label: "With pack" },
+      { value: false, label: "Stays on the holiday" },
+      { value: true, label: "Moves off the holiday" },
     ],
   },
   {
-    name: "titleRoleSeesMoney",
-    label: "Title staff see money on Titles",
-    help:
-      "Someone who can open Titles but not see money gets the cars, stages and dates without sale prices, amounts owed or money at stake. Gross per driveway seller stays admin only either way.",
+    name: "payNegativeBuyerComm",
+    group: "Payroll",
+    label: "A car that lost money: the buyer's negative commission",
+    help: "When a car loses money the buyer's commission comes out negative. Taken off pay, it lowers the buyer's pay on that run. Not taken, it shows as $0 on the run, is listed apart, and stays unpaid until this is changed back.",
     choices: [
-      { value: false, label: "Hide money (chosen)" },
-      { value: true, label: "Show money" },
+      { value: true, label: "Taken off the buyer's pay" },
+      { value: false, label: "Not taken off pay (listed apart)" },
+    ],
+    darren: "asked",
+  },
+  {
+    name: "payRetailLane",
+    group: "Payroll",
+    label: "Cars with a RETAIL GROSS are paid on",
+    help: "A car the STOCK_DATA sheet gives a RETAIL GROSS went on to retail. On the Retail run its buyer and seller commission waits until the car is funded (next setting).",
+    choices: [
+      { value: true, label: "The Retail run, once funded" },
+      { value: false, label: "The Wholesale run, like any other car" },
+    ],
+    darren: "asked",
+  },
+  {
+    name: "payRetailSalePaidFunded",
+    group: "Payroll",
+    label: "A retail car counts as funded",
+    help: "A funded date can be typed on the car (Edit, \"Funded date\"). With none typed, the SALE PAID DATE can stand in for it, as Darren's code does.",
+    choices: [
+      { value: true, label: "On its funded date, or its sale paid date if none is typed" },
+      { value: false, label: "Only on a funded date typed on the car" },
+    ],
+    darren: "asked",
+  },
+  {
+    name: "datelessDeliveryPays",
+    group: "Payroll",
+    label: "A car marked delivered with no date (the DELIVERED sheet)",
+    help: "Wholesale commission waits until the car is delivered and the dealer has paid. A car the DELIVERED upload marks delivered without a date shows \"key the delivered date\" while it waits.",
+    choices: [
+      { value: false, label: "Waits until a delivered date is typed" },
+      { value: true, label: "Can be paid once the dealer has paid" },
+    ],
+    darren: "rule",
+  },
+  // ---------------------------------------------------------------------------------------- Dealer to Dealer
+  {
+    name: "d2dAuctionCostsAgainstGross",
+    group: "Dealer to Dealer",
+    label: "The four AUCTION_ sheets (IN_TRANS, OUT_TRANS, KICK_TRANS, PDI)",
+    help:
+      "Read as the D2D deals' own transport and PDI bills, matched to a deal by VIN or stock #. Counted: an inbound or outbound line stands in for the deal's IN TRANS or OUT TRANS only where the AUCTION sheet left it blank (the same bill is never counted twice), and PDI and kicked-transport lines come off the deal's gross. Not counted: the lines are only listed on the deal.",
+    choices: [
+      { value: true, label: "Counted in the deal's figures" },
+      { value: false, label: "Only listed on the deal" },
+    ],
+    darren: "asked",
+  },
+  {
+    name: "d2dFillBlanks",
+    group: "Dealer to Dealer",
+    label: "A D2D deal with its transport margin or one commission left blank",
+    help:
+      "Worked out: a blank TRANS PROFIT is CHARGED TRANS less IN TRANS less OUT TRANS (the sheet's own formula), and a blank commission on one side is 10% of that side's fee when it has a rep. A typed value is never replaced, and every worked-out value is marked \"worked out\" on the deal. As $0: as in Darren's spreadsheet.",
+    choices: [
+      { value: true, label: "Worked out" },
+      { value: false, label: "Counted as $0" },
     ],
   },
   {
-    name: "dealerNameAutoMerge",
-    label: "Merge dealer names that differ only by spaces, punctuation or capitals",
-    help:
-      "\"ABC MOTORS, LLC\" and \"abc motors llc\" count as one dealer. Names that differ in any other way (a city, a group name) stay apart until a person links them to the same dealer. A spelling can be kept apart on Dealers > names. Stored names are never changed.",
+    name: "d2dUnwindBothHalves",
+    group: "Dealer to Dealer",
+    label: "A D2D deal that was unwound",
+    help: "An unwind is a second row ending in BB with the dealers swapped. The BB row is always left out of the D2D figures. Both rows stay in the book either way.",
     choices: [
-      { value: true, label: "Merge them (chosen)" },
-      { value: false, label: "Keep every spelling apart" },
+      { value: false, label: "The original deal still counts" },
+      { value: true, label: "The original deal is left out too" },
     ],
+    darren: "rule",
   },
+  // ------------------------------------------------------------------------------------------ Cars and costs
   {
     name: "crmAutoChannel",
-    label: "Work out the channel of cars the CRM adds",
-    help:
-      "A car added from the CRM gets BC driveway when the driveway register has its VIN. Every car the CRM adds is marked \"check channel\" until a person confirms it.",
+    group: "Cars and costs",
+    label: "The channel of a car the CRM adds",
+    help: "Worked out: BC driveway when the DRIVEWAY register has its VIN (otherwise as the next setting says). Either way every car the CRM adds is marked \"check channel\" on the CRM page until a person confirms it.",
     choices: [
-      { value: true, label: "Work it out (chosen)" },
-      { value: false, label: "Leave it to the CRM's buy center" },
+      { value: true, label: "Worked out" },
+      { value: false, label: "Always the channel the apps add cars on (Book setup)" },
     ],
+  },
+  {
+    name: "fleetMeaning",
+    group: "Cars and costs",
+    label: "What \"BC fleet\" means",
+    help:
+      "The channel decides the pack and which bonus ladder a car counts toward. Fleet accounts: BC fleet is a car bought from one of the fleet accounts in Book setup (United Rentals, EZ K Liquidators, Herc Rentals, Golf Cart Farm), and a car the CRM adds comes in as the apps' channel (BC regular). Standard inventory: BC fleet is our standard car inventory, so a car the CRM adds (not on the DRIVEWAY register) comes in as BC fleet. Cars already in the book keep their channel either way.",
+    choices: [
+      { value: 1, label: "Cars bought from a fleet account" },
+      { value: 2, label: "Our standard car inventory" },
+    ],
+    darren: "asked",
   },
   {
     name: "auctionFeeInCost",
-    label: "Count the auction fee paid in total cost",
-    help: "The fee paid to a third-party auction when we bought the car, typed on the car (Edit, \"Auction fee paid\") by someone with \"Edit the auction fee paid\". Darren's STOCK_DATA sheet has no column for it. The check against the sheet's TOTAL COST leaves it out.",
+    group: "Cars and costs",
+    label: "The auction fee paid when we bought a car",
+    help: "Typed on the car (Edit, \"Auction fee paid\") by someone with \"Edit the auction fee paid\". Darren's STOCK_DATA sheet has no column for it; the check against the sheet's TOTAL COST leaves it out.",
     choices: [
-      { value: true, label: "Count it (chosen)" },
-      { value: false, label: "Leave it out" },
+      { value: true, label: "Counted in the car's total cost" },
+      { value: false, label: "Left out of cost" },
     ],
   },
   {
     name: "retailPdiNoPaidDateUnpaid",
+    group: "Cars and costs",
     label: "RETAIL PDI lines with no paid date",
-    help:
-      "Darren's RETAIL PDI sheet often has no paid date. Those lines show \"paid date not on the sheet\" and are not counted as unpaid.",
+    help: "Darren's RETAIL PDI sheet has no paid-date column, so most of its lines have none.",
     choices: [
-      { value: false, label: "Paid date not on the sheet, not unpaid (chosen)" },
-      { value: true, label: "Count them as unpaid" },
+      { value: false, label: "Shown as \"paid date not on the sheet\", not counted as unpaid" },
+      { value: true, label: "Counted as unpaid" },
     ],
   },
+  // ----------------------------------------------------------------------------------------- Reps and people
   {
-    name: "datelessDeliveryPays",
-    label: "A car delivered with no date can be paid",
-    help:
-      "Darren's pay run waits for a delivered date. A car the DELIVERED upload marked delivered without a date waits with \"key the delivered date\". On: it passes the delivery gate once the dealer has paid.",
+    name: "openCarDefinition",
+    group: "Reps and people",
+    label: "Which cars count as open",
+    help: "Used by the open-car count in Rules & Data check and by each rep's open cars. A car delivered with no date counts as delivered here.",
     choices: [
-      { value: false, label: "Wait for a date (chosen, Darren's rule)" },
-      { value: true, label: "Pay without a date" },
+      { value: 1, label: "Not sold and delivered, and the dealer hasn't paid" },
+      { value: 2, label: "Not sold and delivered" },
+      { value: 3, label: "The dealer hasn't paid" },
     ],
+    darren: "rule",
+  },
+  {
+    name: "repAtCostWithPack",
+    group: "Reps and people",
+    label: "A rep's own \"at cost\"",
+    help: "Darren's rule (7 Sept): pack is a company charge and never appears on a rep's numbers. Admins always see cost with pack.",
+    choices: [
+      { value: false, label: "Without pack" },
+      { value: true, label: "With pack" },
+    ],
+    darren: "rule",
   },
   {
     name: "peopleDirectoryCounts",
-    label: "Count people by the People directory",
-    help:
-      "On: every spelling linked to a person on People (\"JOHN SMITH\", \"JOHN SMITH (392671)\", \"JON SMITH\") counts as that one person on Payroll, Buyers & Sellers, Buy Center and a rep's own cars, and a renamed person keeps their history. Off: each spelling counts on its own (with Darren's few fixed spellings folded), as before.",
+    group: "Reps and people",
+    label: "Who a typed name is, in every total",
+    help: "By person: every spelling linked to a person on People (\"JOHN SMITH\", \"JOHN SMITH (392671)\", \"JON SMITH\") counts as that one person on Payroll, Buyers & Sellers, Buy Center and a rep's own cars, and a renamed person keeps their history. By spelling: each spelling counts on its own (with Darren's few fixed spellings folded). Totals are the same either way; only the rows change.",
     choices: [
-      { value: true, label: "By person (chosen)" },
+      { value: true, label: "By person (People)" },
       { value: false, label: "By spelling" },
+    ],
+  },
+  // ------------------------------------------------------------------------------------------------- Titles
+  {
+    name: "titleRoleSeesMoney",
+    group: "Titles",
+    label: "Title staff (Titles without \"See money\") on Titles",
+    help: "Hidden: the cars, stages and dates without sale prices, amounts owed or money at stake. Gross per driveway seller stays admin only either way.",
+    choices: [
+      { value: false, label: "Don't see money" },
+      { value: true, label: "See money" },
+    ],
+  },
+  // ------------------------------------------------------------------------------------------------ Dealers
+  {
+    name: "dealerNameAutoMerge",
+    group: "Dealers",
+    label: "Dealer names that differ only by spaces, punctuation or capitals",
+    help: "\"ABC MOTORS, LLC\" and \"abc motors llc\". Names that differ in any other way (a city, a group name) stay apart until a person links them. A spelling can be kept apart on Dealers > Match dealer names. Stored names are never changed.",
+    choices: [
+      { value: true, label: "One dealer" },
+      { value: false, label: "Separate dealers" },
     ],
   },
 ];
 
 export async function decisionsNow() {
-  return Promise.all(DECISIONS.map(async (d) => ({ ...d, value: await getSetting(d.name) })));
+  return Promise.all(DECISIONS.map(async (d) => ({ ...d, value: await getSetting(d.name), starting: SETTINGS[d.name].default })));
 }
 
 export function findDecision(name: string) {

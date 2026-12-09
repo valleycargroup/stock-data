@@ -201,22 +201,6 @@ export const d2dCostsApi = {
 };
 
 // ---------------------------------------------------------------- Settings > How the book decides
-export interface DecisionSetting {
-  name: string;
-  key: string;
-  label: string;
-  explain: string;
-  value: boolean | number;
-  default: boolean | number;
-}
-export const decisionsApi = {
-  list: () => get<DecisionSetting[]>("/api/settings/decisions", undefined, "Failed to load the settings"),
-  async save(setting: string, enabled: boolean) {
-    const r = await api.put<Resp<null>>("/api/settings/decisions", { setting, enabled });
-    if (!r.data.success) throw new Error(r.data.message ?? "Failed to save");
-  },
-};
-
 export const adjustmentsApi = {
   rules: () => get<AdjRulesView>("/api/adjustments/rules", undefined, "Failed to load the standing adjustments"),
   uploadRules: (file: File) => upload<AdjRulesUpload>("/api/adjustments/rules/import", file),

@@ -13,9 +13,8 @@ import { ensureD2dAuctionColumns } from "../lib/auctionD2d";
 import { ensureFleetCommandTables } from "../lib/schema";
 import bookConfigRouter from "./book-config.route";
 import payrollSettingsRouter from "./payroll-settings.route";
-import decisionSettingsRouter from "./decision-settings.route";
 import { diffFields, noteChange } from "../lib/activityLog";
-import { decisionsNow, findDecision, setDecision } from "../lib/decisions";
+import { DECISION_GROUPS, decisionsNow, findDecision, setDecision } from "../lib/decisions";
 
 // Settings (full admin, the mount gate in app.ts): everything about how Stock Data gets its data, in one
 // place. Each feed's page still has its own pause button and pull button; these are the same switches.
@@ -23,10 +22,8 @@ const router = Router();
 
 // Settings > Book setup: channels, markets, pack, the upload's channel rules, fleet accounts (lib/bookConfig.ts)
 router.use("/book", bookConfigRouter);
-// payroll package (2026-12-04): Settings > Payroll, the payroll decisions (routes/payroll-settings.route.ts)
+// the next paydays, shown under Payroll on Settings > Decisions (routes/payroll-settings.route.ts)
 router.use("/payroll", payrollSettingsRouter);
-// dashboard-d2d package (2026-12-04): Settings > Connections > How the book decides
-router.use("/decisions", decisionSettingsRouter);
 
 const FEEDS: { feed: FeedName; label: string; page: string; configured: () => boolean; minutesSetting: SettingName }[] = [
   { feed: "crm", label: "CRM", page: "/crm-feed", configured: () => !!crmConfig(), minutesSetting: "crmPullMinutes" },
@@ -63,7 +60,7 @@ router.get("/", async (_req, res) => {
     const log = changes.map(({ snapshot, ...c }: { snapshot?: unknown }) => ({ ...c, can_restore: !!snapshot }));
     // titles-dealers-reps package (2026-12-04): Settings > Decisions
     const decisions = await decisionsNow();
-    return res.json({ success: true, data: { feeds, fcCostLines, auctionD2d, helpTipsEveryone, appsBeatSheet, setAside, crmAutoAdd, costs, d2d, changes: log, decisions } });
+    return res.json({ success: true, data: { feeds, fcCostLines, auctionD2d, helpTipsEveryone, appsBeatSheet, setAside, crmAutoAdd, costs, d2d, changes: log, decisions, decisionGroups: DECISION_GROUPS } });
   } catch (error) {
     console.error("Failed to load settings", error);
     return res.status(500).json({ success: false, message: "Failed to load settings" });
@@ -94,7 +91,7 @@ const SETTING_LABEL = (b: SettingBody): string => {
     case "helpTipsEveryone": return "Explanations on labels for everyone";
     case "appsBeatSheet": return "The apps win over the spreadsheet";
     case "crmAutoAdd": return "Add new purchases from the CRM";
-    case "decision": return findDecision(b.name)?.label ?? b.name;
+    case "decision": { const d = findDecision(b.name); return d ? `${d.group}: ${d.label}` : b.name; }
   }
 };
 // The setting as it stands, in the words the Settings page uses, for the change log's before / after.
