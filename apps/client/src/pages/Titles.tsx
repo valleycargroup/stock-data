@@ -14,6 +14,7 @@ import TitleCarsDialog, { type TitleCarsTarget } from "@/components/titles/Title
 import DrivewaySection from "@/components/titles/DrivewaySection";
 import TitleBookSections from "@/components/titles/TitleBookSections";
 import { Tile } from "@/components/titles/TitleParts";
+import { titleNotesApi, type TitleNotesResult } from "@/lib/bookExtrasApi";
 
 function describeTitleFeed(result: TitleFeedResult): string {
   const buyback = result.sentToBuybackRow ? ` ${result.sentToBuybackRow} went to a buyback row.` : "";
@@ -120,6 +121,16 @@ const Titles = () => {
           <ExportButton sheet="title_present" tab="TITLE_PRESENT" permission="titles.export" />
           <ExportButton sheet="titles_in_house" tab="TITLES_IN_HOUSE" permission="titles.export" />
           <ExportButton sheet="driveway" tab="DRIVEWAY" permission="titles.export_driveway" />
+          {/* titles-dealers-reps package (2026-12-04): title notes are added to each car's history, never overwritten */}
+          <CsvUploadButton
+            label="Import TITLE_NOTES"
+            onUpload={titleNotesApi.import}
+            describeResult={(r: TitleNotesResult) =>
+              `${r.added} new notes kept, ${r.alreadyHad} already there (${r.withVin} rows with a VIN). ${r.matched} cars in the book, ${r.notInBook} not in the book yet (kept for when they arrive).`
+            }
+            onSuccess={refresh}
+          />
+          <ExportButton sheet="title_notes" tab="TITLE_NOTES" permission="titles.export_notes" />
         </div>
       </div>
 

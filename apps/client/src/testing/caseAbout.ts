@@ -579,4 +579,10 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
     does: "Only Tech Support has it at first. Anyone else sees no Activity item in the sidebar, and going to the page's address shows \"Not permitted\" instead of anyone's activity. Tech Support can give it to a group or one person in Settings > Access.",
     why: "Activity shows people's sign-ins, IP addresses and where they sign in from, which is private. It must only be shown to the people it was given to.",
   },
+  // titles-dealers-reps package (2026-12-04)
+  "titles-notes-upload-history": {
+    feature: "The \"Import TITLE_NOTES\" button on Titles, the \"Title updates from the TITLE_NOTES sheet\" card on a car's title page, and \"Export TITLE_NOTES\".",
+    does: "Each row of the title notes sheet (the auctions' dated updates on a title) is kept as its own entry on the car, newest first. Uploading the same sheet again adds nothing twice, and nothing already kept is changed. A note for a car not in the book yet is kept for when the car arrives. The notes never change the title status or the title notes typed on the car.",
+    why: "Darren's sheet used to overwrite the notes each time, so the history of who said what about a title was lost. Title staff need the whole story to chase a title, and a re-upload must never wipe or double it.",
+  },
 };

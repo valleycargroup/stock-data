@@ -369,6 +369,13 @@ const CATALOGUE: Record<string, { area: string; action: string }> = {
   "POST /api/testing/scenarios/:id/clear": { area: "Testing", action: "Cleared test data" },
   "POST /api/testing/clear-all": { area: "Testing", action: "Cleared all test data" },
   "POST /api/testing/pull/:feed": { area: "Testing", action: "Pulled a feed from Testing" },
+  // titles-dealers-reps package (2026-12-04)
+  "POST /api/titles/import/notes": { area: "Titles", action: "Uploaded the title notes sheet" },
+  "POST /api/rules/delivered/import": { area: "Rules & Data Check", action: "Uploaded the delivered sheet" },
+  "POST /api/dealers/names/merge": { area: "Dealers", action: "Merged two dealer names" },
+  "POST /api/dealers/names/keep-apart": { area: "Dealers", action: "Kept two dealer names apart" },
+  "POST /api/dealers/names/merges/:id/undo": { area: "Dealers", action: "Undid a dealer name merge" },
+  "POST /api/crm-feed/channel/:id/confirm": { area: "CRM", action: "Confirmed a car's channel" },
 };
 
 // Writes that change nothing in the book: not logged. (A preview, the Testing tab's own run bookkeeping, and the

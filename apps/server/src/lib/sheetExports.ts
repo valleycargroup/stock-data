@@ -7,6 +7,7 @@ import { ensureDrivewayRegisterColumns, ensureTitleFeedColumns } from "./titleBo
 import { ensureDealerChaseNotes } from "./dealerStatements";
 import { ensureLeadSourceTable } from "./rulesBook";
 import { ensureRepColumns } from "./reps";
+import { allTitleNotes } from "./titleNotes";
 import { ensureBankAccountTables, ensureCfasTables, ensureVehicleAuditColumns, ensureVehiclePayrollColumns, ensureVehicleSoldToColumn } from "./schema";
 
 // Every sheet Stock Data takes in can be taken out again in the same shape (Michael, 2026-12-02): one export per
@@ -315,6 +316,16 @@ export const SHEETS: SheetExport[] = [
       await ensureLeadSourceTable();
       return (await db("lead_source").orderBy("vin")).map((l) => [l.vin, l.stock_number, l.source, dateCell(l.crm_purchase_date), l.booker, l.crm_buyer]);
     },
+  },
+  // titles-dealers-reps package (2026-12-04)
+  {
+    // every title note kept (uploading it again adds nothing: each row is already there)
+    key: "title_notes",
+    tab: "TITLE_NOTES",
+    permission: "titles.export_notes",
+    page: "Titles",
+    headers: ["VIN", "DATE", "SOURCE", "STATUS", "NOTE"],
+    rows: async () => (await allTitleNotes()).map((n) => [n.vin, dateCell(n.note_date), n.source, n.status, n.note]),
   },
 ];
 

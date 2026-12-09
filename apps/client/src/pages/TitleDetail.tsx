@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { titlesApi, TITLE_STATUSES, type VehicleTitleInfo } from "@/lib/api";
 import { US_STATES } from "@/lib/usStates";
+import TitleNotesHistory from "@/components/titles/TitleNotesHistory";
 
 const UNSET = "__unset__";
 
@@ -220,6 +221,8 @@ const TitleDetail = () => {
           </form>
         </CardContent>
       </Card>
+      {/* titles-dealers-reps package (2026-12-04) */}
+      {id && <TitleNotesHistory vehicleId={id} />}
     </div>
   );
 };

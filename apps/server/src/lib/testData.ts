@@ -598,6 +598,14 @@ async function clearStockData(
     bump(counts, `Stock Data: ${table}`, await trx(table).whereRaw("upper(coalesce(vin, '')) like any(?)", [prefixes]).del());
   }
 
+  // titles-dealers-reps package (2026-12-04): title notes, the DELIVERED register and unmatched cost lines a tester
+  // uploaded for test VINs (no foreign key to the car)
+  for (const table of ["title_note", "delivered_register", "cost_line_unmatched"]) {
+    const exists = (await trx.raw(`SELECT to_regclass(?) AS t`, [`public.${table}`])).rows[0]?.t;
+    if (!exists) continue;
+    bump(counts, `Stock Data: ${table}`, await trx(table).whereRaw("upper(coalesce(vin, '')) like any(?)", [prefixes]).del());
+  }
+
   // anything recorded that the sweep above did not cover
   for (const t of DELETE_ORDER.stock_data) {
     const these = recorded.filter((r) => r.table_name === t);

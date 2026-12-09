@@ -65,7 +65,7 @@ export const PERMISSIONS: PermissionDef[] = [
 
   p("titles.view", "Titles", "Open Titles", "Titles and the Driveway register, and a car's title details."),
   p("titles.edit", "Titles", "Edit titles", "Change a car's title status, dates, title number, state and title notes (nothing else on the car)."),
-  p("titles.upload", "Titles", "Upload the title sheets", "Upload the titles shipped, titles present and titles in-house sheets."),
+  p("titles.upload", "Titles", "Upload the title sheets", "Upload the titles shipped, titles present, titles in-house and title notes sheets."),
   p("titles.upload_driveway", "Titles", "Upload the Driveway sheet", "Upload the DRIVEWAY register."),
   p("titles.export", "Titles", "Export the title sheets", "Download the titles shipped, titles present and titles in-house sheets."),
   p("titles.export_driveway", "Titles", "Export the Driveway sheet", "Download the DRIVEWAY register."),
@@ -98,6 +98,14 @@ export const PERMISSIONS: PermissionDef[] = [
   p("activity.view", "Activity", "Open Activity", "Who is using Stock Data now, each person's sign-ins (with IP address, browser and rough location) and the change log of everything people and the feeds changed."),
 
   p("help.tips_always", "Help", "Always see label explanations", "The dotted-underline explanations on labels, even when Settings > Help has them off for everyone."),
+
+  // titles-dealers-reps package (2026-12-04)
+  p("titles.export_notes", "Titles", "Export the title notes sheet", "Download every title note kept as the TITLE_NOTES sheet."),
+  p("rules.upload_delivered", "Rules & Data Check", "Upload the delivered sheet", "Upload the DELIVERED sheet: cars delivered that the book has no delivered date for."),
+  p("rules.export_delivered", "Rules & Data Check", "Export the delivered sheet", "Download the last DELIVERED upload as the DELIVERED sheet."),
+  p("dealers.merge_names", "Dealers", "Merge dealer names", "Count two spellings of a dealer's name as one dealer (with a reason), keep two names apart, and undo a merge. Stored names are never changed."),
+  p("crm_feed.confirm_channel", "App feeds", "Confirm a car's channel", "On the CRM page, confirm (or correct) the channel of a car the CRM added."),
+  p("vehicles.auction_fee", "Vehicles", "Edit the auction fee paid", "Type the fee paid to an auction when we bought a car (counted in total cost while Settings says so)."),
 ];
 
 export const PERMISSION_KEYS = new Set(PERMISSIONS.map((x) => x.key));

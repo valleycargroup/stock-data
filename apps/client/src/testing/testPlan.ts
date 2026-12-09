@@ -2374,4 +2374,27 @@ export const TEST_PLAN: TestCase[] = [
       s('Open Settings > Access. Find the heading "Activity" in the permission list.', 'One row "Open Activity", ticked for Tech Support only (Tech Support\'s column is always all ticked).'),
     ],
   },
+  // titles-dealers-reps package (2026-12-04)
+  {
+    id: "titles-notes-upload-history",
+    tab: "Titles",
+    title: "TITLE_NOTES upload: kept as a history, never overwritten, never doubled",
+    scenarios: ["titles-driveway"],
+    steps: [
+      s(`${CREATE("Titles and driveway")}`, "The scenario box says Created."),
+      s(
+        'Open Notepad and type these three lines exactly (the first is the heading row):\nVIN,DATE,SOURCE,STATUS,NOTE\nTESTTITL000000002,11/20/2026,TEST AUCTION,chasing the seller,Seller says title is in the mail\nTESTTITL000000002,11/25/2026,TEST AUCTION,title received,Shipping to Phoenix Monday\nSave it on the Desktop as notes1.csv (in "Save as type" pick "All files").',
+        "A file notes1.csv on the Desktop.",
+      ),
+      s('Click Titles in the sidebar. Press "Import TITLE_NOTES" (top right) and choose notes1.csv.', 'A green message: "2 new notes kept, 0 already there (2 rows with a VIN). 1 cars in the book, 0 not in the book yet (kept for when they arrive)."'),
+      s('In the card "Find a vehicle" type TTITL002, press "Search" and click the VIN TESTTITL000000002.', 'Below "Title information" a card "Title updates from the TITLE_NOTES sheet" lists, newest first:\n• Date 2026-11-25 (with a "latest" label), From TEST AUCTION, Status title received, Note Shipping to Phoenix Monday\n• Date 2026-11-20, From TEST AUCTION, Status chasing the seller, Note Seller says title is in the mail\nThe "Title notes" box and the title status above are unchanged (the upload never writes them).'),
+      s('Go back to Titles and press "Import TITLE_NOTES" again with the same notes1.csv.', 'The message says "0 new notes kept, 2 already there". The car\'s card still has exactly the two rows.'),
+      s(
+        'In Notepad add a fourth line:\nTESTTITL000000009,11/26/2026,TEST AUCTION,chasing the seller,Car not bought yet\nSave, and import notes1.csv once more.',
+        'The message says "1 new notes kept, 2 already there (3 rows with a VIN). 1 cars in the book, 1 not in the book yet".',
+      ),
+      s('Press "Export TITLE_NOTES" (shown only with "Export the title notes sheet"; Tech Support has it). Open TITLE_NOTES.csv.', "The heading row VIN, DATE, SOURCE, STATUS, NOTE and, among the rows, the three TESTTITL rows above with dates 11/20/2026, 11/25/2026 and 11/26/2026."),
+      s('On this Testing page press "Clear" on Titles and driveway.', "The test data goes, the test title notes with it (the Clear result lists Stock Data: title_note 3)."),
+    ],
+  },
 ];
