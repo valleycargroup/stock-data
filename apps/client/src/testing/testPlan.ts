@@ -33,7 +33,8 @@ export type ScenarioId =
   // dashboard-d2d package (2026-12-04)
   | "retail-leg" // two cars sold this year that went on to retail, with the sheet's retail columns
   | "adjustments" // two standing adjustment rules with TEST DEALER ADJ (one running, one ended) and three cars sold to it
-  | "goodwill-register"; // a D2D deal and a book car with rows in the goodwill and assistance list, plus a row that matches nothing
+  | "goodwill-register" // a D2D deal and a book car with rows in the goodwill and assistance list, plus a row that matches nothing
+  | "d2d-costs"; // two D2D deals with AUCTION_ transport / PDI lines (one with its own IN / OUT TRANS typed), plus a line that matches no deal
 
 export interface TestStep {
   do: string;
@@ -2464,6 +2465,45 @@ export const TEST_PLAN: TestCase[] = [
         'Headings: STOCK, VIN, VEHICLE, TYPE, GOODWILL, AGAINST, WHO, COMPANY, DATE, PAID, REASON. Rows include:\n• TGOOD001, (blank VIN), , goodwill, 100.00, , , , (date), , TEST DATA paint touch-up\n• (blank STOCK), TESTGOOD000000002, , transportation assistance, 75.00, , , TEST DEALER GW TO, (date), , TEST DATA\n• TGOOD999, , , goodwill, 40.00, … TEST DATA (matches nothing)',
       ),
       s('On this Testing page press "Clear" on Goodwill and assistance list. Open Dealer to Dealer again.', 'The three TEST rows are gone from the card and TGOOD001 is no longer in the book.'),
+    ],
+  },
+  {
+    id: "d2d-auction-costs",
+    tab: "Dealer to Dealer",
+    title: "The D2D deals' own transport and PDI (the four AUCTION_ sheets) and the setting that counts them",
+    scenarios: ["d2d-costs"],
+    steps: [
+      s(
+        'Open Settings > Connections and scroll to the card "How the book decides".',
+        'A row "Count the D2D deals\' own transport and PDI" says On, with "Starts on." under its explanation. (If it says Off, press "Turn on" first.)',
+      ),
+      s(
+        `${CREATE("D2D transport and PDI (d2d-costs)")} Then click Dealer to Dealer, pick "All", and scroll to the card "Transport and PDI on D2D deals (the AUCTION_ sheets)".`,
+        'The sheets table (with any lines already loaded added):\n• AUCTION_IN_TRANS: 2 lines, $500, not matched 0\n• AUCTION_OUT_TRANS: 2 lines, $1,050\n• AUCTION_KICK_TRANS: 1 line, $120\n• AUCTION_PDI: 2 lines, $200, not matched 1 (red)\nIn the lines table, TD2DC999 · PDI · $50 shows in red "Not matched: no D2D deal with this stock # / VIN"; every other TEST line links to TD2DC001 or TD2DC002.',
+      ),
+      s(
+        'Click TD2DC001 in the lines table. Read "Worked out (Darren\'s rule)".',
+        'Sale fee $300 · Buy fee $300 · Transport margin $200, with "Charged $1,000 · in $200 · out $600" under it (no "from AUCTION_" note: the deal\'s own figures are used)\n• "The deal\'s own PDI and kicked transport (AUCTION_PDI, AUCTION_KICK_TRANS)" -$150\n• Gross $650\n• Net $590\nAt the bottom, "Transport and PDI lines from the AUCTION_ sheets" lists Inbound $200, Outbound $650, PDI $150.',
+      ),
+      s(
+        'Go back and open TD2DC002.',
+        'Transport margin $0, with "Charged $900 · in $300 (from AUCTION_IN_TRANS) · out $400 (from AUCTION_OUT_TRANS)" under it\n• own PDI and kicked transport -$120\n• Gross $380\n• Net $330',
+      ),
+      s(
+        'Back on Dealer to Dealer, scroll to "Data check: the D2D book against itself".',
+        'A line "Transport lines agree with the deal\'s own IN / OUT TRANS" (red) reads "TD2DC001: OUT TRANS $600, lines $650. The deal\'s own figure is used."',
+      ),
+      s(
+        'Open Settings > Connections > How the book decides and press "Turn off" on "Count the D2D deals\' own transport and PDI". Open TD2DC001 and TD2DC002 again (Dealer to Dealer, find TD2DC).',
+        'A "Saved" message. TD2DC001: no PDI line, Gross $800, Net $740. TD2DC002: in / out show $0 with no "from AUCTION_" notes, Gross $500, Net $450. Both pages still list their lines, with "Not counted on this deal: …".',
+      ),
+      s('Open Settings > Change log.', 'The newest row is "Count the D2D deals\' own transport and PDI", From on, To off, By your email.'),
+      s('Turn the setting back on in Settings > Connections > How the book decides.', 'It says On again; TD2DC001 is back to Gross $650.'),
+      s(
+        'On Dealer to Dealer press "Export AUCTION_OUT_TRANS" in the Transport and PDI card and open the file.',
+        'Headings: STOCK, TRANSPORT, AMOUNT, VENDOR, CHECK #, DATE, INVOICE #, VIN. The TEST rows:\n• TD2DC001, TEST LOT TO BUYER, 650.00, TEST HAULER, 9002, (date), , \n• TD2DC002, TEST OUTBOUND, 400.00, TEST HAULER, , (date), , ',
+      ),
+      s('On this Testing page press "Clear" on D2D transport and PDI.', 'TD2DC001, TD2DC002 and the seven TEST lines are gone from Dealer to Dealer.'),
     ],
   },
 ];

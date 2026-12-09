@@ -236,6 +236,161 @@ export async function ingestGoodwillCsv(rows: Record<string, string>[], by: stri
   };
 }
 
+// ---------------------------------------------------------------- the D2D deals' own transport and PDI (the AUCTION_ tabs)
+//
+// Darren's code never reads AUCTION_IN_TRANS, AUCTION_OUT_TRANS, AUCTION_KICK_TRANS or AUCTION_PDI (they sit in an
+// auction/ folder of his export). Decided 2026-12-04, to be confirmed with him: they are the D2D deals' own transport
+// and PDI bills, one line each (STOCK, TRANSPORT or RECON, AMOUNT, VENDOR, CHECK #, DATE, INVOICE #). They are
+// matched to the deal when read (VIN when the line has one, else the stock number). On the sample, NW175962's IN line
+// ($200) and OUT line ($850) are the same money as the deal's own IN TRANS and OUT TRANS (its TRANS PROFIT $186 =
+// CHARGED $1,236 - 200 - 850), so they are never counted twice:
+//   IN / OUT lines   stand in for the deal's IN TRANS / OUT TRANS only when that is blank; then a blank TRANS PROFIT
+//                    is worked as CHARGED - IN - OUT (setting d2dFillBlanks, lib/d2dBook.ts)
+//   PDI / KICK lines are a cost the AUCTION sheet has no column for, so they come off the deal's gross
+// all behind the setting "Count the D2D deals' own transport and PDI" (d2dAuctionCostsAgainstGross, on). Off: the lines
+// are shown on the deal and counted nowhere.
+
+export type D2dCostKind = "in_trans" | "out_trans" | "kick_trans" | "pdi";
+export const D2D_COST_SHEETS: { kind: D2dCostKind; tab: string; descCol: "TRANSPORT" | "RECON"; headers: string[] }[] = [
+  { kind: "in_trans", tab: "AUCTION_IN_TRANS", descCol: "TRANSPORT", headers: ["STOCK", "TRANSPORT", "AMOUNT", "VENDOR", "CHECK #", "DATE", "INVOICE #", "VIN"] },
+  { kind: "out_trans", tab: "AUCTION_OUT_TRANS", descCol: "TRANSPORT", headers: ["STOCK", "TRANSPORT", "AMOUNT", "VENDOR", "CHECK #", "DATE", "INVOICE #", "VIN"] },
+  { kind: "kick_trans", tab: "AUCTION_KICK_TRANS", descCol: "TRANSPORT", headers: ["STOCK", "TRANSPORT", "AMOUNT", "VENDOR", "CHECK #", "DATE", "INVOICE #", "VIN"] },
+  { kind: "pdi", tab: "AUCTION_PDI", descCol: "RECON", headers: ["STOCK", "RECON", "AMOUNT", "VENDOR", "CHECK #", "INVOICE #", "DATE", "VIN"] },
+];
+export const costSheet = (kind: string) => D2D_COST_SHEETS.find((s) => s.kind === kind);
+
+export const D2D_COST_TABLE_SQL = `
+    CREATE TABLE IF NOT EXISTS d2d_cost_line (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      kind text NOT NULL,
+      stock_number text,
+      vin text,
+      description text,
+      amount numeric(12,2) NOT NULL,
+      vendor text,
+      check_number text,
+      line_date date,
+      invoice_number text,
+      uploaded_by text,
+      uploaded_at timestamptz NOT NULL DEFAULT now()
+    )`;
+let costEnsured = false;
+export async function ensureD2dCostTable() {
+  if (costEnsured) return;
+  await db.raw(D2D_COST_TABLE_SQL);
+  costEnsured = true;
+}
+
+export interface D2dCostLine {
+  id: string;
+  kind: D2dCostKind;
+  stock: string | null;
+  vin: string | null;
+  description: string | null;
+  amount: number;
+  vendor: string | null;
+  check: string | null;
+  date: string | null;
+  invoice: string | null;
+}
+export async function costLineRows(kind?: D2dCostKind): Promise<D2dCostLine[]> {
+  await ensureD2dCostTable();
+  const q = db("d2d_cost_line").orderBy([{ column: "line_date" }, { column: "stock_number" }]);
+  if (kind) q.where({ kind });
+  return (await q).map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    stock: r.stock_number,
+    vin: r.vin,
+    description: r.description,
+    amount: Number(r.amount),
+    vendor: r.vendor,
+    check: r.check_number,
+    date: iso(r.line_date),
+    invoice: r.invoice_number,
+  }));
+}
+
+/** Each line with the D2D deal it belongs to (worked out on every read). */
+export async function placeCostLines(): Promise<{ line: D2dCostLine; deal: string | null; why: string | null }[]> {
+  const lines = await costLineRows();
+  if (!lines.length) return [];
+  const toDeal = dealMatcher(await db("d2d_deal").select("id", "vin", "stock_number"));
+  return lines.map((line) => {
+    const m = toDeal({ vin: line.vin, stock: line.stock });
+    return { line, deal: m.id, why: "why" in m ? m.why : null };
+  });
+}
+export async function costLinesByDeal(): Promise<Map<string, D2dCostLine[]>> {
+  const out = new Map<string, D2dCostLine[]>();
+  for (const p of await placeCostLines()) if (p.deal) out.set(p.deal, [...(out.get(p.deal) || []), p.line]);
+  return out;
+}
+
+/** One AUCTION_ sheet: replaces that sheet's lines. */
+export async function ingestD2dCostCsv(kind: D2dCostKind, rows: Record<string, string>[], by: string | null) {
+  await ensureD2dCostTable();
+  const sheet = costSheet(kind)!;
+  if (rows.length) {
+    const h = Object.keys(rows[0]);
+    if (!h.includes("AMOUNT")) throw new Error(`This doesn't look like the ${sheet.tab} sheet (no AMOUNT column)`);
+    if (!h.includes("STOCK") && !h.includes("STOCK #") && !h.includes("VIN")) throw new Error(`This doesn't look like the ${sheet.tab} sheet (no STOCK column)`);
+  }
+  const skipped: string[] = [];
+  const list: Record<string, unknown>[] = [];
+  rows.forEach((r, i) => {
+    const stockNo = pick(r, "STOCK", "STOCK #") || null;
+    const vin = pick(r, "VIN").toUpperCase() || null;
+    const amount = money(pick(r, "AMOUNT"));
+    if (!stockNo && !vin && amount === null && !pick(r, sheet.descCol, "VENDOR")) return; // an empty row (the samples end with one)
+    if (!stockNo && !vin) return void skipped.push(`Row ${i + 2}: no STOCK`);
+    if (amount === null) return void skipped.push(`Row ${i + 2}: no AMOUNT`);
+    list.push({
+      kind,
+      stock_number: stockNo,
+      vin,
+      description: pick(r, sheet.descCol, "DESCRIPTION") || null,
+      amount,
+      vendor: pick(r, "VENDOR") || null,
+      check_number: pick(r, "CHECK #", "CHECK") || null,
+      line_date: sheetDate(pick(r, "DATE")),
+      invoice_number: pick(r, "INVOICE #", "INVOICE") || null,
+      uploaded_by: by,
+    });
+  });
+  await db.transaction(async (trx) => {
+    await trx("d2d_cost_line").where({ kind }).del();
+    if (list.length) await trx("d2d_cost_line").insert(list);
+  });
+  const placed = (await placeCostLines()).filter((p) => p.line.kind === kind);
+  return {
+    tab: sheet.tab,
+    rows: rows.length,
+    loaded: list.length,
+    skipped,
+    matched: placed.filter((p) => p.deal).length,
+    unmatched: placed.filter((p) => !p.deal).map((p) => p.line.stock || p.line.vin || "?"),
+    total: r2(list.reduce((s, l) => s + Number(l.amount), 0)),
+  };
+}
+
+/** The D2D page's "Transport and PDI on D2D deals" card. */
+export async function costLinesView() {
+  const placed = await placeCostLines();
+  const ids = Array.from(new Set(placed.map((p) => p.deal).filter(Boolean) as string[]));
+  const deals = ids.length ? await db("d2d_deal").whereIn("id", ids).select("id", "stock_number", "vin") : [];
+  const label = new Map(deals.map((d: { id: string; stock_number: string | null; vin: string }) => [d.id, d.stock_number || d.vin]));
+  const meta = await db("d2d_cost_line").select("kind").max("uploaded_at as at").count("* as n").groupBy("kind");
+  return {
+    sheets: D2D_COST_SHEETS.map((s) => {
+      const these = placed.filter((p) => p.line.kind === s.kind);
+      const m = meta.find((x) => x.kind === s.kind);
+      return { kind: s.kind, tab: s.tab, lines: these.length, total: r2(these.reduce((t, p) => t + p.line.amount, 0)), unmatched: these.filter((p) => !p.deal).length, uploadedAt: m?.at ?? null };
+    }),
+    lines: placed.map((p) => ({ ...p.line, deal: p.deal, landsOn: p.deal ? label.get(p.deal) ?? null : null, why: p.why })),
+  };
+}
+
 /** The D2D page's Goodwill and assistance card. */
 export async function registerView() {
   const placed = await placeRegister();

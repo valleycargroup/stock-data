@@ -595,4 +595,9 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
     does: "Each row on the list is matched to a D2D deal (by VIN, then stock #) or else to a car in the book. On a deal it is added to the deal's own goodwill and comes off its gross and net; on a car it shows in the car's Adjustments and comes out of the fee kept. A row that matches nothing is shown in red and counted nowhere. The sheet can be imported and exported.",
     why: "Goodwill given to settle a complaint is money the deal did not keep. If it were missed the D2D gross would look higher than it was; if a row landed on the wrong deal, the wrong dealer would look like a loss.",
   },
+  "d2d-auction-costs": {
+    feature: "The \"Transport and PDI on D2D deals\" card on Dealer to Dealer (the AUCTION_IN_TRANS, AUCTION_OUT_TRANS, AUCTION_KICK_TRANS and AUCTION_PDI sheets), the deal page, and the setting \"Count the D2D deals' own transport and PDI\" in Settings > Connections > How the book decides.",
+    does: "Each line is matched to its D2D deal by VIN or stock #. With the setting on, an inbound or outbound line stands in for the deal's IN TRANS or OUT TRANS only where the AUCTION sheet left it blank, and PDI and kicked-transport lines come off the deal's gross. A line beside a typed IN / OUT TRANS that disagrees is listed in the data check, and the deal's own figure is used. With the setting off the lines are only listed. Each sheet can be imported and exported.",
+    why: "These are bills the company paid for a D2D car. Counted twice, the deal looks worse than it was; missed, it looks better. Darren has not said yet how he uses these sheets, so the choice is one switch that can be put back.",
+  },
 };

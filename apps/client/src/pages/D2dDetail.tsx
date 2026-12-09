@@ -77,6 +77,14 @@ const D2dDetail = () => {
             <Line label="Sale fee (from the dealer we took it from)" value={w.sale_fee} />
             <Line label="Buy fee (from the dealer we sold it to)" value={w.buy_fee} />
             <Line label={w.we_hauled ? "Transport margin" : "Transport margin (the dealer collected)"} value={w.trans_profit} />
+            {(w.in_trans !== null && w.in_trans !== undefined) || (w.out_trans !== null && w.out_trans !== undefined) || w.charged_trans ? (
+              <p className="pb-1 pl-4 text-xs text-muted-foreground">
+                Charged {money(w.charged_trans ?? 0)} · in {money(w.in_trans ?? 0)}
+                {w.in_from_lines ? " (from AUCTION_IN_TRANS)" : ""} · out {money(w.out_trans ?? 0)}
+                {w.out_from_lines ? " (from AUCTION_OUT_TRANS)" : ""}
+              </p>
+            ) : null}
+            {!!w.own_costs && <Line label="The deal's own PDI and kicked transport (AUCTION_PDI, AUCTION_KICK_TRANS)" value={-w.own_costs} negative />}
             <Line
               label={w.goodwill_register ? `Goodwill (${money(w.goodwill_typed ?? 0)} on the deal + ${money(w.goodwill_register)} from the goodwill and assistance list)` : "Goodwill"}
               value={-w.goodwill}
@@ -100,6 +108,26 @@ const D2dDetail = () => {
               {w.unwound_by ? ` Unwound by ${w.unwound_by}.` : ""}
               {w.unwind_of ? ` Reverses ${w.unwind_of}.` : ""}
             </p>
+            {!!w.cost_lines?.length && (
+              <div className="mt-3 text-xs">
+                <p className="font-semibold text-muted-foreground">Transport and PDI lines from the AUCTION_ sheets</p>
+                {w.cost_lines.map((l, i) => (
+                  <p key={i} className="text-muted-foreground">
+                    {{ in_trans: "Inbound", out_trans: "Outbound", kick_trans: "Kicked transport", pdi: "PDI" }[l.kind] ?? l.kind} {money(l.amount)}
+                    {l.description ? ` · ${l.description}` : ""}
+                    {l.vendor ? ` · ${l.vendor}` : ""}
+                    {l.date ? ` · ${l.date}` : ""}
+                    {l.check ? ` · check ${l.check}` : ""}
+                  </p>
+                ))}
+                {!w.own_costs && !w.in_from_lines && !w.out_from_lines && (
+                  <p className="text-muted-foreground">
+                    Not counted on this deal: transport lines count only where the deal's own IN / OUT TRANS is blank (never twice), and only while
+                    "Count the D2D deals' own transport and PDI" is on (Settings &gt; Connections &gt; How the book decides).
+                  </p>
+                )}
+              </div>
+            )}
           </CardContent>
         </Card>
       )}

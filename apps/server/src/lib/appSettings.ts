@@ -23,6 +23,11 @@ export const SETTINGS = {
   crmPullMinutes: { key: "crm_pull_minutes", default: -1 },
   auctionPullMinutes: { key: "auction_pull_minutes", default: -1 },
   fleetCommandPullMinutes: { key: "fleet_command_pull_minutes", default: -1 },
+  // dashboard-d2d package (2026-12-04): how the book reads what Darren has not settled yet (shown on Settings >
+  // Connections > "How the book decides", routes/decision-settings.route.ts)
+  // the four AUCTION_ tabs are the D2D deals' own transport and PDI: IN / OUT lines stand in for a blank IN / OUT TRANS,
+  // PDI and kicked-transport lines come off the deal's gross (lib/d2dExtras.ts, lib/d2dBook.ts)
+  d2dAuctionCostsAgainstGross: { key: "d2d_auction_costs_against_gross", default: true },
 } satisfies Record<string, SettingDef>;
 
 export type SettingName = keyof typeof SETTINGS;

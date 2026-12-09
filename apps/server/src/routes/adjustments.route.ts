@@ -2,7 +2,8 @@ import { Router } from "express";
 import multer from "multer";
 import { requirePermission } from "../middleware/requireAuth";
 import { adjRulesView, carAdjustments, ingestAdjRulesCsv, readSheet } from "../lib/adjustments";
-import { ingestGoodwillCsv, registerView } from "../lib/d2dExtras";
+import { costLinesView, costSheet, ingestD2dCostCsv, ingestGoodwillCsv, registerView } from "../lib/d2dExtras";
+import { getSetting } from "../lib/appSettings";
 
 // The dashboard-d2d package (2026-12-04): the standing adjustments (ADJ_RULES). Mounted at /api/adjustments
 // behind requireAuth only; each route names its own permission.
@@ -46,6 +47,28 @@ router.post("/goodwill/import", requirePermission("d2d.upload_goodwill"), upload
   } catch (error) {
     console.error("Failed to import GOODWILL_TP_ASSISTANCE", error);
     return res.status(400).json({ success: false, message: error instanceof Error ? error.message : "Failed to import the goodwill sheet" });
+  }
+});
+
+// The D2D deals' own transport and PDI (the four AUCTION_ tabs), on the D2D page
+router.get("/d2d-costs", requirePermission("d2d.view"), async (_req, res) => {
+  try {
+    return res.json({ success: true, data: { ...(await costLinesView()), counted: !!(await getSetting("d2dAuctionCostsAgainstGross")) } });
+  } catch (error) {
+    console.error("Failed to load the D2D transport and PDI", error);
+    return res.status(500).json({ success: false, message: "Failed to load the D2D transport and PDI" });
+  }
+});
+
+router.post("/d2d-costs/:kind/import", requirePermission("d2d.upload_costs"), upload.single("file"), async (req, res) => {
+  const sheet = costSheet(req.params.kind);
+  if (!sheet) return res.status(404).json({ success: false, message: "Unknown sheet" });
+  try {
+    if (!req.file) return res.status(400).json({ success: false, message: `Choose the ${sheet.tab} CSV file` });
+    return res.json({ success: true, data: await ingestD2dCostCsv(sheet.kind, readSheet(req.file.buffer.toString("utf8")), req.user?.email ?? null) });
+  } catch (error) {
+    console.error(`Failed to import ${sheet.tab}`, error);
+    return res.status(400).json({ success: false, message: error instanceof Error ? error.message : `Failed to import the ${sheet.tab} sheet` });
   }
 });
 

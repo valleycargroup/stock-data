@@ -165,6 +165,58 @@ export const goodwillApi = {
   upload: (file: File) => upload<GoodwillUpload>("/api/adjustments/goodwill/import", file),
 };
 
+// ---------------------------------------------------------------- the D2D deals' own transport and PDI (AUCTION_ tabs)
+export type D2dCostKind = "in_trans" | "out_trans" | "kick_trans" | "pdi";
+export interface D2dCostsView {
+  counted: boolean;
+  sheets: { kind: D2dCostKind; tab: string; lines: number; total: number; unmatched: number; uploadedAt: string | null }[];
+  lines: {
+    id: string;
+    kind: D2dCostKind;
+    stock: string | null;
+    vin: string | null;
+    description: string | null;
+    amount: number;
+    vendor: string | null;
+    check: string | null;
+    date: string | null;
+    invoice: string | null;
+    deal: string | null;
+    landsOn: string | null;
+    why: string | null;
+  }[];
+}
+export interface D2dCostsUpload {
+  tab: string;
+  rows: number;
+  loaded: number;
+  skipped: string[];
+  matched: number;
+  unmatched: string[];
+  total: number;
+}
+export const d2dCostsApi = {
+  get: () => get<D2dCostsView>("/api/adjustments/d2d-costs", undefined, "Failed to load the D2D transport and PDI"),
+  upload: (kind: D2dCostKind) => (file: File) => upload<D2dCostsUpload>(`/api/adjustments/d2d-costs/${kind}/import`, file),
+};
+
+// ---------------------------------------------------------------- Settings > How the book decides
+export interface DecisionSetting {
+  name: string;
+  key: string;
+  label: string;
+  explain: string;
+  value: boolean | number;
+  default: boolean | number;
+}
+export const decisionsApi = {
+  list: () => get<DecisionSetting[]>("/api/settings/decisions", undefined, "Failed to load the settings"),
+  async save(setting: string, enabled: boolean) {
+    const r = await api.put<Resp<null>>("/api/settings/decisions", { setting, enabled });
+    if (!r.data.success) throw new Error(r.data.message ?? "Failed to save");
+  },
+};
+
 export const adjustmentsApi = {
   rules: () => get<AdjRulesView>("/api/adjustments/rules", undefined, "Failed to load the standing adjustments"),
   uploadRules: (file: File) => upload<AdjRulesUpload>("/api/adjustments/rules/import", file),

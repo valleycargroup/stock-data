@@ -11,7 +11,7 @@ import { ensureBankAccountTables, ensureCfasTables, ensureVehicleAuditColumns, e
 import { RETAIL_SHEET_COLUMNS, ensureVehicleRetailColumns } from "./retailLeg";
 // dashboard-d2d package (2026-12-04)
 import { ADJ_RULES_HEADERS, adjRuleRows } from "./adjustments";
-import { GOODWILL_HEADERS, registerRows } from "./d2dExtras";
+import { D2D_COST_SHEETS, GOODWILL_HEADERS, costLineRows, registerRows } from "./d2dExtras";
 
 // Every sheet Stock Data takes in can be taken out again in the same shape (Michael, 2026-12-02): one export per
 // upload, with the sheet's own tab name and column headings, so a file exported here can be opened in a
@@ -343,6 +343,24 @@ export const SHEETS: SheetExport[] = [
     rows: async () =>
       (await registerRows()).map((r) => [r.stock, r.vin, r.vehicle, r.type, moneyCell(r.amount), r.against, r.who, r.company, dateCell(r.date), dateCell(r.paid), r.note]),
   },
+  // the four AUCTION_ tabs: Darren's own headings, with VIN added at the end; one permission for the four
+  ...D2D_COST_SHEETS.map(
+    (s): SheetExport => ({
+      key: `auction_${s.kind}`,
+      tab: s.tab,
+      permission: "d2d.export_costs",
+      page: "Dealer to Dealer",
+      headers: s.headers,
+      rows: async () =>
+        (await costLineRows(s.kind)).map((l) => {
+          const cell: Record<string, Cell> = {
+            STOCK: l.stock, TRANSPORT: l.description, RECON: l.description, AMOUNT: moneyCell(l.amount), VENDOR: l.vendor,
+            "CHECK #": l.check, DATE: dateCell(l.date), "INVOICE #": l.invoice, VIN: l.vin,
+          };
+          return s.headers.map((h) => cell[h]);
+        }),
+    }),
+  ),
 ];
 
 export const sheetByKey = (key: string) => SHEETS.find((s) => s.key === key);

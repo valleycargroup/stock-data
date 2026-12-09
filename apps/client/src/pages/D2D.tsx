@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { HelpTerm } from "@/components/HelpTerm";
 // dashboard-d2d package (2026-12-04)
 import GoodwillCard from "@/components/d2d/GoodwillCard";
+import D2dCostsCard from "@/components/d2d/D2dCostsCard";
 
 // Dealer to Dealer, as Darren's 17 Sept face had it (source/part4g_d2d.js), plus his 4 Sept grouping fold.
 // Everything is worked out on the server (lib/d2dBook.ts) except the commission rate picker, which only
@@ -443,6 +444,7 @@ const D2D = () => {
 
       {/* dashboard-d2d package (2026-12-04) */}
       <GoodwillCard onChange={() => refresh()} />
+      <D2dCostsCard onChange={() => refresh()} />
 
       <Card>
         <CardHeader>
@@ -467,6 +469,20 @@ const D2D = () => {
           <CheckLine ok={!c.unlinkedUnwinds.length} badge={String(c.unlinkedUnwinds.length)} title="Unwinds that do not match a deal">
             {c.unlinkedUnwinds.length ? c.unlinkedUnwinds.join(", ") : "Every unwind finds the deal it reverses, with the dealers swapped."}
           </CheckLine>
+          {/* dashboard-d2d package (2026-12-04) */}
+          {!!c.withCostLines && (
+            <CheckLine
+              ok={!c.costLinesOff?.length}
+              badge={`${c.withCostLines - (c.costLinesOff?.length ?? 0)} / ${c.withCostLines}`}
+              title="Transport lines agree with the deal's own IN / OUT TRANS"
+            >
+              {c.costLinesOff?.length
+                ? c.costLinesOff
+                    .map((x) => `${x.stock}: ${x.typedIn !== null && x.lineIn !== null ? `IN TRANS ${money(x.typedIn)}, lines ${money(x.lineIn)}` : ""}${x.typedOut !== null && x.lineOut !== null ? ` OUT TRANS ${money(x.typedOut)}, lines ${money(x.lineOut)}` : ""}`)
+                    .join(" · ") + ". The deal's own figure is used."
+                : "Every deal with transport lines from the AUCTION_ sheets: where the deal has its own IN / OUT TRANS, the lines say the same."}
+            </CheckLine>
+          )}
           <CheckLine ok badge={String(t.deals)} title="No pack on any of them">
             Correct: a D2D car is never ours to recondition, and the D2D book has no pack.
           </CheckLine>

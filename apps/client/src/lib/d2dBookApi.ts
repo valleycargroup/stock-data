@@ -46,6 +46,18 @@ export interface D2dBookDeal {
   goodwill_typed?: number;
   goodwill_register?: number;
   goodwill_lines?: { type: string; amount: number; who: string | null; company: string | null; date: string | null; paid: string | null; note: string | null }[];
+  // the deal's own transport and PDI (the AUCTION_ tabs)
+  charged_trans?: number | null;
+  in_trans?: number | null;
+  out_trans?: number | null;
+  in_from_lines?: boolean;
+  out_from_lines?: boolean;
+  pdi_lines?: number;
+  kick_lines?: number;
+  own_costs?: number;
+  cost_lines?: { kind: string; description: string | null; amount: number; vendor: string | null; date: string | null; check: string | null; invoice: string | null }[];
+  line_in?: number | null;
+  line_out?: number | null;
 }
 
 export interface D2dTotals {
@@ -54,6 +66,7 @@ export interface D2dTotals {
   buyFees: number;
   transProfit: number;
   goodwill: number;
+  ownCosts?: number; // dashboard-d2d package: the deals' own PDI and kicked transport
   gross: number;
   commission: number;
   net: number;
@@ -125,6 +138,9 @@ export interface D2dBook {
     unlinkedUnwinds: string[];
     withTypedGross: number;
     withTypedNet: number;
+    // dashboard-d2d package (2026-12-04)
+    costLinesOff?: { id: string; stock: string; typedIn: number | null; lineIn: number | null; typedOut: number | null; lineOut: number | null }[];
+    withCostLines?: number;
   };
   deals: D2dBookDeal[];
 }
