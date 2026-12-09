@@ -17,6 +17,8 @@ import {
 } from "@/lib/rulesExtrasApi";
 import RulesCarsDialog, { type RulesCarsTarget } from "@/components/rules/RulesCarsDialog";
 import { bookConfigNow, kindLabel } from "@/lib/bookConfig";
+// dashboard-d2d package (2026-12-04)
+import AdjustmentsCard from "@/components/rules/AdjustmentsCard";
 
 // Darren's Rules, Data check and Fleet audit tabs (17 Sept face), on one page. Every number is recomputed from the
 // book each time the page opens; a count that is a set of cars opens the list.
@@ -354,6 +356,9 @@ const Rules = () => {
           </CardContent>
         </Card>
       )}
+
+      {/* ---- dashboard-d2d package (2026-12-04): standing adjustments (ADJ_RULES) */}
+      <AdjustmentsCard />
 
       {/* ---- fleet audit (Darren's own tab, merged in) */}
       <Card>

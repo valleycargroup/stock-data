@@ -585,4 +585,9 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
     does: "A car that goes on to retail earns twice: its wholesale gross, then a retail gross, doc fee and recon fee on top (the back-end, from the STOCK_DATA sheet's retail columns). \"GPU + back-end\" spreads the back-end over every car sold in the year; \"GPU with both\" also adds the pack back. \"Retail: the second leg\" walks the retail cars through both legs to their TOTAL GROSS. With no retail figures in the book the tiles and the card say so instead of showing $0.",
     why: "The headline GPU is the wholesale gross only, so on its own it makes the business look lighter than it is. If the back-end were missed or the retail recon counted twice, the owners would misjudge what retail adds.",
   },
+  "rules-standing-adjustments": {
+    feature: "The \"Standing adjustments\" card on Rules & Data Check (the ADJ_RULES sheet) and the \"Adjustments\" card on a car's page.",
+    does: "Lists each standing arrangement with a dealer (what it is, the amount, whether it comes out of the fee or the gross, the buy fee it applies to, the days it runs) with the cars it hits. On a car it hits, the car page shows each adjustment and \"After the adjustments\": the adjusted gross, where the commission split starts, what the buyer's half should be by the rule, and the fee the company kept. The sheet can be imported and exported.",
+    why: "Goodwill and assistance given back to a dealer out of the fee lower what the company keeps without touching anyone's commission, while outside commission comes off the gross before the split. If a rule ran on the wrong cars or dates, the fee kept and the buyer's half would be wrong.",
+  },
 };

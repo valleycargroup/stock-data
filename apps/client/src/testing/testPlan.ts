@@ -31,7 +31,8 @@ export type ScenarioId =
   | "d2d-unwind" // D2D deals in the book: normal, losing, and an original + its BB unwind
   | "titles-driveway" // title cases: paid for no title, in the post, title sent; driveway register rows (standing, gone)
   // dashboard-d2d package (2026-12-04)
-  | "retail-leg"; // two cars sold this year that went on to retail, with the sheet's retail columns
+  | "retail-leg" // two cars sold this year that went on to retail, with the sheet's retail columns
+  | "adjustments"; // two standing adjustment rules with TEST DEALER ADJ (one running, one ended) and three cars sold to it
 
 export interface TestStep {
   do: string;
@@ -2404,6 +2405,38 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s('Click Vehicles in the sidebar and press "Export STOCK_DATA". Open the file in a spreadsheet and find the row whose VIN is TESTRETL000000001.', 'The last six columns are RETAIL TOTAL, RETAIL PDI, RETAIL GROSS, DOC, RECON FEE, TOTAL GROSS, and on that row:\n• RETAIL TOTAL 2000.00\n• RETAIL PDI 500.00\n• RETAIL GROSS 1500.00\n• DOC 225.00\n• RECON FEE 300.00\n• TOTAL GROSS 2775.00'),
       s('On this Testing page press "Clear" on Retail second leg. Open Dashboard again.', 'The two tiles show "—" and "No retail sales in the book yet" again (or the figures you wrote down in step 1).'),
+    ],
+  },
+  {
+    id: "rules-standing-adjustments",
+    tab: "Rules & Data Check",
+    title: "Standing adjustments (ADJ_RULES): the list, the cars each rule hits, and the car's Adjustments band",
+    scenarios: ["adjustments"],
+    steps: [
+      s(
+        `${CREATE("Standing adjustments (adjustments)")} Then click Rules & Data Check in the sidebar and scroll to the card "Standing adjustments". (A standing adjustment is an arrangement with one dealer, such as "$200 of the $350 buy fee is transportation assistance", that applies to every car sold to them while it runs.)`,
+        'The card lists two rows for TEST DEALER ADJ (and any rules already loaded):\n• What: transportation assistance · Amount $200 · Comes out of: the buy / sell fees · When buy fee is $350 · Runs: from (60 days before ' + TD + ') and still running · Cars 2 · Total $400\n• What: outside commission · Amount $100 · Comes out of: gross, before the split · When buy fee is: any · Runs: from (60 days before) to (31 days before) · Cars 1 · Total $100',
+      ),
+      s('Click the blue "2" in the Cars column of the transportation assistance row.', 'A line opens under it with two cars (newest first):\n• TADJS001 · sold 20 days before the test date · fee $350\n• TADJS002 · sold 40 days before · fee $350\nTADJS003 is not there (its buy fee is $300).'),
+      s(
+        'Read the grey paragraph under the table.',
+        'If no other rules are loaded it starts "2 cars give $400 back out of the fee: $700 in buy fees, $300 kept. Gross is untouched and no rep\'s cheque moves." and goes on "1 car carry $100 of outside commission, taken off the gross before the split".',
+      ),
+      s(
+        'Click TADJS002 in the opened line. On the car page scroll down past the money card to the card "Adjustments".',
+        'Two rows:\n• What: transportation assistance · Company: TEST DEALER ADJ · Amount $200.00 · Hits: buy / sell fees · Source: by rule\n• What: outside commission · Company: TEST DEALER ADJ · Amount $100.00 · Hits: gross — before the split · Source: by rule',
+      ),
+      s(
+        'Read "After the adjustments" under that table.',
+        'Gross $900.00\n• less outside commission -$100.00\n• Adjusted gross $800.00\n• less seller flat -$100.00\n• The split starts at $700.00\n• Buyer 50% by the rule $350.00, with "-$50.00 against the $400.00 keyed"\n• Buy fee $350.00\n• less given back out of the fee -$200.00\n• Fee the company kept $150.00',
+      ),
+      s('Go back and open TADJS001 (Vehicles, search TADJS001). Scroll to "Adjustments".', 'One row only: transportation assistance $200.00, buy / sell fees, by rule. After the adjustments: Gross $1,400.00, Adjusted gross $1,400.00, Fee the company kept $150.00. (The outside commission rule had ended before this car was sold.)'),
+      s('Open TADJS003 the same way.', 'There is no "Adjustments" card on this car (buy fee $300 does not match the rule\'s $350).'),
+      s(
+        'Back on Rules & Data Check, press "Export ADJ_RULES" on the Standing adjustments card and open the file.',
+        'Headings: DEALER, TYPE, AMOUNT, AGAINST, WHEN BUY FEE, FROM, TO, NOTE. The two TEST DEALER ADJ rows:\n• TEST DEALER ADJ, transportation assistance, 200.00, fees, 350.00, (the from date as M/D/YYYY), (blank), TEST DATA\n• TEST DEALER ADJ, outside commission, 100.00, gross, (blank), (from date), (to date), TEST DATA',
+      ),
+      s('On this Testing page press "Clear" on Standing adjustments, then open Rules & Data Check again.', 'The TEST DEALER ADJ rows are gone from the Standing adjustments card ("No standing adjustments loaded yet." if there were no others).'),
     ],
   },
 ];

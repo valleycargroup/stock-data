@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import type { Knex } from "knex";
 import { RETAIL_COLUMNS_SQL } from "./retailLeg";
+import { ADJ_RULE_TABLE_SQL } from "./adjustments";
 
 // TEST DATA SCENARIOS for the Testing tab (Tech Support only, never in production: lib/testData.ts holds
 // the switch, the recording and the clear). Each scenario creates a small, fixed set of rows, clearly marked
@@ -38,7 +39,8 @@ export type ScenarioId =
   | "d2d-unwind"
   | "titles-driveway"
   // dashboard-d2d package (2026-12-04)
-  | "retail-leg";
+  | "retail-leg"
+  | "adjustments";
 
 export type SystemId = "stock_data" | "crm" | "fleet_command" | "auction";
 export type FeedId = "crm" | "fleet_command" | "auction";
@@ -74,6 +76,8 @@ export const DEALER = {
   d2dA: "TEST D2D DEALER A", // d2d-unwind
   d2dB: "TEST D2D DEALER B", // d2d-unwind
   d2dC: "TEST D2D DEALER C", // d2d-unwind
+  // dashboard-d2d package (2026-12-04)
+  adj: "TEST DEALER ADJ", // adjustments
 } as const;
 
 export const vin = (code: string, n: number, bb = false) => `TEST${code}${String(n).padStart(9, "0")}${bb ? "BB" : ""}`;
@@ -820,6 +824,34 @@ export const SCENARIOS: ScenarioDef[] = [
         n: 2, channel: "Wholesale", location: "DALLAS", purchase_price: 9000, purchase_date: ctx.d(-30), sale_price: 9800, sale_date: ctx.d(-10), sold_to: "OVERSTOCK",
         extra: { retail_total: 1200, retail_pdi_total: 0, retail_gross: 1200, retail_doc: 225, retail_recon_fee: 0, retail_total_gross: 1875 },
       });
+    },
+  },
+  {
+    id: "adjustments",
+    code: "ADJS",
+    label: "Standing adjustments",
+    summary: "Two standing adjustment rules with one test dealer (one still running, one ended) and three cars sold to that dealer, for the Standing adjustments card on Rules & Data Check and the Adjustments band on the car page.",
+    systems: ["stock_data"],
+    pulls: [],
+    creates: [
+      `Rule 1: ${DEALER.adj} · transportation assistance · $200 · against fees · when buy fee is $350 · from 60 days ago, still running.`,
+      `Rule 2: ${DEALER.adj} · outside commission · $100 · against gross · any buy fee · from 60 days ago to 31 days ago (ended).`,
+      `A1: TESTADJS000000001, stock TADJS001, Wholesale PHOENIX, bought 30 days ago for $10,000 (pack $250), sold 20 days ago to ${DEALER.adj} for $12,000, buy fee $350. Gross $1,400. Hit by rule 1 only (rule 2 had ended).`,
+      `A2: TESTADJS000000002, stock TADJS002, Wholesale PHOENIX, bought 50 days ago for $9,000 (pack $250), sold 40 days ago to ${DEALER.adj} for $10,500, buy fee $350. Gross $900. Buyer ${TEST_REP_A} $400 keyed, seller ${TEST_REP_B} $100 flat. Hit by both rules: adjusted gross $800, the split starts at $700, buyer 50% by the rule $350 ($50 under the $400 keyed), fee kept $150.`,
+      `A3: TESTADJS000000003, stock TADJS003, Wholesale PHOENIX, bought 15 days ago for $8,000 (pack $250), sold 10 days ago to ${DEALER.adj} for $9,000, buy fee $300. Gross $450. Hit by neither (buy fee is not $350; rule 2 had ended).`,
+      "So, with no other rules: rule 1 hits 2 cars ($400), rule 2 hits 1 car ($100); 2 cars give $400 back out of $700 of buy fees, $300 kept; 1 car carries $100 of outside commission.",
+    ],
+    async create(ctx) {
+      await ctx.sd.raw(ADJ_RULE_TABLE_SQL); // the register, in this transaction
+      const rule = (o: Record<string, unknown>) => ctx.insert("stock_data", "adj_rule", { dealer: DEALER.adj, note: "TEST DATA", uploaded_by: ctx.by, ...o });
+      await rule({ type: "transportation assistance", amount: 200, against: "fees", when_buy_fee: 350, from_date: ctx.d(-60), to_date: null });
+      await rule({ type: "outside commission", amount: 100, against: "gross", when_buy_fee: null, from_date: ctx.d(-60), to_date: ctx.d(-31) });
+      const W = { channel: "Wholesale" as const, location: "PHOENIX" as const, sold_to: DEALER.adj };
+      await car(ctx, "ADJS", { n: 1, ...W, purchase_price: 10000, purchase_date: ctx.d(-30), sale_price: 12000, sale_date: ctx.d(-20), buy_fee: 350 });
+      const a2 = await car(ctx, "ADJS", { n: 2, ...W, purchase_price: 9000, purchase_date: ctx.d(-50), sale_price: 10500, sale_date: ctx.d(-40), buy_fee: 350, buyer_rep: TEST_REP_A, seller_rep: TEST_REP_B });
+      await comm(ctx, a2, "wholesale_buyer", TEST_REP_A, 400);
+      await comm(ctx, a2, "wholesale_seller", TEST_REP_B, 100);
+      await car(ctx, "ADJS", { n: 3, ...W, purchase_price: 8000, purchase_date: ctx.d(-15), sale_price: 9000, sale_date: ctx.d(-10), buy_fee: 300 });
     },
   },
 ];

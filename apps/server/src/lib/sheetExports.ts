@@ -9,6 +9,8 @@ import { ensureLeadSourceTable } from "./rulesBook";
 import { ensureRepColumns } from "./reps";
 import { ensureBankAccountTables, ensureCfasTables, ensureVehicleAuditColumns, ensureVehiclePayrollColumns, ensureVehicleSoldToColumn } from "./schema";
 import { RETAIL_SHEET_COLUMNS, ensureVehicleRetailColumns } from "./retailLeg";
+// dashboard-d2d package (2026-12-04)
+import { ADJ_RULES_HEADERS, adjRuleRows } from "./adjustments";
 
 // Every sheet Stock Data takes in can be taken out again in the same shape (Michael, 2026-12-02): one export per
 // upload, with the sheet's own tab name and column headings, so a file exported here can be opened in a
@@ -320,6 +322,16 @@ export const SHEETS: SheetExport[] = [
       await ensureLeadSourceTable();
       return (await db("lead_source").orderBy("vin")).map((l) => [l.vin, l.stock_number, l.source, dateCell(l.crm_purchase_date), l.booker, l.crm_buyer]);
     },
+  },
+  // dashboard-d2d package (2026-12-04)
+  {
+    key: "adj_rules",
+    tab: "ADJ_RULES",
+    permission: "rules.export_adj_rules",
+    page: "Rules & Data Check",
+    headers: ADJ_RULES_HEADERS,
+    rows: async () =>
+      (await adjRuleRows()).map((r) => [r.dealer, r.type, moneyCell(r.amount), r.against, moneyCell(r.when_buy_fee), dateCell(r.from_date), dateCell(r.to_date), r.note]),
   },
 ];
 

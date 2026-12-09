@@ -33,6 +33,8 @@ import activityRouter from "./routes/activity.route";
 import exportsRouter from "./routes/exports.route";
 import peopleRouter from "./routes/people.route";
 import { changeLogMiddleware } from "./lib/activityLog";
+// dashboard-d2d package (2026-12-04)
+import adjustmentsRouter from "./routes/adjustments.route";
 
 const app = express();
 
@@ -113,6 +115,9 @@ app.use("/api/people", requireAuth, requirePermission("people.view"), peopleRout
 app.use("/api/activity", requireAuth, requirePermission("activity.view"), activityRouter);
 // Exports: each of Darren's sheets in the shape its upload reads; each sheet has its own "Export …" permission
 app.use("/api/exports", requireAuth, exportsRouter);
+// dashboard-d2d package (2026-12-04): standing adjustments, the goodwill register and the D2D deals' own transport
+// and PDI; each route names its own permission
+app.use("/api/adjustments", requireAuth, adjustmentsRouter);
 
 // TODO: /api/cost-lines, /api/commissions, /api/payments, /api/events (the
 // CRM-in / Fleet-Command-out webhook endpoints, gated by their own

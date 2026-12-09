@@ -98,6 +98,14 @@ export const PERMISSIONS: PermissionDef[] = [
   p("activity.view", "Activity", "Open Activity", "Who is using Stock Data now, each person's sign-ins (with IP address, browser and rough location) and the change log of everything people and the feeds changed."),
 
   p("help.tips_always", "Help", "Always see label explanations", "The dotted-underline explanations on labels, even when Settings > Help has them off for everyone."),
+
+  // dashboard-d2d package (2026-12-04)
+  p("rules.upload_adj_rules", "Rules & Data Check", "Upload the standing adjustments sheet", "Upload the ADJ_RULES sheet (standing goodwill / assistance / outside commission arrangements with a dealer). Each upload replaces the list."),
+  p("rules.export_adj_rules", "Rules & Data Check", "Export the standing adjustments sheet", "Download the standing adjustments as the ADJ_RULES sheet."),
+  p("d2d.upload_goodwill", "Dealer to Dealer", "Upload the goodwill and assistance sheet", "Upload the GOODWILL_TP_ASSISTANCE sheet (goodwill and assistance given on one car or deal). Each upload replaces the list."),
+  p("d2d.export_goodwill", "Dealer to Dealer", "Export the goodwill and assistance sheet", "Download the goodwill and assistance list as the GOODWILL_TP_ASSISTANCE sheet."),
+  p("d2d.upload_costs", "Dealer to Dealer", "Upload the D2D transport and PDI sheets", "Upload the AUCTION_IN_TRANS, AUCTION_OUT_TRANS, AUCTION_KICK_TRANS and AUCTION_PDI sheets (the D2D deals' own transport and PDI). Each upload replaces that sheet's lines."),
+  p("d2d.export_costs", "Dealer to Dealer", "Export the D2D transport and PDI sheets", "Download the AUCTION_IN_TRANS, AUCTION_OUT_TRANS, AUCTION_KICK_TRANS and AUCTION_PDI sheets."),
 ];
 
 export const PERMISSION_KEYS = new Set(PERMISSIONS.map((x) => x.key));
@@ -148,7 +156,8 @@ export const BUILT_IN_GROUPS: { key: string; label: string; description: string;
     key: "d2d_admin",
     label: "D2D admin",
     description: "Dealer to Dealer: see the deal book, upload it, add and edit deals.",
-    permissions: ["d2d.view", "d2d.upload", "d2d.edit"],
+    // dashboard-d2d package (2026-12-04): d2d.upload_goodwill, d2d.upload_costs
+    permissions: ["d2d.view", "d2d.upload", "d2d.edit", "d2d.upload_goodwill", "d2d.upload_costs"],
   },
 ];
 

@@ -64,3 +64,69 @@ export interface DashboardRetail {
 export const retailApi = {
   get: (year: number) => get<DashboardRetail>("/api/dashboard/retail", { year }, "Failed to load the retail figures"),
 };
+
+// ---------------------------------------------------------------- standing adjustments (ADJ_RULES) and the per-car band
+export type AdjHits = "gross" | "fees";
+export interface AdjRuleView {
+  id: string;
+  dealer: string;
+  type: string;
+  amount: number;
+  against: string | null;
+  hits: AdjHits;
+  whenBuyFee: number | null;
+  from: string | null;
+  to: string | null;
+  note: string | null;
+  cars: number;
+  total: number;
+  list: { id: string; stock: string; vin: string; saleDate: string | null; buyFee: number }[];
+}
+export interface AdjRulesView {
+  rules: AdjRuleView[];
+  cars: number;
+  total: number;
+  uploadedAt: string | null;
+  uploadedBy: string | null;
+  fees: { cars: number; given: number; collected: number; kept: number };
+  outside: { cars: number; amount: number };
+}
+export interface AdjRulesUpload {
+  rows: number;
+  loaded: number;
+  skipped: string[];
+  carsHit: number;
+  total: number;
+}
+export interface CarAdjustmentLine {
+  what: string;
+  who: string | null;
+  company: string | null;
+  amount: number;
+  hits: AdjHits;
+  source: string;
+  note: string | null;
+}
+export interface CarAdjustments {
+  id: string;
+  lines: CarAdjustmentLine[];
+  after: {
+    gross: number | null;
+    outComm: number;
+    grossAdj: number | null;
+    sellerFlat: number;
+    splitBase: number | null;
+    buyerRule: number | null;
+    buyerKeyed: number | null;
+    gap: number | null;
+    buyFee: number;
+    feeGive: number;
+    feeKept: number;
+  } | null;
+  register?: { unmatched: number };
+}
+export const adjustmentsApi = {
+  rules: () => get<AdjRulesView>("/api/adjustments/rules", undefined, "Failed to load the standing adjustments"),
+  uploadRules: (file: File) => upload<AdjRulesUpload>("/api/adjustments/rules/import", file),
+  vehicle: (id: string) => get<CarAdjustments>(`/api/adjustments/vehicle/${id}`, undefined, "Failed to load the car's adjustments"),
+};
