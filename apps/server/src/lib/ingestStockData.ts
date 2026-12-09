@@ -3,6 +3,7 @@ import db from "./db";
 import { classifyStockDataRow, loadBookConfig } from "./bookConfig";
 import { fieldSources, recordChanges, sameValue, sheetMayWrite, type Change } from "./vehicleChanges";
 import { getSetting } from "./appSettings";
+import { applyRetailColumns, type RetailSheetResult } from "./payroll/retailSheet";
 import {
   ensureAuctionFeedTables,
   ensureCfasTables,
@@ -61,6 +62,8 @@ export interface IngestResult {
   uniqueVehicles: number;
   processed: number;
   keptFromApps?: number;
+  // payroll package (2026-12-04): RETAIL GROSS and FUNDED DATE, when the sheet has them (lib/payroll/retailSheet.ts)
+  retail?: RetailSheetResult;
 }
 
 export async function ingestStockDataCsv(csvText: string): Promise<IngestResult> {
@@ -156,9 +159,10 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
     await db("vehicle").insert(chunk).onConflict("vin").merge(mergeColumns);
   }
   await recordChanges(db, csvChanges);
+  const retail = await applyRetailColumns(Array.from(byVin.values()).map((x) => x.row));
 
   // keptFromApps: values in the sheet that differ from what an app (or a person) set, left as the book has them
-  return { rawRows: rows.length, uniqueVehicles: byVin.size, processed: values.length, keptFromApps: csvChanges.keptFromApps };
+  return { rawRows: rows.length, uniqueVehicles: byVin.size, processed: values.length, keptFromApps: csvChanges.keptFromApps, retail };
 }
 
 // The fields the apps' feeds write: the sale from the Auction (lib/auctionFeed.ts), the purchase

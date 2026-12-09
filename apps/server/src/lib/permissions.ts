@@ -98,6 +98,12 @@ export const PERMISSIONS: PermissionDef[] = [
   p("activity.view", "Activity", "Open Activity", "Who is using Stock Data now, each person's sign-ins (with IP address, browser and rough location) and the change log of everything people and the feeds changed."),
 
   p("help.tips_always", "Help", "Always see label explanations", "The dotted-underline explanations on labels, even when Settings > Help has them off for everyone."),
+
+  // payroll package (2026-12-04): uploading the three payroll sheets, and their exports
+  p("payroll.upload", "Payroll", "Upload the payroll sheets", "The Import buttons on the Pay run's payroll packet: PAYROLL (cheques as they went out), BC_PAID (cheque number and date per Buy Center commission line) and CHG_COLLECTED (chargebacks already taken off people). Each upload replaces that sheet's last one."),
+  p("payroll.export_payroll", "Payroll", "Export the payroll packet sheet", "Download the cheques as they went out as the PAYROLL sheet."),
+  p("payroll.export_bc_paid", "Payroll", "Export the Buy Center cheques sheet", "Download the cheque number and pay date per Buy Center commission line as the BC_PAID sheet."),
+  p("payroll.export_chg_collected", "Payroll", "Export the chargebacks collected sheet", "Download the chargebacks already taken off people as the CHG_COLLECTED sheet."),
 ];
 
 export const PERMISSION_KEYS = new Set(PERMISSIONS.map((x) => x.key));

@@ -14,6 +14,7 @@ const selectClass = "h-9 rounded-md border border-input bg-background px-2 text-
 const PaySheetCard = ({ sheet, lane, accounts, onChanged }: { sheet: PaySheet; lane: Lane; accounts: PayAccount[]; onChanged: () => void }) => {
   const { toast } = useToast();
   const bc = lane === "bc";
+  const one = lane !== "wholesale"; // Buy Center and retail have one gate date (we paid / funded)
   const [detail, setDetail] = useState<SheetDetail>(sheet.detail);
   const [bonusAmt, setBonusAmt] = useState("");
   const [bonusWhy, setBonusWhy] = useState("");
@@ -103,8 +104,8 @@ const PaySheetCard = ({ sheet, lane, accounts, onChanged }: { sheet: PaySheet; l
               <TableHead>VIN</TableHead>
               <TableHead>Role</TableHead>
               <TableHead>{bc ? "Bought from" : "Sold to"}</TableHead>
-              <TableHead>{bc ? "We paid" : "Delivered"}</TableHead>
-              {!bc && <TableHead>Collected</TableHead>}
+              <TableHead>{bc ? "We paid" : lane === "retail" ? "Funded" : "Delivered"}</TableHead>
+              {!one && <TableHead>Collected</TableHead>}
               <TableHead className="text-right">Commission</TableHead>
             </TableRow>
           </TableHeader>
@@ -120,7 +121,7 @@ const PaySheetCard = ({ sheet, lane, accounts, onChanged }: { sheet: PaySheet; l
                 <TableCell>{l.role}</TableCell>
                 <TableCell>{l.other_party || "—"}</TableCell>
                 <TableCell className="tabular-nums">{fmtDate(l.gate_date_1)}</TableCell>
-                {!bc && <TableCell className="tabular-nums">{fmtDate(l.gate_date_2)}</TableCell>}
+                {!one && <TableCell className="tabular-nums">{fmtDate(l.gate_date_2)}</TableCell>}
                 <TableCell className={`text-right tabular-nums ${l.amount < 0 ? "text-destructive" : ""}`}>{cents(l.amount)}</TableCell>
               </TableRow>
             ))}

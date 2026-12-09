@@ -56,7 +56,8 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
   const onSubmit = async (values: VehicleFormSchema) => {
     try {
       if (mode === "create") {
-        const created = await vehiclesApi.create(values);
+        const { funded_at: _funded, ...newCar } = values; // the funded date is set on an existing car
+        const created = await vehiclesApi.create(newCar);
         toast({ title: "Vehicle created" });
         navigate(`/vehicles/${created.id}`);
       } else if (vehicle) {
@@ -137,6 +138,15 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
           <Label htmlFor="sale_date">Sale date</Label>
           <Input id="sale_date" type="date" {...register("sale_date")} />
         </div>
+
+        {mode === "edit" && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="funded_at">Funded date</Label>
+            <Input id="funded_at" type="date" {...register("funded_at")} />
+            <span className="text-xs text-muted-foreground">Retail cars only: the day the bank funded it, or the cash was in the bank. It lets the retail commission go on the next Retail pay run.</span>
+          </div>
+        )}
+        {mode === "edit" && <div />}
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="pack_amount">Pack amount</Label>

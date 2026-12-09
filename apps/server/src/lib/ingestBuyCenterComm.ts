@@ -4,6 +4,9 @@ import { fromAppRow } from "./sheetExports";
 import db from "./db";
 import { claimCsvImportKey, hashRow } from "./idempotency";
 import { ensureBcEntryTable } from "./buyCenter";
+// payroll package (2026-12-04): CHECK # is kept on the line, and the BC_PAID packet is laid over the new lines
+import { applyBcPaid } from "./payroll/packet";
+import { ensurePayrollSheetTables } from "./payroll/sheetTables";
 
 // Real ingestion path for the BUY_CENTER_COMM feed, replacing
 // scripts/import-buy-center-comm.js's manual, insert-only run.
@@ -51,6 +54,8 @@ export interface BuyCenterCommResult {
   ambiguousStock: number;
   // how each kept row found its car: the sheet's VIN, its stock number, or the stock number read from a VIN's last 8
   matchedBy: { vin: number; stock: number; stockFromVin: number };
+  // payroll package (2026-12-04): open lines the uploaded BC_PAID packet then gave a cheque number and paid date
+  bcPaid?: { filled: number; already: number; clash: number; orphan: number };
 }
 
 export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenterCommResult> {
@@ -59,6 +64,7 @@ export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenter
   // a line exported from Stock Data that was typed in Stock Data (SOURCE column) is kept as it is: skipped
   const validRows = rows.filter((r) => !fromAppRow(r) && ((r["VIN"] || "").trim() || (r["STOCK"] || "").trim()) && (r["COMMISSIONS"] || "").trim());
   const matcher = await carMatcher();
+  await ensurePayrollSheetTables();
   const matchedBy = { vin: 0, stock: 0, stockFromVin: 0 };
   let ambiguousStock = 0;
 
@@ -122,9 +128,11 @@ export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenter
       amount,
       eligible_at: null,
       paid_at: paidAt,
+      check_number: row["CHECK #"]?.trim() || null,
     });
     inserted += 1;
   }
 
-  return { rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, ambiguousStock, matchedBy, inserted, skippedDuplicate, replaced };
+  const bcPaid = validRows.length ? await applyBcPaid() : undefined;
+  return { rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, ambiguousStock, matchedBy, inserted, skippedDuplicate, replaced, bcPaid };
 }

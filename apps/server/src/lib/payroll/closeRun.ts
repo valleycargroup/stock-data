@@ -7,7 +7,6 @@ import { buildRun } from "./buildRun";
 // is ever deleted: a removed bonus or a waived buyback is marked, not dropped.
 
 export async function closeRun(lane: Lane, payDate: string, sweep: Sweep, expectedTotal: number, closedBy: string, today: string): Promise<{ ok: true; run_id: string; stamped: number; total: number; sheets: number } | { ok: false; message: string; problems?: string[] }> {
-  if (lane === "retail") return { ok: false, message: "There is nothing to pay in the retail lane." };
   const run = await buildRun(lane, payDate, sweep, today);
   if (!run.sheets.length) return { ok: false, message: "There is nothing on this run to close." };
   if (Math.abs(run.total - expectedTotal) > 0.005) {

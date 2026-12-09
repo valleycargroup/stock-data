@@ -3,6 +3,7 @@ import db from "../lib/db";
 import { baseVin } from "../lib/vin";
 import { foldName } from "../lib/nameFold";
 import { ensureVehicleChangeTables } from "../lib/schema";
+import { ensureRetailColumns } from "../lib/payroll/sheetTables";
 import { recordChanges, sameValue, type Change } from "../lib/vehicleChanges";
 import { carLabel, diffFields, fieldLabel, noteChange, valueText } from "../lib/activityLog";
 import { can, requirePermission } from "../middleware/requireAuth";
@@ -311,11 +312,12 @@ router.put("/:id", requirePermission("vehicles.edit"), async (req, res) => {
 
   try {
     await ensureVehicleChangeTables();
+    await ensureRetailColumns(); // payroll package (2026-12-04): funded_at
     // A field edited here is the person's from now on: no feed overwrites it (lib/vehicleChanges.ts).
     const vehicle = await db.transaction(async (trx) => {
       const before = await trx("vehicle")
         .where({ id: req.params.id })
-        .first("*", trx.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"), trx.raw("to_char(sale_date, 'YYYY-MM-DD') as sale_date"));
+        .first("*", trx.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"), trx.raw("to_char(sale_date, 'YYYY-MM-DD') as sale_date"), trx.raw("to_char(funded_at, 'YYYY-MM-DD') as funded_at"));
       if (!before) return null;
       const [updated] = await trx("vehicle")
         .where({ id: req.params.id })

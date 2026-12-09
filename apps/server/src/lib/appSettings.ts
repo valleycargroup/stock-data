@@ -23,6 +23,19 @@ export const SETTINGS = {
   crmPullMinutes: { key: "crm_pull_minutes", default: -1 },
   auctionPullMinutes: { key: "auction_pull_minutes", default: -1 },
   fleetCommandPullMinutes: { key: "fleet_command_pull_minutes", default: -1 },
+  // payroll package (2026-12-04): Darren's open questions on Payroll, each answered the practical way for now and
+  // switchable here (Settings > Payroll; lib/payroll/settings.ts reads them at the time a run is built).
+  // a payday on a Saturday or Sunday: 0 = paid the Monday after (default), 1 = paid the Friday before
+  payWeekendRule: { key: "pay_weekend_rule", default: 0 },
+  // a payday on a US bank holiday moves the same way as a weekend one (off by default: holidays are not moved)
+  payHolidaysMove: { key: "pay_holidays_move", default: false },
+  // a negative buyer commission (a car that lost money) comes off the buyer's pay, as in Darren's code (default on);
+  // off = shown at $0 and listed apart, left unpaid until this is turned back on
+  payNegativeBuyerComm: { key: "pay_negative_buyer_comm", default: true },
+  // a car with RETAIL GROSS pays its buyer / seller commission in the Retail lane (gate: funded), not Wholesale
+  payRetailLane: { key: "pay_retail_lane", default: true },
+  // with no funded date typed on a retail car, its SALE PAID DATE counts as funded (Darren's code does this)
+  payRetailSalePaidFunded: { key: "pay_retail_sale_paid_funded", default: true },
 } satisfies Record<string, SettingDef>;
 
 export type SettingName = keyof typeof SETTINGS;

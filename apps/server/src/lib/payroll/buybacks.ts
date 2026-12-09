@@ -2,12 +2,14 @@ import db from "../db";
 import { baseVin } from "../vin";
 import { laneOf, NOT_A_PERSON, type BookLine } from "./bookLines";
 import type { Lane, Sweep } from "./schema";
+import { BUILT_IN_THROUGH, collectedBy, collectedRules, ruleText } from "./chgCollected";
 
 // Michelle Link, 16 Sept 2026 (his CHG_COLLECTED file, a blanket rule): "All the buybacks have
 // been deducted from the sellers. Jen has the spreadsheet." A buyback that came back on or before
-// this date was already taken off the seller and is never suggested again. That file has no
-// upload in Stock Data yet, so its one rule is kept here.
-export const BUYBACKS_COLLECTED_THROUGH = "2026-09-16";
+// this date was already taken off the seller and is never suggested again. Since 4 Dec 2026 the
+// CHG_COLLECTED file has its own upload (lib/payroll/chgCollected.ts); until one is uploaded this
+// one rule stands.
+export const BUYBACKS_COLLECTED_THROUGH = BUILT_IN_THROUGH;
 
 export interface BuybackSuggestion {
   bb_vehicle_id: string;
@@ -27,6 +29,7 @@ export interface BuybackSuggestion {
   waive_id: string | null;
   waive_reason: string | null;
   adjustment_id: string | null;
+  collected_note: string | null; // the CHG_COLLECTED row (or Michelle's blanket) that says it was already taken
 }
 
 // The $100 buyback chargebacks (his engine, Darren 9 Sept): a seller PAID his flat on a car we then
@@ -59,6 +62,7 @@ export async function buildBuybacks(lines: BookLine[], lane: Lane, sweep: Sweep,
   }
   const waives = await db("pay_buyback_waive").whereNull("removed_at").select("id", "bb_vehicle_id", "staff_id", "reason");
   const applied = await db("pay_adjustment").where({ kind: "buyback" }).whereNull("removed_at").select("id", "bb_vehicle_id", "staff_id");
+  const rules = await collectedRules();
 
   const out: BuybackSuggestion[] = [];
   for (const v of vehicles) {
@@ -76,7 +80,8 @@ export async function buildBuybacks(lines: BookLine[], lane: Lane, sweep: Sweep,
       if (sweep === "period" && (!cameBack || cameBack < window.start || cameBack > window.end)) continue;
       const waive = waives.find((w: { bb_vehicle_id: string; staff_id: string }) => w.bb_vehicle_id === v.id && w.staff_id === s.staff);
       const adj = applied.find((a: { bb_vehicle_id: string; staff_id: string }) => a.bb_vehicle_id === v.id && a.staff_id === s.staff);
-      const collected = !!cameBack && cameBack <= BUYBACKS_COLLECTED_THROUGH;
+      const rule = collectedBy(rules, { bbVin: v.vin, bbStock: v.stock_number, origStock: orig.stock_number, staff: s.staff, cameBack });
+      const collected = !!rule;
       out.push({
         bb_vehicle_id: v.id,
         bb_vin: v.vin,
@@ -95,6 +100,7 @@ export async function buildBuybacks(lines: BookLine[], lane: Lane, sweep: Sweep,
         waive_id: waive?.id ?? null,
         waive_reason: waive?.reason ?? null,
         adjustment_id: adj?.id ?? null,
+        collected_note: rule ? ruleText(rule) : null,
       });
     }
   }

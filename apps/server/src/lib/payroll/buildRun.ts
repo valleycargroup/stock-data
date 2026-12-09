@@ -1,12 +1,17 @@
 import db from "../db";
 import { baseVin } from "../vin";
 import { ensurePayrollRunTables, round2, type Lane, type PayMethod, type Sweep } from "./schema";
-import { nextPayDate, scheduledFor, scheduledOnOrBefore, shiftOffWeekend, upcomingPaydays, windowOf } from "./calendar";
-import { gateMet, gateMissing, GATE_RULES, isPaid, laneOf, loadBookLines, NOT_A_PERSON, roleOf } from "./bookLines";
+import { nextPayDate, notAPayday, scheduledFor, scheduledOnOrBefore, shiftOffWeekend, upcomingPaydays, windowOf } from "./calendar";
+import { gateMet, gateMissing, GATE_RULES, isPaid, laneOf, loadBookLines, NOT_A_PERSON, roleOf, type BookLine } from "./bookLines";
 import { buildBuybacks, type BuybackSuggestion } from "./buybacks";
+import { paydayRuleText, payrollRules, type PayrollRules } from "./settings";
 
 // Building a pay run (his buildRun): every side of every car that has cleared its gate and has NOT
 // been paid, one pay sheet per person, plus the bonuses / chargebacks keyed for the next run.
+
+// payroll package (2026-12-04): a negative buyer commission (a car that lost money) that Settings > Payroll says
+// is not taken off pay. Shown as zero: off the sheets and the totals, listed on the run so nobody wonders.
+export const notTaken = (l: BookLine, rules: PayrollRules) => !rules.negativeBuyerCounts && l.commission_type === "wholesale_buyer" && l.amount < 0 && !isPaid(l);
 
 // ---------------------------------------------------------------------------------------------
 // the summary tiles (earned / paid / due / waiting per person), same lanes and gates as the run
@@ -14,8 +19,10 @@ import { buildBuybacks, type BuybackSuggestion } from "./buybacks";
 export async function buildSummary() {
   await ensurePayrollRunTables();
   const lines = await loadBookLines();
+  const rules = await payrollRules();
   const byStaff = new Map<string, { staff_id: string; earned: number; paid: number; due: number; waiting: number }>();
   for (const l of lines) {
+    if (notTaken(l, rules)) continue; // shown as zero (Settings > Payroll)
     const e = byStaff.get(l.staff) || { staff_id: l.staff, earned: 0, paid: 0, due: 0, waiting: 0 };
     e.earned += l.amount;
     const lane = laneOf(l);
@@ -37,12 +44,13 @@ export interface RunCarLine {
   stock_number: string | null;
   commission_type: string;
   role: string;
-  other_party: string | null; // sold to (wholesale) or bought from (Buy Center)
-  gate_date_1: string | null; // delivered (wholesale) or we paid (Buy Center)
+  other_party: string | null; // sold to (wholesale, retail) or bought from (Buy Center)
+  gate_date_1: string | null; // delivered (wholesale), we paid (Buy Center) or funded (retail)
   gate_date_2: string | null; // dealer paid (wholesale)
   delivered_at: string | null;
   dealer_paid_at: string | null;
   paid_for_at: string | null;
+  funded: string | null; // retail: the funded date typed on the car, or its sale paid date
   amount: number;
 }
 
@@ -88,11 +96,23 @@ export interface WaitingLine {
   why: string;
 }
 
+// a negative buyer commission not taken off pay (Settings > Payroll)
+export interface NotTakenLine {
+  vehicle_id: string;
+  vin: string;
+  stock_number: string | null;
+  staff_id: string;
+  amount: number;
+  sold_to: string | null;
+}
+
 export interface PayRun {
   lane: Lane;
   pay_date: string;
   scheduled_date: string;
   moved_off_weekend: boolean;
+  moved_reason: string | null; // why the scheduled payday moved: "Sunday", "Thanksgiving Day", ...
+  calendar_note: string; // the weekend / holiday rule in plain words
   on_schedule: boolean;
   sweep: Sweep;
   window: { start: string; end: string };
@@ -105,8 +125,10 @@ export interface PayRun {
   car_count: number;
   line_count: number;
   missing_count: number;
-  upcoming: { scheduled: string; pay_date: string }[];
+  upcoming: { scheduled: string; pay_date: string; moved: string | null }[];
   note: string | null;
+  not_taken: NotTakenLine[];
+  not_taken_total: number;
 }
 
 export function sheetMissing(detail: SheetDetail): string[] {
@@ -166,45 +188,36 @@ async function loadDetails(lane: Lane): Promise<Map<string, SheetDetail>> {
 
 export async function buildRun(lane: Lane, payDateIn: string | null, sweep: Sweep, today: string): Promise<PayRun> {
   await ensurePayrollRunTables();
-  // A scheduled payday typed as is (e.g. Sunday the 15th) is paid on the weekday the weekend rule moves it to.
+  const rules = await payrollRules();
+  const rule = rules.payday;
+  // A scheduled payday typed as is (e.g. Sunday the 15th) is paid on the day the weekend rule moves it to.
   const payDate = payDateIn
     ? scheduledOnOrBefore(payDateIn, lane) === payDateIn
-      ? shiftOffWeekend(payDateIn)
+      ? shiftOffWeekend(payDateIn, rule)
       : payDateIn
-    : nextPayDate(lane, today);
-  const scheduled = scheduledFor(payDate, lane);
+    : nextPayDate(lane, today, rule);
+  const scheduled = scheduledFor(payDate, lane, rule);
   const window = windowOf(scheduled, lane);
+  const moved = scheduled !== payDate && shiftOffWeekend(scheduled, rule) === payDate;
   const base = {
     lane,
     pay_date: payDate,
     scheduled_date: scheduled,
-    moved_off_weekend: scheduled !== payDate && shiftOffWeekend(scheduled) === payDate,
-    on_schedule: shiftOffWeekend(scheduled) === payDate,
+    moved_off_weekend: moved,
+    moved_reason: moved ? notAPayday(scheduled, rule) : null,
+    calendar_note: paydayRuleText(rule),
+    on_schedule: shiftOffWeekend(scheduled, rule) === payDate,
     sweep,
     window,
     gate_rule: GATE_RULES[lane],
-    upcoming: upcomingPaydays(lane, today),
+    upcoming: upcomingPaydays(lane, today, 6, rule),
   };
-
-  if (lane === "retail") {
-    return {
-      ...base,
-      sheets: [],
-      waiting: [],
-      waiting_total: 0,
-      buybacks: [],
-      total: 0,
-      car_count: 0,
-      line_count: 0,
-      missing_count: 0,
-      note: "The book has no retail sales or retail commission yet (no RETAIL GROSS or funded date has been loaded), so there is nothing to pay in this lane.",
-    };
-  }
 
   const lines = await loadBookLines();
   const people = new Map<string, PaySheet>();
   const cars = new Set<string>();
   const waiting: WaitingLine[] = [];
+  const notTakenLines: NotTakenLine[] = [];
   const slot = (name: string): PaySheet => {
     let p = people.get(name);
     if (!p) {
@@ -232,6 +245,10 @@ export async function buildRun(lane: Lane, payDateIn: string | null, sweep: Swee
       wait("earlier than this run window");
       continue;
     }
+    if (notTaken(l, rules)) {
+      notTakenLines.push({ vehicle_id: l.vehicle_id, vin: l.vin, stock_number: l.stock_number, staff_id: l.staff, amount: l.amount, sold_to: l.sold_to });
+      continue;
+    }
     const p = slot(l.staff);
     p.lines.push({
       commission_id: l.id,
@@ -241,11 +258,12 @@ export async function buildRun(lane: Lane, payDateIn: string | null, sweep: Swee
       commission_type: l.commission_type,
       role: roleOf(l.commission_type),
       other_party: lane === "bc" ? l.from_raw : l.sold_to,
-      gate_date_1: lane === "bc" ? l.paid_for_at : l.delivered_at,
-      gate_date_2: lane === "bc" ? null : l.dealer_paid_at,
+      gate_date_1: lane === "bc" ? l.paid_for_at : lane === "retail" ? l.funded : l.delivered_at,
+      gate_date_2: lane === "wholesale" ? l.dealer_paid_at : null,
       delivered_at: l.delivered_at,
       dealer_paid_at: l.dealer_paid_at,
       paid_for_at: l.paid_for_at,
+      funded: l.funded,
       amount: l.amount,
     });
     p.cars_total += l.amount;
@@ -274,6 +292,13 @@ export async function buildRun(lane: Lane, payDateIn: string | null, sweep: Swee
   }
   sheets.sort((a, b) => b.total - a.total);
 
+  // Retail: say plainly when the book has no retail cars at all, or when the lane is switched off.
+  let note: string | null = null;
+  if (lane === "retail") {
+    if (!rules.retailLane) note = "The Retail lane is switched off in Settings > Payroll, so cars with a retail gross pay in the wholesale lane.";
+    else if (!lines.some((l) => l.retail)) note = "The book has no retail data yet: no car has a RETAIL GROSS from the Stock Data upload, so there is nothing to pay in this lane.";
+  }
+
   const buybacks = await buildBuybacks(lines, lane, sweep, window);
   return {
     ...base,
@@ -285,7 +310,9 @@ export async function buildRun(lane: Lane, payDateIn: string | null, sweep: Swee
     car_count: cars.size,
     line_count: sheets.reduce((s, p) => s + p.lines.length + p.adjustments.length, 0),
     missing_count: sheets.filter((p) => p.missing.length).length,
-    note: null,
+    note,
+    not_taken: notTakenLines.sort((a, b) => a.amount - b.amount),
+    not_taken_total: round2(notTakenLines.reduce((s, n) => s + n.amount, 0)),
   };
 }
 

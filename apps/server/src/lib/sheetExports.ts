@@ -8,6 +8,8 @@ import { ensureDealerChaseNotes } from "./dealerStatements";
 import { ensureLeadSourceTable } from "./rulesBook";
 import { ensureRepColumns } from "./reps";
 import { ensureBankAccountTables, ensureCfasTables, ensureVehicleAuditColumns, ensureVehiclePayrollColumns, ensureVehicleSoldToColumn } from "./schema";
+import { ensurePayrollSheetTables, ensureRetailColumns } from "./payroll/sheetTables";
+import { collectedRules } from "./payroll/chgCollected";
 
 // Every sheet Stock Data takes in can be taken out again in the same shape (Michael, 2026-12-02): one export per
 // upload, with the sheet's own tab name and column headings, so a file exported here can be opened in a
@@ -82,7 +84,7 @@ export function toCsv(headers: string[], rows: Cell[][]): string {
 // ---------------------------------------------------------------- the sheets
 
 async function stockDataRows(): Promise<Cell[][]> {
-  await Promise.all([ensureVehicleSoldToColumn(), ensureVehiclePayrollColumns(), ensureVehicleAuditColumns(), ensureRepColumns()]);
+  await Promise.all([ensureVehicleSoldToColumn(), ensureVehiclePayrollColumns(), ensureVehicleAuditColumns(), ensureRepColumns(), ensureRetailColumns()]);
   const [cars, rows, comms] = await Promise.all([
     loadBookCars(),
     db("vehicle").orderBy("purchase_date", "asc").orderBy("vin", "asc"),
@@ -111,6 +113,7 @@ async function stockDataRows(): Promise<Cell[][]> {
       v.buyer_rep, v.seller_rep,
       moneyCell(c?.buyer?.amount), dateCell(c?.buyer?.paid as Cell), moneyCell(c?.seller?.amount), dateCell(c?.seller?.paid as Cell),
       dateCell(v.grounded_at), dateCell(v.kicked_at), dateCell(v.title_sent_at),
+      dateCell(v.funded_at), // payroll package (2026-12-04)
     ];
   });
 }
@@ -139,13 +142,15 @@ const COST_HEADERS = (descCol: string) => ["STOCK", "VIN", "DATE", "VENDOR", "IN
 
 async function buyCenterCommRows(): Promise<Cell[][]> {
   await ensureBcEntryTable();
+  await ensurePayrollSheetTables();
   const lines = await db("vehicle_commission as c")
     .join("vehicle as v", "v.id", "c.vehicle_id")
     .leftJoin("bc_commission_entry as e", "e.commission_id", "c.id")
     .where("c.commission_type", "bc_buyer")
     .orderBy("v.stock_number")
-    .select("v.stock_number", "v.vin", "c.staff_id", "c.amount", "c.paid_at", db.raw("e.commission_id is not null as typed"));
-  return lines.map((l) => [l.stock_number, l.vin, l.staff_id, moneyCell(l.amount), "", dateCell(l.paid_at), "", l.typed ? "TYPED IN STOCK DATA" : ""]);
+    .select("v.stock_number", "v.vin", "c.staff_id", "c.amount", "c.paid_at", "c.check_number", db.raw("e.commission_id is not null as typed"));
+  // CHECK #: kept from the upload, or filled by the BC_PAID packet (payroll package, 2026-12-04)
+  return lines.map((l) => [l.stock_number, l.vin, l.staff_id, moneyCell(l.amount), l.check_number ?? "", dateCell(l.paid_at), "", l.typed ? "TYPED IN STOCK DATA" : ""]);
 }
 
 async function d2dRows(): Promise<Cell[][]> {
@@ -195,6 +200,7 @@ export const SHEETS: SheetExport[] = [
       "SALE DATE", "SALE PRICE", "SOLD TO", "BUY FEE", "D-DELV", "SALE PAID DATE", "PAID FOR DATE", "CFAS", "CFAS PMT", "CHECK/WIRE",
       "TOTAL COST", "GROSS", "NET", "BUYER", "SELLER", "BUYER COMM", "BUYER COMM PD", "SELLER COMM", "SELLER COMM PD",
       "D.O.G.", "KICKED", "DATE TITLE SENT",
+      "FUNDED DATE", // payroll package (2026-12-04): the retail gate, read back by the upload
     ],
     rows: stockDataRows,
   },
@@ -315,6 +321,40 @@ export const SHEETS: SheetExport[] = [
       await ensureLeadSourceTable();
       return (await db("lead_source").orderBy("vin")).map((l) => [l.vin, l.stock_number, l.source, dateCell(l.crm_purchase_date), l.booker, l.crm_buyer]);
     },
+  },
+  // payroll package (2026-12-04): the three payroll sheets, as last uploaded (lib/payroll/sheetTables.ts)
+  {
+    key: "payroll",
+    tab: "PAYROLL",
+    permission: "payroll.export_payroll",
+    page: "Payroll",
+    headers: ["PAY DATE", "CHECK #", "ENTITY", "PERSON", "CHANNEL", "BASE", "COMMISSION", "OTHER", "OTHER NOTE", "HOURS", "OT", "HOLIDAY", "NOTE"],
+    rows: async () => {
+      await ensurePayrollSheetTables();
+      return (await db("payroll_packet_row").orderBy("row_no")).map((r) => [
+        dateCell(r.pay_date), r.check_number, r.entity, r.person_raw || r.person, r.channel, moneyCell(r.base), moneyCell(r.commission), moneyCell(r.other), r.other_note,
+        r.hours === null ? "" : String(Number(r.hours)), r.ot === null ? "" : String(Number(r.ot)), r.holiday === null ? "" : String(Number(r.holiday)), r.note,
+      ]);
+    },
+  },
+  {
+    key: "bc_paid",
+    tab: "BC_PAID",
+    permission: "payroll.export_bc_paid",
+    page: "Payroll",
+    headers: ["STOCK", "COMMISSIONS", "AMOUNT", "CHECK #", "DATE PAID", "VENDOR", "SOURCE", "VEHICLE", "VIN"],
+    rows: async () => {
+      await ensurePayrollSheetTables();
+      return (await db("bc_paid_row").orderBy("row_no")).map((r) => [r.stock, r.person_raw || r.person, moneyCell(r.amount), r.check_number, dateCell(r.date_paid), r.vendor, r.source, r.vehicle_text, r.vin]);
+    },
+  },
+  {
+    key: "chg_collected",
+    tab: "CHG_COLLECTED",
+    permission: "payroll.export_chg_collected",
+    page: "Payroll",
+    headers: ["SCOPE", "THROUGH", "STOCK", "VIN", "WHO", "AMOUNT", "SOURCE"],
+    rows: async () => (await collectedRules()).map((r) => [r.scope === "ALL" ? "ALL" : "", dateCell(r.through), r.stock, r.vin, r.who, moneyCell(r.amount), r.source]),
   },
 ];
 

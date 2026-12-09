@@ -429,8 +429,10 @@ const DELETE_ORDER: Record<SystemId, string[]> = {
 const TEST_STAFF_BY_SCENARIO: Partial<Record<ScenarioId, string[]>> = {
   "payroll-run": ["TEST REP A", "TEST REP B"],
   "rep-cars": ["TEST REP C", "TEST REP D"],
+  // payroll package (2026-12-04)
+  "payroll-extra": ["TEST REP E", "TEST REP F"],
 };
-const ALL_TEST_STAFF = ["TEST REP A", "TEST REP B", "TEST REP C", "TEST REP D"];
+const ALL_TEST_STAFF = ["TEST REP A", "TEST REP B", "TEST REP C", "TEST REP D", "TEST REP E", "TEST REP F"];
 
 type Counts = Record<string, number>;
 const bump = (c: Counts, k: string, n: number) => {
