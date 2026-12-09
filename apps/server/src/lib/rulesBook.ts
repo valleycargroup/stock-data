@@ -7,6 +7,7 @@ import { BC_EXCLUDE, foldName } from "./nameFold";
 import { ensureRepColumns } from "./reps";
 import { ensureBookExtras } from "./bookExtras";
 import { openCarDefinition } from "./openCars";
+import { getSetting } from "./appSettings";
 import { activeMarkets, foldLocation, bookConfigNow, fleetAccountNames, foldFleetLoose, isBuyCenter, isDriveway, isFleet, loadBookConfig } from "./bookConfig";
 
 // Rules & Data Check (VB-811 rebuild of Darren's "Rules", "Data check" and "Fleet audit" tabs, 17 Sept face,
@@ -559,9 +560,15 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
 
   // ---- costs and vendors
   {
+    // titles-dealers-reps package (2026-12-04): RETAIL PDI sheet lines with no paid date are "paid date not on the
+    // sheet", not unpaid, unless Settings > Decisions says otherwise
+    const retailNoDateUnpaid = !!(await getSetting("retailPdiNoPaidDateUnpaid"));
     const vendorLines: Record<string, string>[] = await db("vehicle_cost_line")
       .whereIn("cost_type", ["pdi", "retail_pdi", "recon", "transport_in", "transport_out", "other"])
       .whereNull("paid_date")
+      .modify((q) => {
+        if (!retailNoDateUnpaid) q.whereNot((w) => w.where("cost_type", "retail_pdi").whereNull("source_event_id"));
+      })
       .select("vehicle_id")
       .count({ n: "*" })
       .sum({ amt: "amount" })
@@ -570,7 +577,8 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
     const unpaidAmt = vendorLines.reduce((s, r) => s + Number(r.amt), 0);
     const ids = new Set(vendorLines.map((r) => r.vehicle_id as string));
     add("Costs and vendors", "vendorUnpaid", unpaidN ? "warn" : "ok", unpaidN, "Vendor lines with no payment run date",
-      `${money(unpaidAmt)} billed and not shown as paid, across ${N(ids.size)} cars. The run date comes from an unnamed column in the spend sheets (read by position) or from Fleet Command's paid date.`,
+      `${money(unpaidAmt)} billed and not shown as paid, across ${N(ids.size)} cars. The run date comes from an unnamed column in the spend sheets (read by position) or from Fleet Command's paid date.` +
+        (retailNoDateUnpaid ? "" : " RETAIL PDI lines from the sheet with no paid date are left out: the sheet does not carry their paid date (Settings > Decisions)."),
       real.filter((v) => ids.has(v.id)));
 
     const refLines = await db("vehicle_cost_line")

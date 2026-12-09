@@ -3,6 +3,8 @@ import db from "./db";
 import { loadBookCars } from "./dashboardPanels";
 import { findCars } from "./findCars";
 import { bookConfigNow, loadBookConfig, marketFilterLabel, marketLabelSql, marketLabels } from "./bookConfig";
+import { getSetting } from "./appSettings";
+import { ensureBookExtras } from "./bookExtras";
 
 // The Recon and Transport tabs as Darren's face had them (part4d_recon.js / part4e_trans.js, 4 and
 // 17 Sept), rebuilt on the book's cost lines (VB-811, 2026-11-10):
@@ -34,6 +36,17 @@ export interface LineFilters {
   source?: string; // sheet | fc
   vehicleId?: string;
   q?: string;
+  // titles-dealers-reps package (2026-12-04): Settings > Decisions "RETAIL PDI lines with no paid date" (filled in by
+  // the exported functions below from the setting; not a query parameter)
+  retailNoDateUnpaid?: boolean;
+}
+
+// Darren's RETAIL PDI sheet often carries no paid date. Such a line (from the sheet, not Fleet Command, which has its
+// own paid flag) shows "paid date not on the sheet" and is not counted as unpaid, unless Settings > Decisions says so.
+const RETAIL_NO_DATE_SQL = `(l.paid_date is null and l.cost_type = 'retail_pdi' and l.source_event_id is null)`;
+const unpaidSql = (retailNoDateUnpaid: boolean) => (retailNoDateUnpaid ? "l.paid_date is null" : `(l.paid_date is null and not ${RETAIL_NO_DATE_SQL})`);
+async function withDecisions(f: LineFilters): Promise<LineFilters> {
+  return { ...f, retailNoDateUnpaid: !!(await getSetting("retailPdiNoPaidDateUnpaid")) };
 }
 
 const WORK_SQL = `case when l.source_event_id like 'fc:%' then split_part(l.description, ' · ', 1) else coalesce(nullif(upper(trim(l.description)), ''), '(blank)') end`;
@@ -60,7 +73,8 @@ function base(area: CostArea, f: LineFilters): Knex.QueryBuilder {
   if (f.vendor) q.whereRaw(`${VENDOR_SQL} = ?`, [f.vendor]);
   if (f.what) q.whereRaw(`${area === "recon" ? WORK_SQL : LANE_SQL} = ?`, [f.what]);
   if (f.paid === "yes") q.whereNotNull("l.paid_date");
-  if (f.paid === "no") q.whereNull("l.paid_date");
+  if (f.paid === "no") q.whereRaw(unpaidSql(!!f.retailNoDateUnpaid));
+  if (f.paid === "nodate") q.whereRaw(RETAIL_NO_DATE_SQL);
   if (f.paidRun && /^\d{4}-\d{2}-\d{2}$/.test(f.paidRun)) q.where("l.paid_date", f.paidRun);
   if (f.source === "fc") q.where("l.source_event_id", "like", "fc:%");
   if (f.source === "sheet") q.whereNull("l.source_event_id");
@@ -128,10 +142,12 @@ export interface CostLineRow {
   paid_date: string | null;
   approved: boolean | null;
   source: "sheet" | "fc";
+  paid_note: "not_on_sheet" | null;
 }
 
-export async function costLines(area: CostArea, f: LineFilters, limit: number, offset: number) {
+export async function costLines(area: CostArea, f0: LineFilters, limit: number, offset: number) {
   await loadBookConfig();
+  const f = await withDecisions(f0);
   const [agg] = await base(area, f).select(db.raw("count(*)::int as lines"), db.raw("coalesce(sum(l.amount), 0)::float as amount"), db.raw("count(distinct l.vehicle_id)::int as cars"));
   const rows: Row[] = await base(area, f)
     .select(
@@ -174,6 +190,8 @@ export async function costLines(area: CostArea, f: LineFilters, limit: number, o
     paid_date: iso(r.paid_date),
     approved: r.approved,
     source: String(r.source_event_id || "").startsWith("fc:") ? "fc" : "sheet",
+    // a RETAIL PDI sheet line with no paid date: "paid date not on the sheet", not "not paid" (Settings > Decisions)
+    paid_note: !r.paid_date && r.cost_type === "retail_pdi" && !r.source_event_id && !f.retailNoDateUnpaid ? "not_on_sheet" : null,
   }));
   return { total: { lines: agg.lines, amount: agg.amount, cars: agg.cars }, lines };
 }
@@ -187,12 +205,17 @@ async function payRuns(area: CostArea, f: LineFilters) {
     .groupBy("l.paid_date")
     .orderBy("l.paid_date", "desc")
     .limit(16);
-  const [open] = await base(area, f).whereNull("l.paid_date").select(db.raw("count(*)::int as lines"), db.raw("coalesce(sum(l.amount), 0)::float as amount"));
+  const [open] = await base(area, f).whereRaw(unpaidSql(!!f.retailNoDateUnpaid)).select(db.raw("count(*)::int as lines"), db.raw("coalesce(sum(l.amount), 0)::float as amount"));
   const [paid] = await base(area, f).whereNotNull("l.paid_date").select(db.raw("count(*)::int as lines"));
+  // RETAIL PDI lines whose paid date is not on the sheet (not counted as unpaid while the decision says so)
+  const [noDate] = f.retailNoDateUnpaid
+    ? [{ lines: 0, amount: 0 }]
+    : await base(area, f).whereRaw(RETAIL_NO_DATE_SQL).select(db.raw("count(*)::int as lines"), db.raw("coalesce(sum(l.amount), 0)::float as amount"));
   return {
     runs: runs.map((r) => ({ date: iso(r.paid_date) as string, lines: r.lines, amount: r.amount })),
     unpaid: { lines: open.lines, amount: open.amount },
     paidLines: paid.lines,
+    noPaidDateOnSheet: { lines: noDate.lines, amount: noDate.amount },
   };
 }
 
@@ -214,8 +237,9 @@ async function lastMonths(area: CostArea, f: LineFilters): Promise<string[]> {
   return rows.map((r) => r.month as string).reverse();
 }
 
-export async function reconReport(f: LineFilters) {
+export async function reconReport(f0: LineFilters) {
   await loadBookConfig();
+  const f = await withDecisions(f0);
   const books: Row[] = await base("recon", f).select("l.cost_type").select(db.raw("count(*)::int as lines"), db.raw("sum(l.amount)::float as amount")).groupBy("l.cost_type");
   const book = (t: string) => {
     const b = books.find((x) => x.cost_type === t);
@@ -232,7 +256,7 @@ export async function reconReport(f: LineFilters) {
           db.raw(`${MONTH_SQL} as month`),
           db.raw("count(*)::int as lines"),
           db.raw("sum(l.amount)::float as amount"),
-          db.raw("coalesce(sum(l.amount) filter (where l.paid_date is null), 0)::float as unpaid"),
+          db.raw(`coalesce(sum(l.amount) filter (where ${unpaidSql(!!f.retailNoDateUnpaid)}), 0)::float as unpaid`),
         )
         .groupByRaw(MONTH_SQL)
     : [];
@@ -279,8 +303,9 @@ export async function reconReport(f: LineFilters) {
   };
 }
 
-export async function transportReport(f: LineFilters) {
+export async function transportReport(f0: LineFilters) {
   await loadBookConfig();
+  const f = await withDecisions(f0);
   const legRows: Row[] = await base("transport", f)
     .select(db.raw(`${LEG_SQL} as leg`), db.raw(`${marketSql()} as market`), db.raw("count(*)::int as loads"), db.raw("sum(l.amount)::float as amount"))
     .groupByRaw(`${LEG_SQL}, ${marketSql()}`);
@@ -322,8 +347,9 @@ export async function transportReport(f: LineFilters) {
 }
 
 // the cars behind "Cars touched": every car with a recon line, heaviest first
-export async function reconCars(f: LineFilters, q = "") {
+export async function reconCars(f0: LineFilters, q = "") {
   await loadBookConfig();
+  const f = await withDecisions(f0);
   const rows: Row[] = await base("recon", f).select("l.vehicle_id").select(db.raw("sum(l.amount)::float as recon")).groupBy("l.vehicle_id").orderByRaw("sum(l.amount) desc");
   const bookCars = new Map((await loadBookCars()).map((c) => [c.id, c]));
   const all = rows.map((r) => ({ ...bookCars.get(r.vehicle_id)!, recon: r.recon })).filter((c) => c.id);
@@ -346,4 +372,25 @@ export function filtersFrom(query: Record<string, unknown>): LineFilters {
     vehicleId: /^[0-9a-f-]{36}$/i.test(s("vehicleId") || "") ? s("vehicleId") : undefined,
     q: s("q"),
   };
+}
+
+// titles-dealers-reps package (2026-12-04): the lines of the last upload of each sheet whose stock number or VIN
+// matches no car in the book (kept by lib/ingestCostLines.ts). They are in no total until the car is in the book and
+// the sheet is uploaded again. q finds a stock #, VIN, vendor or invoice.
+export const UNMATCHED_FEEDS: Record<CostArea, string[]> = { recon: ["pdi", "retail_pdi"], transport: ["transport_in", "transport_out", "kicked_trans"] };
+
+export async function unmatchedLines(area: CostArea, feed: string | undefined, q: string) {
+  await ensureBookExtras();
+  const feeds = feed && UNMATCHED_FEEDS[area].includes(feed) ? [feed] : UNMATCHED_FEEDS[area];
+  const query = db("cost_line_unmatched").whereIn("feed", feeds);
+  if (q) query.where((w) => w.whereILike("stock_number", `%${q}%`).orWhereILike("vin", `%${q}%`).orWhereILike("vendor", `%${q}%`).orWhereILike("invoice_number", `%${q}%`));
+  const [total] = await query
+    .clone()
+    .select(db.raw("count(*)::int as lines"), db.raw("coalesce(sum(amount),0)::float as amount"), db.raw("count(distinct coalesce(stock_number, vin))::int as stocks"));
+  const lines = await query
+    .orderBy("stock_number")
+    .orderByRaw("line_date desc nulls last")
+    .limit(500)
+    .select("id", "feed", "stock_number", "vin", db.raw("to_char(line_date, 'YYYY-MM-DD') as line_date"), "vendor", "invoice_number", "description", db.raw("amount::float as amount"), "check_number", "why", "uploaded_at");
+  return { total, lines };
 }

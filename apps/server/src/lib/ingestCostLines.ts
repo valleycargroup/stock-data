@@ -4,6 +4,7 @@ import { claimCsvImportKey, hashRow } from "./idempotency";
 import { getSetting } from "./appSettings";
 import { ensureCostSetAsideTable, setAsideReason, sheetGroup } from "./fleetCommandCosts";
 import { carMatcher } from "./vin";
+import { ensureBookExtras } from "./bookExtras";
 import { fromAppRow } from "./sheetExports";
 
 // Real ingestion path for the recon/transport line-item feeds (PDI,
@@ -143,11 +144,27 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
   let skippedDuplicate = 0;
   const sheetCars = new Set<string>();
 
+  // titles-dealers-reps package (2026-12-04): the lines that match no car are kept (last upload of each sheet) for
+  // the Recon / Transport "Lines that match no car" list, instead of only being counted
+  const unmatchedRows: Record<string, unknown>[] = [];
   for (const row of validRows) {
     const m = matcher.match({ vin: row["VIN"], stock: row["STOCK"] });
     if (!m.id) {
       unmatchedVehicle += 1;
-      if ("why" in m && m.why === "ambiguous") ambiguousStock += 1;
+      const ambiguous = "why" in m && m.why === "ambiguous";
+      if (ambiguous) ambiguousStock += 1;
+      unmatchedRows.push({
+        feed,
+        stock_number: row["STOCK"]?.trim() || null,
+        vin: row["VIN"]?.trim().toUpperCase() || null,
+        line_date: dateOf(row["DATE"]),
+        vendor: row["VENDOR"]?.trim() || null,
+        invoice_number: row["INVOICE #"]?.trim() || null,
+        description: (row[descCol] || "").trim() || null,
+        amount: money(row["AMOUNT"]),
+        check_number: row["CHECK #"]?.trim() || null,
+        why: ambiguous ? "the stock number fits more than one car" : "no car in the book with this stock number or VIN",
+      });
       continue;
     }
     const vehicleId = m.id;
@@ -202,6 +219,12 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
     if (feed === "kicked_trans") q.where("description", "like", "[KICKED]%");
     else if (costType === "other") q.whereRaw("false");
     await q.del();
+  }
+
+  if (validRows.length) {
+    await ensureBookExtras();
+    await db("cost_line_unmatched").where({ feed }).del();
+    for (let i = 0; i < unmatchedRows.length; i += 500) await db("cost_line_unmatched").insert(unmatchedRows.slice(i, i + 500));
   }
 
   return { feed, rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, ambiguousStock, matchedBy, inserted, skippedDuplicate, replaced, setAsideForFleetCommand };

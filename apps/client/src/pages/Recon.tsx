@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { reconApi, type CostLineResult, matchNote } from "@/lib/api";
+import { UnmatchedLines } from "@/components/costs/UnmatchedLines";
 import { reconReportApi, type LineFilters, type Market, type ReconCar, type ReconReport } from "@/lib/costReportsApi";
 import StatTile from "@/components/dashboard/StatTile";
 import FindCarBox, { carsCount, useFind } from "@/components/FindCarBox";
@@ -163,7 +164,7 @@ const Recon = () => {
       </div>
 
       <Fold title="When the vendors were paid" hint={`${count(report.pay.paidLines)} of ${count(report.spent.lines)} on a run`} defaultOpen>
-        <PayRunTable pay={report.pay} onRun={(d) => show({ paidRun: d })} onUnpaid={() => show({ paid: "no" })} />
+        <PayRunTable pay={report.pay} onRun={(d) => show({ paidRun: d })} onUnpaid={() => show({ paid: "no" })} onNoDate={() => show({ paid: "nodate" })} />
       </Fold>
 
       <Fold title="Recon by month" hint={`${money(report.spent.amount)} all in`} defaultOpen>
@@ -244,6 +245,8 @@ const Recon = () => {
         </p>
       </Fold>
 
+      <UnmatchedLines area="recon" version={version} />
+
       <div ref={lines.ref}>
         <Card>
           <CardHeader>
@@ -257,8 +260,8 @@ const Recon = () => {
 
       <p className="text-xs text-muted-foreground">
         From the PDI and RETAIL PDI uploads ({count(report.sources.sheet)} lines) and Fleet Command ({count(report.sources.fleetCommand)} lines). Where both have a car's recon, Fleet Command's
-        lines are used and the sheet's are set aside, not counted (Settings &gt; Connections). Lines whose stock number matches no car in the book are not kept, so they are not counted here; each upload's message gives that count. The
-        retail sheet has no payment-run column, so its lines show as not paid. The vehicle description comes from Fleet Command or the CRM where they have the car.
+        lines are used and the sheet's are set aside, not counted (Settings &gt; Connections). Lines whose stock number matches no car in the book are not counted here; they are listed under "Lines that match no car". The
+        retail sheet has no payment-run column, so its lines show "paid date not on the sheet" and are not counted as unpaid (Settings &gt; Decisions). The vehicle description comes from Fleet Command or the CRM where they have the car.
       </p>
 
       <CarsTouchedDialog market={market} open={carsOpen} onClose={() => setCarsOpen(false)} />

@@ -20,6 +20,7 @@ import { fleetAccountNames, fleetRuleText, isFleet, loadBookConfig, packRuleText
 import { requirePermission } from "../middleware/requireAuth";
 import { ingestDeliveredCsv } from "../lib/deliveredRegister";
 import { lastUploads } from "../lib/uploadLog";
+import { getSetting } from "../lib/appSettings";
 const router = Router();
 const leadUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -188,9 +189,14 @@ router.get("/commission", async (_req, res) => {
   try {
     const [book, cfg] = await Promise.all([loadBook(), loadBookConfig()]);
     const rules = moneyRules(book).map(({ missIds, ...r }) => ({ ...r, misses: missIds.length }));
-    const vendorOpen = await db("vehicle_cost_line")
+    // RETAIL PDI sheet lines with no paid date are not counted as unpaid unless Settings > Decisions says so
+    const retailNoDateUnpaid = !!(await getSetting("retailPdiNoPaidDateUnpaid"));
+    const vendorOpen: { n?: string | number; amt?: string | number } | undefined = await db("vehicle_cost_line")
       .whereIn("cost_type", ["pdi", "retail_pdi", "recon", "transport_in", "transport_out", "other"])
       .whereNull("paid_date")
+      .modify((q) => {
+        if (!retailNoDateUnpaid) q.whereNot((w) => w.where("cost_type", "retail_pdi").whereNull("source_event_id"));
+      })
       .count({ n: "*" })
       .sum({ amt: "amount" })
       .first();
