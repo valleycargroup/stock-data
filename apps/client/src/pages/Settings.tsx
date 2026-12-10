@@ -169,7 +169,7 @@ const Settings = () => {
   const [params, setParams] = useSearchParams();
   const { user } = useAuth();
   const tabs = TABS.filter((t) => (t.id !== "access" && t.id !== "users") || can(user, "settings.access"));
-  const asked = params.get("tab") === "payroll" ? "access" : params.get("tab"); // the old Payroll access tab lives in Access now
+  const asked = params.get("tab") === "payroll" ? "decisions" : params.get("tab"); // the old Payroll tab's choices live in Decisions (Payroll) now
   const tab: TabId = tabs.find((t) => t.id === asked)?.id ?? "connections";
   const openTab = (id: TabId) => {
     const next = new URLSearchParams(params);
@@ -181,6 +181,20 @@ const Settings = () => {
     settingsApi.get().then(setData).catch((e) => toast({ variant: "destructive", title: "Failed to load settings", description: e instanceof Error ? e.message : undefined }));
   }, [toast]);
   useEffect(load, [load]);
+  // Change log rows for a Decisions choice show the choice's own words, not 0 / 1 / on / off.
+  const decisionByKey = new Map((data?.decisions ?? []).filter((d) => d.key).map((d) => [d.key as string, d]));
+  const settingName = (key: string) => {
+    const d = decisionByKey.get(key);
+    return d ? `Decisions, ${d.group}: ${d.label}` : NAMES[key] || key;
+  };
+  const logValue = (key: string, v: unknown) => {
+    if (key.startsWith("access_")) return String(v ?? "—");
+    const d = decisionByKey.get(key);
+    if (!d) return shown(v);
+    const value = v === null || v === undefined ? d.starting : v;
+    const label = d.choices.find((c) => c.value === value)?.label ?? shown(v);
+    return v === null || v === undefined ? `${label} (starting choice)` : label;
+  };
   const guard = useBookGuard(() => {
     load();
     reloadBook();
@@ -189,11 +203,11 @@ const Settings = () => {
   // Restore on a Book setup or Access row: put back what was there before that change (guarded like any other change)
   const restore = (c: SettingChange) =>
     c.key.startsWith("access_")
-      ? void access.restore(c.id, `Restore ${NAMES[c.key] || c.key} from ${new Date(c.changed_at).toLocaleString()}`)
+      ? void access.restore(c.id, `Restore ${settingName(c.key)} from ${new Date(c.changed_at).toLocaleString()}`)
       : void guard.runAfterPreview(
-      { title: `Restore ${NAMES[c.key] || c.key} from ${new Date(c.changed_at).toLocaleString()}`, action: "Restore", done: `${NAMES[c.key] || c.key}: put back`, send: (x) => api.post(`/api/settings/book/restore/${c.id}`, x ?? {}) },
+      { title: `Restore ${settingName(c.key)} from ${new Date(c.changed_at).toLocaleString()}`, action: "Restore", done: `${settingName(c.key)}: put back`, send: (x) => api.post(`/api/settings/book/restore/${c.id}`, x ?? {}) },
       { action: "restore", id: c.id },
-      `Put back ${NAMES[c.key] || c.key} as it was before the change of ${new Date(c.changed_at).toLocaleString()}?`,
+      `Put back ${settingName(c.key)} as it was before the change of ${new Date(c.changed_at).toLocaleString()}?`,
     );
 
   async function save(update: SettingUpdate, done: string) {
@@ -390,12 +404,12 @@ const Settings = () => {
               {data.changes.map((c) => (
                 <TableRow key={c.id}>
                   <TableCell className="whitespace-nowrap align-top">{new Date(c.changed_at).toLocaleString()}</TableCell>
-                  <TableCell className="align-top">
-                    {NAMES[c.key] || c.key}
+                  <TableCell className="min-w-[16rem] align-top">
+                    {settingName(c.key)}
                     {c.restored_from && <div className="text-xs text-muted-foreground">a Restore</div>}
                   </TableCell>
-                  <TableCell className="max-w-xs whitespace-normal break-words align-top">{c.key.startsWith("access_") ? String(c.old_value ?? "—") : shown(c.old_value)}</TableCell>
-                  <TableCell className="max-w-xs whitespace-normal break-words align-top">{c.key.startsWith("access_") ? String(c.new_value ?? "—") : shown(c.new_value)}</TableCell>
+                  <TableCell className="max-w-xs whitespace-normal break-words align-top">{logValue(c.key, c.old_value)}</TableCell>
+                  <TableCell className="max-w-xs whitespace-normal break-words align-top">{logValue(c.key, c.new_value)}</TableCell>
                   <TableCell className="max-w-[14rem] whitespace-normal break-words align-top">{c.reason || "—"}</TableCell>
                   <TableCell className="text-right align-top tabular-nums" title={c.impact?.lines?.join("\n")}>
                     {c.impact ? (c.key.startsWith("access_") ? `${c.impact.users ?? 0} lose access` : c.impact.cars.toLocaleString()) : "—"}

@@ -1390,6 +1390,7 @@ export interface StockDataSettings {
 }
 export interface DecisionSetting {
   name: string;
+  key?: string; // its app_setting key, for the Change log
   group: string;
   darren?: "rule" | "asked";
   starting: boolean | number;

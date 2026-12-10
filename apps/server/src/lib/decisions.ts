@@ -235,7 +235,7 @@ export const DECISIONS: Decision[] = [
 ];
 
 export async function decisionsNow() {
-  return Promise.all(DECISIONS.map(async (d) => ({ ...d, value: await getSetting(d.name), starting: SETTINGS[d.name].default })));
+  return Promise.all(DECISIONS.map(async (d) => ({ ...d, key: SETTINGS[d.name].key, value: await getSetting(d.name), starting: SETTINGS[d.name].default })));
 }
 
 export function findDecision(name: string) {
