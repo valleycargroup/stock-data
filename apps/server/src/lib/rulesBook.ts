@@ -474,6 +474,30 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
     const charged = ytd.filter((v) => v.buyFee > 0);
     add("Money", "buyFeeCoverage", "ok", pct(charged.length, ytd.length), `Buy fee coverage ${year}`, `${N(charged.length)} of ${N(ytd.length)} cars sold this year carry a buy fee.`,
       ytd.filter((v) => !(v.buyFee > 0)));
+
+    // Darren's "TOTAL GROSS does not equal GROSS + RETAIL GROSS + DOC + RECON FEE": a car where the parts are keyed and
+    // the total is not reports its wholesale half only. Read from the sheet's own columns (lib/retailLeg.ts).
+    const { ensureVehicleRetailColumns } = await import("./retailLeg");
+    await ensureVehicleRetailColumns();
+    const rcols: { id: string; g: string | null; rg: string | null; doc: string | null; fee: string | null; tg: string | null }[] = await db("vehicle")
+      .whereNotNull("sale_date")
+      .where((q) => q.whereNotNull("retail_total_gross").orWhereNotNull("retail_gross").orWhereNotNull("retail_doc").orWhereNotNull("retail_recon_fee"))
+      .select("id", "source_gross as g", "retail_gross as rg", "retail_doc as doc", "retail_recon_fee as fee", "retail_total_gross as tg");
+    if (!rcols.length) {
+      add("Money", "totalGrossParts", "ok", "—", "TOTAL GROSS against its parts",
+        "No sold car in the book carries the retail columns (RETAIL GROSS, DOC, RECON FEE, TOTAL GROSS) yet: they come with a STOCK_DATA upload that has them.");
+    } else {
+      const f = (x: string | null) => Number(x || 0);
+      const parts = (r: (typeof rcols)[number]) => f(r.g) + f(r.rg) + f(r.doc) + f(r.fee);
+      const bad = rcols.filter((r) => Math.abs(f(r.tg) - parts(r)) > 1);
+      const missing = bad.reduce((t, r) => t + parts(r) - f(r.tg), 0);
+      const ids = new Set(bad.map((r) => r.id));
+      const badCars = real.filter((v) => ids.has(v.id));
+      add("Money", "totalGrossParts", bad.length ? "warn" : "ok", bad.length, "TOTAL GROSS does not equal GROSS + RETAIL GROSS + DOC + RECON FEE",
+        bad.length
+          ? `${money(missing)} unaccounted — ${badCars.slice(0, 6).map((v) => v.stock).join(" · ")}${bad.length > 6 ? ` and ${N(bad.length - 6)} more` : ""}. The parts are keyed but the total is not, so that car reports its wholesale half only.`
+          : `Every sold car's total gross adds up from its parts (${N(rcols.length)} cars carry the retail columns).`, badCars);
+    }
   }
 
   // ---- buybacks and kicks
@@ -481,23 +505,45 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
     const byBase = new Map<string, BookCar[]>();
     real.forEach((v) => byBase.set(v.base, [...(byBase.get(v.base) || []), v]));
     const bbRows = real.filter((v) => v.bb);
-    const charges: BookCar[] = [];
-    let chargeAmt = 0;
-    const chargeWho = new Map<string, number>();
+    // Darren's "Buyback chargebacks already collected" (part5_checks): each chargeback is collected (CHG_COLLECTED, or
+    // Michelle's blanket rule until that sheet is uploaded), taken on a pay run here, waived, or still open.
+    const { collectedRules, collectedBy } = await import("./payroll/chgCollected");
+    const chgRules = await collectedRules();
+    const takenHere = new Set(
+      ((await db("pay_adjustment").where({ kind: "buyback" }).whereNull("removed_at").select("bb_vehicle_id", "staff_id").catch(() => [])) as { bb_vehicle_id: string; staff_id: string }[])
+        .concat((await db("pay_buyback_waive").whereNull("removed_at").select("bb_vehicle_id", "staff_id").catch(() => [])) as { bb_vehicle_id: string; staff_id: string }[])
+        .map((r) => `${r.bb_vehicle_id}|${foldName(r.staff_id)}`),
+    );
+    const col: { car: BookCar; amt: number; blanket: boolean }[] = [];
+    const open: { car: BookCar; amt: number; who: string }[] = [];
+    const settled: BookCar[] = [];
     bbRows.filter((b) => !b.soldTo.includes("OVERSTOCK")).forEach((b) => {
       const orig = (byBase.get(b.base) || []).filter((o) => !o.bb);
       orig.forEach((o) => {
-        if (o.seller && o.seller.amount && o.seller.paidAt) {
-          charges.push(o);
-          chargeAmt += o.seller.amount;
-          chargeWho.set(o.seller.name, (chargeWho.get(o.seller.name) || 0) + o.seller.amount);
-        }
+        if (!(o.seller && o.seller.amount && o.seller.paidAt)) return;
+        const staff = foldName(o.seller.name);
+        const rule = collectedBy(chgRules, { bbVin: b.vin, bbStock: b.stock, origStock: o.stock, staff, cameBack: b.purchaseDate });
+        if (rule) col.push({ car: o, amt: o.seller.amount, blanket: rule.scope === "ALL" });
+        else if (takenHere.has(`${b.id}|${staff}`)) settled.push(o);
+        else open.push({ car: o, amt: o.seller.amount, who: o.seller.name });
       });
     });
-    add("Buybacks and kicks", "buybackCharges", charges.length ? "warn" : "ok", charges.length, "Buyback chargebacks owed back by sellers",
-      charges.length
-        ? `${money(chargeAmt)} of seller flats paid on cars we then bought back — ${Array.from(chargeWho.entries()).sort((a, b) => b[1] - a[1]).map(([k, a]) => `${k} ${money(a)}`).join(" · ")}. Darren, 9 Sept: the flat comes back off the seller's next cheque. The book has no record of which were already collected (Michelle's CHG_COLLECTED isn't loaded), so this is what was ever owed, not what is still open.`
-        : "No seller flat was paid on a car we then bought back.", charges);
+    const blanket = col.filter((c) => c.blanket).length;
+    const builtIn = chgRules.some((r) => r.built_in);
+    add("Buybacks and kicks", "buybackCollected", blanket ? "warn" : "ok", col.length, "Buyback chargebacks already collected",
+      col.length
+        ? `${money(sum(col.map((c) => c.car), (v) => v.seller?.amount || 0))} across ${N(col.length)} cars is marked collected and will not land on another run. ` +
+            (blanket
+              ? `${N(blanket)} of those rest on a blanket rule, not a record${builtIn ? ` (Michelle, 16 Sept: "All the buybacks have been deducted from the sellers. Jen has the spreadsheet.")` : " (a SCOPE ALL row in CHG_COLLECTED)"}. Upload CHG_COLLECTED with one row per car and each gets its own record.`
+              : "Every one is backed by its own row in CHG_COLLECTED.")
+        : "No buyback chargeback is marked collected.", col.map((c) => c.car));
+    const openWho = new Map<string, number>();
+    open.forEach((c) => openWho.set(c.who, (openWho.get(c.who) || 0) + c.amt));
+    add("Buybacks and kicks", "buybackCharges", open.length ? "warn" : "ok", open.length, "Buyback chargebacks still owed back by sellers",
+      open.length
+        ? `${money(open.reduce((s, c) => s + c.amt, 0))} of seller flats paid on cars we then bought back, not collected, not taken on a pay run here and not waived — ${Array.from(openWho.entries()).sort((a, b) => b[1] - a[1]).map(([k, a]) => `${k} ${money(a)}`).join(" · ")}. Darren, 9 Sept: the flat comes back off the seller's next cheque; the Pay run suggests each one.` +
+            (settled.length ? ` ${N(settled.length)} more were taken or waived on a pay run here.` : "")
+        : `Nothing outstanding.${settled.length ? ` ${N(settled.length)} were taken or waived on a pay run here.` : ""}`, open.map((c) => c.car));
 
     const pulled = bbRows.filter((b) => b.soldTo.includes("OVERSTOCK"));
     add("Buybacks and kicks", "bbOverstock", "ok", pulled.length, "Buybacks that are not buybacks",
@@ -514,6 +560,49 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
       (repeats.length ? repeats.slice(0, 6).map((g) => `${g[0].base} (${g.map((v) => v.stock || "no stock").join(", ")})`).join(" · ") + (repeats.length > 6 ? " …" : "") + ". " : "No VIN appears twice. ") +
         "A car bought, sold, taken back and sold again is several rows sharing one VIN (the buyback carries BB on the end). A title notice carries nothing but the VIN, so it goes to the most current row only.",
       repeats.flat());
+  }
+
+  // ---- the payroll packet (Darren's part5_checks "THE PAYROLL PACKET"): the signed sheets are a day ahead of the
+  // export, so a line the commission file has not got yet is not an error. Worth a look: a cheque paying a car the
+  // book has not got, a line keyed differently in the two files, a gap in the cheque run, a cheque with nothing on it.
+  {
+    const { buildPacket } = await import("./payroll/packet");
+    const p = await buildPacket();
+    const G = "Payroll packet";
+    if (!p.uploads.PAYROLL && !p.uploads.BC_PAID) {
+      add(G, "packetMissing", "warn", "—", "The payroll packet was not loaded",
+        "Upload PAYROLL (one row per cheque) and BC_PAID (cheque number and date per Buy Center commission line) in the payroll packet on the Payroll page, and these checks run.");
+    } else {
+      const byStock = new Map(real.map((v) => [v.stock.toUpperCase(), v]));
+      if (p.uploads.BC_PAID) {
+        add(G, "bcPaidFilled", "ok", p.bc_paid.filled, "Commission lines closed by the payroll packet",
+          `The cheque number and paid date came off the signed pay sheets (BC_PAID), where the commission line had none. A blank is filled; a keyed value is never overwritten. ${N(p.bc_paid.already)} more already matched.`);
+        add(G, "bcPaidClash", p.clashes.length ? "bad" : "ok", p.clashes.length, "The packet and the commission file disagree",
+          p.clashes.length
+            ? `${p.clashes.slice(0, 6).map((c) => `${c.stock || "?"} ${c.person}: the line says ${c.line_check || "no check"} ${c.line_date || ""}, the packet says ${c.packet_check || "no check"} ${c.packet_date || ""}`).join(" · ")}${p.clashes.length > 6 ? " …" : ""}. The commission line was left alone. One of the two is wrong.`
+            : "Every packet line that found its commission line agrees with it.",
+          p.clashes.map((c) => byStock.get(String(c.stock || "").toUpperCase())).filter(Boolean) as BookCar[]);
+        const noCar = p.orphans.filter((o) => !o.stock || !byStock.has(o.stock.toUpperCase()));
+        add(G, "bcPaidOrphan", noCar.length ? "warn" : "ok", p.orphans.length, "Paid on the packet, not yet on the commission sheet",
+          p.orphans.length
+            ? `${p.orphans.slice(0, 8).map((o) => `${o.stock || "?"} ${o.person} ${money(o.amount)}`).join(" · ")}${p.orphans.length > 8 ? " …" : ""}. ` +
+                (noCar.length
+                  ? `${N(noCar.length)} of these name a stock number the book has not got (${Array.from(new Set(noCar.map((o) => o.stock || "?"))).slice(0, 8).join(" · ")}): most likely cars bought after the book was last filled; if not, a keying slip, and money went out against a car that does not exist.`
+                  : "Every one of them matches a car in the book.")
+            : "Every line on the packet is on the commission file.",
+          p.orphans.map((o) => byStock.get(String(o.stock || "").toUpperCase())).filter(Boolean) as BookCar[]);
+      }
+      if (p.uploads.PAYROLL) {
+        add(G, "payrunGaps", p.gaps.length ? "warn" : "ok", p.gaps.length, "Cheque numbers in the run with no sheet behind them",
+          p.gaps.length
+            ? `${p.gaps.slice(0, 20).join(" · ")}${p.gaps.length > 20 ? " …" : ""}. Darren: most likely people paid by direct deposit through Pay Velocity, which prints no cheque sheet, so the packet holds only the cheque-written part of the payroll and its total is a floor.`
+            : "The cheque numbers run without a gap.");
+        add(G, "payrunZero", p.zero.length ? "warn" : "ok", p.zero.length, "On the payroll with nothing on the cheque",
+          p.zero.length
+            ? `${p.zero.slice(0, 10).map((z) => `${z.person}${z.note ? ` — ${z.note}` : z.check_number ? ` (check ${z.check_number})` : " — no check number"}`).join(" · ")}. A sheet with no money and no hours on it is a name that should probably not be printing.`
+            : "Every cheque carries money or hours.");
+      }
+    }
   }
 
   // ---- delivery and the driveway register
@@ -615,6 +704,28 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
     const untestable = real.filter((v) => candidate(v) && !originState(v.origin));
     add("Costs and vendors", "originNoState", untestable.length ? "warn" : "ok", untestable.length, "Auction cars the same test cannot reach",
       "On the ground with no inbound line, but ORIGIN never resolves to a state (blank, or an auction lane name that isn't mapped). The count above is a floor, not a ceiling.", untestable);
+  }
+
+  // ---- adjustments (Darren's "Per-car adjustments applied" and "Standing adjustment rules")
+  {
+    const { adjRulesView } = await import("./adjustments");
+    const a = await adjRulesView(book);
+    const G = "Adjustments";
+    if (a.fees.cars || a.outside.cars) {
+      add(G, "adjApplied", "ok", a.fees.cars + a.outside.cars, "Per-car adjustments applied",
+        (a.fees.cars
+          ? `${N(a.fees.cars)} cars give ${money(a.fees.given)} back out of the fee — ${money(a.fees.collected)} collected, ${money(a.fees.kept)} kept. Gross is untouched on those, which is the rule: goodwill, transportation assistance and promo assistance come out of the fee. `
+          : "") +
+          (a.outside.cars ? `${N(a.outside.cars)} carry ${money(a.outside.amount)} of outside commission, which does come off the gross before the split.` : "No outside commission keyed yet."));
+    }
+    if (a.rules.length) {
+      const live = a.rules.filter((r) => !r.to);
+      add(G, "adjRules", "ok", a.rules.length, "Standing adjustment rules",
+        a.rules.map((r) => `${r.dealer} · ${money(r.amount)} ${r.type}${r.whenBuyFee ? ` on every ${money(r.whenBuyFee)} buy fee` : ""} from ${r.from || "the start"}${r.to ? ` to ${r.to}` : " and still running"} — ${N(r.cars)} cars, ${money(r.total)}`).join(" · ") +
+          (live.length ? `. ${N(live.length)} rule${live.length === 1 ? " is" : "s are"} open-ended: to end one, put its last day in the TO column of ADJ_RULES. Every car sold up to that date keeps its adjustment and every car after it stops getting one.` : "."));
+    } else {
+      add(G, "adjRules", "ok", 0, "Standing adjustment rules", "None loaded. ADJ_RULES is uploaded on this page (Standing adjustments).");
+    }
   }
 
   // ---- titles

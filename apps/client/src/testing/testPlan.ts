@@ -1526,15 +1526,17 @@ export const TEST_PLAN: TestCase[] = [
   {
     id: "rules-data-check",
     tab: "Rules & Data Check",
-    title: "The 42 data checks",
+    title: "The data checks (51 at most)",
     scenarios: ["owed-exposed"],
     steps: [
       s(
         'Create Dealers owing us if needed. Scroll to the card "Data check".',
-        'Group headings MONEY, BUYBACKS AND KICKS, DELIVERY AND DRIVEWAY, COSTS AND VENDORS, TITLES, DATES, LEAD SOURCE, ACCOUNTS, KEYS; each check has a green, amber or red count badge on its left. There are 42 checks, never all at once: "The driveway register was not loaded" stands in for the five driveway-register checks, "No lead source loaded" for the two lead-source ones, and "Fleet cars that also carry a CRM lead" and "Bank accounts on file" show only when there is something to count. On the local copy of the book 40 show.',
+        'Group headings MONEY, BUYBACKS AND KICKS, PAYROLL PACKET, DELIVERY AND DRIVEWAY, COSTS AND VENDORS, ADJUSTMENTS, TITLES, DATES, LEAD SOURCE, ACCOUNTS, KEYS; each check has a green, amber or red count badge on its left. There are 51 checks, never all at once: "The driveway register was not loaded" stands in for the five driveway-register checks, "The payroll packet was not loaded" for the five packet ones, "No lead source loaded" for the two lead-source ones, and "Fleet cars that also carry a CRM lead", "Bank accounts on file" and "Per-car adjustments applied" show only when there is something to count. On the local copy of the book 45 show.',
       ),
       s('Under MONEY find "Delivered and still unpaid" and click the blue "… cars" at the right end of its line (e.g. "41 cars"). In the list type TOWED002 in the box "Find a car: VIN, stock # or dealer".', 'The line under the title reads "1 car matches "TOWED002"" and the row is TOWED002 (delivered, not paid).'),
-      s("Read the grey note under the checks.", "It names the checks left out because they need a sheet not loaded: PAYROLL, BC_PAID, CHG_COLLECTED, ADJ_RULES, TOTAL GROSS against its retail parts, and others."),
+      s("Read the grey note under the checks.", "It says which sheet each newer group reads (PAYROLL and BC_PAID, CHG_COLLECTED, ADJ_RULES, the retail columns) and that only the transport per-car columns and Buy Center lines with no car are still left out."),
+      s('Under BUYBACKS AND KICKS read "Buyback chargebacks already collected" and "Buyback chargebacks still owed back by sellers".', 'Until a CHG_COLLECTED sheet is uploaded, the first is amber and says its cars rest on a blanket rule (Michelle, 16 Sept). The second lists who still owes and how much, leaving out any taken or waived on a pay run here.'),
+      s('Read PAYROLL PACKET. Then, in the payroll packet on Payroll, upload a PAYROLL sheet with cheques 9001, 9004 and 9005 (9005 with no money and no hours), and come back.', 'Before: one amber line "The payroll packet was not loaded". After: "Cheque numbers in the run with no sheet behind them" 2 (9002 · 9003) and "On the payroll with nothing on the cheque" 1. Upload the real packet (or the last one) afterwards to put it back.'),
     ],
   },
   {

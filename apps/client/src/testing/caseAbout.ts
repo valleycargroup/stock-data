@@ -376,7 +376,7 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
   },
   "rules-data-check": {
     feature: "The \"Data check\" card on the Rules & Data Check tab.",
-    does: "It runs a set of checks on the book, grouped under Money, Buybacks and kicks, Delivery and driveway, Costs and vendors, Titles, Dates, Lead source, Accounts and Keys, for example cars \"Delivered and still unpaid\". Each check has a green, amber or red count, and clicking the count lists the cars. A note says which checks are left out because the sheet they need is not loaded.",
+    does: "It runs a set of checks on the book, grouped under Money, Buybacks and kicks, Payroll packet, Delivery and driveway, Costs and vendors, Adjustments, Titles, Dates, Lead source, Accounts and Keys, for example cars \"Delivered and still unpaid\". Each check has a green, amber or red count, and clicking the count lists the cars. Darren's checks on the payroll packet (PAYROLL, BC_PAID), chargebacks collected (CHG_COLLECTED), standing adjustments (ADJ_RULES) and TOTAL GROSS against its retail parts run as soon as their sheet is loaded.",
     why: "It is the main way to find gaps and mistakes in the book before they cost money. If a check counted wrong or missed cars, problems such as unpaid delivered cars or missing dates would go unnoticed.",
   },
   "rules-fleet-lead": {

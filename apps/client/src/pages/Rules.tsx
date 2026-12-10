@@ -223,10 +223,10 @@ const Rules = () => {
             </div>
           ))}
           <p className="text-xs text-muted-foreground">
-            Darren's checks that need a sheet the app doesn't take yet are left out: the payroll packet (PAYROLL, BC_PAID),
-            chargebacks collected (CHG_COLLECTED), standing adjustments (ADJ_RULES), TOTAL GROSS against its retail parts, the
-            transport per-car columns, and Buy Center lines with no car (the upload drops those). "Every input, and when it was
-            pulled" is the card below.
+            The payroll packet lines read PAYROLL and BC_PAID (uploaded in the payroll packet on the Payroll page), the buyback
+            lines read CHG_COLLECTED, the adjustment lines read ADJ_RULES and the goodwill register, and TOTAL GROSS is checked
+            against its parts on every sold car that carries the retail columns. Still left out: the transport per-car columns,
+            and Buy Center lines with no car (the upload drops those). "Every input, and when it was pulled" is the card below.
           </p>
         </CardContent>
       </Card>
