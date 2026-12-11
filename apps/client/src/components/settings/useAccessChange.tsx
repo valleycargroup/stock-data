@@ -100,6 +100,8 @@ export function useAccessChange(onDone: () => void) {
         busy={busy}
         onConfirm={(why) => void confirmed(why)}
         onCancel={() => setPending(null)}
+        description="This takes away access that people have now. Read who is affected before you go on."
+        reasonPlaceholder="e.g. Moved to another team and no longer does this"
       >
         <div className="mt-2 text-xs">This changes people's access, not cars. The change log keeps who, when and why; Restore there puts it back.</div>
       </DangerConfirm>

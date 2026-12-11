@@ -518,9 +518,9 @@ function ChangeLog({ userId, setUserId }: { userId: string; setUserId: (id: stri
             ))}
           </select>
           <DateBoxes from={f.from} to={f.to} set={(k, v) => setF({ ...f, [k]: v })} />
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={f.feeds} onChange={(e) => setF({ ...f, feeds: e.target.checked })} />
-            What the feeds wrote
+          <label htmlFor="change-log-feeds" className="flex cursor-pointer select-none items-center gap-2 text-sm">
+            <input id="change-log-feeds" type="checkbox" checked={f.feeds} onChange={(e) => setF({ ...f, feeds: e.target.checked })} />
+            <span>What the feeds wrote</span>
           </label>
         </div>
         {!data ? (

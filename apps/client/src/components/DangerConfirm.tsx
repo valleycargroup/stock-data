@@ -27,6 +27,8 @@ export default function DangerConfirm({
   busy,
   onConfirm,
   onCancel,
+  description = "This changes cars that are already linked. Read what will happen before you go on.",
+  reasonPlaceholder = "e.g. Linked to the wrong store by mistake",
 }: {
   open: boolean;
   title: string; // e.g. 'Unlink "JAY HATFIELD CHEV GMC PITTS"'
@@ -37,6 +39,10 @@ export default function DangerConfirm({
   busy?: boolean;
   onConfirm: (reason: string) => void;
   onCancel: () => void;
+  // the line under the title and the reason box's example; the defaults are for changes to cars (Settings > Access
+  // and Users pass their own)
+  description?: string;
+  reasonPlaceholder?: string;
 }) {
   const [typed, setTyped] = useState("");
   const [reason, setReason] = useState("");
@@ -52,7 +58,7 @@ export default function DangerConfirm({
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle className="text-red-700 dark:text-red-400">⚠ {title}</DialogTitle>
-          <DialogDescription>This changes cars that are already linked. Read what will happen before you go on.</DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3 text-sm">
           <div className="rounded-md border border-red-300 bg-red-50 p-3 text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">
@@ -74,7 +80,7 @@ export default function DangerConfirm({
           </label>
           <label className="flex flex-col gap-1">
             <span>Why (kept in the change log)</span>
-            <Textarea id="danger-confirm-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} placeholder="e.g. Linked to the wrong store by mistake" />
+            <Textarea id="danger-confirm-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} placeholder={reasonPlaceholder} />
           </label>
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={onCancel}>
