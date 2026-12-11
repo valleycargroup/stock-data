@@ -255,7 +255,14 @@ export async function findCarForEntry(query: string) {
     })
     .select("id", "vin", "stock_number", "channel", "purchase_date", "sale_date")
     .limit(10);
+  // the buyer the CRM names on the car, offered as the person (the CRM copy holds its Purchased cars)
+  const bases = rows.map((r) => String(r.vin).trim().toUpperCase().replace(/(BB)+$/, ""));
+  const crmBuyers: { base_vin: string; buyer: string | null }[] = bases.length
+    ? await db("crm_vehicle").whereIn("base_vin", bases).select("base_vin", "buyer").catch(() => [])
+    : [];
+  const buyerOf = new Map(crmBuyers.filter((b) => b.buyer).map((b) => [b.base_vin, foldName(b.buyer as string)]));
   return rows.map((r) => ({
+    crm_buyer: buyerOf.get(String(r.vin).trim().toUpperCase().replace(/(BB)+$/, "")) ?? null,
     id: r.id,
     vin: r.vin,
     stock_number: r.stock_number,
@@ -265,9 +272,13 @@ export async function findCarForEntry(query: string) {
   }));
 }
 
+// The names offered in the Person box: everyone already paid a Buy Center commission, plus the CRM's current logins
+// (a new book, or a buyer's first commission, still has someone to pick).
 export async function knownBcNames(): Promise<string[]> {
   const rows = await db("vehicle_commission").where({ commission_type: "bc_buyer" }).distinct("staff_id");
-  return Array.from(new Set(rows.map((r) => foldName(r.staff_id)))).filter((n) => !BC_EXCLUDE.has(n)).sort();
+  const crm: { name: string | null }[] = await db("crm_user").where({ deleted: false }).whereNull("gone_at").select("name").catch(() => []);
+  const all = [...rows.map((r) => r.staff_id as string), ...crm.map((r) => r.name).filter((n): n is string => !!n && n.trim().length > 1)];
+  return Array.from(new Set(all.map((n) => foldName(n)))).filter((n) => !BC_EXCLUDE.has(n)).sort();
 }
 
 export async function addBcEntry(input: { vehicleId: string; person: string; amount: number; paidAt: string | null; note: string | null }, by: { name: string; email: string }) {

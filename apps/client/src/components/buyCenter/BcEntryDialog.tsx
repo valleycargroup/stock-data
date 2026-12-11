@@ -25,6 +25,13 @@ const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson, carQuery 
   const [names, setNames] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // picking a car fills in the buyer the CRM names on it, unless a person is already typed
+  const pick = (c: EntryCar) => {
+    setCar(c);
+    if (c.crm_buyer) setPerson((p) => (p.trim() ? p : (c.crm_buyer as string)));
+  };
+  const shownNames = names.filter((n) => !person.trim() || n.toLowerCase().includes(person.trim().toLowerCase())).slice(0, 8);
+  const exact = names.some((n) => n.toLowerCase() === person.trim().toLowerCase());
 
   useEffect(() => {
     if (!open) return;
@@ -36,7 +43,7 @@ const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson, carQuery 
         .findCar(carQuery)
         .then((m) => {
           setMatches(m);
-          if (m.length === 1) setCar(m[0]);
+          if (m.length === 1) pick(m[0]);
         })
         .catch(() => undefined);
     }
@@ -54,7 +61,7 @@ const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson, carQuery 
     try {
       const m = await bcBoardApi.findCar(q);
       setMatches(m);
-      if (m.length === 1) setCar(m[0]);
+      if (m.length === 1) pick(m[0]);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to find the car");
     }
@@ -99,7 +106,7 @@ const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson, carQuery 
             {matches && matches.length > 1 && (
               <div className="flex flex-col gap-1">
                 {matches.map((m) => (
-                  <button key={m.id} type="button" onClick={() => setCar(m)} className={`rounded border px-2 py-1 text-left text-xs ${car?.id === m.id ? "border-primary" : ""}`}>
+                  <button key={m.id} type="button" onClick={() => pick(m)} className={`rounded border px-2 py-1 text-left text-xs ${car?.id === m.id ? "border-primary" : ""}`}>
                     {m.vin} · {m.stock_number || "—"} · {m.channel || "—"}
                   </button>
                 ))}
@@ -114,12 +121,20 @@ const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson, carQuery 
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="bc-person">Person</Label>
-            <Input id="bc-person" list="bc-names" value={person} onChange={(e) => setPerson(e.target.value)} />
-            <datalist id="bc-names">
-              {names.map((n) => (
-                <option key={n} value={n} />
-              ))}
-            </datalist>
+            <Input id="bc-person" placeholder="Type to search names" autoComplete="off" value={person} onChange={(e) => setPerson(e.target.value)} />
+            {!exact && shownNames.length > 0 && (
+              <div className="flex max-h-40 flex-col overflow-y-auto rounded-md border">
+                {shownNames.map((n) => (
+                  <button key={n} type="button" onClick={() => setPerson(n)} className="px-3 py-1.5 text-left text-sm hover:bg-muted">
+                    {n}
+                  </button>
+                ))}
+              </div>
+            )}
+            {car?.crm_buyer && <p className="text-xs text-muted-foreground">The CRM's buyer on this car: {car.crm_buyer}</p>}
+            {person.trim().length > 1 && !exact && shownNames.length === 0 && (
+              <p className="text-xs text-amber-600">Not a name we know yet: check the spelling, or it is saved as a new name.</p>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1">

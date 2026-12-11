@@ -36,6 +36,8 @@ export const vehicleUpdateSchema = vehicleCreateSchema.partial().extend({
   // payroll package (2026-12-04): the retail gate (funded by the bank, or cash in the bank), typed by a full admin
   funded_at: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Funded date must be a date").nullish(),
   auction_fee: z.coerce.number().min(0).nullish(),
+  // the day the seller was paid (the Buy Center pay gate), by people with "Set the date we paid for a car"
+  paid_for_at: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "The date we paid for the car must be a date").nullish(),
 });
 
 export type VehicleUpdateInput = z.infer<typeof vehicleUpdateSchema>;

@@ -36,6 +36,8 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
   const { toast } = useToast();
   const { user } = useAuth();
   const canFee = mode === "edit" && can(user, "vehicles.auction_fee"); // the auction fee paid has its own permission
+  // the date we paid the seller starts Buy Center pay, so it has its own permission (edit only)
+  const canPaidFor = mode === "edit" && can(user, "vehicles.paid_for");
   // "Bought from": the names already in the book, most used first (a new one can still be typed)
   const [fromNames, setFromNames] = useState<string[]>([]);
   useEffect(() => {
@@ -53,6 +55,7 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<VehicleFormSchema>({
     resolver: zodResolver(vehicleFormSchema),
@@ -71,14 +74,18 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
 
   const onSubmit = async (values: VehicleFormSchema) => {
     try {
-      const { auction_fee: fee, ...rest } = values;
+      const { auction_fee: fee, paid_for_at: paidFor, ...rest } = values;
       if (mode === "create") {
         const { funded_at: _funded, ...newCar } = rest; // the funded date is set on an existing car
         const created = await vehiclesApi.create(newCar);
         toast({ title: "Vehicle created" });
         navigate(`/vehicles/${created.id}`);
       } else if (vehicle) {
-        await vehiclesApi.update(vehicle.id, canFee ? { ...rest, auction_fee: fee ?? null } : rest);
+        await vehiclesApi.update(vehicle.id, {
+          ...rest,
+          ...(canFee ? { auction_fee: fee ?? null } : {}),
+          ...(canPaidFor ? { paid_for_at: paidFor ?? null } : {}),
+        });
         toast({ title: "Vehicle updated" });
         navigate(`/vehicles/${vehicle.id}`);
       }
@@ -151,6 +158,28 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
           <Label htmlFor="purchase_date">Purchase date</Label>
           <Input id="purchase_date" type="date" {...register("purchase_date")} />
         </div>
+
+        {canPaidFor && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="paid_for_at">Date we paid for the car</Label>
+            <div className="flex items-center gap-2">
+              <Input id="paid_for_at" type="date" className="flex-1" {...register("paid_for_at")} />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!watched.purchase_date || watched.paid_for_at === watched.purchase_date}
+                onClick={() => setValue("paid_for_at", watched.purchase_date ?? undefined, { shouldDirty: true })}>
+                Same as purchase date
+              </Button>
+            </div>
+            <span className="text-xs text-muted-foreground">
+              The day the seller was paid. Buy Center commission goes on a pay run only once this is filled in, so leave it empty until the seller is
+              really paid.
+            </span>
+          </div>
+        )}
+        {canPaidFor && <div />}
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="sale_price">Sale price</Label>

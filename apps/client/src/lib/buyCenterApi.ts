@@ -85,6 +85,7 @@ export interface EntryCar {
   channel: string | null;
   purchase_date: string | null;
   sale_date: string | null;
+  crm_buyer?: string | null; // the buyer the CRM names on the car
 }
 
 export const bcBoardApi = {

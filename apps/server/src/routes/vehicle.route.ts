@@ -324,6 +324,10 @@ router.put("/:id", requirePermission("vehicles.edit"), async (req, res) => {
   if (parsed.data.auction_fee !== undefined && !can(req, "vehicles.auction_fee")) {
     return res.status(403).json({ success: false, message: "Not permitted to change the auction fee paid" });
   }
+  // the date we paid the seller starts Buy Center pay, so it has its own permission
+  if (parsed.data.paid_for_at !== undefined && !can(req, "vehicles.paid_for")) {
+    return res.status(403).json({ success: false, message: "Not permitted to change the date we paid for the car" });
+  }
 
   try {
     await ensureVehicleChangeTables();
@@ -333,7 +337,7 @@ router.put("/:id", requirePermission("vehicles.edit"), async (req, res) => {
     const vehicle = await db.transaction(async (trx) => {
       const before = await trx("vehicle")
         .where({ id: req.params.id })
-        .first("*", trx.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"), trx.raw("to_char(sale_date, 'YYYY-MM-DD') as sale_date"), trx.raw("to_char(funded_at, 'YYYY-MM-DD') as funded_at"));
+        .first("*", trx.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"), trx.raw("to_char(sale_date, 'YYYY-MM-DD') as sale_date"), trx.raw("to_char(funded_at, 'YYYY-MM-DD') as funded_at"), trx.raw("to_char(paid_for_at, 'YYYY-MM-DD') as paid_for_at"));
       if (!before) return null;
       const [updated] = await trx("vehicle")
         .where({ id: req.params.id })
