@@ -19,7 +19,7 @@ import DailyBalancesGrid from "@/components/accounts/DailyBalancesGrid";
 import { dailyBalancesApi, type DailyBalances } from "@/lib/dailyBalancesApi";
 
 function money(v: number): string {
-  return `$${Math.round(v).toLocaleString()}`;
+  return `${Math.round(v) < 0 ? "−" : ""}$${Math.abs(Math.round(v)).toLocaleString()}`; // "−$1,234", as on the CFAS card
 }
 
 function describeBankAccountsImport(result: BankAccountsImportResult): string {
