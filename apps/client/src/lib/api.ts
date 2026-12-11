@@ -20,8 +20,18 @@ let leavingForSignIn = false;
 
 // A refusal or a wrong password should read as the server's own words ("Not permitted", "Invalid email or
 // password"), not "Request failed with status code 403". Every page shows error.message, so it is swapped here.
+// Every upload's answer carries its import report ({ reportId, reportSheet, reportCounts }): announced to the
+// banner at the top of the app (components/layout/ImportReportBanner.tsx), whichever page the upload was on.
+export const IMPORT_REPORT_EVENT = "stockdata:import-report";
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const body = response?.data;
+    const d = body && typeof body === "object" ? (body.data && typeof body.data === "object" && "reportSheet" in body.data ? body.data : "reportSheet" in body ? body : null) : null;
+    if (d && d.reportSheet) {
+      window.dispatchEvent(new CustomEvent(IMPORT_REPORT_EVENT, { detail: { reportId: d.reportId, reportSheet: d.reportSheet, reportCounts: d.reportCounts } }));
+    }
+    return response;
+  },
   (error) => {
     const message = error?.response?.data?.message;
     if (typeof message === "string" && message.trim() && error instanceof Error) error.message = message;
@@ -1264,7 +1274,7 @@ export const rulesApi = {
   },
 };
 
-export type ImportReportKind = "skipped" | "kept" | "blank" | "unreadable";
+export type ImportReportKind = "skipped" | "unmatched" | "unreadable" | "kept" | "blank";
 export interface VehicleImportResult {
   rawRows: number;
   uniqueVehicles: number;
@@ -1276,6 +1286,7 @@ export interface VehicleImportResult {
 export interface ImportReportSummary {
   id: string;
   sheet: string;
+  page: string | null;
   file_name: string | null;
   uploaded_by: string | null;
   uploaded_at: string;

@@ -1,6 +1,7 @@
 import { Outlet } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import ConnectionsStrip from "@/components/feeds/ConnectionsStrip";
+import ImportReportBanner from "./ImportReportBanner";
 
 const AppShell = () => {
   return (
@@ -9,6 +10,8 @@ const AppShell = () => {
       <main className="flex-1 overflow-x-hidden p-6">
         {/* each app's feed and whether it is updating by itself (VB-811) */}
         <ConnectionsStrip />
+        {/* after any upload: what it did not take, with a link to its report */}
+        <ImportReportBanner />
         <Outlet />
       </main>
     </div>

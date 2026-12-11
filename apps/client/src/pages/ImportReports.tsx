@@ -12,11 +12,12 @@ import {
   type ImportReportSummary,
 } from "@/lib/api";
 
-// Vehicles > Import reports: each STOCK_DATA upload's list of what it did not take and why. Come back to it,
+// Import Reports: each upload's list (every sheet) of what it did not take and why. Come back to it,
 // download it to send to whoever keeps the sheet, and mark lines fixed once the sheet is corrected.
 
 const KINDS: { kind: ImportReportKind; label: string; about: string }[] = [
   { kind: "skipped", label: "Rows not imported", about: "Whole rows the upload left out." },
+  { kind: "unmatched", label: "Car not in the book", about: "The row's car (VIN or stock number) isn't in Stock Data, so it had nothing to attach to." },
   { kind: "unreadable", label: "Could not be read", about: "A date or amount the upload couldn't read; it was taken as blank." },
   { kind: "kept", label: "Not changed", about: "The sheet has a different value; Stock Data kept its own." },
   { kind: "blank", label: "Blank in the sheet", about: "The sheet's cell is empty; a blank never wipes what Stock Data has." },
@@ -27,6 +28,9 @@ const when = (iso: string) => new Date(iso).toLocaleString();
 function ReportList() {
   const { toast } = useToast();
   const [reports, setReports] = useState<ImportReportSummary[] | null>(null);
+  const [sheet, setSheet] = useState("");
+  const sheets = useMemo(() => [...new Set((reports ?? []).map((r) => r.sheet))].sort(), [reports]);
+  const shownReports = (reports ?? []).filter((r) => !sheet || r.sheet === sheet);
   useEffect(() => {
     importReportsApi
       .list()
@@ -37,26 +41,34 @@ function ReportList() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Link to="/vehicles" className="text-sm underline">
-          ← Vehicles
-        </Link>
         <h1 className="text-2xl font-semibold">Import Reports</h1>
         <p className="text-sm text-muted-foreground">
-          Every STOCK_DATA upload, with what it did not take and why. Open one to download it and send it on, and mark lines fixed once
-          the sheet is corrected.
+          Every upload, with what it did not take and why. Open one to download it and send it on, and mark lines fixed once the sheet
+          is corrected. You see the uploads of the sheets you may upload.
         </p>
       </div>
+      {sheets.length > 1 && (
+        <select className={`${selectClass} w-fit`} value={sheet} onChange={(e) => setSheet(e.target.value)} aria-label="Which sheet">
+          <option value="">Every sheet</option>
+          {sheets.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+      )}
       <Card>
         <CardContent className="pt-4">
           {!reports ? (
             <Skeleton className="h-40 w-full" />
-          ) : reports.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No uploads have been reported yet. A report is kept from the next STOCK_DATA upload on.</p>
+          ) : shownReports.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No uploads have been reported yet. A report is kept for every upload from now on.</p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Uploaded</TableHead>
+                  <TableHead>Sheet</TableHead>
                   <TableHead>By</TableHead>
                   <TableHead>File</TableHead>
                   <TableHead>Rows</TableHead>
@@ -67,12 +79,16 @@ function ReportList() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {reports.map((r) => (
+                {shownReports.map((r) => (
                   <TableRow key={r.id}>
                     <TableCell>
                       <Link to={`/import-reports/${r.id}`} className="underline">
                         {when(r.uploaded_at)}
                       </Link>
+                    </TableCell>
+                    <TableCell>
+                      {r.sheet}
+                      {r.page && <div className="text-xs text-muted-foreground">{r.page}</div>}
                     </TableCell>
                     <TableCell>{r.uploaded_by || "—"}</TableCell>
                     <TableCell>{r.file_name || "—"}</TableCell>
@@ -115,12 +131,12 @@ function ReportDetail({ id }: { id: string }) {
   async function download() {
     if (!data) return;
     try {
-      const kinds: ImportReportKind[] = kind === "all" ? ["skipped", "unreadable", "kept"] : [kind];
+      const kinds: ImportReportKind[] = kind === "all" ? ["skipped", "unmatched", "unreadable", "kept"] : [kind];
       const blob = await importReportsApi.csv(id, kinds, hideFixed);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `STOCK_DATA import ${data.report.uploaded_at.slice(0, 10)} - not taken.csv`;
+      a.download = `${data.report.sheet} import ${data.report.uploaded_at.slice(0, 10)} - not taken.csv`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) {
@@ -150,14 +166,16 @@ function ReportDetail({ id }: { id: string }) {
         <Link to="/import-reports" className="text-sm underline">
           ← Import reports
         </Link>
-        <h1 className="text-2xl font-semibold">STOCK_DATA Upload, {when(report.uploaded_at)}</h1>
+        <h1 className="text-2xl font-semibold">
+          {report.sheet} Upload, {when(report.uploaded_at)}
+        </h1>
         <p className="text-sm text-muted-foreground">
           {report.file_name || "File name not kept"} · by {report.uploaded_by || "unknown"} · {report.raw_rows ?? "?"} rows, {report.processed ?? "?"}{" "}
-          cars imported
+          taken{report.page ? ` · uploaded on ${report.page}` : ""}
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {KINDS.map((k) => (
           <button
             key={k.kind}

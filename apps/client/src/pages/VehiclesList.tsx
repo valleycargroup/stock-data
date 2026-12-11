@@ -80,24 +80,10 @@ const VehiclesList = () => {
     setIsImporting(true);
     try {
       const result = await vehicleImportApi.upload(file);
-      const c = result.reportCounts;
-      const toLook = c ? c.skipped + c.unreadable + c.kept : 0;
+      // what it did not take shows in the banner at the top (components/layout/ImportReportBanner.tsx)
       toast({
         title: "Import complete",
-        description: (
-          <span>
-            {result.processed} vehicles processed from {result.rawRows} rows.
-            {c && toLook > 0 && ` ${c.skipped} rows not imported, ${c.unreadable} values not readable, ${c.kept} values not changed.`}
-            {result.reportId && (
-              <>
-                {" "}
-                <Link to={`/import-reports/${result.reportId}`} className="underline">
-                  See the import report
-                </Link>
-              </>
-            )}
-          </span>
-        ),
+        description: `${result.processed} vehicles processed from ${result.rawRows} rows.`,
       });
       fetchVehicles();
     } catch (error) {

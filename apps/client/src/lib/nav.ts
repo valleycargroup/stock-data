@@ -19,12 +19,24 @@ import {
   Activity,
   Contact,
   Banknote,
+  FileWarning,
 } from "lucide-react";
 import { can, type AuthUser } from "@/lib/api";
 
 // Each tab needs one permission (Settings > Access); it is the same permission the server checks on that tab's
 // routes (apps/server/src/app.ts), so the nav never offers a tab that would answer "Not permitted".
-export const NAV_ITEMS: { to: string; label: string; icon: typeof LayoutDashboard; permission: string }[] = [
+// Import Reports: open to anyone who may upload any sheet (each report is seen with its own sheet's upload permission)
+export const UPLOAD_PERMISSIONS = [
+  "vehicles.upload_stock_data", "reps.upload_comm", "buy_center.upload", "recon.upload", "transport.upload", "d2d.upload",
+  "d2d.upload_goodwill", "d2d.upload_costs", "dealers.upload_check_status", "titles.upload", "titles.upload_driveway",
+  "accounts.upload", "rules.upload_lead_sources", "rules.upload_adj_rules", "rules.upload_delivered", "payroll.upload",
+];
+
+// a tab's permission: one, or any of a list
+export const canNav = (user: AuthUser | null | undefined, permission: string | string[]) =>
+  Array.isArray(permission) ? permission.some((p) => can(user, p)) : can(user, permission);
+
+export const NAV_ITEMS: { to: string; label: string; icon: typeof LayoutDashboard; permission: string | string[] }[] = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
   { to: "/vehicles", label: "Vehicles", icon: Car, permission: "vehicles.view" },
   { to: "/reps", label: "Buyers & Sellers", icon: Users, permission: "reps.view" },
@@ -41,13 +53,14 @@ export const NAV_ITEMS: { to: string; label: string; icon: typeof LayoutDashboar
   { to: "/crm-feed", label: "CRM", icon: ShoppingCart, permission: "crm_feed.view" },
   { to: "/auction-feed", label: "Auction", icon: Gavel, permission: "auction_feed.view" },
   { to: "/rules", label: "Rules & Data Check", icon: ShieldCheck, permission: "rules.view" },
+  { to: "/import-reports", label: "Import Reports", icon: FileWarning, permission: UPLOAD_PERMISSIONS },
   { to: "/people", label: "People", icon: Contact, permission: "people.view" },
   { to: "/settings", label: "Settings", icon: Settings, permission: "settings.view" },
   { to: "/testing", label: "Testing", icon: FlaskConical, permission: "testing.view" },
   { to: "/activity", label: "Activity", icon: Activity, permission: "activity.view" },
 ];
 
-export const visibleNav = (user: AuthUser | null | undefined) => NAV_ITEMS.filter((item) => can(user, item.permission));
+export const visibleNav = (user: AuthUser | null | undefined) => NAV_ITEMS.filter((item) => canNav(user, item.permission));
 
 // where a person lands after signing in: the first tab they may open
 export function firstAccessiblePath(user: AuthUser | null | undefined): string {

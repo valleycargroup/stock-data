@@ -1,5 +1,5 @@
 import { can } from "@/lib/api";
-import { NAV_ITEMS } from "@/lib/nav";
+import { NAV_ITEMS, canNav } from "@/lib/nav";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { connectionsApi, type Connection } from "@/lib/api";
@@ -55,7 +55,7 @@ const ConnectionsStrip = () => {
 
   if (!feeds) return null;
   // each app links to its page for whoever may open that page
-  const linkable = (page: string) => { const item = NAV_ITEMS.find((i) => i.to === page); return !!item && can(user, item.permission); };
+  const linkable = (page: string) => { const item = NAV_ITEMS.find((i) => i.to === page); return !!item && canNav(user, item.permission); };
   const allOk = feeds.every((f) => f.state === "ok" || f.state === "off");
 
   return (

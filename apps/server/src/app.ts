@@ -67,7 +67,7 @@ app.use("/api/auth", authRouter);
 // has every permission. Row scoping stays in code: someone with "Only their own cars" (vehicles.own_only) or
 // "Only their own payroll row" (payroll.own_row_only) is narrowed inside vehicles / reps / payroll.
 app.use("/api/vehicles/import", requireAuth, requirePermission("vehicles.upload_stock_data"), vehicleImportRouter);
-app.use("/api/import-reports", requireAuth, requirePermission("vehicles.upload_stock_data"), importReportsRouter);
+app.use("/api/import-reports", requireAuth, importReportsRouter);
 app.use("/api/vehicles", requireAuth, requirePermission("vehicles.view"), vehicleRouter);
 app.use("/api/dashboard", requireAuth, requirePermission("dashboard.view"), dashboardRouter);
 app.use("/api/reps", requireAuth, requirePermission("reps.view"), repsRouter);
