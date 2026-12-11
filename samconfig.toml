@@ -1,7 +1,8 @@
 version = 0.1
 
-# Stock Data's own stacks (see template.yml). The domain names, hosted zone and certificates don't exist yet:
-# fill in the REPLACE_ values before the first `sam deploy` (README.md, Deploy). `sam validate` works as is.
+# Stock Data's own stacks (see template.yml); the domain stockdatasystem.com is the template's default. Fill in
+# the hosted zone id and the us-east-1 certificate ARN (both made once by hand, shared by dev and prod) before the
+# first `sam deploy` (README.md, Deploy). `sam validate` works as is.
 
 # === Default (dev) ===
 [default]
@@ -10,7 +11,7 @@ stack_name = "stock-data-dev"
 region = "us-east-2"
 
 [default.deploy.parameters]
-parameter_overrides = "Environment=dev AppDomainName=REPLACE_dev_app_domain ApiDomainName=REPLACE_dev_api_domain HostedZoneId=REPLACE_hosted_zone_id AcmCertificateArnUsEast1=REPLACE_us_east_1_cert_arn AlbCertificateArn=REPLACE_us_east_2_cert_arn"
+parameter_overrides = "Environment=dev HostedZoneId=REPLACE_hosted_zone_id AcmCertificateArnUsEast1=REPLACE_us_east_1_cert_arn"
 capabilities = "CAPABILITY_IAM CAPABILITY_NAMED_IAM"
 confirm_changeset = true
 resolve_s3 = true
@@ -25,7 +26,7 @@ stack_name = "stock-data-prod"
 region = "us-east-2"
 
 [prod.deploy.parameters]
-parameter_overrides = "Environment=prod AppDomainName=REPLACE_prod_app_domain ApiDomainName=REPLACE_prod_api_domain HostedZoneId=REPLACE_hosted_zone_id AcmCertificateArnUsEast1=REPLACE_us_east_1_cert_arn AlbCertificateArn=REPLACE_us_east_2_cert_arn"
+parameter_overrides = "Environment=prod HostedZoneId=REPLACE_hosted_zone_id AcmCertificateArnUsEast1=REPLACE_us_east_1_cert_arn"
 capabilities = "CAPABILITY_IAM CAPABILITY_NAMED_IAM"
 confirm_changeset = true
 resolve_s3 = true

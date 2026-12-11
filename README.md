@@ -46,10 +46,19 @@ Command templates): `template.yml` + `samconfig.toml` here, and the deploy
 actionlint pass. Read the top of each file for what differs from Fleet Command and why.
 
 Order for the first release:
-1. Choose the website and API names (in an existing hosted zone), request the two ACM
-   certificates (us-east-1 for CloudFront, us-east-2 for the load balancer), create the EC2
-   key pair `prod-stockdata-key-pair` and the SSM SecureString `/prod/stockdata/db/password`
-   (us-east-2), and put the names / zone / certificate ARNs in `samconfig.toml`.
+1. Once, shared by dev and prod (the domain `stockdatasystem.com` is registered; it had no
+   hosted zone on 2026-12-11):
+   - Route 53 > Hosted zones > Create: public zone `stockdatasystem.com`. Then Route 53 >
+     Registered domains > stockdatasystem.com > Edit name servers: put the new zone's four NS
+     names there (the domain answers nothing until this is done).
+   - ACM in **us-east-1**: request a public certificate for `stockdatasystem.com` and
+     `*.stockdatasystem.com`, DNS validation, "Create records in Route 53"; wait for Issued.
+     (The load balancer's certificate in us-east-2 is made by the stack itself.)
+   - Put the zone id and that certificate's ARN in `samconfig.toml` (the REPLACE_ values).
+   - Per environment, in us-east-2: EC2 key pair `prod-stockdata-key-pair` and SSM
+     SecureString `/prod/stockdata/db/password` (`dev-` / `/dev/` for dev).
+   Addresses: prod `stockdatasystem.com` (+ www) and `api.stockdatasystem.com`; dev
+   `dev.stockdatasystem.com` and `dev-api.stockdatasystem.com`.
 2. `sam deploy --config-env prod` (asks before it changes anything).
 3. Add the GitHub secrets listed at the top of `production.yml` (most come from the stack's
    outputs), then run the workflow on main.

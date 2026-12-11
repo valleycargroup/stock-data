@@ -16,7 +16,7 @@ name: Deploy Stock Data (prod)
 # Chosen when the stack is made:
 #   STOCKDATA_PROD_SSH_PRIVATE_KEY (the prod-stockdata-key-pair private key), STOCKDATA_PROD_DB_USER (stockdataadmin),
 #   STOCKDATA_PROD_DB_PASSWORD (the value in SSM /prod/stockdata/db/password), STOCKDATA_PROD_DB_NAME (prod_stock_data),
-#   STOCKDATA_PROD_APP_URL (https://<AppDomainName>), STOCKDATA_PROD_JWT_SECRET (a new long random value)
+#   STOCKDATA_PROD_APP_URL (https://stockdatasystem.com), STOCKDATA_PROD_JWT_SECRET (a new long random value)
 # Already there for Fleet Command: AWS_S3_ACCESS_KEY_ID, AWS_S3_SECRET_ACCESS_KEY (they must be allowed to write
 #   the new bucket and invalidate the new distribution)
 # The feeds (each feed is off while its address is empty; see .env.example for what each one is):

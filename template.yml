@@ -15,11 +15,18 @@ Description: S3 + CloudFront + Route53 + ALB/EC2 + Aurora — Stock Data
 # - The database password comes from a SecureString parameter (resolve:ssm-secure).
 # - The server's health check is /api/health.
 #
-# Before the first `sam deploy` (see README.md, Deploy):
+# Addresses (domain stockdatasystem.com, registered 2026-12):
+#   prod  website stockdatasystem.com + www.stockdatasystem.com   API api.stockdatasystem.com
+#   dev   website dev.stockdatasystem.com                          API dev-api.stockdatasystem.com
+# Every name is the domain itself or one level under it, so one certificate for "stockdatasystem.com" +
+# "*.stockdatasystem.com" covers them all.
+#
+# Before the first `sam deploy` (see README.md, Deploy), made once by hand, shared by dev and prod:
+# - the Route 53 hosted zone for stockdatasystem.com (and the domain's name servers pointed at it)
+# - the CloudFront certificate in us-east-1 for stockdatasystem.com + *.stockdatasystem.com (a stack in
+#   us-east-2 can't make a us-east-1 certificate); the load balancer's own certificate is made by this stack
 # - SSM SecureString /<env>/stockdata/db/password (us-east-2)
 # - EC2 key pair <env>-stockdata-key-pair (us-east-2)
-# - the domain names, the hosted zone and two ACM certificates for them (one in us-east-1 for CloudFront,
-#   one in us-east-2 for the load balancer), given as parameter overrides in samconfig.toml
 
 Parameters:
     Environment:
@@ -28,25 +35,18 @@ Parameters:
         AllowedValues: ["dev", "prod"]
         Description: Deployment environment
 
-    AppDomainName:
+    DomainRoot:
         Type: String
-        Description: The website address, e.g. stockdata.example.com (prod) or dev.stockdata.example.com (dev)
-
-    ApiDomainName:
-        Type: String
-        Description: The API's own address on the load balancer, e.g. api.stockdata.example.com (prod)
+        Default: "stockdatasystem.com"
+        Description: Apex domain (no env prefix)
 
     HostedZoneId:
         Type: AWS::Route53::HostedZone::Id
-        Description: Route53 public hosted zone that holds both names above
+        Description: Route 53 public hosted zone for DomainRoot (made once by hand; dev and prod share it)
 
     AcmCertificateArnUsEast1:
         Type: String
-        Description: CloudFront TLS certificate for AppDomainName (must be in us-east-1)
-
-    AlbCertificateArn:
-        Type: String
-        Description: Load balancer TLS certificate for ApiDomainName (us-east-2)
+        Description: CloudFront certificate for DomainRoot + *.DomainRoot (must be in us-east-1; made once by hand)
 
     ImageId:
         Type: AWS::EC2::Image::Id
@@ -139,17 +139,19 @@ Resources:
                 Enabled: true
                 PriceClass: PriceClass_100
                 DefaultRootObject: "index.html"
-                Aliases:
-                    - !Ref AppDomainName
+                Aliases: !If
+                    - IsProd
+                    - [!Ref DomainRoot, !Sub "www.${DomainRoot}"]
+                    - [!Sub "dev.${DomainRoot}"]
 
                 Origins:
                     - Id: WebsiteS3
                       DomainName: !GetAtt WebsiteBucket.RegionalDomainName
                       S3OriginConfig:
                           OriginAccessIdentity: !Sub "origin-access-identity/cloudfront/${WebsiteOAI}"
-                    # HTTPS to the load balancer by its own name (its certificate covers ApiDomainName)
+                    # HTTPS to the load balancer by its own name (its certificate covers the API name)
                     - Id: AlbApi
-                      DomainName: !Ref ApiDomainName
+                      DomainName: !If [IsProd, !Sub "api.${DomainRoot}", !Sub "dev-api.${DomainRoot}"]
                       CustomOriginConfig:
                           HTTPSPort: 443
                           OriginProtocolPolicy: https-only
@@ -212,11 +214,25 @@ Resources:
         UpdateReplacePolicy: Retain
         Properties:
             HostedZoneId: !Ref HostedZoneId
-            Name: !Ref AppDomainName
+            Name: !If [IsProd, !Ref DomainRoot, !Sub "dev.${DomainRoot}"]
             Type: A
             AliasTarget:
                 DNSName: !GetAtt WebsiteDistribution.DomainName
                 HostedZoneId: "Z2FDTNDATAQYW2" # CloudFront's fixed hosted zone
+                EvaluateTargetHealth: false
+
+    WebsiteWWWRecord:
+        Condition: IsProd
+        Type: AWS::Route53::RecordSet
+        DeletionPolicy: Retain
+        UpdateReplacePolicy: Retain
+        Properties:
+            HostedZoneId: !Ref HostedZoneId
+            Name: !Sub "www.${DomainRoot}"
+            Type: A
+            AliasTarget:
+                DNSName: !GetAtt WebsiteDistribution.DomainName
+                HostedZoneId: "Z2FDTNDATAQYW2"
                 EvaluateTargetHealth: false
 
     # =========================
@@ -354,11 +370,22 @@ Resources:
             Port: 443
             Protocol: HTTPS
             Certificates:
-                - CertificateArn: !Ref AlbCertificateArn
+                - CertificateArn: !Ref AlbCertificate
             SslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
             DefaultActions:
                 - Type: forward
                   TargetGroupArn: !Ref StockDataTargetGroup
+
+    # The load balancer's certificate, in this stack's region; checked by DNS in the hosted zone (CloudFormation
+    # adds the check record itself and waits until the certificate is issued, a few minutes).
+    AlbCertificate:
+        Type: AWS::CertificateManager::Certificate
+        Properties:
+            DomainName: !If [IsProd, !Sub "api.${DomainRoot}", !Sub "dev-api.${DomainRoot}"]
+            ValidationMethod: DNS
+            DomainValidationOptions:
+                - DomainName: !If [IsProd, !Sub "api.${DomainRoot}", !Sub "dev-api.${DomainRoot}"]
+                  HostedZoneId: !Ref HostedZoneId
 
     StockDataTargetGroup:
         Type: AWS::ElasticLoadBalancingV2::TargetGroup
@@ -400,7 +427,7 @@ Resources:
         Type: AWS::Route53::RecordSet
         Properties:
             HostedZoneId: !Ref HostedZoneId
-            Name: !Ref ApiDomainName
+            Name: !If [IsProd, !Sub "api.${DomainRoot}", !Sub "dev-api.${DomainRoot}"]
             Type: A
             AliasTarget:
                 HostedZoneId: !GetAtt StockDataLoadBalancer.CanonicalHostedZoneID
@@ -454,7 +481,7 @@ Resources:
 Outputs:
     WebsiteURL:
         Description: The website address
-        Value: !Sub "https://${AppDomainName}"
+        Value: !If [IsProd, !Sub "https://${DomainRoot}", !Sub "https://dev.${DomainRoot}"]
 
     CloudFrontDistributionId:
         Description: For the deploy's CloudFront invalidation (GitHub secret STOCKDATA_PROD_CLOUDFRONT_DISTRIBUTION_ID)
@@ -466,7 +493,7 @@ Outputs:
 
     ApiRecordSetName:
         Description: The API's own address on the load balancer
-        Value: !Ref ApiDomainName
+        Value: !If [IsProd, !Sub "api.${DomainRoot}", !Sub "dev-api.${DomainRoot}"]
 
     ServerPublicIp:
         Description: The server's fixed address, for SSH and the deploy (GitHub secret STOCKDATA_PROD_SSH_HOST)
