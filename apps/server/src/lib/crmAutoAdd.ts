@@ -1,7 +1,7 @@
 import type { Knex } from "knex";
 import db from "./db";
 import { recordChanges, type Change } from "./vehicleChanges";
-import { channelName, loadBookConfig } from "./bookConfig";
+import { channelName, expectedPack, loadBookConfig, marketContaining } from "./bookConfig";
 import { getSetting, logSettingChange } from "./appSettings";
 import { ensureBookExtras } from "./bookExtras";
 
@@ -134,12 +134,20 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
         : workOut
         ? `${channel}: not on the DRIVEWAY register; check it is not fleet or driveway`
         : `${channel}: the channel the apps add cars on`;
+    // Location: the market of the buy center that bought it ("DDB Phoenix, AZ" -> PHOENIX), blank when none matches.
+    // Pack: the amount Settings > Book setup > Pack gives that channel and market, so a new car doesn't open as a
+    // "Pack mismatch". A person can still change either on the car.
+    const market = r.buy_center ? marketContaining(cfg, r.buy_center) : undefined;
+    const location = market ? market.name : null;
+    const pack = expectedPack(cfg, location, channel);
     const [row] = await trx("vehicle")
       .insert({
         vin: r.base_vin,
         stock_number: r.stock_number?.trim() || null,
         purchase_price: Number.isFinite(price) ? price : null,
         purchase_date: date,
+        location,
+        pack_amount: pack,
         channel,
         channel_check: check,
         origin: where,
@@ -154,6 +162,8 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
       const value = field === "purchase_price" ? (Number.isFinite(price) ? price : null) : field === "stock_number" ? r.stock_number?.trim() || null : date;
       if (value !== null) changes.push({ vehicleId: id, field, oldValue: null, newValue: value, source: "crm", by: `crm feed, new purchase (${by})`, runId });
     }
+    if (location) changes.push({ vehicleId: id, field: "location", oldValue: null, newValue: location, source: "crm", by: `crm feed, from the buy center (${by})`, runId });
+    changes.push({ vehicleId: id, field: "pack_amount", oldValue: null, newValue: pack, source: "crm", by: `crm feed, pack for ${channel}${location ? ` in ${location}` : ""} (${by})`, runId });
     changes.push({ vehicleId: id, field: "created", oldValue: null, newValue: `added from the CRM (${[r.year, r.make, r.model].filter(Boolean).join(" ")})`, source: "crm", by: `crm feed (${by})`, runId });
   }
   await recordChanges(trx, changes);
