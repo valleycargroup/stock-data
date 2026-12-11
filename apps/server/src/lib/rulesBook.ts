@@ -8,6 +8,7 @@ import { ensureRepColumns } from "./reps";
 import { auctionFeeCounts, auctionFeeOf, ensureBookExtras } from "./bookExtras";
 import { openCarDefinition } from "./openCars";
 import { getSetting } from "./appSettings";
+import type { ReportLine } from "./importReport";
 import { activeMarkets, foldLocation, bookConfigNow, fleetAccountNames, foldFleetLoose, isBuyCenter, isDriveway, isFleet, loadBookConfig } from "./bookConfig";
 
 // Rules & Data Check (VB-811 rebuild of Darren's "Rules", "Data check" and "Fleet audit" tabs, 17 Sept face,
@@ -106,10 +107,29 @@ export async function ingestLeadSourceCsv(csvText: string, by: string | null) {
   const rows: Record<string, string>[] = parseSheet(csvText, { columns: true });
   if (rows.length && !("VIN" in rows[0]) ) throw new Error("This doesn't look like the LEAD_SOURCE sheet (no VIN column)");
   if (rows.length && !("LEAD SOURCE" in rows[0])) throw new Error("This doesn't look like the LEAD_SOURCE sheet (no LEAD SOURCE column)");
+  // what the upload does not take, and why (lib/importReport.ts)
+  const report: ReportLine[] = [];
+  const rowOf = new Map<string, number>();
   const byVin = new Map<string, Record<string, unknown>>();
-  for (const r of rows) {
+  for (const [i, r] of rows.entries()) {
+    const rowNumber = i + 2;
     const vin = String(r["VIN"] || "").trim().toUpperCase();
-    if (!vin) continue;
+    const stock = String(r["STOCK"] || "").trim() || null;
+    if (!vin) {
+      if (Object.values(r).some((v) => String(v ?? "").trim())) {
+        report.push({ kind: "skipped", rowNumber, vin: null, stock, column: "VIN", sheetValue: null, bookValue: null, reason: "No VIN: a lead source is matched to its car by VIN." });
+      }
+      continue;
+    }
+    const purchased = String(r["CRM PURCHASE DATE"] || "").trim();
+    if (purchased && !dateOf(purchased)) {
+      report.push({ kind: "unreadable", rowNumber, vin, stock, column: "CRM PURCHASE DATE", sheetValue: purchased, bookValue: null, reason: "Not a date the upload can read, so it was taken as blank." });
+    }
+    const earlier = rowOf.get(vin);
+    if (earlier !== undefined) {
+      report.push({ kind: "skipped", rowNumber: earlier, vin, stock: (byVin.get(vin)?.stock_number as string | null) ?? null, column: "VIN", sheetValue: vin, bookValue: null, reason: `The VIN is on the sheet more than once; the last one (row ${rowNumber}) was used.` });
+    }
+    rowOf.set(vin, rowNumber);
     byVin.set(vin, {
       vin,
       base_vin: baseVin(vin),
@@ -128,7 +148,20 @@ export async function ingestLeadSourceCsv(csvText: string, by: string | null) {
   });
   const bookBases = new Set((await db("vehicle").select("vin")).map((v) => baseVin(String(v.vin || ""))));
   const matched = new Set(list.map((l) => l.base_vin as string).filter((b) => bookBases.has(b))).size;
-  return { rows: rows.length, loaded: list.length, matchedCars: matched };
+  for (const l of list) {
+    if (bookBases.has(l.base_vin as string)) continue;
+    report.push({
+      kind: "unmatched",
+      rowNumber: rowOf.get(l.vin as string) ?? null,
+      vin: l.vin as string,
+      stock: (l.stock_number as string | null) ?? null,
+      column: "VIN",
+      sheetValue: l.vin as string,
+      bookValue: null,
+      reason: "No car in the book has this VIN; the lead source was kept but counts for no car until the car is added or the VIN corrected.",
+    });
+  }
+  return { rows: rows.length, loaded: list.length, matchedCars: matched, report };
 }
 
 // ---------------------------------------------------------------- the book, loaded once per request

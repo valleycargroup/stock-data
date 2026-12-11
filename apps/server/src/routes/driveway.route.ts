@@ -6,6 +6,7 @@ import { ingestDrivewayCsv } from "../lib/ingestDriveway";
 import { buildDrivewayRegister, drivewayNoMoney, titleMoneyShown } from "../lib/titleBook";
 import { can, requirePermission } from "../middleware/requireAuth";
 import { sheetErrorMessage } from "../lib/csvSheet";
+import { reportImport } from "../lib/importReport";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -18,8 +19,9 @@ router.post("/import", requirePermission("titles.upload_driveway"), upload.singl
     return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
   }
   try {
-    const result = await ingestDrivewayCsv(req.file.buffer.toString("utf8"));
-    return res.json({ success: true, data: result });
+    const { report, ...result } = await ingestDrivewayCsv(req.file.buffer.toString("utf8"));
+    const kept = await reportImport(req, { sheet: "DRIVEWAY", page: "Titles", permission: "titles.upload_driveway" }, result.rawRows, result.inserted + result.updated, report);
+    return res.json({ success: true, data: { ...result, ...kept } });
   } catch (error) {
     console.error("Failed to ingest DRIVEWAY CSV", error);
     return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });

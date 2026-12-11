@@ -2835,6 +2835,19 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
   {
+    id: "import-reports-every-sheet",
+    tab: "Import Reports",
+    title: "Every upload keeps a report: a banner after the upload, the Import Reports tab, and who sees what",
+    scenarios: [],
+    steps: [
+      s("Save a PDI CSV (STOCK, VIN, AMOUNT, DATE, VENDOR) with a row for a VIN not in the book, a row with AMOUNT \"lots\" and a row with DATE \"someday\". On Recon upload it as PDI.", 'The page\'s own message shows as before, and a banner at the top says "PDI upload: 1 row whose car is not in the book, 2 values not readable. See the import report".'),
+      s("Follow the link.", "PDI report: Car not in the book (the VIN, \"listed under Lines that match no car\"), Could not be read for AMOUNT (line not loaded) and DATE (loaded without a date), each with its sheet row."),
+      s("Do the same with a TITLES_SHIPPED CSV (VIN, SHIPPED): a row with no VIN, a VIN not in the book, SHIPPED \"whenever\".", "Its report lists the three, under Rows not imported, Car not in the book and Could not be read."),
+      s("Open the Import Reports tab and pick each sheet in the sheet filter.", "Both uploads are listed with their sheet, page, counts and lines still to fix."),
+      s("Sign in as someone who may upload Titles but not Recon and open Import Reports.", "Only the TITLES_SHIPPED report is listed; opening the PDI report's address answers Not permitted."),
+    ],
+  },
+  {
     id: "to-pay-crm-buyer-paid",
     tab: "To Pay",
     title: "A buyer who paid the seller on the spot (CRM): shown to confirm, or sets the date",

@@ -1,5 +1,6 @@
 import { nameMerger } from "./dealerNameMerge";
 import { parseSheet } from "./csvSheet";
+import type { ReportLine } from "./importReport";
 import db from "./db";
 import { businessToday } from "./businessDay";
 import { loadBookCars } from "./dashboardPanels";
@@ -56,6 +57,8 @@ export interface CheckStatusImportResult {
   inBook: number;
   onOwedCars: number;
   replaced: number;
+  // what the upload did not take, and why (lib/importReport.ts)
+  report: ReportLine[];
 }
 
 export async function ingestCheckStatusCsv(csvText: string, uploadedBy: string): Promise<CheckStatusImportResult> {
@@ -69,11 +72,33 @@ export async function ingestCheckStatusCsv(csvText: string, uploadedBy: string):
     return k ? String(r[k] ?? "").trim() : "";
   };
   // Last line wins for a VIN keyed twice, as in Darren's reader.
+  const report: ReportLine[] = [];
   const byVin = new Map<string, { vin: string; note: string; sold_to: string | null }>();
-  for (const r of rows) {
+  const rowOf = new Map<string, number>();
+  for (const [i, r] of rows.entries()) {
+    const rowNumber = i + 2; // the header is row 1
     const note = col(r, "CHECK STATUS");
     const vin = col(r, "VIN").toUpperCase();
-    if (!note || !vin) continue;
+    if (!note || !vin) {
+      if (Object.values(r).some((v) => String(v ?? "").trim())) {
+        report.push({
+          kind: "skipped",
+          rowNumber,
+          vin: vin || null,
+          stock: null,
+          column: vin ? "CHECK STATUS" : "VIN",
+          sheetValue: null,
+          bookValue: null,
+          reason: vin ? "No CHECK STATUS note on the row, so there was nothing to keep." : "No VIN: a check status note is kept by VIN.",
+        });
+      }
+      continue;
+    }
+    const earlier = rowOf.get(vin);
+    if (earlier !== undefined) {
+      report.push({ kind: "skipped", rowNumber: earlier, vin, stock: null, column: "CHECK STATUS", sheetValue: byVin.get(vin)?.note ?? null, bookValue: null, reason: `The VIN is on the sheet more than once; the last row (${rowNumber}) was used.` });
+    }
+    rowOf.set(vin, rowNumber);
     byVin.set(vin, { vin, note, sold_to: col(r, "SOLD TO") || null });
   }
   const notes = Array.from(byVin.values()).map((n) => ({ ...n, uploaded_by: uploadedBy }));
@@ -88,14 +113,20 @@ export async function ingestCheckStatusCsv(csvText: string, uploadedBy: string):
   const inBook = vins.length
     ? await db("vehicle")
         .whereRaw("upper(trim(vin)) = any(?)", [vins])
-        .select("sale_date", "sale_price", "dealer_paid_at")
+        .select("sale_date", "sale_price", "dealer_paid_at", db.raw("upper(trim(vin)) as uvin"))
     : [];
+  const found = new Set(inBook.map((v: { uvin: string }) => v.uvin));
+  for (const n of notes) {
+    if (found.has(n.vin)) continue;
+    report.push({ kind: "unmatched", rowNumber: rowOf.get(n.vin) ?? null, vin: n.vin, stock: null, column: "VIN", sheetValue: n.vin, bookValue: null, reason: "No car in the book with this VIN. The note is kept but shows on no dealer's cars; check the VIN." });
+  }
   return {
     rawRows: rows.length,
     notes: notes.length,
     inBook: inBook.length,
     onOwedCars: inBook.filter((v) => v.sale_date && v.sale_price !== null && !v.dealer_paid_at).length,
     replaced,
+    report,
   };
 }
 

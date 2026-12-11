@@ -3,6 +3,7 @@ import db from "./db";
 import { baseVin } from "./vin";
 import { loadBook, type BookCar } from "./rulesBook";
 import { placeRegister, registerForCar, type RegisterRow } from "./d2dExtras";
+import type { ReportLine } from "./importReport";
 
 // Standing adjustments (Darren's ADJ_RULES tab), built 2026-12-04 (dashboard-d2d package), the way his 17 Sept
 // code applies them (source/part2_engine.js, the "Adjustments" band in part4_faces.js, the checks in part5_checks.js).
@@ -140,13 +141,24 @@ export async function ingestAdjRulesCsv(csvText: string, by: string | null) {
   if (rows.length && !("AMOUNT" in rows[0])) throw new Error("This doesn't look like the ADJ_RULES sheet (no AMOUNT column)");
   const skipped: string[] = [];
   const list: Record<string, unknown>[] = [];
+  // what the upload did not take, and why (lib/importReport.ts); a rule has no car, so VIN / stock stay empty
+  const report: ReportLine[] = [];
+  const cellOf = (r: Record<string, string>, col: string) => String(r[col] ?? "").trim() || null;
   rows.forEach((r, i) => {
     const dealer = up(r["DEALER"]);
     const amount = money(r["AMOUNT"]);
-    if (!dealer && amount === null) return; // an empty row
+    const base = { rowNumber: i + 2, vin: null, stock: null, bookValue: null };
+    if (!dealer && amount === null) return; // an empty row (or no dealer and no readable amount: nothing to keep)
     if (!dealer || amount === null) {
       skipped.push(`Row ${i + 2}: ${!dealer ? "no DEALER" : "no AMOUNT"}`);
+      if (!dealer) report.push({ ...base, kind: "skipped", column: "DEALER", sheetValue: null, reason: "No DEALER: a standing adjustment needs the dealer it applies to, so the rule was not loaded." });
+      else if (cellOf(r, "AMOUNT")) report.push({ ...base, kind: "unreadable", column: "AMOUNT", sheetValue: cellOf(r, "AMOUNT"), reason: `Not an amount the upload can read, so the rule for ${dealer} was not loaded.` });
+      else report.push({ ...base, kind: "skipped", column: "AMOUNT", sheetValue: null, reason: `No AMOUNT, so the rule for ${dealer} was not loaded.` });
       return;
+    }
+    if (cellOf(r, "WHEN BUY FEE") && money(r["WHEN BUY FEE"]) === null) report.push({ ...base, kind: "unreadable", column: "WHEN BUY FEE", sheetValue: cellOf(r, "WHEN BUY FEE"), reason: `Not an amount the upload can read, so the rule for ${dealer} applies at any buy fee.` });
+    for (const col of ["FROM", "TO"]) {
+      if (cellOf(r, col) && !dateOf(r[col])) report.push({ ...base, kind: "unreadable", column: col, sheetValue: cellOf(r, col), reason: `Not a date the upload can read, so the rule for ${dealer} has no ${col === "FROM" ? "start" : "end"} date.` });
     }
     list.push({
       dealer,
@@ -165,7 +177,7 @@ export async function ingestAdjRulesCsv(csvText: string, by: string | null) {
     if (list.length) await trx("adj_rule").insert(list);
   });
   const view = await adjRulesView();
-  return { rows: rows.length, loaded: list.length, skipped, carsHit: view.cars, total: view.total };
+  return { rows: rows.length, loaded: list.length, skipped, carsHit: view.cars, total: view.total, report };
 }
 
 export async function adjRuleRows() {

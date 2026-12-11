@@ -4,7 +4,8 @@ import db from "./db";
 import { carMatcher } from "./vin";
 import { ensureBookExtras } from "./bookExtras";
 import { getSetting } from "./appSettings";
-import { fieldSources, recordChanges, sheetMayWrite, type Change } from "./vehicleChanges";
+import { fieldSources, ownerLabel, recordChanges, sheetMayWrite, type Change } from "./vehicleChanges";
+import type { ReportLine } from "./importReport";
 
 // DELIVERED (STOCK, VIN, DELIVERED, SOURCE): cars somebody says were delivered that the book has no delivered date
 // for. Darren's DELIV reader (17 Sept, part2_engine): matched by stock number first, then VIN; skipped when the book
@@ -40,6 +41,8 @@ export interface DeliveredResult {
   keptByOwner: number;
   notFound: number;
   ambiguous: number;
+  // what the upload did not take, and why (lib/importReport.ts)
+  report: ReportLine[];
 }
 
 const norm = (s: string | undefined | null) => String(s ?? "").trim();
@@ -58,11 +61,21 @@ export async function ingestDeliveredCsv(csvText: string, opts: { by?: string | 
     const raw: Record<string, string>[] = parseSheet(csvText, { columns: (h: string[]) => h.map((x) => x.trim().toUpperCase()), shortRows: "blank" });
     const matcher = await carMatcher(trx);
     const appsWin = await getSetting("appsBeatSheet");
-    const res: DeliveredResult = { rawRows: raw.length, rows: 0, dated: 0, dateless: 0, datesWritten: 0, flagged: 0, flagsCleared: 0, bookHasDate: 0, keptByOwner: 0, notFound: 0, ambiguous: 0 };
+    const report: ReportLine[] = [];
+    const res: DeliveredResult = { rawRows: raw.length, rows: 0, dated: 0, dateless: 0, datesWritten: 0, flagged: 0, flagsCleared: 0, bookHasDate: 0, keptByOwner: 0, notFound: 0, ambiguous: 0, report };
 
     const parsed = raw
-      .map((r) => ({ stock: norm(r["STOCK"]) || null, vin: norm(r["VIN"]).toUpperCase() || null, date: dateOf(r["DELIVERED"]), source: norm(r["SOURCE"]) || null }))
-      .filter((r) => r.stock || r.vin);
+      .map((r, i) => ({ rowNumber: i + 2, stock: norm(r["STOCK"]) || null, vin: norm(r["VIN"]).toUpperCase() || null, date: dateOf(r["DELIVERED"]), rawDate: norm(r["DELIVERED"]) || null, source: norm(r["SOURCE"]) || null, any: Object.values(r).some((v) => norm(v)) }))
+      .filter((r) => {
+        if (r.stock || r.vin) return true;
+        if (r.any) report.push({ kind: "skipped", rowNumber: r.rowNumber, vin: null, stock: null, column: "STOCK / VIN", sheetValue: null, bookValue: null, reason: "No STOCK or VIN: a delivery is matched to its car by one of them." });
+        return false;
+      });
+    for (const r of parsed) {
+      if (r.rawDate && !r.date) {
+        report.push({ kind: "unreadable", rowNumber: r.rowNumber, vin: r.vin, stock: r.stock, column: "DELIVERED", sheetValue: r.rawDate, bookValue: null, reason: "Not a date the upload can read, so the car counts as delivered with no date." });
+      }
+    }
     res.rows = parsed.length;
 
     // stock number first, then VIN (Darren's order)
@@ -91,9 +104,25 @@ export async function ingestDeliveredCsv(csvText: string, opts: { by?: string | 
         if (ambiguous) res.ambiguous++;
         else res.notFound++;
         outcome = ambiguous ? "more than one car matches" : "no car in the book";
+        report.push({
+          kind: ambiguous ? "skipped" : "unmatched",
+          rowNumber: m.rowNumber,
+          vin: m.vin,
+          stock: m.stock,
+          column: m.stock ? "STOCK" : "VIN",
+          sheetValue: m.stock ?? m.vin,
+          bookValue: null,
+          reason: ambiguous
+            ? "More than one car in the book matches this stock number / VIN, so the delivery was not given to any of them."
+            : "No car in the book has this stock number or VIN, so the delivery was not taken.",
+        });
       } else if (car.delivered_at) {
         res.bookHasDate++;
         outcome = "the book already has a delivered date";
+        const bookDate = car.delivered_at instanceof Date ? car.delivered_at.toISOString().slice(0, 10) : String(car.delivered_at).slice(0, 10);
+        if (m.date !== bookDate) {
+          report.push({ kind: "kept", rowNumber: m.rowNumber, vin: m.vin, stock: m.stock, column: "DELIVERED", sheetValue: m.date, bookValue: bookDate, reason: `The car already has a delivered date (${ownerLabel(owners.get(id)?.get("delivered_at"))}); this sheet only fills a missing one.` });
+        }
       } else if (m.date) {
         const owner = owners.get(id)?.get("delivered_at");
         if (sheetMayWrite(car.delivered_at, m.date, owner, "delivered_at", appsWin)) {
@@ -105,6 +134,7 @@ export async function ingestDeliveredCsv(csvText: string, opts: { by?: string | 
         } else {
           res.keptByOwner++;
           outcome = "kept: the delivered date belongs to a person or an app";
+          report.push({ kind: "kept", rowNumber: m.rowNumber, vin: m.vin, stock: m.stock, column: "DELIVERED", sheetValue: m.date, bookValue: null, reason: `Not changed: the delivered date in Stock Data is ${ownerLabel(owner)}, and the sheet doesn't replace that.` });
         }
       } else {
         flagNow.set(id, m.source);

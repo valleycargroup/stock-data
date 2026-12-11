@@ -19,6 +19,7 @@ import { fleetAccountNames, fleetRuleText, isFleet, loadBookConfig, packRuleText
 
 import { requirePermission } from "../middleware/requireAuth";
 import { ingestDeliveredCsv } from "../lib/deliveredRegister";
+import { reportImport } from "../lib/importReport";
 import { lastUploads } from "../lib/uploadLog";
 import { getSetting } from "../lib/appSettings";
 const router = Router();
@@ -278,8 +279,10 @@ router.get("/lead-sources", async (_req, res) => {
 router.post("/lead-source/import", requirePermission("rules.upload_lead_sources"), leadUpload.single("file"), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ success: false, message: "Choose the LEAD_SOURCE CSV file" });
-    const result = await ingestLeadSourceCsv(req.file.buffer.toString("utf8"), req.user?.email ?? null);
-    return res.json({ success: true, data: result });
+    const { report, ...result } = await ingestLeadSourceCsv(req.file.buffer.toString("utf8"), req.user?.email ?? null);
+    // what it did not take, and why (Import Reports, lib/importReport.ts)
+    const kept = await reportImport(req, { sheet: "LEAD_SOURCE", page: "Rules & Data Check", permission: "rules.upload_lead_sources" }, result.rows, result.loaded, report);
+    return res.json({ success: true, data: { ...result, ...kept } });
   } catch (error) {
     console.error("Failed to import LEAD_SOURCE", error);
     return res.status(400).json({ success: false, message: error instanceof Error ? error.message : "Failed to import LEAD_SOURCE" });
@@ -321,8 +324,10 @@ router.get("/cars", async (req, res) => {
 router.post("/delivered/import", requirePermission("rules.upload_delivered"), leadUpload.single("file"), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ success: false, message: "Choose the DELIVERED CSV file" });
-    const result = await ingestDeliveredCsv(req.file.buffer.toString("utf8"), { by: req.user?.email ?? null });
-    return res.json({ success: true, data: result });
+    const { report, ...result } = await ingestDeliveredCsv(req.file.buffer.toString("utf8"), { by: req.user?.email ?? null });
+    // what it did not take, and why (Import Reports, lib/importReport.ts)
+    const kept = await reportImport(req, { sheet: "DELIVERED", page: "Rules & Data Check", permission: "rules.upload_delivered" }, result.rawRows, result.rows, report);
+    return res.json({ success: true, data: { ...result, ...kept } });
   } catch (error) {
     console.error("Failed to import DELIVERED", error);
     return res.status(400).json({ success: false, message: error instanceof Error ? error.message : "Failed to import DELIVERED" });

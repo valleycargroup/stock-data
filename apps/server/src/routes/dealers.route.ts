@@ -3,6 +3,7 @@ import multer from "multer";
 import { z } from "zod";
 import { ensureVehiclePayrollColumns, ensureVehicleSoldToColumn, ensureVehicleTitleColumns } from "../lib/schema";
 import { dealerCarsBehind, dealerDetail, dealersSummary, ingestCheckStatusCsv, loadDealerCars } from "../lib/dealerStatements";
+import { reportImport } from "../lib/importReport";
 import {
   DealerConfirmNeeded,
   DealerMatchError,
@@ -64,8 +65,9 @@ router.post("/import/check-status", requirePermission("dealers.upload_check_stat
     return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
   }
   try {
-    const result = await ingestCheckStatusCsv(req.file.buffer.toString("utf8"), req.user?.email || "full_admin");
-    return res.json({ success: true, data: result });
+    const { report, ...result } = await ingestCheckStatusCsv(req.file.buffer.toString("utf8"), req.user?.email || "full_admin");
+    const kept = await reportImport(req, { sheet: "CHECK_STATUS", page: "Dealers", permission: "dealers.upload_check_status" }, result.rawRows, result.notes, report);
+    return res.json({ success: true, data: { ...result, ...kept } });
   } catch (error) {
     console.error("Failed to ingest CHECK_STATUS CSV", error);
     if (error instanceof Error && /CHECK STATUS column/.test(error.message)) {

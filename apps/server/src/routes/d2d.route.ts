@@ -4,6 +4,7 @@ import db from "../lib/db";
 import { ensureD2dDealTable } from "../lib/schema";
 import { d2dDealCreateSchema, d2dDealUpdateSchema } from "../schemas/d2d.schema";
 import { ingestD2dCsv } from "../lib/ingestD2d";
+import { reportImport } from "../lib/importReport";
 import { ensureD2dAuctionColumns } from "../lib/auctionD2d";
 import { buildD2dBook, ensureD2dBookColumns, workedDeal, type D2dPeriod } from "../lib/d2dBook";
 
@@ -84,8 +85,9 @@ router.post("/import", requirePermission("d2d.upload"), upload.single("file"), a
   }
   try {
     await ensureD2dDealTable();
-    const result = await ingestD2dCsv(req.file.buffer.toString("utf8"));
-    return res.json({ success: true, data: result });
+    const { report, ...result } = await ingestD2dCsv(req.file.buffer.toString("utf8"));
+    const kept = await reportImport(req, { sheet: "AUCTION (D2D)", page: "Dealer to Dealer", permission: "d2d.upload" }, result.rawRows, result.inserted + result.updated, report);
+    return res.json({ success: true, data: { ...result, ...kept } });
   } catch (error) {
     console.error("Failed to ingest AUCTION (D2D) CSV", error);
     return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });

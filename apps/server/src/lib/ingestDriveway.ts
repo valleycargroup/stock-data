@@ -1,6 +1,7 @@
 import { parseGrid } from "./csvSheet";
 import db from "./db";
 import { ensureDrivewayRegisterColumns } from "./titleBook";
+import type { ReportLine } from "./importReport";
 
 // Real ingestion path for the DRIVEWAY feed, replacing
 // scripts/import-driveway.js's manual, insert-only run. Upserts by VIN,
@@ -33,6 +34,8 @@ export interface DrivewayResult {
   withVin: number;
   inserted: number;
   updated: number;
+  // what the upload did not take, and why (lib/importReport.ts)
+  report: ReportLine[];
 }
 
 export async function ingestDrivewayCsv(csvText: string): Promise<DrivewayResult> {
@@ -52,15 +55,33 @@ export async function ingestDrivewayCsv(csvText: string): Promise<DrivewayResult
     r.__NOTE = noteCol >= 0 ? cells[noteCol] ?? "" : "";
     return r;
   });
-  const byVin = new Map<string, { row: Record<string, string>; soldDate: string }>();
-  rows.forEach((row) => {
+  const report: ReportLine[] = [];
+  const cell = (r: Record<string, string>, col: string) => (r[col] ?? "").trim() || null;
+  const byVin = new Map<string, { row: Record<string, string>; soldDate: string; rowNumber: number }>();
+  rows.forEach((row, i) => {
+    const rowNumber = i + 2; // the header is row 1
     const vin = (row["VIN"] || "").trim();
-    if (!vin) return;
+    if (!vin) {
+      if (Object.values(row).some((v) => (v ?? "").trim())) {
+        report.push({ kind: "skipped", rowNumber, vin: null, stock: null, column: "VIN", sheetValue: null, bookValue: null, reason: "No VIN: a register row is kept by VIN." });
+      }
+      return;
+    }
+    if (cell(row, "SOLD DATE") && !dateOf(row["SOLD DATE"])) {
+      report.push({ kind: "unreadable", rowNumber, vin, stock: null, column: "SOLD DATE", sheetValue: cell(row, "SOLD DATE"), bookValue: null, reason: "Not a date the upload can read, so it was taken as blank." });
+    }
+    const pickup = cell(row, "PICKUP DATE");
+    if (pickup && /^\d{1,2}\/\d{1,2}(\/\d{2,4})?$/.test(pickup) && !pickupDateOf(pickup, dateOf(row["SOLD DATE"]))) {
+      report.push({ kind: "unreadable", rowNumber, vin, stock: null, column: "PICKUP DATE", sheetValue: pickup, bookValue: null, reason: "A pickup day with no year needs the SOLD DATE to place it, so no pickup date was set (the text is kept as the chase note)." });
+    }
     const soldDate = dateOf(row["SOLD DATE"]) || "";
     const existing = byVin.get(vin);
+    const older = (rn: number, sold: string, used: number) =>
+      report.push({ kind: "skipped", rowNumber: rn, vin, stock: null, column: "SOLD DATE", sheetValue: sold || null, bookValue: null, reason: `The VIN is on the register more than once; row ${used} (the latest SOLD DATE) was used.` });
     if (!existing || soldDate >= existing.soldDate) {
-      byVin.set(vin, { row, soldDate });
-    }
+      if (existing) older(existing.rowNumber, existing.soldDate, rowNumber);
+      byVin.set(vin, { row, soldDate, rowNumber });
+    } else older(rowNumber, soldDate, existing.rowNumber);
   });
 
   let inserted = 0;
@@ -93,5 +114,5 @@ export async function ingestDrivewayCsv(csvText: string): Promise<DrivewayResult
     }
   }
 
-  return { rawRows: rows.length, withVin: byVin.size, inserted, updated };
+  return { rawRows: rows.length, withVin: byVin.size, inserted, updated, report };
 }

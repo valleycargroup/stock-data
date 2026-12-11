@@ -7,6 +7,7 @@ import { titleUpdateSchema } from "../schemas/title.schema";
 import { ingestTitlePresentCsv, ingestTitlesInHouseCsv, ingestTitlesShippedCsv } from "../lib/ingestTitles";
 import { buildTitleBook, titleBookNoMoney, titleCarNoMoney, titleCarsByIds, titleMoneyShown } from "../lib/titleBook";
 import { ingestTitleNotesCsv, titleNotesFor } from "../lib/titleNotes";
+import { reportImport } from "../lib/importReport";
 
 import { can, requirePermission } from "../middleware/requireAuth";
 import { carLabel, diffFields, noteChange } from "../lib/activityLog";
@@ -130,8 +131,9 @@ router.post("/import/shipped", requirePermission("titles.upload"), upload.single
   }
   try {
     await ensureVehicleTitleColumns();
-    const result = await ingestTitlesShippedCsv(req.file.buffer.toString("utf8"));
-    return res.json({ success: true, data: result });
+    const { report, ...result } = await ingestTitlesShippedCsv(req.file.buffer.toString("utf8"));
+    const kept = await reportImport(req, { sheet: "TITLES_SHIPPED", page: "Titles", permission: "titles.upload" }, result.rawRows, result.matched, report);
+    return res.json({ success: true, data: { ...result, ...kept } });
   } catch (error) {
     console.error("Failed to ingest TITLES_SHIPPED CSV", error);
     return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });
@@ -144,8 +146,9 @@ router.post("/import/present", requirePermission("titles.upload"), upload.single
   }
   try {
     await ensureVehicleTitleColumns();
-    const result = await ingestTitlePresentCsv(req.file.buffer.toString("utf8"));
-    return res.json({ success: true, data: result });
+    const { report, ...result } = await ingestTitlePresentCsv(req.file.buffer.toString("utf8"));
+    const kept = await reportImport(req, { sheet: "TITLE_PRESENT", page: "Titles", permission: "titles.upload" }, result.rawRows, result.matched, report);
+    return res.json({ success: true, data: { ...result, ...kept } });
   } catch (error) {
     console.error("Failed to ingest TITLE_PRESENT CSV", error);
     return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });
@@ -158,8 +161,9 @@ router.post("/import/in-house", requirePermission("titles.upload"), upload.singl
   }
   try {
     await ensureVehicleTitleColumns();
-    const result = await ingestTitlesInHouseCsv(req.file.buffer.toString("utf8"));
-    return res.json({ success: true, data: result });
+    const { report, ...result } = await ingestTitlesInHouseCsv(req.file.buffer.toString("utf8"));
+    const kept = await reportImport(req, { sheet: "TITLES_IN_HOUSE", page: "Titles", permission: "titles.upload" }, result.rawRows, result.matched, report);
+    return res.json({ success: true, data: { ...result, ...kept } });
   } catch (error) {
     console.error("Failed to ingest TITLES_IN_HOUSE CSV", error);
     return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });
@@ -173,8 +177,9 @@ router.post("/import/notes", requirePermission("titles.upload"), upload.single("
     return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
   }
   try {
-    const result = await ingestTitleNotesCsv(req.file.buffer.toString("utf8"), { by: req.user?.email ?? null, fileName: req.file.originalname });
-    return res.json({ success: true, data: result });
+    const { report, ...result } = await ingestTitleNotesCsv(req.file.buffer.toString("utf8"), { by: req.user?.email ?? null, fileName: req.file.originalname });
+    const kept = await reportImport(req, { sheet: "TITLE_NOTES", page: "Titles", permission: "titles.upload" }, result.rawRows, result.added, report);
+    return res.json({ success: true, data: { ...result, ...kept } });
   } catch (error) {
     console.error("Failed to ingest TITLE_NOTES CSV", error);
     return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });

@@ -24,6 +24,7 @@ import multer from "multer";
 import { buildPacket, ingestBcPaidCsv, ingestPayrollCsv } from "../lib/payroll/packet";
 import { ingestChgCollectedCsv } from "../lib/payroll/chgCollected";
 import { currentPeopleNames } from "../lib/people";
+import { reportImport, type ReportLine } from "../lib/importReport";
 
 const router = Router();
 
@@ -351,14 +352,18 @@ router.get("/packet", requirePayrollAccess, async (_req, res) => {
   }
 });
 
+// each upload keeps a report of what it did not take, and why (Import Reports, lib/importReport.ts)
 router.post("/import/:sheet", requirePayrollAccess, requirePermission("payroll.upload"), upload.single("file"), async (req, res) => {
   const s = SHEET_INGEST[req.params.sheet];
   if (!s) return res.status(404).json({ success: false, message: "Unknown payroll sheet" });
   if (!req.file) return res.status(400).json({ success: false, message: `Choose the ${s.sheet} CSV file` });
   try {
-    const result = await s.ingest(req.file.buffer.toString("utf8"), { by: who(req), fileName: req.file.originalname || null });
+    const { report, ...result } = (await s.ingest(req.file.buffer.toString("utf8"), { by: who(req), fileName: req.file.originalname || null })) as { report?: ReportLine[]; rawRows?: number; skipped?: number } & Record<string, unknown>;
     noteChange(req, { recordType: "payroll_sheet_upload", recordId: s.sheet, recordLabel: `${s.sheet} upload`, changes: diffFields(null, { sheet: s.sheet, file: req.file.originalname || "" }) });
-    return res.json({ success: true, data: result });
+    const rawRows = typeof result.rawRows === "number" ? result.rawRows : null;
+    const processed = rawRows !== null ? rawRows - (typeof result.skipped === "number" ? result.skipped : 0) : null;
+    const kept = await reportImport(req, { sheet: s.sheet, page: "Payroll", permission: "payroll.upload" }, rawRows, processed, report ?? []);
+    return res.json({ success: true, data: { ...result, ...kept } });
   } catch (error) {
     console.error(`Failed to import ${s.sheet}`, error);
     return res.status(400).json({ success: false, message: error instanceof Error ? error.message : `Failed to import ${s.sheet}` });

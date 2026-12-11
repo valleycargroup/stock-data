@@ -4,6 +4,7 @@ import db from "../lib/db";
 import { findCars } from "../lib/findCars";
 import { foldName, BC_EXCLUDE } from "../lib/nameFold";
 import { ingestBuyCenterCommCsv } from "../lib/ingestBuyCenterComm";
+import { reportImport } from "../lib/importReport";
 import { z } from "zod";
 import { requirePermission } from "../middleware/requireAuth";
 import { carLabel, diffFields, noteChange } from "../lib/activityLog";
@@ -23,8 +24,9 @@ router.post("/import", requirePermission("buy_center.upload"), upload.single("fi
     return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
   }
   try {
-    const result = await ingestBuyCenterCommCsv(req.file.buffer.toString("utf8"));
-    return res.json({ success: true, data: result });
+    const { report, ...result } = await ingestBuyCenterCommCsv(req.file.buffer.toString("utf8"));
+    const kept = await reportImport(req, { sheet: "BUY_CENTER_COMM", page: "Buy Center", permission: "buy_center.upload" }, result.rawRows, result.inserted, report);
+    return res.json({ success: true, data: { ...result, ...kept } });
   } catch (error) {
     console.error("Failed to ingest BUY_CENTER_COMM CSV", error);
     return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });

@@ -7,6 +7,7 @@ import { ensureBcEntryTable } from "./buyCenter";
 // payroll package (2026-12-04): CHECK # is kept on the line, and the BC_PAID packet is laid over the new lines
 import { applyBcPaid } from "./payroll/packet";
 import { ensurePayrollSheetTables } from "./payroll/sheetTables";
+import type { ReportLine } from "./importReport";
 
 // Real ingestion path for the BUY_CENTER_COMM feed, replacing
 // scripts/import-buy-center-comm.js's manual, insert-only run.
@@ -56,6 +57,8 @@ export interface BuyCenterCommResult {
   matchedBy: { vin: number; stock: number; stockFromVin: number };
   // payroll package (2026-12-04): open lines the uploaded BC_PAID packet then gave a cheque number and paid date
   bcPaid?: { filled: number; already: number; clash: number; orphan: number };
+  // what the upload did not take, and why (lib/importReport.ts)
+  report: ReportLine[];
 }
 
 export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenterCommResult> {
@@ -63,6 +66,23 @@ export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenter
   // a row needs a VIN or a stock number, and a name; the VIN is used first when the sheet has one (lib/vin.ts)
   // a line exported from Stock Data that was typed in Stock Data (SOURCE column) is kept as it is: skipped
   const validRows = rows.filter((r) => !fromAppRow(r) && ((r["VIN"] || "").trim() || (r["STOCK"] || "").trim()) && (r["COMMISSIONS"] || "").trim());
+  const report: ReportLine[] = [];
+  const cell = (row: Record<string, string>, col: string) => (row[col] ?? "").trim() || null;
+  const rowNumberOf = new Map<Record<string, string>, number>();
+  rows.forEach((r, i) => {
+    const rowNumber = i + 2; // the header is row 1
+    rowNumberOf.set(r, rowNumber);
+    const base = { rowNumber, vin: cell(r, "VIN"), stock: cell(r, "STOCK"), bookValue: null };
+    if (fromAppRow(r)) {
+      report.push({ ...base, kind: "kept", column: "SOURCE", sheetValue: cell(r, "SOURCE"), reason: "A line typed in Stock Data (exported back in the sheet): Stock Data keeps its own, so the sheet's copy was not loaded." });
+    } else if (!cell(r, "VIN") && !cell(r, "STOCK")) {
+      if (Object.values(r).some((v) => (v ?? "").trim())) {
+        report.push({ ...base, kind: "skipped", column: "STOCK", sheetValue: null, reason: "No VIN and no stock number: a line is matched to its car by one of them." });
+      }
+    } else if (!cell(r, "COMMISSIONS")) {
+      report.push({ ...base, kind: "skipped", column: "COMMISSIONS", sheetValue: null, reason: "No name in COMMISSIONS: a line needs the person it is paid to." });
+    }
+  });
   const matcher = await carMatcher();
   await ensurePayrollSheetTables();
   const matchedBy = { vin: 0, stock: 0, stockFromVin: 0 };
@@ -93,10 +113,27 @@ export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenter
 
   for (const row of validRows) {
     const m = matcher.match({ vin: row["VIN"], stock: row["STOCK"] });
+    const line = { rowNumber: rowNumberOf.get(row) ?? null, vin: cell(row, "VIN"), stock: cell(row, "STOCK"), bookValue: null };
     if (!m.id) {
       unmatchedVehicle += 1;
-      if ("why" in m && m.why === "ambiguous") ambiguousStock += 1;
+      const ambiguous = "why" in m && m.why === "ambiguous";
+      if (ambiguous) ambiguousStock += 1;
+      report.push({
+        ...line,
+        kind: "unmatched",
+        column: line.vin ? "VIN" : "STOCK",
+        sheetValue: line.vin ?? line.stock,
+        reason: ambiguous
+          ? "This stock number could be more than one car, so the line was not attached to any. Add the VIN to the row."
+          : "No car in Stock Data has this VIN or stock number, so the line was not loaded. Check it, or upload STOCK_DATA first.",
+      });
       continue;
+    }
+    if (cell(row, "AMOUNT") && money(row["AMOUNT"]) === null) {
+      report.push({ ...line, kind: "unreadable", column: "AMOUNT", sheetValue: cell(row, "AMOUNT"), reason: "Not an amount the upload can read, so the line was loaded as $0." });
+    }
+    if (cell(row, "DATE PAID") && !dateOf(row["DATE PAID"])) {
+      report.push({ ...line, kind: "unreadable", column: "DATE PAID", sheetValue: cell(row, "DATE PAID"), reason: "Not a date the upload can read, so the line was loaded as not paid." });
     }
     const vehicleId = m.id;
     if (m.by === "vin") matchedBy.vin += 1;
@@ -117,6 +154,7 @@ export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenter
     const claimed = await claimCsvImportKey("buy_center_comm", key);
     if (!claimed) {
       skippedDuplicate += 1;
+      report.push({ ...line, kind: "skipped", column: "COMMISSIONS", sheetValue: row["COMMISSIONS"].trim(), reason: "The same line (car, person, amount, check, date paid, vendor) is in the file more than once; it was loaded once." });
       continue;
     }
 
@@ -134,5 +172,5 @@ export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenter
   }
 
   const bcPaid = validRows.length ? await applyBcPaid() : undefined;
-  return { rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, ambiguousStock, matchedBy, inserted, skippedDuplicate, replaced, bcPaid };
+  return { rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, ambiguousStock, matchedBy, inserted, skippedDuplicate, replaced, bcPaid, report };
 }

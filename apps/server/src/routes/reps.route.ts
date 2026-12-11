@@ -5,6 +5,7 @@ import { findCars } from "../lib/findCars";
 import { foldName } from "../lib/nameFold";
 import { can, requirePermission } from "../middleware/requireAuth";
 import { ingestWholesaleCommCsv } from "../lib/ingestWholesaleComm";
+import { reportImport } from "../lib/importReport";
 import { carRow, pickYear, repBoard, repCars, repPage, salesYears } from "../lib/reps";
 import { repAtCostWithPack } from "../lib/openCars";
 import { sheetErrorMessage } from "../lib/csvSheet";
@@ -23,8 +24,9 @@ router.post("/import", requirePermission("reps.upload_comm"), upload.single("fil
     return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
   }
   try {
-    const result = await ingestWholesaleCommCsv(req.file.buffer.toString("utf8"));
-    return res.json({ success: true, data: result });
+    const { report, ...result } = await ingestWholesaleCommCsv(req.file.buffer.toString("utf8"));
+    const kept = await reportImport(req, { sheet: "Wholesale commission (STOCK_DATA)", page: "Buyers & Sellers", permission: "reps.upload_comm" }, result.rawRows, result.inserted + result.updated, report);
+    return res.json({ success: true, data: { ...result, ...kept } });
   } catch (error) {
     console.error("Failed to ingest wholesale commission CSV", error);
     return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });

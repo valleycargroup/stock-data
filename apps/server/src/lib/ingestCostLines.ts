@@ -6,6 +6,7 @@ import { ensureCostSetAsideTable, setAsideReason, sheetGroup } from "./fleetComm
 import { carMatcher } from "./vin";
 import { ensureBookExtras } from "./bookExtras";
 import { fromAppRow } from "./sheetExports";
+import type { ReportLine } from "./importReport";
 
 // Real ingestion path for the recon/transport line-item feeds (PDI,
 // RETAIL_PDI, IN_TRANS, OUT_TRANS, KICKED_TRANS), replacing
@@ -92,6 +93,8 @@ export interface CostLineResult {
   ambiguousStock: number;
   // how each kept row found its car: the sheet's VIN, its stock number, or the stock number read from a VIN's last 8
   matchedBy: { vin: number; stock: number; stockFromVin: number };
+  // what the upload did not take, and why (lib/importReport.ts)
+  report: ReportLine[];
 }
 
 export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): Promise<CostLineResult> {
@@ -100,7 +103,36 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
   const rows = rawRows.map(normalizeKeys);
   // a row needs a VIN or a stock number, and an amount; the VIN is used first when the sheet has one (lib/vin.ts)
   // a line exported from Stock Data that came from Fleet Command (SOURCE column) stays Fleet Command's: skipped
-  const validRows = rows.filter((r) => !fromAppRow(r) && ((r["VIN"] || "").trim() || (r["STOCK"] || "").trim()) && money(r["AMOUNT"]) !== null);
+  const report: ReportLine[] = [];
+  const cell = (r: Record<string, string>, col: string) => (r[col] ?? "").trim() || null;
+  const rowNumberOf = new Map<Record<string, string>, number>();
+  const validRows = rows.filter((r, i) => {
+    const rowNumber = i + 2; // the header is row 1
+    rowNumberOf.set(r, rowNumber);
+    const base = { rowNumber, vin: cell(r, "VIN")?.toUpperCase() ?? null, stock: cell(r, "STOCK"), bookValue: null };
+    if (!Object.values(r).some((v) => (v ?? "").trim())) return false; // an empty line: nothing to report
+    if (fromAppRow(r)) {
+      report.push({ ...base, kind: "skipped", column: "SOURCE", sheetValue: cell(r, "SOURCE"), reason: "This line came from Fleet Command (SOURCE column), so it stays Fleet Command's and is not loaded from the sheet." });
+      return false;
+    }
+    if (!base.vin && !base.stock) {
+      report.push({ ...base, kind: "skipped", column: "STOCK", sheetValue: null, reason: "No stock number or VIN: a line is matched to its car by one of them." });
+      return false;
+    }
+    if (money(r["AMOUNT"]) === null) {
+      const amount = cell(r, "AMOUNT");
+      report.push(
+        amount
+          ? { ...base, kind: "unreadable", column: "AMOUNT", sheetValue: amount, reason: "Not an amount the upload can read, so the line was not loaded." }
+          : { ...base, kind: "skipped", column: "AMOUNT", sheetValue: null, reason: "No amount: a line needs one to be loaded." },
+      );
+      return false;
+    }
+    if (cell(r, "DATE") && !dateOf(r["DATE"])) {
+      report.push({ ...base, kind: "unreadable", column: "DATE", sheetValue: cell(r, "DATE"), reason: "Not a date the upload can read; the line was loaded without a date." });
+    }
+    return true;
+  });
   const matcher = await carMatcher();
   const matchedBy = { vin: 0, stock: 0, stockFromVin: 0 };
   let ambiguousStock = 0;
@@ -153,6 +185,18 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
       unmatchedVehicle += 1;
       const ambiguous = "why" in m && m.why === "ambiguous";
       if (ambiguous) ambiguousStock += 1;
+      report.push({
+        kind: "unmatched",
+        rowNumber: rowNumberOf.get(row) ?? null,
+        vin: row["VIN"]?.trim().toUpperCase() || null,
+        stock: row["STOCK"]?.trim() || null,
+        column: row["VIN"]?.trim() ? "VIN" : "STOCK",
+        sheetValue: row["VIN"]?.trim() || row["STOCK"]?.trim() || null,
+        bookValue: null,
+        reason: ambiguous
+          ? "The stock number fits more than one car in the book, so the line was not attached to any; add the VIN or fix the stock number."
+          : "No car in the book with this stock number or VIN; the line is listed under \"Lines that match no car\".",
+      });
       unmatchedRows.push({
         feed,
         stock_number: row["STOCK"]?.trim() || null,
@@ -182,12 +226,16 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
     const claimed = await claimCsvImportKey(`cost_line_${feed}`, key);
     if (!claimed) {
       skippedDuplicate += 1;
+      report.push({ kind: "skipped", rowNumber: rowNumberOf.get(row) ?? null, vin: row["VIN"]?.trim().toUpperCase() || null, stock: row["STOCK"]?.trim() || null, column: descCol, sheetValue: rawDesc, bookValue: amount === null ? null : String(amount), reason: "The same line (car, description, amount, vendor, invoice, date) is in the file more than once; it was loaded once." });
       continue;
     }
 
     // Fleet Command has this car's costs of this kind: the sheet's line is kept, set aside, not counted
     const setAside = fcHas.has(vehicleId);
-    if (setAside) setAsideForFleetCommand += 1;
+    if (setAside) {
+      setAsideForFleetCommand += 1;
+      report.push({ kind: "kept", rowNumber: rowNumberOf.get(row) ?? null, vin: row["VIN"]?.trim().toUpperCase() || null, stock: row["STOCK"]?.trim() || null, column: "AMOUNT", sheetValue: amount === null ? null : String(amount), bookValue: null, reason: "Fleet Command already sends this car's costs of this kind, so this line is kept aside and not counted." });
+    }
     await db(setAside ? "vehicle_cost_line_set_aside" : "vehicle_cost_line").insert({
       ...(setAside ? { set_aside_reason: setAsideReason(group!) } : {}),
       vehicle_id: vehicleId,
@@ -227,5 +275,5 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
     for (let i = 0; i < unmatchedRows.length; i += 500) await db("cost_line_unmatched").insert(unmatchedRows.slice(i, i + 500));
   }
 
-  return { feed, rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, ambiguousStock, matchedBy, inserted, skippedDuplicate, replaced, setAsideForFleetCommand };
+  return { feed, rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, ambiguousStock, matchedBy, inserted, skippedDuplicate, replaced, setAsideForFleetCommand, report };
 }

@@ -9,6 +9,10 @@ import { dailyBalances } from "../lib/dailyBalances";
 
 import { requirePermission } from "../middleware/requireAuth";
 import { sheetErrorMessage } from "../lib/csvSheet";
+import { reportImport } from "../lib/importReport";
+
+// each upload keeps a report of what it did not take, and why (Import Reports, lib/importReport.ts)
+const ACCOUNTS_REPORT = { page: "Accounts", permission: "accounts.upload" };
 const router = Router();
 // every upload on Accounts (bank accounts, CFAS balances, CFAS funded / settled / capital)
 router.use("/import", requirePermission("accounts.upload"));
@@ -23,8 +27,9 @@ router.post("/import/bank-accounts", upload.single("file"), async (req, res) => 
     return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
   }
   try {
-    const result = await ingestBankAccountsCsv(req.file.buffer.toString("utf8"));
-    return res.json({ success: true, data: result });
+    const { report, ...result } = await ingestBankAccountsCsv(req.file.buffer.toString("utf8"));
+    const kept = await reportImport(req, { ...ACCOUNTS_REPORT, sheet: "BANK_ACCOUNTS" }, result.rawRows, result.accountsReplaced, report);
+    return res.json({ success: true, data: { ...result, ...kept } });
   } catch (error) {
     console.error("Failed to ingest BANK_ACCOUNTS CSV", error);
     return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });
@@ -36,8 +41,9 @@ router.post("/import/cfas-balances", upload.single("file"), async (req, res) => 
     return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
   }
   try {
-    const result = await ingestCfasBalancesCsv(req.file.buffer.toString("utf8"));
-    return res.json({ success: true, data: result });
+    const { report, ...result } = await ingestCfasBalancesCsv(req.file.buffer.toString("utf8"));
+    const kept = await reportImport(req, { ...ACCOUNTS_REPORT, sheet: "CFAS_BALANCES" }, result.rawRows, result.validRows, report);
+    return res.json({ success: true, data: { ...result, ...kept } });
   } catch (error) {
     console.error("Failed to ingest CFAS_BALANCES CSV", error);
     return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });
@@ -58,8 +64,9 @@ for (const [path, feed] of Object.entries(CFAS_FEEDS)) {
       return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
     }
     try {
-      const result = await feed.ingest(req.file.buffer.toString("utf8"));
-      return res.json({ success: true, data: result });
+      const { report, ...result } = await feed.ingest(req.file.buffer.toString("utf8"));
+      const kept = await reportImport(req, { ...ACCOUNTS_REPORT, sheet: feed.name }, result.rawRows, result.loaded, report);
+      return res.json({ success: true, data: { ...result, ...kept } });
     } catch (error) {
       console.error(`Failed to ingest ${feed.name} CSV`, error);
       return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });

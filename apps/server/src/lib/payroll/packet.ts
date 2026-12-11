@@ -4,6 +4,12 @@ import db from "../db";
 import { baseVin, carMatcher } from "../vin";
 import { foldName } from "../nameFold";
 import { dateOf, ensurePayrollSheetTables, lastSheetUploads, logSheetUpload, money, normalizeRow, text } from "./sheetTables";
+import type { ReportLine } from "../importReport";
+
+// a cell with something in it that the reader turns into nothing (for the import report)
+const unreadableDate = (v: string | undefined) => !!text(v) && !dateOf(v);
+const unreadableMoney = (v: string | undefined) => !!text(v) && money(v) === null;
+const hasAnything = (r: Record<string, string>) => Object.values(r).some((v) => !!text(v));
 
 // payroll package (2026-12-04): THE PAYROLL PACKET, the cheques as they actually went out (Darren's part4c
 // renderPayPacket and part2_engine "THE PAYROLL PACKET, half one / half two").
@@ -40,6 +46,8 @@ export interface BcPaidResult {
   clash: number; // the line is keyed differently: left alone, reported
   orphan: number; // paid on the packet, not on the commission file yet
   replaced: number;
+  // what the upload did not take, and why (lib/importReport.ts); not kept in the upload log
+  report?: ReportLine[];
 }
 
 export async function ingestBcPaidCsv(csvText: string, opts: { q?: Knex | Knex.Transaction; by?: string | null; fileName?: string | null } = {}): Promise<BcPaidResult> {
@@ -50,21 +58,39 @@ export async function ingestBcPaidCsv(csvText: string, opts: { q?: Knex | Knex.T
   const matcher = await carMatcher(q);
   const out: Record<string, unknown>[] = [];
   let skipped = 0, carsFound = 0, notInBook = 0, ambiguous = 0;
+  const report: ReportLine[] = [];
   rows.forEach((r, i) => {
     const stock = text(r["STOCK"]);
     const vin = text(r["VIN"]);
     const personRaw = text(r["COMMISSIONS"] ?? r["PERSON"]);
     const datePaid = dateOf(r["DATE PAID"]);
-    if ((!stock && !vin) || !personRaw || !datePaid) return void skipped++;
+    const line = { rowNumber: i + 2, vin: vin ? vin.toUpperCase() : null, stock: stock ? stock.toUpperCase() : null, bookValue: null };
+    if ((!stock && !vin) || !personRaw || !datePaid) {
+      if (hasAnything(r)) {
+        const [column, sheetValue, reason] =
+          !stock && !vin
+            ? ["STOCK / VIN", null, "No STOCK or VIN: a paid line is matched to its car by one of them."]
+            : !personRaw
+              ? ["COMMISSIONS", null, "No person (COMMISSIONS): a paid line belongs to the person paid."]
+              : unreadableDate(r["DATE PAID"])
+                ? ["DATE PAID", text(r["DATE PAID"]), "Not a date the upload can read, so the paid line was not taken."]
+                : ["DATE PAID", null, "No DATE PAID: a paid line needs the day it was paid."];
+        report.push({ ...line, kind: "skipped", column, sheetValue, reason });
+      }
+      return void skipped++;
+    }
+    if (unreadableMoney(r["AMOUNT"])) report.push({ ...line, kind: "unreadable", column: "AMOUNT", sheetValue: text(r["AMOUNT"]), reason: "Not an amount the upload can read, so it was taken as $0 and the line can't match a commission." });
     const m = matcher.match({ vin, stock });
     let status: string | null = null;
     if (m.id) carsFound++;
     else if ("why" in m && m.why === "ambiguous") {
       ambiguous++;
       status = "ambiguous";
+      report.push({ ...line, kind: "unmatched", column: stock ? "STOCK" : "VIN", sheetValue: line.stock ?? line.vin, reason: "More than one car in the book could be this stock number, so the paid line was not given to any of them." });
     } else {
       notInBook++;
       status = "not_in_book";
+      report.push({ ...line, kind: "unmatched", column: vin ? "VIN" : "STOCK", sheetValue: line.vin ?? line.stock, reason: "No car in the book has this VIN or stock number; the paid line is kept but pays no commission line until the car is added or corrected." });
     }
     out.push({
       row_no: i + 1,
@@ -88,7 +114,39 @@ export async function ingestBcPaidCsv(csvText: string, opts: { q?: Knex | Knex.T
   const applied = await applyBcPaid(q);
   const result: BcPaidResult = { rawRows: rows.length, kept: out.length, skipped, carsFound, notInBook, ambiguous, ...applied, replaced };
   await logSheetUpload(q, "BC_PAID", opts.fileName ?? null, rows.length, result, opts.by ?? null);
-  return result;
+  // after laying the lines over the commission: a line keyed differently was left alone; a car with no matching
+  // commission line (car, person, amount) is not paid against anything yet
+  const after: { row_no: number; stock: string | null; vin: string | null; person_raw: string | null; amount: string; date_paid: string; check_number: string | null; status: string; line_paid_at: string | null; line_check: string | null }[] = await q("bc_paid_row")
+    .whereIn("status", ["clash", "orphan"])
+    .orderBy("row_no")
+    .select("row_no", "stock", "vin", "person_raw", "amount", db.raw("to_char(date_paid, 'YYYY-MM-DD') as date_paid"), "check_number", "status", db.raw("to_char(line_paid_at, 'YYYY-MM-DD') as line_paid_at"), "line_check");
+  for (const a of after) {
+    const who = `${a.person_raw ?? "the person"}, ${Number(a.amount).toFixed(2)}`;
+    if (a.status === "clash") {
+      report.push({
+        kind: "kept",
+        rowNumber: a.row_no + 1,
+        vin: a.vin,
+        stock: a.stock,
+        column: "DATE PAID",
+        sheetValue: [a.date_paid, a.check_number && `check ${a.check_number}`].filter(Boolean).join(", "),
+        bookValue: [a.line_paid_at, a.line_check && `check ${a.line_check}`].filter(Boolean).join(", ") || null,
+        reason: `The commission line for ${who} is already marked paid differently; it was left as it is.`,
+      });
+    } else {
+      report.push({
+        kind: "unmatched",
+        rowNumber: a.row_no + 1,
+        vin: a.vin,
+        stock: a.stock,
+        column: "COMMISSIONS / AMOUNT",
+        sheetValue: who,
+        bookValue: null,
+        reason: "The car is in the book but has no Buy Center commission line for this person and amount yet, so nothing was marked paid.",
+      });
+    }
+  }
+  return { ...result, report };
 }
 
 /**
@@ -158,6 +216,8 @@ export interface PayrollPacketResult {
   zero: number;
   gaps: number[];
   replaced: number;
+  // what the upload did not take, and why (lib/importReport.ts); not kept in the upload log
+  report?: ReportLine[];
 }
 
 export async function ingestPayrollCsv(csvText: string, opts: { q?: Knex | Knex.Transaction; by?: string | null; fileName?: string | null } = {}): Promise<PayrollPacketResult> {
@@ -167,10 +227,19 @@ export async function ingestPayrollCsv(csvText: string, opts: { q?: Knex | Knex.
   const rows = raw.map(normalizeRow);
   const out: Record<string, unknown>[] = [];
   let skipped = 0;
+  const report: ReportLine[] = [];
   rows.forEach((r, i) => {
     const personRaw = text(r["PERSON"]);
     const person = personRaw ? foldName(personRaw) : "";
-    if (!person) return void skipped++;
+    const line = { rowNumber: i + 2, vin: null, stock: null, bookValue: null };
+    if (!person) {
+      if (hasAnything(r)) report.push({ ...line, kind: "skipped", column: "PERSON", sheetValue: personRaw, reason: personRaw ? "The PERSON could not be read as a name." : "No PERSON: a cheque belongs to the person paid." });
+      return void skipped++;
+    }
+    if (unreadableDate(r["PAY DATE"])) report.push({ ...line, kind: "unreadable", column: "PAY DATE", sheetValue: text(r["PAY DATE"]), reason: `Not a date the upload can read, so ${personRaw}'s cheque has no pay date and belongs to no run.` });
+    for (const col of ["BASE", "COMMISSION", "OTHER", "HOURS", "OT", "HOLIDAY"]) {
+      if (unreadableMoney(r[col])) report.push({ ...line, kind: "unreadable", column: col, sheetValue: text(r[col]), reason: `Not a number the upload can read, so it was taken as blank on ${personRaw}'s cheque.` });
+    }
     out.push({
       row_no: i + 1,
       pay_date: dateOf(r["PAY DATE"]),
@@ -205,7 +274,7 @@ export async function ingestPayrollCsv(csvText: string, opts: { q?: Knex | Knex.
     replaced,
   };
   await logSheetUpload(q, "PAYROLL", opts.fileName ?? null, rows.length, result, opts.by ?? null);
-  return result;
+  return { ...result, report };
 }
 
 // ------------------------------------------------------------------------------------------- the packet page

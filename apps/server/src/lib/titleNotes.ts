@@ -4,6 +4,7 @@ import type { Knex } from "knex";
 import db from "./db";
 import { baseVin } from "./vin";
 import { ensureBookExtras } from "./bookExtras";
+import type { ReportLine } from "./importReport";
 
 // TITLE_NOTES (VIN, DATE, SOURCE, STATUS, NOTE): the dated updates the auctions send about a title ("chasing the
 // seller", "title received, shipping Monday"). Darren's TNOTE reader keeps every note by VIN, newest first, the newest
@@ -38,21 +39,31 @@ export interface TitleNoteRow {
   row_key: string;
 }
 
-export function titleNoteRows(csvText: string): { rows: TitleNoteRow[]; rawRows: number; noVin: number } {
+export function titleNoteRows(csvText: string): { rows: TitleNoteRow[]; rawRows: number; noVin: number; rowNumbers: number[]; report: ReportLine[] } {
   const raw: Record<string, string>[] = parseSheet(csvText, { columns: (h: string[]) => h.map((x) => x.trim().toUpperCase()), shortRows: "blank" });
   const rows: TitleNoteRow[] = [];
+  // each kept row's sheet row number (the header is row 1), beside rows; and what was not taken, and why
+  const rowNumbers: number[] = [];
+  const report: ReportLine[] = [];
   let noVin = 0;
-  for (const r of raw) {
+  for (const [i, r] of raw.entries()) {
     const vin = norm(r["VIN"]).toUpperCase();
     if (!vin) {
       noVin++;
+      if (Object.values(r).some((v) => norm(v))) {
+        report.push({ kind: "skipped", rowNumber: i + 2, vin: null, stock: null, column: "VIN", sheetValue: null, bookValue: null, reason: "No VIN: a title note is kept by VIN." });
+      }
       continue;
     }
+    if (norm(r["DATE"]) && !dateOf(r["DATE"])) {
+      report.push({ kind: "unreadable", rowNumber: i + 2, vin, stock: null, column: "DATE", sheetValue: norm(r["DATE"]), bookValue: null, reason: "Not a date the upload can read; the note was kept without a date." });
+    }
+    rowNumbers.push(i + 2);
     const row = { vin, base_vin: baseVin(vin), note_date: dateOf(r["DATE"]), source: norm(r["SOURCE"]) || null, status: norm(r["STATUS"]) || null, note: norm(r["NOTE"]) || null };
     const key = [row.vin, row.note_date ?? "", row.source ?? "", row.status ?? "", row.note ?? ""].join("|").toUpperCase();
     rows.push({ ...row, row_key: createHash("sha1").update(key).digest("hex") });
   }
-  return { rows, rawRows: raw.length, noVin };
+  return { rows, rawRows: raw.length, noVin, rowNumbers, report };
 }
 
 export interface TitleNotesResult {
@@ -62,12 +73,14 @@ export interface TitleNotesResult {
   alreadyHad: number;
   matched: number;
   notInBook: number;
+  // what the upload did not take, and why (lib/importReport.ts)
+  report: ReportLine[];
 }
 
 export async function ingestTitleNotesCsv(csvText: string, opts: { by?: string | null; fileName?: string | null; trx?: Knex.Transaction } = {}): Promise<TitleNotesResult> {
   await ensureBookExtras();
   const q = opts.trx ?? db;
-  const { rows, rawRows } = titleNoteRows(csvText);
+  const { rows, rawRows, rowNumbers, report } = titleNoteRows(csvText);
   let added = 0;
   // the same row twice in one file counts once
   const unique = Array.from(new Map(rows.map((r) => [r.row_key, r])).values());
@@ -84,6 +97,13 @@ export async function ingestTitleNotesCsv(csvText: string, opts: { by?: string |
       .select(q.raw("regexp_replace(upper(trim(vin)), '(BB)+$', '') as b"));
     found.forEach((f) => inBook.add(f.b));
   }
+  // a note for a car not in the book is kept (it shows once the car arrives): listed so the VIN can be checked
+  const listed = new Set<string>();
+  rows.forEach((r, i) => {
+    if (inBook.has(r.base_vin) || listed.has(r.base_vin)) return;
+    listed.add(r.base_vin);
+    report.push({ kind: "unmatched", rowNumber: rowNumbers[i] ?? null, vin: r.vin, stock: null, column: "VIN", sheetValue: r.vin, bookValue: null, reason: "No car in the book with this VIN yet. The note is kept and shows on the car once it is in the book; check the VIN if it should be there." });
+  });
   return {
     rawRows,
     withVin: rows.length,
@@ -91,6 +111,7 @@ export async function ingestTitleNotesCsv(csvText: string, opts: { by?: string |
     alreadyHad: unique.length - added,
     matched: bases.filter((b) => inBook.has(b)).length,
     notInBook: bases.filter((b) => !inBook.has(b)).length,
+    report,
   };
 }
 

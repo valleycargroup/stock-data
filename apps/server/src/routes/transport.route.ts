@@ -7,6 +7,7 @@ import { loadBookConfig, marketContaining, marketWord } from "../lib/bookConfig"
 
 import { requirePermission } from "../middleware/requireAuth";
 import { sheetErrorMessage } from "../lib/csvSheet";
+import { reportImport } from "../lib/importReport";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -24,8 +25,10 @@ router.post("/import/:feed", requirePermission("transport.upload"), upload.singl
   }
   try {
     const feed = req.params.feed as "transport_in" | "transport_out" | "kicked_trans";
-    const result = await ingestCostLinesCsv(feed, req.file.buffer.toString("utf8"));
-    return res.json({ success: true, data: result });
+    const { report, ...result } = await ingestCostLinesCsv(feed, req.file.buffer.toString("utf8"));
+    const sheet = { transport_in: "IN_TRANS", transport_out: "OUT_TRANS", kicked_trans: "KICKED_TRANS" }[feed];
+    const kept = await reportImport(req, { sheet, page: "Transport", permission: "transport.upload" }, result.rawRows, result.inserted, report);
+    return res.json({ success: true, data: { ...result, ...kept } });
   } catch (error) {
     console.error("Failed to ingest cost line CSV", error);
     return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });

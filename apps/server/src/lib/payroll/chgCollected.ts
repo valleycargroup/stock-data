@@ -4,6 +4,7 @@ import db from "../db";
 import { baseVin, carMatcher, cleanStock } from "../vin";
 import { foldName } from "../nameFold";
 import { dateOf, ensurePayrollSheetTables, logSheetUpload, money, normalizeRow, text } from "./sheetTables";
+import type { ReportLine } from "../importReport";
 
 // payroll package (2026-12-04): CHG_COLLECTED, chargebacks already taken off people (Darren's README: 28 buyback
 // charges, $2,800, were offered again after they had already been deducted). His engine (part2_engine.js,
@@ -86,6 +87,8 @@ export interface ChgCollectedResult {
   ambiguous: number;
   skipped: number; // a blanket with no THROUGH date, or a row with neither scope nor car
   replaced: number;
+  // what the upload did not take, and why (lib/importReport.ts); not kept in the upload log
+  report?: ReportLine[];
 }
 
 export async function ingestChgCollectedCsv(csvText: string, opts: { q?: Knex | Knex.Transaction; by?: string | null; fileName?: string | null } = {}): Promise<ChgCollectedResult> {
@@ -99,19 +102,29 @@ export async function ingestChgCollectedCsv(csvText: string, opts: { q?: Knex | 
 
   const out: Record<string, unknown>[] = [];
   let blanket = 0, perCar = 0, carsFound = 0, carsNotFound = 0, ambiguous = 0, skipped = 0;
+  const report: ReportLine[] = [];
   rows.forEach((r, i) => {
     const scopeRaw = (r["SCOPE"] || "").trim().toUpperCase();
     const stock = text(r["STOCK"]);
     const vin = text(r["VIN"]);
     const base = { row_no: i + 1, who: r["WHO"] ? foldName(r["WHO"]) || null : null, amount: money(r["AMOUNT"]), source: text(r["SOURCE"]) };
+    const line = { rowNumber: i + 2, vin: vin ? vin.toUpperCase() : null, stock: stock ? stock.toUpperCase() : null, bookValue: null };
+    if (text(r["AMOUNT"]) && base.amount === null) report.push({ ...line, kind: "unreadable", column: "AMOUNT", sheetValue: text(r["AMOUNT"]), reason: "Not an amount the upload can read, so it was taken as blank." });
     if (scopeRaw === "ALL") {
       const through = dateOf(r["THROUGH"]);
-      if (!through) return void skipped++;
+      if (!through) {
+        report.push({ ...line, kind: "skipped", column: "THROUGH", sheetValue: text(r["THROUGH"]), reason: text(r["THROUGH"]) ? "Not a date the upload can read: a SCOPE ALL row needs the THROUGH date it covers." : "No THROUGH date: a SCOPE ALL row covers every buyback back on or before it." });
+        return void skipped++;
+      }
       blanket++;
       out.push({ ...base, scope: "ALL", through, stock: null, vin: null, vehicle_id: null, base_vin: null });
       return;
     }
-    if (!stock && !vin) return void skipped++;
+    if (!stock && !vin) {
+      if (Object.values(r).some((v) => !!text(v))) report.push({ ...line, kind: "skipped", column: "SCOPE / STOCK / VIN", sheetValue: scopeRaw || null, reason: "Neither SCOPE ALL nor a STOCK or VIN: the row says nothing about which chargebacks were collected." });
+      return void skipped++;
+    }
+    if (text(r["THROUGH"]) && !dateOf(r["THROUGH"])) report.push({ ...line, kind: "unreadable", column: "THROUGH", sheetValue: text(r["THROUGH"]), reason: "Not a date the upload can read, so it was taken as blank." });
     perCar++;
     const m = matcher.match({ vin, stock });
     let vehicleId: string | null = null;
@@ -120,7 +133,17 @@ export async function ingestChgCollectedCsv(csvText: string, opts: { q?: Knex | 
       vehicleId = m.id;
     } else {
       carsNotFound++;
-      if ("why" in m && m.why === "ambiguous") ambiguous++;
+      const amb = "why" in m && m.why === "ambiguous";
+      if (amb) ambiguous++;
+      report.push({
+        ...line,
+        kind: "unmatched",
+        column: stock ? "STOCK" : "VIN",
+        sheetValue: line.stock ?? line.vin,
+        reason: amb
+          ? "More than one car in the book could be this stock number; the row is kept and matches by VIN or stock number when the chargeback is checked."
+          : "No car in the book has this stock number or VIN; the row is kept and counts once the car is in the book.",
+      });
     }
     const matchedVin = vehicleId ? vinOf.get(vehicleId) ?? null : null;
     out.push({ ...base, scope: "LINE", through: dateOf(r["THROUGH"]), stock: stock ? stock.toUpperCase() : null, vin: vin ? vin.toUpperCase() : null, vehicle_id: vehicleId, base_vin: matchedVin ? baseVin(matchedVin) : vin ? baseVin(vin) : null });
@@ -131,5 +154,5 @@ export async function ingestChgCollectedCsv(csvText: string, opts: { q?: Knex | 
   for (let i = 0; i < out.length; i += 500) await q("chg_collected_row").insert(out.slice(i, i + 500));
   const result = { rawRows: rows.length, blanket, perCar, carsFound, carsNotFound, ambiguous, skipped, replaced };
   await logSheetUpload(q, "CHG_COLLECTED", opts.fileName ?? null, rows.length, result, opts.by ?? null);
-  return result;
+  return { ...result, report };
 }

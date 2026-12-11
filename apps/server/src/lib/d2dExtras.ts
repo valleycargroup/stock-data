@@ -1,5 +1,6 @@
 import db from "./db";
 import { baseVin, carMatcher, cleanStock } from "./vin";
+import type { ReportLine } from "./importReport";
 
 // What the D2D book takes in besides the AUCTION sheet itself, built 2026-12-04 (dashboard-d2d package):
 //
@@ -199,13 +200,30 @@ export async function ingestGoodwillCsv(rows: Record<string, string>[], by: stri
   }
   const skipped: string[] = [];
   const list: Record<string, unknown>[] = [];
+  // what the upload did not take, and why (lib/importReport.ts)
+  const report: ReportLine[] = [];
   rows.forEach((r, i) => {
     const vin = pick(r, "VIN").toUpperCase() || null;
     const stockNo = pick(r, "STOCK", "STOCK #") || null;
-    const amount = money(pick(r, "GOODWILL", "AMOUNT"));
+    const amountCell = pick(r, "GOODWILL", "AMOUNT");
+    const amount = money(amountCell);
+    const base = { rowNumber: i + 2, vin, stock: stockNo, bookValue: null };
     if (!vin && !stockNo && amount === null) return; // an empty row
-    if (!vin && !stockNo) return void skipped.push(`Row ${i + 2}: no STOCK or VIN`);
-    if (amount === null) return void skipped.push(`Row ${i + 2}: no amount`);
+    if (!vin && !stockNo) {
+      report.push({ ...base, kind: "skipped", column: "STOCK", sheetValue: null, reason: "No STOCK and no VIN: a goodwill line is matched to its deal or car by one of them, so it was not loaded." });
+      return void skipped.push(`Row ${i + 2}: no STOCK or VIN`);
+    }
+    if (amount === null) {
+      report.push(
+        amountCell
+          ? { ...base, kind: "unreadable", column: "GOODWILL", sheetValue: amountCell, reason: "Not an amount the upload can read, so the line was not loaded." }
+          : { ...base, kind: "skipped", column: "GOODWILL", sheetValue: null, reason: "No amount, so the line was not loaded." },
+      );
+      return void skipped.push(`Row ${i + 2}: no amount`);
+    }
+    for (const col of ["DATE", "PAID"]) {
+      if (pick(r, col) && !sheetDate(pick(r, col))) report.push({ ...base, kind: "unreadable", column: col, sheetValue: pick(r, col), reason: "Not a date the upload can read, so it was taken as blank." });
+    }
     list.push({
       vin,
       stock_number: stockNo,
@@ -226,7 +244,24 @@ export async function ingestGoodwillCsv(rows: Record<string, string>[], by: stri
     for (let i = 0; i < list.length; i += 500) await trx("car_adjustment").insert(list.slice(i, i + 500));
   });
   const placed = await placeRegister();
+  for (const p of placed) {
+    if (p.deal || p.car) continue;
+    report.push({
+      kind: "unmatched",
+      rowNumber: null,
+      vin: p.row.vin,
+      stock: p.row.stock,
+      column: p.row.vin ? "VIN" : "STOCK",
+      sheetValue: p.row.vin ?? p.row.stock,
+      bookValue: null,
+      reason:
+        p.why === "ambiguous"
+          ? `This stock number could be more than one deal or car, so the ${p.row.amount} line is loaded but counted nowhere. Add the VIN.`
+          : `No D2D deal or car in Stock Data has this stock number or VIN, so the ${p.row.amount} line is loaded but counted nowhere.`,
+    });
+  }
   return {
+    report,
     rows: rows.length,
     loaded: list.length,
     skipped,
@@ -338,13 +373,28 @@ export async function ingestD2dCostCsv(kind: D2dCostKind, rows: Record<string, s
   }
   const skipped: string[] = [];
   const list: Record<string, unknown>[] = [];
+  // what the upload did not take, and why (lib/importReport.ts)
+  const report: ReportLine[] = [];
   rows.forEach((r, i) => {
     const stockNo = pick(r, "STOCK", "STOCK #") || null;
     const vin = pick(r, "VIN").toUpperCase() || null;
-    const amount = money(pick(r, "AMOUNT"));
+    const amountCell = pick(r, "AMOUNT");
+    const amount = money(amountCell);
+    const base = { rowNumber: i + 2, vin, stock: stockNo, bookValue: null };
     if (!stockNo && !vin && amount === null && !pick(r, sheet.descCol, "VENDOR")) return; // an empty row (the samples end with one)
-    if (!stockNo && !vin) return void skipped.push(`Row ${i + 2}: no STOCK`);
-    if (amount === null) return void skipped.push(`Row ${i + 2}: no AMOUNT`);
+    if (!stockNo && !vin) {
+      report.push({ ...base, kind: "skipped", column: "STOCK", sheetValue: null, reason: "No STOCK and no VIN: a line is matched to its D2D deal by one of them, so it was not loaded." });
+      return void skipped.push(`Row ${i + 2}: no STOCK`);
+    }
+    if (amount === null) {
+      report.push(
+        amountCell
+          ? { ...base, kind: "unreadable", column: "AMOUNT", sheetValue: amountCell, reason: "Not an amount the upload can read, so the line was not loaded." }
+          : { ...base, kind: "skipped", column: "AMOUNT", sheetValue: null, reason: "No AMOUNT, so the line was not loaded." },
+      );
+      return void skipped.push(`Row ${i + 2}: no AMOUNT`);
+    }
+    if (pick(r, "DATE") && !sheetDate(pick(r, "DATE"))) report.push({ ...base, kind: "unreadable", column: "DATE", sheetValue: pick(r, "DATE"), reason: "Not a date the upload can read, so it was taken as blank." });
     list.push({
       kind,
       stock_number: stockNo,
@@ -363,7 +413,24 @@ export async function ingestD2dCostCsv(kind: D2dCostKind, rows: Record<string, s
     if (list.length) await trx("d2d_cost_line").insert(list);
   });
   const placed = (await placeCostLines()).filter((p) => p.line.kind === kind);
+  for (const p of placed) {
+    if (p.deal) continue;
+    report.push({
+      kind: "unmatched",
+      rowNumber: null,
+      vin: p.line.vin,
+      stock: p.line.stock,
+      column: p.line.vin ? "VIN" : "STOCK",
+      sheetValue: p.line.vin ?? p.line.stock,
+      bookValue: null,
+      reason:
+        p.why === "ambiguous"
+          ? `This stock number could be more than one D2D deal, so the ${p.line.amount} line is loaded but counted on none. Add the VIN.`
+          : `No D2D deal has this stock number or VIN, so the ${p.line.amount} line is loaded but counted on none.`,
+    });
+  }
   return {
+    report,
     tab: sheet.tab,
     rows: rows.length,
     loaded: list.length,

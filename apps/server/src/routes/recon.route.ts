@@ -6,6 +6,7 @@ import { costLines, filtersFrom, reconCars, reconReport, unmatchedLines } from "
 
 import { requirePermission } from "../middleware/requireAuth";
 import { sheetErrorMessage } from "../lib/csvSheet";
+import { reportImport } from "../lib/importReport";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -20,8 +21,10 @@ router.post("/import/:feed", requirePermission("recon.upload"), upload.single("f
     return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
   }
   try {
-    const result = await ingestCostLinesCsv(req.params.feed, req.file.buffer.toString("utf8"));
-    return res.json({ success: true, data: result });
+    const { report, ...result } = await ingestCostLinesCsv(req.params.feed, req.file.buffer.toString("utf8"));
+    const sheet = req.params.feed === "pdi" ? "PDI" : "RETAIL_PDI";
+    const kept = await reportImport(req, { sheet, page: "Recon", permission: "recon.upload" }, result.rawRows, result.inserted, report);
+    return res.json({ success: true, data: { ...result, ...kept } });
   } catch (error) {
     console.error("Failed to ingest cost line CSV", error);
     return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });

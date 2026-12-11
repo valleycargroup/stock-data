@@ -1,6 +1,7 @@
 import { parseSheet } from "./csvSheet";
 import db from "./db";
 import { ensureRepColumns } from "./reps";
+import type { ReportLine } from "./importReport";
 
 // Real ingestion path for wholesale buyer/seller commission lines, replacing
 // scripts/import-wholesale-comm.js's manual, insert-only run. Read out of
@@ -47,11 +48,31 @@ export interface WholesaleCommResult {
   updated: number;
   // unpaid lines from an earlier upload where the sheet now shows no commission
   removed: number;
+  rawRows: number;
+  // what the upload did not take, and why (lib/importReport.ts)
+  report: ReportLine[];
 }
+
+const COMM_DATE_COLUMNS = ["BUYER COMM PD", "SELLER COMM PD", "D.O.G.", "KICKED", "DATE TITLE SENT"];
+const COMM_MONEY_COLUMNS = ["BUYER COMM", "SELLER COMM"];
 
 export async function ingestWholesaleCommCsv(csvText: string): Promise<WholesaleCommResult> {
   await ensureRepColumns();
   const rows: Record<string, string>[] = parseSheet(csvText, { columns: true });
+  const report: ReportLine[] = [];
+  const cell = (row: Record<string, string>, col: string) => (row[col] ?? "").trim() || null;
+  const rowNumberOf = new Map<Record<string, string>, number>();
+  rows.forEach((r, i) => {
+    rowNumberOf.set(r, i + 2); // the header is row 1
+    const vin = (r["VIN"] || "").trim();
+    if (!vin) {
+      if (Object.values(r).some((v) => (v ?? "").trim())) {
+        report.push({ kind: "skipped", rowNumber: i + 2, vin: null, stock: cell(r, "STOCK #"), column: "VIN", sheetValue: null, bookValue: null, reason: "No VIN: a row is matched to its car by VIN." });
+      }
+    } else if ((r["MAKE"] || "").trim().toUpperCase() === "DUMMY") {
+      report.push({ kind: "skipped", rowNumber: i + 2, vin, stock: cell(r, "STOCK #"), column: "MAKE", sheetValue: "DUMMY", bookValue: null, reason: "A DUMMY row (MAKE is DUMMY): not a car." });
+    }
+  });
   const withVin = rows.filter((r) => (r["VIN"] || "").trim() && (r["MAKE"] || "").trim().toUpperCase() !== "DUMMY");
 
   const vins = Array.from(new Set(withVin.map((r) => r["VIN"].trim())));
@@ -103,10 +124,25 @@ export async function ingestWholesaleCommCsv(csvText: string): Promise<Wholesale
   }
 
   for (const row of withVin) {
-    const vehicleId = vehicleByVin.get(row["VIN"].trim());
+    const rowNumber = rowNumberOf.get(row) ?? null;
+    const vin = row["VIN"].trim();
+    const stock = cell(row, "STOCK #");
+    const vehicleId = vehicleByVin.get(vin);
     if (!vehicleId) {
       unmatchedVehicle += 1;
+      report.push({ kind: "unmatched", rowNumber, vin, stock, column: "VIN", sheetValue: vin, bookValue: null, reason: "This VIN is not in Stock Data, so its commission and people were not loaded. Upload STOCK_DATA first, or check the VIN." });
       continue;
+    }
+    for (const col of COMM_DATE_COLUMNS) {
+      if (cell(row, col) && !dateOf(row[col])) report.push({ kind: "unreadable", rowNumber, vin, stock, column: col, sheetValue: cell(row, col), bookValue: null, reason: "Not a date the upload can read, so it was taken as blank." });
+    }
+    for (const col of COMM_MONEY_COLUMNS) {
+      if (cell(row, col) && money(row[col]) === null) report.push({ kind: "unreadable", rowNumber, vin, stock, column: col, sheetValue: cell(row, col), bookValue: null, reason: "Not an amount the upload can read, so no commission line was written for it." });
+    }
+    for (const [commCol, personCol] of [["BUYER COMM", "BUYER"], ["SELLER COMM", "SELLER"]] as const) {
+      if (money(row[commCol]) && !(row[personCol] || "").trim()) {
+        report.push({ kind: "skipped", rowNumber, vin, stock, column: commCol, sheetValue: cell(row, commCol), bookValue: null, reason: `${commCol} has an amount but ${personCol} is blank, so no commission line was written (and an unpaid one from an earlier upload was removed).` });
+      }
     }
 
     await db("vehicle")
@@ -135,5 +171,5 @@ export async function ingestWholesaleCommCsv(csvText: string): Promise<Wholesale
     }
   }
 
-  return { rowsWithVin: withVin.length, unmatchedVehicle, inserted, updated, removed };
+  return { rowsWithVin: withVin.length, unmatchedVehicle, inserted, updated, removed, rawRows: rows.length, report };
 }
