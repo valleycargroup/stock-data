@@ -75,7 +75,7 @@ const G: Record<string, string> = {
   "seller flat paid": "The $100 the seller gets when two different people bought and sold the car (none if the buyer sold it himself, or Darren was the seller).",
   "charged back": "Commission taken back from a person, e.g. on a buyback.",
   lane: "Which pay run a line belongs to: Wholesale (1st and 15th) or Buy Center (biweekly, paid Friday).",
-  "payroll access": "Payroll is its own permission on top of full admin (Darren's rule). Tech Support always has it.",
+  "payroll access": "Payroll is its own permission on top of full admin. Tech Support always has it.",
   "bonus ladder (reference only)": "Buy Center bonus: 15 cars = $500, 21 cars = $1,500 (fleet excluded). Reference only.",
   // reps and buy center
   "open cars": "Cars this person bought that aren't sold, or sold and not finished (not delivered or not paid).",

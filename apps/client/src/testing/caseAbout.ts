@@ -551,7 +551,7 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
   },
   "settings-decisions-grouped": {
     feature: "Settings > Decisions: every choice about how the book counts, in six groups (Payroll, Dealer to Dealer, Cars and costs, Reps and people, Titles, Dealers).",
-    does: "Each choice is a set of plain answers; the one in use is ticked and the starting one is marked. \"Asked Darren\" marks the questions sent to him, \"Darren's rule\" a starting choice from his files. A change applies within seconds, goes in the Change log and is undone by picking the starting answer. New: what \"BC fleet\" means (fleet accounts, or our standard car inventory) sets the channel of cars the CRM adds.",
+    does: "Each choice is a set of plain answers; the one in use is ticked and the starting one is marked. A change applies within seconds, goes in the Change log and is undone by picking the starting answer. New: what \"BC fleet\" means (fleet accounts, or our standard car inventory) sets the channel of cars the CRM adds.",
     why: "The choices were spread over a Payroll tab, a card on Connections and a box on the D2D page; one grouped page means Darren's answers can be set the day they come back, with no release.",
   },
   "people-add-by-hand": {

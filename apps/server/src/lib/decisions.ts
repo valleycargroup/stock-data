@@ -193,7 +193,7 @@ export const DECISIONS: Decision[] = [
     name: "repAtCostWithPack",
     group: "Reps and people",
     label: "A rep's own \"at cost\"",
-    help: "Darren's rule (7 Sept): pack is a company charge and never appears on a rep's numbers. Admins always see cost with pack.",
+    help: "Pack is a company charge and never appears on a rep's numbers. Admins always see cost with pack.",
     choices: [
       { value: false, label: "Without pack" },
       { value: true, label: "With pack" },

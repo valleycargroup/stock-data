@@ -408,7 +408,7 @@ const DealerDetail = () => {
             </div>
           )}
           <p className="text-xs text-muted-foreground">
-            Darren's rule tests the sheet's DATE TITLE SENT. The book doesn't hold that date yet, so "title sent" here is the same
+            The billing rule tests the sheet's DATE TITLE SENT. The book doesn't hold that date yet, so "title sent" here is the same
             test as Fully exposed: a title shipped date or title status Clear. Check the title before billing on the strictest rule.
           </p>
         </CardContent>

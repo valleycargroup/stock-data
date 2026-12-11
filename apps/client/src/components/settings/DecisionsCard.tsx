@@ -5,8 +5,8 @@ import PaydayPreview from "./PaydayPreview";
 
 // Settings > Decisions: every choice about how the book counts, grouped by area (server lib/decisions.ts). Each shows
 // the choice in use; picking another takes effect within a few seconds (no release) and is kept in the Change log.
-// The starting choice is marked; picking it again undoes a change. "Asked Darren" marks a question sent to him,
-// "Darren's rule" a starting choice taken from his code or notes.
+// The starting choice is marked; picking it again undoes a change. Which choices are with Darren, or come from his
+// code or notes, is kept in lib/decisions.ts (`darren`) and the handoff only, never on screen (Michael 2026-12-11).
 export default function DecisionsCard({
   decisions,
   groups,
@@ -29,10 +29,7 @@ export default function DecisionsCard({
           pick it again to put it back. A change applies within a few seconds and is in the Change log tab.
         </p>
         <p className="mt-1 text-muted-foreground">
-          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">Asked Darren</span> the question is with
-          Darren; change it to match his answer.{" "}
-          <span className="rounded bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-900 dark:bg-sky-900/40 dark:text-sky-100">Darren's rule</span> the starting choice is what his
-          spreadsheet or notes do. {changed ? `${changed} setting${changed === 1 ? " is" : "s are"} changed from the starting choice.` : "Everything is on its starting choice."}
+          {changed ? `${changed} setting${changed === 1 ? " is" : "s are"} changed from the starting choice.` : "Everything is on its starting choice."}
         </p>
       </div>
       {groups.map((g) => {
@@ -50,12 +47,6 @@ export default function DecisionsCard({
                   <fieldset className="flex flex-col gap-1.5 rounded-md border p-3" data-testid={`decision-${d.name}`}>
                     <legend className="flex flex-wrap items-center gap-2 px-1 text-sm font-medium">
                       {d.label}
-                      {d.darren === "asked" && (
-                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">Asked Darren</span>
-                      )}
-                      {d.darren === "rule" && (
-                        <span className="rounded bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-900 dark:bg-sky-900/40 dark:text-sky-100">Darren's rule</span>
-                      )}
                       {d.value !== d.starting && <span className="rounded bg-orange-100 px-1.5 py-0.5 text-xs font-medium text-orange-900">Changed</span>}
                     </legend>
                     <p className="text-xs text-muted-foreground">{d.help}</p>

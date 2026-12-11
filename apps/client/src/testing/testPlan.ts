@@ -2207,8 +2207,8 @@ export const TEST_PLAN: TestCase[] = [
     title: "Decisions: every open choice in one place, grouped, with what Darren was asked",
     scenarios: [],
     steps: [
-      s('Signed in as Tech Support, open Settings and click the "Decisions" tab.', 'Tabs read Connections, Book setup, Decisions, Access, Users, Help, Change log (no Payroll tab). An intro box explains the badges. Six cards in this order: Payroll, Dealer to Dealer, Cars and costs, Reps and people, Titles, Dealers, each with one line on what it covers.'),
-      s('Read the badges on each choice.', 'The ticked answer of each choice is the one in use; the starting answer is marked "Starting choice". "Asked Darren" is on the 5 choices behind the 4 questions emailed to him (a losing car\'s negative buyer commission; the Retail run and when a retail car counts as funded; what "BC fleet" means; the four AUCTION_ sheets on a D2D deal). "Darren\'s rule" is on choices his files already settle.'),
+      s('Signed in as Tech Support, open Settings and click the "Decisions" tab.', 'Tabs read Connections, Book setup, Decisions, Access, Users, Help, Change log (no Payroll tab). An intro box explains the "Starting choice" mark. Six cards in this order: Payroll, Dealer to Dealer, Cars and costs, Reps and people, Titles, Dealers, each with one line on what it covers.'),
+      s('Read the badges on each choice.', 'The ticked answer of each choice is the one in use; the starting answer is marked "Starting choice". No choice says who asked or decided it (no "Asked Darren" or "Darren\'s rule" labels).'),
       s('In the Payroll card, find the payday preview at the bottom of the card. Pick "The Friday before" for a weekend payday.', 'The preview of the next paydays moves at once, the choice shows "Changed", and a toast says it was saved. Pick "The Monday after" again: back to "Starting choice".'),
       s('In "Cars and costs", find "What \"BC fleet\" means" and pick "Our standard car inventory".', 'Saved. From now on a car the CRM adds that is not on the DRIVEWAY register goes on BC fleet, and its channel note says "standard inventory". Cars already in the book keep their channel. Pick "Cars bought from a fleet account" again.'),
       s('Open the "Change log" tab.', 'Four new rows (two changes and two put back), each naming the group and the choice (Payroll: weekend payday; Cars and costs: what BC fleet means), with from / to and who.'),
@@ -2593,7 +2593,7 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s(
         'Open Settings > Decisions and find the Dealer to Dealer group.',
-        'Under "The four AUCTION_ sheets (IN_TRANS, OUT_TRANS, KICK_TRANS, PDI)" the ticked choice is "Counted in the deal\'s figures", marked "Starting choice" and "Asked Darren". (If not, pick it first.)',
+        'Under "The four AUCTION_ sheets (IN_TRANS, OUT_TRANS, KICK_TRANS, PDI)" the ticked choice is "Counted in the deal\'s figures", marked "Starting choice". (If not, pick it first.)',
       ),
       s(
         `${CREATE("D2D transport and PDI (d2d-costs)")} Then click Dealer to Dealer, pick "All", and scroll to the card "Transport and PDI on D2D deals (the AUCTION_ sheets)".`,

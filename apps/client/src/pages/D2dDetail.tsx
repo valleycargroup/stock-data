@@ -84,7 +84,7 @@ const D2dDetail = () => {
       {w && (
         <Card className="max-w-3xl">
           <CardHeader>
-            <CardTitle className="text-sm font-semibold text-muted-foreground">Worked out (Darren's rule)</CardTitle>
+            <CardTitle className="text-sm font-semibold text-muted-foreground">Worked out</CardTitle>
           </CardHeader>
           <CardContent>
             <Line label="Sale fee (from the dealer we took it from)" value={w.sale_fee} />
