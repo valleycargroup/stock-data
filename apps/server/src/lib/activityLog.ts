@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import type { Knex } from "knex";
 import geoip from "geoip-lite";
 import db from "./db";
 
@@ -31,6 +32,7 @@ export function ensureActivityTables(): Promise<void> {
       .raw(
         `
       ALTER TABLE app_user ADD COLUMN IF NOT EXISTS last_seen_at timestamptz;
+      ALTER TABLE app_user ADD COLUMN IF NOT EXISTS last_page text;
       CREATE TABLE IF NOT EXISTS user_activity_event (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         user_id uuid NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
@@ -109,10 +111,32 @@ export function geo(ip: string | null): { city: string | null; region: string | 
 
 const lastRecorded = new Map<string, number>();
 const lastSeenWritten = new Map<string, number>();
+const lastPageWritten = new Map<string, string>();
+const pendingPage = new Map<string, string>();
+// a move to another page is written this long after it (the burst of calls as a page opens is one write, and quick
+// clicks through several tabs write only the last one)
+const PAGE_WRITE_DELAY_MS = 2_000;
+
+function writePageSoon(userId: string, page: string): void {
+  const waiting = pendingPage.has(userId);
+  pendingPage.set(userId, page);
+  if (waiting) return;
+  setTimeout(() => {
+    const p = pendingPage.get(userId);
+    pendingPage.delete(userId);
+    if (!p || p === lastPageWritten.get(userId)) return;
+    lastPageWritten.set(userId, p);
+    lastSeenWritten.set(userId, Date.now());
+    ensureActivityTables()
+      .then(() => db("app_user").where({ id: userId }).update({ last_seen_at: db.fn.now(), last_page: p }))
+      .catch((e) => console.error(`[activity] could not record the page for ${userId}`, e));
+  }, PAGE_WRITE_DELAY_MS).unref?.();
+}
 
 // Called by requireAuth on every signed-in request. Never awaited and never throws: logging must not slow or break
-// the request. last_seen_at (for "On now") is written at most once a minute per person; an activity row at most
-// once per 15 minutes.
+// the request. last_seen_at (for "On now") is written at most once a minute per person, and last_page (On now's
+// "On page") with it; a move to another page is written on its own two seconds later (one small update, no visit
+// row); an activity row (the visit list) at most once per 15 minutes.
 export function recordUserActivity(req: Request, userId: string): void {
   const now = Date.now();
   const page = String(req.headers["x-stock-data-page"] || "").slice(0, 200) || null;
@@ -120,14 +144,23 @@ export function recordUserActivity(req: Request, userId: string): void {
   const writeSeen = seen === undefined || now - seen >= 60_000;
   const last = lastRecorded.get(userId);
   const writeEvent = last === undefined || now - last >= ACTIVITY_THROTTLE_MS;
+  if (!writeSeen && page && (pendingPage.has(userId) || page !== lastPageWritten.get(userId))) writePageSoon(userId, page);
   if (!writeSeen && !writeEvent) return;
-  if (writeSeen) lastSeenWritten.set(userId, now);
+  if (writeSeen) {
+    lastSeenWritten.set(userId, now);
+    if (page) lastPageWritten.set(userId, page);
+    pendingPage.delete(userId); // this write has the newest page
+  }
   if (writeEvent) lastRecorded.set(userId, now);
   const ip = requestIp(req);
   const ua = String(req.headers["user-agent"] || "").slice(0, 500) || null;
   (async () => {
     await ensureActivityTables();
-    if (writeSeen) await db("app_user").where({ id: userId }).update({ last_seen_at: db.fn.now() });
+    if (writeSeen) {
+      await db("app_user")
+        .where({ id: userId })
+        .update(page ? { last_seen_at: db.fn.now(), last_page: page } : { last_seen_at: db.fn.now() });
+    }
     if (writeEvent) await db("user_activity_event").insert({ user_id: userId, ip_address: ip, user_agent: ua, page, ...geo(ip) });
   })().catch((e) => console.error(`[activity] could not record activity for ${userId}`, e));
 }
@@ -136,6 +169,8 @@ export function recordUserActivity(req: Request, userId: string): void {
 export function resetActivityThrottle(userId: string): void {
   lastRecorded.delete(userId);
   lastSeenWritten.delete(userId);
+  lastPageWritten.delete(userId);
+  pendingPage.delete(userId);
 }
 
 // ------------------------------------------------------------------------------------------- sign-ins
@@ -464,6 +499,8 @@ export function changeLogMiddleware(req: Request, res: Response, next: NextFunct
   };
   res.on("finish", () => {
     if (res.statusCode >= 400 || !req.user || req.skipChangeLog) return;
+    // a preview (what a change would do, shown before it is confirmed: Settings > Access, Users) changes nothing
+    if ((req.body as { preview?: unknown } | undefined)?.preview === true) return;
     const key = routeKey(req) ?? `${req.method} ${req.originalUrl.split("?")[0]}`;
     if (NOT_CHANGES.some((re) => re.test(key))) return;
     void writeChangeEvents(req, key, payload).catch((e) => console.error("[activity] could not write the change log", e));
@@ -508,6 +545,63 @@ async function writeChangeEvents(req: Request, key: string, payload: unknown): P
       detail: JSON.stringify(detail),
     })),
   );
+}
+
+// ------------------------------------------------------------------------------------------- what the feeds wrote
+
+// What the feeds and the sheet upload are called on the change log (routes/activity.route.ts)
+export const FEED_SOURCE: Record<string, { area: string; action: string; who: string }> = {
+  auction: { area: "Auction", action: "The Auction feed changed a car", who: "Auction feed" },
+  crm: { area: "CRM", action: "The CRM feed changed a car", who: "CRM feed" },
+  fleet_command: { area: "Fleet Command", action: "The Fleet Command feed changed a car", who: "Fleet Command feed" },
+  csv: { area: "Vehicles", action: "The STOCK_DATA upload changed a car", who: "STOCK_DATA upload" },
+  hand: { area: "Vehicles", action: "Edited a car", who: "" },
+};
+
+// change_event rows copied from vehicle_change when the car itself was removed (detail.kept_from): shown with the
+// feed rows, only when "What the feeds wrote" is ticked
+export const KEPT_FEED_CHANGE = "vehicle_change";
+
+const sqlText = (s: string) => `'${s.replace(/'/g, "''")}'`;
+const bySource = (pick: (f: { area: string; action: string; who: string }) => string, otherwise: string) =>
+  `case c.source ${Object.entries(FEED_SOURCE)
+    .map(([k, v]) => `when ${sqlText(k)} then ${sqlText(pick(v))}`)
+    .join(" ")} else ${otherwise} end`;
+
+// The change log's columns for vehicle_change rows (c) joined to their car (v): which rows are shown (hand edits
+// only from before the change log began; they are in change_event after that), one row per car per pull (or per
+// car per minute for the sheet upload and hand edits), and the who / tab / what of each.
+export function feedChangeColumns() {
+  return {
+    where: `(c.source <> 'hand' or c.changed_at < coalesce((select min(occurred_at) from change_event where detail->>'kept_from' is distinct from '${KEPT_FEED_CHANGE}'), 'infinity'::timestamptz))`,
+    groupBy: "c.source, c.vehicle_id, v.vin, v.stock_number, c.changed_by, coalesce(c.feed_run_id::text, to_char(date_trunc('minute', c.changed_at), 'YYYY-MM-DD HH24:MI'))",
+    who: bySource((f) => f.who, "c.source"),
+    email: "case when c.source = 'hand' then c.changed_by else null end",
+    area: bySource((f) => f.area, "'Vehicles'"),
+    action: bySource((f) => f.action, "'Changed a car'"),
+    label: "concat_ws(' · ', v.vin, v.stock_number)",
+    changes: "jsonb_agg(jsonb_build_object('field', c.field, 'label', c.field, 'from', c.old_value, 'to', c.new_value) order by c.field)",
+  };
+}
+
+// Before cars are removed (Testing: Clear), what the feeds wrote onto them is copied into change_event, so the change
+// log keeps those rows (vehicle_change goes with the car: ON DELETE CASCADE). The copy says why the car is gone.
+export async function keepFeedChangesOfRemovedCars(trx: Knex.Transaction, vehicleIds: string[], summary: string): Promise<number> {
+  if (!vehicleIds.length) return 0;
+  // (no ensureActivityTables here: its DDL runs on another connection and could wait on this transaction's locks)
+  const exists = (await trx.raw("SELECT to_regclass('public.change_event') AS a, to_regclass('public.vehicle_change') AS b")).rows[0];
+  if (!exists?.a || !exists?.b) return 0;
+  const f = feedChangeColumns();
+  const r = await trx.raw(
+    `INSERT INTO change_event (occurred_at, user_id, user_name, user_email, area, action, method, path, record_type, record_id, record_label, summary, changes, detail)
+     SELECT max(c.changed_at), null, ${f.who}, ${f.email}, ${f.area}, ${f.action}, 'FEED', 'vehicle_change', 'vehicle', null, ${f.label}, ?, ${f.changes},
+            jsonb_build_object('source', c.source, 'kept_from', '${KEPT_FEED_CHANGE}', 'car_removed', true)
+       FROM vehicle_change c JOIN vehicle v ON v.id = c.vehicle_id
+      WHERE c.vehicle_id = ANY(?::uuid[]) AND ${f.where}
+      GROUP BY ${f.groupBy}`,
+    [summary, vehicleIds],
+  );
+  return Number(r.rowCount || 0);
 }
 
 // Daily: sign-ins and site activity older than two years go (the change log is kept).

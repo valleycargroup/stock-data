@@ -909,7 +909,7 @@ export const TEST_PLAN: TestCase[] = [
       s('Switch to "Full admin — Dev Admin" and open Recon.', 'Now "Export PDI" and "Export RETAIL_PDI" are there. Transport still has no Export buttons.'),
       s(
         'Switch back to Tech Support. In Settings > Access untick "Export the recon sheets" for Full admin again (reason "Test of exports done"). Then open Activity > Change log.',
-        'The newest rows include "Exported PDI" (tab Exports, by you) with the number of rows, and the two Access changes.',
+        'The take-away warning (type the word) says "This takes away access that people have now. Read who is affected before you go on." and "This changes people\'s access, not cars" (nothing about linked cars). In the change log the newest rows include "Exported PDI" (tab Exports, by you) with the number of rows, and exactly two "Changed access" rows, each with its reason. Opening a tick box\'s preview is not a change and is not listed.',
       ),
     ],
   },
@@ -1983,7 +1983,10 @@ export const TEST_PLAN: TestCase[] = [
         'Press "Log out" at the bottom of the sidebar. On the sign-in page type Email support@stockdata.local, a wrong password, and press "Sign in".',
         'The sign-in page "Stock Data" with Email, Password and "Sign in". After the wrong password the red message "Invalid email or password" appears under the boxes and you stay there.',
       ),
-      s('Type the right local password (dev-support-change-me unless it was changed) and press "Sign in".', "Dashboard, with Settings and Testing in the sidebar."),
+      s(
+        'Type the right local password (dev-support-change-me unless it was changed) and press "Sign in".',
+        "Dashboard, with Settings and Testing in the sidebar: Tech Support's own first tab, not Dealer to Dealer (Log out forgets the page the last person was on).",
+      ),
     ],
   },
   {
@@ -2341,11 +2344,11 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s(
         'Click Activity, the last item in the left sidebar. It opens on the "On now" tab.',
-        'Four tiles: ON NOW, SIGNED IN TODAY, FAILED SIGN-INS TODAY, CHANGES TODAY. Under them a card "On now" with your own row:\n• Person: Dev Tech Support, with a green dot and support@stockdata.local under it\n• Group: Tech Support\n• Last seen: just now\n• On page: Activity\n• Browser: the browser you are using, e.g. "Chrome on Windows"\n• IP address: a number like 172.21.0.1 (on this local copy it is the Docker network)\n• Place: "—" (a local address has no place; on the live site it shows a city, e.g. "Phoenix, AZ, US")',
+        'Four tiles: ON NOW, SIGNED IN TODAY, FAILED SIGN-INS TODAY, CHANGES TODAY. SIGNED IN TODAY says "of N people who can sign in" and never counts more than N (a turned-off login is in neither number). Under them a card "On now" with your own row:\n• Person: Dev Tech Support, with a green dot and support@stockdata.local under it\n• Group: Tech Support\n• Last seen: just now\n• On page: Activity (the page you are on now; after a move to another page it changes within a few seconds)\n• Browser: the browser you are using, e.g. "Chrome on Windows"\n• IP address: a number like 172.21.0.1 (on this local copy it is the Docker network)\n• Place: "—" (a local address has no place; on the live site it shows a city, e.g. "Phoenix, AZ, US")',
       ),
       SIGN_IN(ADMIN, "Dashboard"),
       s('Wait until the Dashboard has loaded, then sign back in as Tech Support: in "Local dev: sign in as" pick "Tech Support — Dev Tech Support", and click Activity in the sidebar.', 'The "On now" card has two rows: Dev Tech Support (On page: Activity) and Dev Admin (Group: Full admin, Last seen "just now" or "1 min ago", On page: Dashboard). The ON NOW tile says 2.'),
-      s('Click the "People" tab (next to "On now").', 'One row per person who can sign in, most recently on first. Dev Tech Support and Dev Admin each have a green dot and a green "On now" label; people who were never on say "never" under "Last on" (e.g. Casey Aragon (dev)).'),
+      s('Click the "People" tab (next to "On now").', 'One row per person who can sign in, most recently on first. Dev Tech Support and Dev Admin each have a green dot and a green "On now" label; anyone who was never on says "never" under "Last on". "Last sign-in" is the last sign-in with a password: a login only ever used through "Local dev: sign in as" (this local copy) says "never" there, though its sign-ins are counted.'),
       s('Click the Dev Admin row.', 'A list "Visits by Dev Admin (latest 200)" opens under the row with today\'s visit: When (today\'s date and time), On page: Dashboard, Browser, IP address, Place. Click the row again to close it.'),
     ],
   },
@@ -2403,12 +2406,15 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: ["auction-own-sale"],
     steps: [
       s(`${CREATE("Auction sale of our car")} Then press "Pull now: Auction" on its box.`, 'Toast "Pulled from Auction".'),
-      s('Open Activity > Change log.', 'Near the top: a row Tab "Testing", What "Pulled a feed from Testing", and above or below it "Created test data" (both by Dev Tech Support). Click the Pull row: "Result" lists what the pull did: "sales 2 · cars updated 2 · fields written 5".'),
-      s('Tick "What the feeds wrote" (right of the date boxes). Type TAOWN001 in the find box.', 'A row with Who "Auction feed" (a blue "feed" label), Tab "Auction", What "The Auction feed changed a car", Record TESTAOWN000000001 · TAOWN001, Changed "Buy fee, Sale date, Sale price +1 more". Click it:\n• Buy fee: Before blank, After 325\n• Sale date: Before blank, After 2026-09-28 (2 days before the test date)\n• Sale price: Before blank, After 20575\n• Sold to: Before blank, After TEST DEALER AUCTION\nand "Source: Auction feed".'),
+      s('Open Activity > Change log.', 'Near the top: a row Tab "Testing", What "Pulled a feed from Testing", and above or below it "Created test data" (both by Dev Tech Support). Click the Pull row: "Result" lists what the pull did, e.g. "sales 2 · cars updated 2 · fields written 5" (sales can be more when other scenarios\' sales are on the Auction too).'),
+      s('Tick "What the feeds wrote" (right of the date boxes; clicking the words ticks it too). Type TAOWN001 in the find box.', 'A row with Who "Auction feed" (a blue "feed" label), Tab "Auction", What "The Auction feed changed a car", Record TESTAOWN000000001 · TAOWN001, Changed "Buy fee, Sale date, Sale price +1 more". Click it:\n• Buy fee: Before blank, After 325\n• Sale date: Before blank, After 2026-09-28 (2 days before the test date)\n• Sale price: Before blank, After 20575\n• Sold to: Before blank, After TEST DEALER AUCTION\nand "Source: Auction feed".'),
       s('Clear the find box. With "What the feeds wrote" still ticked, open the "Everyone" drop-down and pick "The feeds and the upload only".', "Only feed rows (blue feed label): the Auction, CRM and Fleet Command feeds and the STOCK_DATA upload, never a person."),
       s('Untick "What the feeds wrote".', "The feed rows go; only people's changes are listed."),
       s('Optional, needs a sheet: on Recon press the PDI upload and pick a PDI file. Then open Activity > Change log.', 'A row Tab "Recon", What "Uploaded a recon sheet"; clicking it shows File (the file name and size) and Result (the rows read and added).'),
-      s('On this Testing page press "Clear" on Auction sale of our car.', "The test data goes; the change log rows stay."),
+      s(
+        'On this Testing page press "Clear" on Auction sale of our car. Then open Activity > Change log, tick "What the feeds wrote" and type TAOWN001 in the find box.',
+        'The test data goes; the change log rows stay. The "Auction feed" row for TESTAOWN000000001 · TAOWN001 is still there with the same Before / After values, now with the line "The car was test data; removed since by Clear on the Testing tab." (its Record is no longer a link: the car is gone). Untick the box: that row goes with the other feed rows.',
+      ),
     ],
   },
   {

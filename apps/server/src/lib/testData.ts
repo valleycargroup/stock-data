@@ -1,5 +1,6 @@
 import knex, { type Knex } from "knex";
 import { removeTestPeople } from "./people";
+import { keepFeedChangesOfRemovedCars } from "./activityLog";
 import db from "./db";
 import {
   ensureAuctionFeedTables,
@@ -584,6 +585,9 @@ async function clearStockData(
     );
   }
 
+  // Activity's change log keeps what the feeds wrote onto these cars (the test plan: "the test data goes; the change
+  // log rows stay"): copied into change_event before vehicle_change goes with the car
+  await keepFeedChangesOfRemovedCars(trx, ids, "The car was test data; removed since by Clear on the Testing tab.");
   // what goes with each car (cost lines, commissions, change history, field owners: ON DELETE CASCADE) - counted first
   const each = async (table: string) => Number((await trx(table).whereIn("vehicle_id", idList).count<{ n: string }[]>("* as n").first())?.n || 0);
   bump(counts, "Stock Data: vehicle_cost_line", await each("vehicle_cost_line"));

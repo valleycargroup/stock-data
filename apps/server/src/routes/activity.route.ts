@@ -1,6 +1,6 @@
 import { Router } from "express";
 import db from "../lib/db";
-import { ACTIVITY_THROTTLE_MS, ON_NOW_MS, ensureActivityTables, fieldLabel } from "../lib/activityLog";
+import { ACTIVITY_THROTTLE_MS, FEED_SOURCE, KEPT_FEED_CHANGE, ON_NOW_MS, ensureActivityTables, feedChangeColumns, fieldLabel } from "../lib/activityLog";
 import { ensureVehicleChangeTables } from "../lib/schema";
 
 // Activity (lib/activityLog.ts): who is using Stock Data now, each person's use and sign-ins, and the change log.
@@ -43,13 +43,21 @@ router.get("/summary", async (_req, res) => {
           "u.email",
           "g.label as group_label",
           "u.last_seen_at",
+          "u.last_page",
           db.raw(
             `(select row_to_json(e) from (select occurred_at, ip_address, user_agent, city, region, country, page
                from user_activity_event a where a.user_id = u.id order by occurred_at desc limit 1) e) as last_event`,
           ),
         )
         .orderBy("u.last_seen_at", "desc"),
-      db("sign_in_event").whereIn("kind", ["signed_in", "dev_sign_in"]).where("occurred_at", ">=", day).countDistinct({ n: "user_id" }).first(),
+      // the same people as the "of ... who can sign in" beside it: logins turned on now
+      db("sign_in_event as s")
+        .join("app_user as u", "u.id", "s.user_id")
+        .where("u.active", true)
+        .whereIn("s.kind", ["signed_in", "dev_sign_in"])
+        .where("s.occurred_at", ">=", day)
+        .countDistinct({ n: "s.user_id" })
+        .first(),
       db("sign_in_event").where({ kind: "failed" }).where("occurred_at", ">=", day).count({ n: "*" }).first(),
       db("change_event").where("occurred_at", ">=", day).count({ n: "*" }).first(),
       db("app_user").where({ active: true }).count({ n: "*" }).first(),
@@ -58,7 +66,12 @@ router.get("/summary", async (_req, res) => {
       success: true,
       data: {
         onNowMinutes: ON_NOW_MS / 60000,
-        onNow,
+        // "On page" is the page they are on now (app_user.last_page, kept up to date as they move), not the first
+        // page of their latest 15-minute visit row
+        onNow: onNow.map(({ last_page, ...r }: { last_page: string | null; last_event: Record<string, unknown> | null }) => ({
+          ...r,
+          last_event: r.last_event ? { ...r.last_event, page: last_page ?? r.last_event.page ?? null } : last_page ? { page: last_page } : null,
+        })),
         signedInToday: Number(signIns?.n || 0),
         failedToday: Number(failed?.n || 0),
         changesToday: Number(changes?.n || 0),
@@ -172,15 +185,6 @@ router.get("/sign-ins", async (req, res) => {
   }
 });
 
-// What the feeds and the sheet upload are called on the change log
-const FEED_SOURCE: Record<string, { area: string; action: string; who: string }> = {
-  auction: { area: "Auction", action: "The Auction feed changed a car", who: "Auction feed" },
-  crm: { area: "CRM", action: "The CRM feed changed a car", who: "CRM feed" },
-  fleet_command: { area: "Fleet Command", action: "The Fleet Command feed changed a car", who: "Fleet Command feed" },
-  csv: { area: "Vehicles", action: "The STOCK_DATA upload changed a car", who: "STOCK_DATA upload" },
-  hand: { area: "Vehicles", action: "Edited a car", who: "" },
-};
-
 // The change log, newest first. People's changes (change_event); with feeds=1 also what the feeds and the sheet
 // upload wrote onto cars (vehicle_change, one row per car per pull), and car edits made by hand before the change
 // log began. ?search=&area=&userId=&recordType=&recordId=&from=&to=&feeds=1&page=
@@ -196,8 +200,11 @@ router.get("/changes", async (req, res) => {
     const to = toDate(req.query.to);
     const feeds = req.query.feeds === "1" || req.query.feeds === "true";
 
+    // change_event also holds what the feeds wrote onto cars removed since (Testing: Clear; detail.kept_from): those
+    // are feed rows, shown only with "What the feeds wrote"
+    const kept = `e.detail->>'kept_from' = '${KEPT_FEED_CHANGE}'`;
     const people = db("change_event as e").select(
-      db.raw("'person' as kind"),
+      db.raw(`case when ${kept} then 'feed' else 'person' end as kind`),
       db.raw("e.id::text as id"),
       "e.occurred_at",
       "e.user_id",
@@ -215,35 +222,29 @@ router.get("/changes", async (req, res) => {
       "e.ip_address",
     );
     let union = people;
+    if (!feeds) union = people.whereRaw(`not coalesce(${kept}, false)`);
     if (feeds) {
       // one row per car per pull (feed_run_id), or per car per minute for the sheet upload and hand edits
+      const fc = feedChangeColumns();
       const feedRows = db("vehicle_change as c")
         .join("vehicle as v", "v.id", "c.vehicle_id")
-        .whereRaw("(c.source <> 'hand' or c.changed_at < coalesce((select min(occurred_at) from change_event), 'infinity'::timestamptz))")
-        .groupByRaw(
-          "c.source, c.vehicle_id, v.vin, v.stock_number, c.changed_by, coalesce(c.feed_run_id::text, to_char(date_trunc('minute', c.changed_at), 'YYYY-MM-DD HH24:MI'))",
-        )
+        .whereRaw(fc.where)
+        .groupByRaw(fc.groupBy)
         .select(
           db.raw("'feed' as kind"),
           db.raw("'vc:' || min(c.id::text) as id"),
           db.raw("max(c.changed_at) as occurred_at"),
           db.raw("null::uuid as user_id"),
-          db.raw(
-            `case c.source ${Object.entries(FEED_SOURCE)
-              .map(([k, v]) => `when '${k}' then '${v.who.replace(/'/g, "''")}'`)
-              .join(" ")} else c.source end as user_name`,
-          ),
-          db.raw("case when c.source = 'hand' then c.changed_by else null end as user_email"),
-          db.raw(`case c.source ${Object.entries(FEED_SOURCE).map(([k, v]) => `when '${k}' then '${v.area}'`).join(" ")} else 'Vehicles' end as area`),
-          db.raw(`case c.source ${Object.entries(FEED_SOURCE).map(([k, v]) => `when '${k}' then '${v.action}'`).join(" ")} else 'Changed a car' end as action`),
+          db.raw(`${fc.who} as user_name`),
+          db.raw(`${fc.email} as user_email`),
+          db.raw(`${fc.area} as area`),
+          db.raw(`${fc.action} as action`),
           db.raw("'vehicle' as record_type"),
           db.raw("c.vehicle_id::text as record_id"),
-          db.raw("concat_ws(' · ', v.vin, v.stock_number) as record_label"),
+          db.raw(`${fc.label} as record_label`),
           db.raw("null as summary"),
           db.raw("null as reason"),
-          db.raw(
-            "jsonb_agg(jsonb_build_object('field', c.field, 'label', c.field, 'from', c.old_value, 'to', c.new_value) order by c.field) as changes",
-          ),
+          db.raw(`${fc.changes} as changes`),
           db.raw("jsonb_build_object('source', c.source) as detail"),
           db.raw("null as ip_address"),
         );
