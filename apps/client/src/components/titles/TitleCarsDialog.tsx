@@ -16,7 +16,7 @@ export interface TitleCarsTarget {
 export const statusLabel = (c: Pick<TitleCar, "status">) => (c.status === "owed" ? "sold · owed" : c.status === "settled" ? "sold · paid" : "unsold");
 
 const TitleCarsDialog = ({ target, onClose }: { target: TitleCarsTarget | null; onClose: () => void }) => {
-  const [data, setData] = useState<{ total: number; cars: TitleCar[] } | null>(null);
+  const [data, setData] = useState<{ total: number; showMoney: boolean; cars: TitleCar[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { q, setQ, find } = useFind(target);
 
@@ -55,7 +55,7 @@ const TitleCarsDialog = ({ target, onClose }: { target: TitleCarsTarget | null; 
                   <TableHead>We paid</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Sold to</TableHead>
-                  <TableHead className="text-right">At stake</TableHead>
+                  {data.showMoney && <TableHead className="text-right">At stake</TableHead>}
                   <TableHead>Title</TableHead>
                 </TableRow>
               </TableHeader>
@@ -75,7 +75,7 @@ const TitleCarsDialog = ({ target, onClose }: { target: TitleCarsTarget | null; 
                     </TableCell>
                     <TableCell className={c.status === "owed" ? "text-destructive" : ""}>{statusLabel(c)}</TableCell>
                     <TableCell>{c.sold_to || "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums">{money(c.at_stake)}</TableCell>
+                    {data.showMoney && <TableCell className="text-right tabular-nums">{money(c.at_stake)}</TableCell>}
                     <TableCell className="whitespace-nowrap">
                       {c.held ? `in house${c.title_number ? ` · ${c.title_number}` : ""}` : c.stage ? `${c.stage} ${c.stage_since || ""}` : <span className="text-destructive">no notice</span>}
                     </TableCell>

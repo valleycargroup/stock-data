@@ -3,6 +3,7 @@ import { ensureDrivewayRegisterTable, ensureVehiclePayrollColumns, ensureVehicle
 import { loadBookCars, type BookCar } from "./dashboardPanels";
 import { isDriveway, loadBookConfig } from "./bookConfig";
 import { getSetting } from "./appSettings";
+import { bookAsOf } from "./dealerStatements";
 
 // Darren's 17 Sept Titles tab and his Driveway tab, worked out from the book (source/part4i_titles.js,
 // part4f_driveway.js and the TSHIP / TPRES / TCERT / DWY readers in part2_engine.js). Rebuilt 2026-11-10 (VB-811).
@@ -146,7 +147,10 @@ async function loadTitleCars(today: string): Promise<TitleCar[]> {
   });
 }
 
-export async function buildTitleBook(today = iso(new Date()) as string) {
+// Days (in the post, at the auction, since paid) count to the book's as-of date (bookAsOf: the newest date in the
+// book, never after today in Phoenix), the same date the Dashboard, D2D and Dealers use.
+export async function buildTitleBook(asOf?: string) {
+  const today = asOf || (await bookAsOf());
   const cars = await loadTitleCars(today);
   const ids = (xs: TitleCar[]) => xs.map((c) => c.id);
   const paidFor = cars.filter((c) => c.paid_on);
@@ -252,13 +256,14 @@ export async function buildTitleBook(today = iso(new Date()) as string) {
 }
 
 // The cars behind a title number, with the columns a title question needs
-export async function titleCarsByIds(idList: string[], today = iso(new Date()) as string) {
+export async function titleCarsByIds(idList: string[], asOf?: string) {
   const want = new Set(idList);
-  return (await loadTitleCars(today)).filter((c) => want.has(c.id));
+  return (await loadTitleCars(asOf || (await bookAsOf()))).filter((c) => want.has(c.id));
 }
 
 // ---------------------------------------------------------------- the driveway register against the book
-export async function buildDrivewayRegister(showGross: boolean, today = iso(new Date()) as string) {
+export async function buildDrivewayRegister(showGross: boolean, asOf?: string) {
+  const today = asOf || (await bookAsOf()); // Standing counts to the book's as-of date, as on Titles
   const cfg = await loadBookConfig(); // which channels are the driveway column (Settings > Book setup)
   await ensureDrivewayRegisterColumns();
   await ensureVehiclePayrollColumns();
@@ -281,7 +286,7 @@ export async function buildDrivewayRegister(showGross: boolean, today = iso(new 
     const sold = iso(r.sold_date);
     const pickup = iso(r.pickup_date);
     const marked = !!r.marked_delivered;
-    // days standing runs to today for anything not ticked; a typed date on an unticked row is a booking
+    // days standing runs to the book's as-of date for anything not ticked; a typed date on an unticked row is a booking
     const end = marked ? pickup || bookDelivered || today : today;
     return {
       id: r.id as string,
