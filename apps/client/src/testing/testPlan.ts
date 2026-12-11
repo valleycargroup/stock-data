@@ -1118,18 +1118,18 @@ export const TEST_PLAN: TestCase[] = [
         'Type VIN TESTD2DA000000001, Stock # TD2DA001, From TEST D2D DEALER X, Sold to TEST D2D DEALER Y, Sale fee 300, Buy fee 400, Sale date today. Press "Create deal".',
         'Toast "Deal created"; the deal page shows Gross $700, the two commission lines -$30 ("…10% of the sale fee") and -$40 ("…10% of the buy fee"), Net $630.',
       ),
-      s('On the deal page type 100 in Goodwill and press "Save changes".', 'Toast "Deal updated"; the page reloads with Gross $600 and Net $530.'),
+      s('On the deal page type 100 in Goodwill and press "Save changes".', 'Toast "Deal updated" (it stays on screen a few seconds; the page does not reload); the figures above refresh to Gross $600 and Net $530.'),
       s(
         'Press "Save changes" again without changing anything.',
         'Toast "Nothing changed".',
       ),
       s(
         'Pick a date in "Collected (sale paid date)" (today) and press "Save changes".',
-        'Toast "Deal updated"; after the reload the box shows today, and the line under the worked-out figures ends "Collected" followed by today\'s date.',
+        'Toast "Deal updated"; the box shows today (also after F5), and the line under the worked-out figures ends "Collected" followed by today\'s date.',
       ),
       s(
         'Empty the "Collected (sale paid date)" box (click it and press Delete on the month, day and year) and press "Save changes".',
-        'Toast "Deal updated"; after the reload the box is still empty and that line ends "Not collected yet." (an emptied box used to be ignored). There is no delete button for a deal; the red "Clear all test data" on this Testing page removes this one (it clears every D2D deal whose VIN starts with TEST or whose stock # starts with TD2D).',
+        'Toast "Deal updated"; the box is still empty (also after F5) and that line ends "Not collected yet." (an emptied box used to be ignored). There is no delete button for a deal; the red "Clear all test data" on this Testing page removes this one (it clears every D2D deal whose VIN starts with TEST or whose stock # starts with TD2D).',
       ),
     ],
   },
@@ -1315,7 +1315,7 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s(
         'Create Fleet Command costs, press "Pull now" on Fleet Command and read the card "Came back" (Ctrl+F TFCCO002).',
-        'A row for TESTFCCO000000002 (stock TFCCO002 in grey): Sold to TEST DEALER KICKED, Came back (the kick date), Kick or buyback "Kick", Decided by "the book (paid date)" (this kick was entered before Fleet Command had the Buyback button), Dealer paid "not paid", Price $14,500.',
+        'A row for TESTFCCO000000002 (stock TFCCO002 in grey): Sold to TEST DEALER KICKED, Sold 30 days before the test date (2026-08-31 locally: the book\x27s sale, dated on or before the kick, is the one the kick undid), Came back (the kick date, 25 days before), Kick or buyback "Kick", Decided by "the book (paid date)" (this kick was entered before Fleet Command had the Buyback button), Dealer paid "not paid", Price $14,500.',
       ),
       s(
         'Read its "Where it stands" column.',
@@ -1903,7 +1903,7 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s(
         `Open Dealer to Dealer; in "Every deal" press Ctrl+F TAD2D001. Dates count back from ${TD}.`,
-        'TAD2D001 tagged "Auction":\n• Sold: 2026-09-29 (1 day before)\n• From: TEST DEALER D2D SELLER\n• To: TEST DEALER D2D BUYER\n• Sale fee: —\n• Buy fee: $300\n• Transport: "they collected"\n• Commission: $30, "by the rule"\n• Net: $270\nAn amber line near the top, e.g. "6 deals from the Auction still need a sale fee."',
+        'TAD2D001 tagged "Auction":\n• Sold: 2026-09-29 (1 day before)\n• From: TEST DEALER D2D SELLER\n• To: TEST DEALER D2D BUYER\n• Sale fee: —\n• Buy fee: $300\n• Transport: "they collected"\n• Commission: $30, "by the rule"\n• Net: $270\nAn amber line near the top, e.g. "6 deals from the Auction still need a sale fee." ("1 deal from the Auction still needs a sale fee." when only one).',
       ),
       s('Read "Deals with no sale fee" in the bottom "Data check" card.', "Its badge is 1 higher than you wrote down (it counts deals; it does not list them)."),
       s(
@@ -2745,9 +2745,9 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s(`${CREATE("Titles and driveway")}`, "The scenario box says Created."),
       SIGN_IN(TITLE, "Titles"),
-      s('Look at the tiles at the top of Titles, then scroll to the Driveway part.', 'The tiles show car counts only: no "$… at cost" or "$… owed to us" lines under them. Money columns show "—", and the Driveway tables have no "Sale" column and no Gross.'),
+      s('Look at the tiles at the top of Titles, then scroll to the Driveway part.', 'The tiles show car counts only: no "$… at cost" or "$… owed to us" lines under them. No money columns anywhere on Titles: the Inbound tables have no "Money waiting", "Sitting at the auction" and "In the post" no "Owed", "Paid for, no title in house" no "Money" or "At stake", and a tile\x27s car list (click PAID FOR, NO TITLE) no "At stake". The Driveway tables have no "Sale" column and no Gross.'),
       BACK_TO_SUPPORT,
-      s('Open Settings > Decisions. Under "Title staff (Titles without \"See money\") on Titles" pick "See money". Then sign in as Title admin again and open Titles.', 'The tiles now carry "$… at cost" and "$… owed to us", and the Driveway tables have a "Sale" column.'),
+      s('Open Settings > Decisions. Under "Title staff (Titles without \"See money\") on Titles" pick "See money". Then sign in as Title admin again and open Titles.', 'The tiles now carry "$… at cost" and "$… owed to us", the money columns are back (Money waiting, Owed, At stake), and the Driveway tables have a "Sale" column.'),
       BACK_TO_SUPPORT,
       s('Settings > Decisions: pick "Don\'t see money" again. On this Testing page press "Clear" on Titles and driveway.', "The setting is back as it started; the test data goes."),
     ],
