@@ -2139,8 +2139,11 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s('Open Settings > Access. Press "Add a group" (top right of the "Groups" section), name it Test Group, start it empty and save with the reason "Test of groups".', 'In the "Groups" section a new row: Test Group, "What it is for" empty, People 0, Permissions 0, Kind "Added", with "Rename…" and a red "Remove…". The six built-in groups say "Built in" and have no Remove; Tech Support says "Always everything (fixed)". Permissions has a new column "Test Group".'),
       s('On the Full admin row, look for "Remove…".', 'There is none: a built-in group cannot be removed.'),
+      s('In the Permissions grid, tick "Open Transport" in the Test Group column (reason "Test of groups").', 'Saved; nobody gets anything (nobody is in the group). The Test Group row shows Permissions 1.'),
       s('On the Test Group row press "Remove…".', 'A dialog "Remove the group Test Group?" says What happens (the group and its ticks are removed; Restore in the Change log puts it back) and What does NOT happen (nobody loses access; no other group or person changes). The red "Remove Test Group" button is greyed out.'),
-      s('Type "Test of groups" in "Why?" and Test Group in "To confirm, type the group\'s name", then press "Remove Test Group".', 'Toast "Test Group removed"; the row and its Permissions column are gone. The Change log tab has "Access: group added" and "Access: group removed" rows with your reason.'),
+      s('Type "Test of groups" in "Why?" and Test Group in "To confirm, type the group\'s name", then press "Remove Test Group".', 'Toast "Test Group removed"; the row and its Permissions column are gone. The Change log tab has "Access: group added" and "Access: group removed" rows with your reason, and both have a Restore button.'),
+      s('On the "Access: group removed" row press "Restore" and give the reason "Test of groups".', 'Saved. Settings > Access has Test Group again: People 0, Permissions 1, "Open Transport" ticked in its column. The Change log has a new "Access: group added" row "Test Group (put back with its 1 ticked permission)", marked "a Restore".'),
+      s('Remove Test Group again (as above) to leave Access as found.', 'Toast "Test Group removed"; the row is gone.'),
       s('(Optional) Add a group again, move one test login into it on the Users tab (Edit), then come back.', 'Its "Remove…" is greyed out; hovering says to move the person to another group first. Move them back, and Remove works again.'),
     ],
   },

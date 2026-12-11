@@ -18,7 +18,8 @@ import { ACCESS_PERMISSION, ALLOW_KEYS, BUILT_IN_GROUPS, PERMISSIONS, TECH_SUPPO
 
 export type AccessAction =
   | { type: "group_perm"; group: string; permission: string; enabled: boolean }
-  | { type: "group_add"; key?: string; label: string; description?: string; copyFrom?: string | null }
+  // permissions: the exact ticks, set only by Restore of a removed group (the page sends copyFrom instead)
+  | { type: "group_add"; key?: string; label: string; description?: string; copyFrom?: string | null; permissions?: string[] }
   | { type: "group_update"; group: string; label?: string; description?: string }
   | { type: "group_delete"; group: string }
   | { type: "user_group"; userId: string; group: string }
@@ -145,7 +146,11 @@ function apply(s: AccessState, a: AccessAction): void {
       a.key = key; // the log and the undo need the key it got
       if (a.copyFrom) needGroup(a.copyFrom);
       s.groups.set(key, { key, label, description: (a.description ?? "").trim(), built_in: false });
-      const from = a.copyFrom ? (a.copyFrom === TECH_SUPPORT ? new Set(ALLOW_KEYS) : new Set(s.groupPerms.get(a.copyFrom))) : new Set<string>();
+      const from = a.permissions
+        ? new Set(a.permissions.filter((k) => permissionDef(k)))
+        : a.copyFrom
+          ? a.copyFrom === TECH_SUPPORT ? new Set(ALLOW_KEYS) : new Set(s.groupPerms.get(a.copyFrom))
+          : new Set<string>();
       s.groupPerms.set(key, from);
       return;
     }
@@ -261,8 +266,12 @@ function inverse(before: AccessState, a: AccessAction): AccessAction | null {
       const g = before.groups.get(a.group)!;
       return { type: "group_update", group: a.group, label: g.label, description: g.description };
     }
-    case "group_delete":
-      return null;
+    case "group_delete": {
+      // put back: the group again, under the same key, name and description, with exactly the ticks it had. A group
+      // can only be removed once nobody is in it, so there are no members to put back.
+      const g = before.groups.get(a.group);
+      return g ? { type: "group_add", key: g.key, label: g.label, description: g.description, permissions: [...(before.groupPerms.get(a.group) ?? [])] } : null;
+    }
     case "user_group":
       return { type: "user_group", userId: a.userId, group: before.users.get(a.userId)!.role };
     case "user_override":
@@ -299,7 +308,7 @@ function describe(before: AccessState, a: AccessAction): { key: string; old: str
     case "group_perm":
       return { key: "access_group_permission", old: `${groupLabel(before, a.group)} · ${permLabel(a.permission)}: ${a.enabled ? "off" : "on"}`, next: a.enabled ? "on" : "off", word: groupLabel(before, a.group) };
     case "group_add":
-      return { key: "access_group_add", old: null, next: `${a.label.trim()}${a.copyFrom ? ` (copied from ${groupLabel(before, a.copyFrom)})` : ""}`, word: a.label.trim() };
+      return { key: "access_group_add", old: null, next: `${a.label.trim()}${a.permissions ? ` (put back with its ${a.permissions.length} ticked permission${a.permissions.length === 1 ? "" : "s"})` : a.copyFrom ? ` (copied from ${groupLabel(before, a.copyFrom)})` : ""}`, word: a.label.trim() };
     case "group_update": {
       const g = before.groups.get(a.group)!;
       return { key: "access_group_update", old: `${g.label}${g.description ? ` — ${g.description}` : ""}`, next: `${a.label?.trim() ?? g.label}${(a.description ?? g.description) ? ` — ${(a.description ?? g.description).trim()}` : ""}`, word: g.label };
