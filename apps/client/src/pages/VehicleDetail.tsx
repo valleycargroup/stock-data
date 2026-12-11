@@ -186,7 +186,7 @@ const VehicleDetail = () => {
                     <TableCell>{line.description ?? "—"}</TableCell>
                     <TableCell>{line.vendor ?? "—"}</TableCell>
                     <TableCell>{formatMoney(line.amount)}</TableCell>
-                    <TableCell>{line.line_date ?? "—"}</TableCell>
+                    <TableCell>{shortDate(line.line_date ?? null)}</TableCell>
                     <TableCell>{line.payment_id ?? "—"}</TableCell>
                   </TableRow>
                 ))}

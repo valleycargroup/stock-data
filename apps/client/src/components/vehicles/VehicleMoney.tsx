@@ -156,7 +156,7 @@ const VehicleMoney = ({ id }: { id: string }) => {
             <TableBody>
               {data.retail.lines.map((l, i) => (
                 <TableRow key={i}>
-                  <TableCell>{l.line_date || "—"}</TableCell>
+                  <TableCell>{l.line_date ? String(l.line_date).slice(0, 10) : "—"}</TableCell>
                   <TableCell>{l.description || "—"}</TableCell>
                   <TableCell>{l.vendor || "—"}</TableCell>
                   <TableCell className="text-right tabular-nums">{money(l.amount)}</TableCell>
@@ -222,7 +222,7 @@ const VehicleMoney = ({ id }: { id: string }) => {
               <TableBody>
                 {data.kicked.lines.map((l, i) => (
                   <TableRow key={i}>
-                    <TableCell>{l.line_date || "—"}</TableCell>
+                    <TableCell>{l.line_date ? String(l.line_date).slice(0, 10) : "—"}</TableCell>
                     <TableCell>{l.description || "—"}</TableCell>
                     <TableCell>{l.vendor || "—"}</TableCell>
                     <TableCell className="text-right tabular-nums">{money(l.amount)}</TableCell>

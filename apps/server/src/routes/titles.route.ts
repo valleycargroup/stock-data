@@ -92,9 +92,13 @@ router.get("/summary", async (_req, res) => {
 // Darren's 17 Sept Titles tab worked out from the book (lib/titleBook.ts): paid for with no title in house,
 // inbound by stage and by holder with the money waiting, in the post (shipped, from, to, tracking), and the
 // certificates of title held / numbers to query.
-router.get("/book", async (_req, res) => {
+router.get("/book", async (req, res) => {
   try {
-    return res.json({ success: true, data: await buildTitleBook() });
+    const book = await buildTitleBook();
+    // Title staff without "See a car's money" get the book with every money figure blanked, unless Settings >
+    // Decisions says title staff see money (the same rule as the Driveway register)
+    const data = (await titleMoneyShown(can(req, "vehicles.money"))) ? { ...book, showMoney: true } : titleBookNoMoney(book);
+    return res.json({ success: true, data });
   } catch (error) {
     console.error("Failed to build the titles book", error);
     return res.status(500).json({ success: false, message: "Failed to build the titles book" });
@@ -106,7 +110,9 @@ router.post("/cars", async (req, res) => {
   const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((x: unknown) => typeof x === "string").slice(0, 5000) : [];
   try {
     const cars = findCars(await titleCarsByIds(ids), req.body?.q, (c) => [c.vin, c.stock_number, c.bought_from, c.sold_to]);
-    return res.json({ success: true, data: { total: cars.length, cars: cars.slice(0, 500) } });
+    const showMoney = await titleMoneyShown(can(req, "vehicles.money"));
+    const page = cars.slice(0, 500);
+    return res.json({ success: true, data: { total: cars.length, showMoney, cars: showMoney ? page : page.map(titleCarNoMoney) } });
   } catch (error) {
     console.error("Failed to list title cars", error);
     return res.status(500).json({ success: false, message: "Failed to list the cars" });

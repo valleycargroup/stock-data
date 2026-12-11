@@ -7,7 +7,8 @@ import type { DailyBalances } from "@/lib/dailyBalancesApi";
 // Darren's "Daily balances" fold (17 Sept Accounts tab): one row per day, one column per account,
 // newest first. A dash is "no figure sent that day", never a zero.
 
-const money = (n: number) => `$${Math.round(n).toLocaleString()}`;
+// a negative balance is written "−$123,543", the way the CFAS interest card beside it writes a fall
+const money = (n: number) => `${Math.round(n) < 0 ? "−" : ""}$${Math.abs(Math.round(n)).toLocaleString()}`;
 const FIRST = 14;
 
 const DailyBalancesGrid = ({ data }: { data: DailyBalances }) => {

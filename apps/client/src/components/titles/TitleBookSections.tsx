@@ -19,7 +19,7 @@ function CarLink({ c }: { c: TitleCar }) {
   );
 }
 
-function StageTable({ rows, first, staleDays, open }: { rows: StageRow[]; first: string; staleDays: number; open: (t: string, ids: string[]) => void }) {
+function StageTable({ rows, first, staleDays, open, showMoney }: { rows: StageRow[]; first: string; staleDays: number; open: (t: string, ids: string[]) => void; showMoney: boolean }) {
   return (
     <Table>
       <TableHeader>
@@ -27,7 +27,7 @@ function StageTable({ rows, first, staleDays, open }: { rows: StageRow[]; first:
           <TableHead>{first}</TableHead>
           <TableHead className="text-right">Titles</TableHead>
           <TableHead className="text-right">On owed cars</TableHead>
-          <TableHead className="text-right">Money waiting</TableHead>
+          {showMoney && <TableHead className="text-right">Money waiting</TableHead>}
           <TableHead className="text-right">Over {staleDays}d</TableHead>
           <TableHead className="text-right">Oldest</TableHead>
         </TableRow>
@@ -41,7 +41,7 @@ function StageTable({ rows, first, staleDays, open }: { rows: StageRow[]; first:
             </TableCell>
             <TableCell className="text-right tabular-nums">{r.titles}</TableCell>
             <TableCell className={cn("text-right tabular-nums", r.onOwed > 0 && "text-destructive")}>{r.onOwed || "—"}</TableCell>
-            <TableCell className={cn("text-right tabular-nums", (r.moneyWaiting ?? 0) > 0 && "text-destructive")}>{money(r.moneyWaiting)}</TableCell>
+            {showMoney && <TableCell className={cn("text-right tabular-nums", (r.moneyWaiting ?? 0) > 0 && "text-destructive")}>{money(r.moneyWaiting)}</TableCell>}
             <TableCell className={cn("text-right tabular-nums", r.stale > 0 && "text-destructive")}>{r.stale || "—"}</TableCell>
             <TableCell className="text-right tabular-nums">{r.oldest}d</TableCell>
           </TableRow>
@@ -56,6 +56,7 @@ const TitleBookSections = ({ book, open }: { book: TitleBook; open: (title: stri
   const postOwed = book.inPost.filter((c) => c.status === "owed");
   const presOwed = book.atAuction.filter((c) => c.status === "owed");
   const cert = book.certificates;
+  const m = book.showMoney; // false: title staff without "See a car's money": every money column is left out
   return (
     <>
       <Card>
@@ -71,11 +72,11 @@ const TitleBookSections = ({ book, open }: { book: TitleBook; open: (title: stri
             <>
               <p className="text-xs text-muted-foreground">
                 <b>Two stages, two phone calls.</b> At the auction means they have our paper and have not posted it: that call goes to the auction. In the post means it is moving with a tracking number: that call goes to the
-                carrier. A car appears once, at the furthest stage it has reached. Days are counted to today ({book.today}).
+                carrier. A car appears once, at the furthest stage it has reached. Days are counted to the book's date ({book.today}), the newest date in the book.
               </p>
-              <StageTable rows={book.inboundStages} first="Stage" staleDays={stale} open={open} />
+              <StageTable rows={book.inboundStages} first="Stage" staleDays={stale} open={open} showMoney={m} />
               <h3 className="text-sm font-semibold">By holder</h3>
-              <StageTable rows={book.inboundHolders} first="Who has it" staleDays={stale} open={open} />
+              <StageTable rows={book.inboundHolders} first="Who has it" staleDays={stale} open={open} showMoney={m} />
               {book.atAuction.length > 0 && (
                 <>
                   <h3 className="text-sm font-semibold">Sitting at the auction</h3>
@@ -89,7 +90,7 @@ const TitleBookSections = ({ book, open }: { book: TitleBook; open: (title: stri
                           <TableHead>Who has it</TableHead>
                           <TableHead>Status</TableHead>
                           <TableHead>Sold to</TableHead>
-                          <TableHead className="text-right">Owed</TableHead>
+                          {m && <TableHead className="text-right">Owed</TableHead>}
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -108,7 +109,7 @@ const TitleBookSections = ({ book, open }: { book: TitleBook; open: (title: stri
                               </TableCell>
                               <TableCell className={c.status === "owed" ? "text-destructive" : ""}>{statusLabel(c)}</TableCell>
                               <TableCell>{c.sold_to || "—"}</TableCell>
-                              <TableCell className="text-right tabular-nums">{c.status === "owed" ? money(c.at_stake) : "—"}</TableCell>
+                              {m && <TableCell className="text-right tabular-nums">{c.status === "owed" ? money(c.at_stake) : "—"}</TableCell>}
                             </TableRow>
                           );
                         })}
@@ -117,7 +118,7 @@ const TitleBookSections = ({ book, open }: { book: TitleBook; open: (title: stri
                             Total: {book.atAuction.length} at the auction{presOwed.length ? `, ${presOwed.length} on cars a dealer owes us for` : ", none on an owed car"}
                           </TableCell>
                           <TableCell colSpan={2} />
-                          <TableCell className="text-right tabular-nums">{money(presOwed.some((c) => c.at_stake === null) ? null : presOwed.reduce((s, c) => s + (c.at_stake ?? 0), 0))}</TableCell>
+                          {m && <TableCell className="text-right tabular-nums">{money(presOwed.some((c) => c.at_stake === null) ? null : presOwed.reduce((s, c) => s + (c.at_stake ?? 0), 0))}</TableCell>}
                         </TableRow>
                       </TableBody>
                     </Table>
@@ -153,7 +154,7 @@ const TitleBookSections = ({ book, open }: { book: TitleBook; open: (title: stri
                     <TableHead>Tracking</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Sold to</TableHead>
-                    <TableHead className="text-right">Owed</TableHead>
+                    {m && <TableHead className="text-right">Owed</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -171,7 +172,7 @@ const TitleBookSections = ({ book, open }: { book: TitleBook; open: (title: stri
                         <TableCell className="font-mono text-xs">{c.ship_tracking || "—"}</TableCell>
                         <TableCell className={c.status === "owed" ? "text-destructive" : ""}>{statusLabel(c)}</TableCell>
                         <TableCell>{c.sold_to || "—"}</TableCell>
-                        <TableCell className="text-right tabular-nums">{c.status === "owed" ? money(c.at_stake) : "—"}</TableCell>
+                        {m && <TableCell className="text-right tabular-nums">{c.status === "owed" ? money(c.at_stake) : "—"}</TableCell>}
                       </TableRow>
                     );
                   })}
@@ -180,7 +181,7 @@ const TitleBookSections = ({ book, open }: { book: TitleBook; open: (title: stri
                       Total: {book.inPost.length} in the post{postOwed.length ? `, ${postOwed.length} on cars a dealer owes us for` : ", none on an owed car"}
                     </TableCell>
                     <TableCell colSpan={2} />
-                    <TableCell className="text-right tabular-nums">{money(postOwed.some((c) => c.at_stake === null) ? null : postOwed.reduce((s, c) => s + (c.at_stake ?? 0), 0))}</TableCell>
+                    {m && <TableCell className="text-right tabular-nums">{money(postOwed.some((c) => c.at_stake === null) ? null : postOwed.reduce((s, c) => s + (c.at_stake ?? 0), 0))}</TableCell>}
                   </TableRow>
                 </TableBody>
               </Table>
@@ -211,7 +212,7 @@ const TitleBookSections = ({ book, open }: { book: TitleBook; open: (title: stri
               <TableRow>
                 <TableHead />
                 <TableHead className="text-right">Cars</TableHead>
-                <TableHead className="text-right">Money</TableHead>
+                {m && <TableHead className="text-right">Money</TableHead>}
                 <TableHead className="text-right">Paid over 30d ago</TableHead>
                 <TableHead className="text-right">Oldest</TableHead>
               </TableRow>
@@ -224,7 +225,7 @@ const TitleBookSections = ({ book, open }: { book: TitleBook; open: (title: stri
                     <div className="text-xs text-muted-foreground">{r.why}</div>
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{r.cars}</TableCell>
-                  <TableCell className={cn("text-right tabular-nums", r.key !== "Sold and settled" && "text-destructive")}>{money(r.money)}</TableCell>
+                  {m && <TableCell className={cn("text-right tabular-nums", r.key !== "Sold and settled" && "text-destructive")}>{money(r.money)}</TableCell>}
                   <TableCell className={cn("text-right tabular-nums", r.over30 > 0 && "text-destructive")}>{r.over30 || "—"}</TableCell>
                   <TableCell className="text-right tabular-nums">{r.oldest}d</TableCell>
                 </TableRow>
@@ -242,7 +243,7 @@ const TitleBookSections = ({ book, open }: { book: TitleBook; open: (title: stri
                   <TableHead>Bought from</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Sold to</TableHead>
-                  <TableHead className="text-right">At stake</TableHead>
+                  {m && <TableHead className="text-right">At stake</TableHead>}
                   <TableHead>Title</TableHead>
                 </TableRow>
               </TableHeader>
@@ -262,7 +263,7 @@ const TitleBookSections = ({ book, open }: { book: TitleBook; open: (title: stri
                       <TableCell>{c.bought_from || "—"}</TableCell>
                       <TableCell className={c.status === "owed" ? "text-destructive" : ""}>{statusLabel(c)}</TableCell>
                       <TableCell>{c.sold_to || "—"}</TableCell>
-                      <TableCell className="text-right tabular-nums">{money(c.at_stake)}</TableCell>
+                      {m && <TableCell className="text-right tabular-nums">{money(c.at_stake)}</TableCell>}
                       <TableCell className="whitespace-nowrap">{c.stage === "in the post" ? `in the post ${c.shipped_at}` : c.stage === "at the auction" ? `at the auction ${c.present_at}` : <span className="text-destructive">no notice</span>}</TableCell>
                     </TableRow>
                   );
@@ -305,7 +306,7 @@ const TitleBookSections = ({ book, open }: { book: TitleBook; open: (title: stri
                       <TableHead>State</TableHead>
                       <TableHead>Title status</TableHead>
                       <TableHead>Status</TableHead>
-                      <TableHead className="text-right">At stake</TableHead>
+                      {m && <TableHead className="text-right">At stake</TableHead>}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -318,7 +319,7 @@ const TitleBookSections = ({ book, open }: { book: TitleBook; open: (title: stri
                         <TableCell>{c.title_state || "—"}</TableCell>
                         <TableCell>{c.title_status || "blank"}</TableCell>
                         <TableCell className={c.status === "owed" ? "text-destructive" : ""}>{statusLabel(c)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{money(c.at_stake)}</TableCell>
+                        {m && <TableCell className="text-right tabular-nums">{money(c.at_stake)}</TableCell>}
                       </TableRow>
                     ))}
                   </TableBody>
@@ -370,7 +371,7 @@ const TitleBookSections = ({ book, open }: { book: TitleBook; open: (title: stri
                     <TableHead className="text-right">Titles</TableHead>
                     <TableHead className="text-right">Unsold</TableHead>
                     <TableHead className="text-right">Still owed</TableHead>
-                    <TableHead className="text-right">Value</TableHead>
+                    {m && <TableHead className="text-right">Value</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -380,7 +381,7 @@ const TitleBookSections = ({ book, open }: { book: TitleBook; open: (title: stri
                       <TableCell className="text-right tabular-nums">{o.titles}</TableCell>
                       <TableCell className="text-right tabular-nums">{o.unsold || "—"}</TableCell>
                       <TableCell className={cn("text-right tabular-nums", o.owed > 0 && "text-destructive")}>{o.owed || "—"}</TableCell>
-                      <TableCell className="text-right tabular-nums">{money(o.value)}</TableCell>
+                      {m && <TableCell className="text-right tabular-nums">{money(o.value)}</TableCell>}
                     </TableRow>
                   ))}
                 </TableBody>

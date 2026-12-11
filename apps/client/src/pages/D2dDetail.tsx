@@ -28,6 +28,18 @@ const D2dDetail = () => {
   const { toast } = useToast();
   const [deal, setDeal] = useState<D2dDealRecord | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [version, setVersion] = useState(0); // bumped after a save, so the form starts again from the saved deal
+
+  // after "Save changes": fetch the deal again in place (no page reload, so the "Deal updated" toast stays)
+  const reload = async () => {
+    if (!id) return;
+    try {
+      setDeal(await d2dBookApi.get(id));
+      setVersion((v) => v + 1);
+    } catch (error) {
+      toast({ variant: "destructive", title: "Failed to load deal", description: error instanceof Error ? error.message : undefined });
+    }
+  };
 
   useEffect(() => {
     if (!id) return;
@@ -141,7 +153,7 @@ const D2dDetail = () => {
           </CardContent>
         </Card>
       )}
-      <D2dForm mode="edit" deal={deal} />
+      <D2dForm key={version} mode="edit" deal={deal} onSaved={reload} />
     </div>
   );
 };
