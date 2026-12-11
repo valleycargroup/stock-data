@@ -90,6 +90,7 @@ function toFormValues(r: D2dDealRecord): D2dFormSchema {
 interface D2dFormProps {
   mode: "create" | "edit";
   deal?: D2dDealRecord;
+  onSaved?: () => void | Promise<void>; // edit: refresh the deal in place after a save
 }
 
 const FIELDS: { key: Key; label: string; type?: "date" | "number"; hint?: string; full?: boolean }[] = [
@@ -119,7 +120,7 @@ const FIELDS: { key: Key; label: string; type?: "date" | "number"; hint?: string
   { key: "net", label: "Net as typed", type: "number", hint: "optional; the page works it out" },
 ];
 
-const D2dForm = ({ mode, deal }: D2dFormProps) => {
+const D2dForm = ({ mode, deal, onSaved }: D2dFormProps) => {
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -150,7 +151,8 @@ const D2dForm = ({ mode, deal }: D2dFormProps) => {
         }
         await d2dBookApi.update(deal.id, changed as D2dDealValues);
         toast({ title: "Deal updated" });
-        navigate(0);
+        // refresh the deal in place; a full page reload (it used to be navigate(0)) wiped the toast
+        await onSaved?.();
       }
     } catch (error) {
       toast({
