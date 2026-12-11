@@ -46,15 +46,16 @@ Command templates): `template.yml` + `samconfig.toml` here, and the deploy
 actionlint pass. Read the top of each file for what differs from Fleet Command and why.
 
 Order for the first release:
-1. Once, shared by dev and prod (the domain `stockdatasystem.com` is registered; it had no
-   hosted zone on 2026-12-11):
+1. Once, shared by dev and prod. **Done 2026-12-11:** zone `Z0728558NCTA4PHR4QJ`, the domain's name
+   servers pointed at it, and the us-east-1 certificate (`…/33ffb2cb-c321-496a-b9b1-47565a5bd124`),
+   both already in `samconfig.toml`. What was done, for reference:
    - Route 53 > Hosted zones > Create: public zone `stockdatasystem.com`. Then Route 53 >
      Registered domains > stockdatasystem.com > Edit name servers: put the new zone's four NS
      names there (the domain answers nothing until this is done).
    - ACM in **us-east-1**: request a public certificate for `stockdatasystem.com` and
      `*.stockdatasystem.com`, DNS validation, "Create records in Route 53"; wait for Issued.
      (The load balancer's certificate in us-east-2 is made by the stack itself.)
-   - Put the zone id and that certificate's ARN in `samconfig.toml` (the REPLACE_ values).
+   - Put the zone id and that certificate's ARN in `samconfig.toml`.
    - Per environment, in us-east-2: EC2 key pair `prod-stockdata-key-pair` and SSM
      SecureString `/prod/stockdata/db/password` (`dev-` / `/dev/` for dev).
    Addresses: prod `stockdatasystem.com` (+ www) and `api.stockdatasystem.com`; dev
