@@ -146,8 +146,11 @@ jobs:
                   ssh ec2-user@${{ secrets.STOCKDATA_PROD_SSH_HOST }} 'bash -s' << 'SSH'
                   set -e
                   cd ~/stock-data
-                  set -a; . ./.env; set +a
-                  sudo docker run --rm -i -e PGPASSWORD="$DB_PASSWORD" postgres:16-alpine \
+                  # read the values as plain text (sourcing the file would let the shell expand a ~ or similar in a password)
+                  val() { grep -m1 "^$1=" .env | cut -d= -f2-; }
+                  DB_HOST=$(val DB_HOST); DB_PORT=$(val DB_PORT); DB_NAME=$(val DB_NAME); DB_USER=$(val DB_USER)
+                  export PGPASSWORD="$(val DB_PASSWORD)"
+                  sudo -E docker run --rm -i -e PGPASSWORD postgres:16-alpine \
                     psql "host=$DB_HOST port=$DB_PORT dbname=$DB_NAME user=$DB_USER sslmode=require" \
                     -v ON_ERROR_STOP=1 -q < db/init.sql
                   echo "db/init.sql applied"
