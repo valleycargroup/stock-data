@@ -29,6 +29,18 @@ const VIEW_TITLES: Record<View, string> = {
   all: "Every vehicle sold to this dealer",
 };
 
+// "In the book": every car linked to the dealer, the same count Match dealer names shows. When some have no sale date
+// yet, the line says how many are sold and names the others, so it is plain why "Every vehicle sold" lists fewer.
+function inBookLine(pos: DealerPosition): string {
+  const n = pos.linkedCars ?? pos.all.length;
+  const missing = pos.noSaleDate ?? [];
+  const cars = `${n.toLocaleString()} car${n === 1 ? "" : "s"}`;
+  const split = missing.length
+    ? ` (${pos.all.length.toLocaleString()} sold; ${missing.length} with no sale date yet: ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? ` and ${missing.length - 5} more` : ""})`
+    : "";
+  return `${cars}${split}${pos.owedN ? `, ${money(pos.owedAmt)} owed on ${pos.owedN}` : ""}`;
+}
+
 function InfoLine({ label, value }: { label: string; value: string | null | undefined }) {
   return (
     <div>
@@ -166,7 +178,7 @@ const DealerDetail = () => {
                 {info.auction && info.auction.vehiclesSold > 0 && <InfoLine label="Sold on the Auction" value={info.auction.vehiclesSold.toLocaleString()} />}
                 <InfoLine
                   label="In the book"
-                  value={`${pos.all.length.toLocaleString()} car${pos.all.length === 1 ? "" : "s"}${pos.owedN ? `, ${money(pos.owedAmt)} owed on ${pos.owedN}` : ""}`}
+                  value={inBookLine(pos)}
                 />
               </>
             ) : (

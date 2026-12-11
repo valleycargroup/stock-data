@@ -344,6 +344,11 @@ export async function dealerDetail(name: string) {
     gpu: row.bought ? row.gross / row.bought : 0,
     owed,
     all,
+    // "In the book" counts every car linked to the dealer, as Match dealer names and the reports do (glossary "in
+    // the book"); `all` (Every car) is the sold ones. The linked cars with no sale date yet are named so the page can
+    // say why the two differ.
+    linkedCars: cars.length,
+    noSaleDate: cars.filter((c) => !c.sale_date).map((c) => c.stock_number || c.vin),
     // Legacy shape (the old page read `vehicles`)
     vehicles: owed,
     // the dealer's own record (Auction or local), only for a dealer from the dealer table
