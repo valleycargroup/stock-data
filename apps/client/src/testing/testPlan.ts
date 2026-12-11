@@ -2735,6 +2735,9 @@ export const TEST_PLAN: TestCase[] = [
       s('Open the fold "Lines that match no car" (above "Every recon line" / "Every load").', 'Its hint shows the count and amount. Each row: Sheet (PDI, RETAIL PDI, IN TRANS, OUT TRANS or KICKED TRANS), Stock, VIN, Date, Vendor or Hauler, the amount and Why ("no car in the book with this stock number or VIN", or "the stock number fits more than one car").'),
       s('Type one of the listed stock numbers in its find box.', "Only that stock's lines show. The page's totals above do not include them (the note under the fold says so)."),
       s("Upload the same sheet again.", "The list is the same, not doubled: each upload replaces that sheet's own unmatched lines."),
+      s('Line endings: take a sheet exported from the page (its lines end in CRLF) and add two rows at the end whose lines end in LF only (for example typed in an editor set to Unix / LF line endings). Upload it.', 'Both added rows are read as two rows: the message counts both, and both are in "Lines that match no car" (no row is swallowed by the one before it).'),
+      s('Row with too many cells: in a copy of the sheet, delete the line break between two rows so they become one line. Upload it.', '"Import failed": "1 row does not have the same number of columns as the heading row (…): line … has … cells. Nothing was loaded. …". The page\'s lines and totals are as before.'),
+      s("Put back: upload the unchanged export.", 'The upload message has no unmatched rows and "Lines that match no car" is back to what it was before this case.'),
     ],
   },
   {

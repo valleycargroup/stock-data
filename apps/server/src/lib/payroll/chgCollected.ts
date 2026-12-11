@@ -1,4 +1,4 @@
-import { parse } from "csv-parse/sync";
+import { parseSheet } from "../csvSheet";
 import type { Knex } from "knex";
 import db from "../db";
 import { baseVin, carMatcher, cleanStock } from "../vin";
@@ -91,7 +91,7 @@ export interface ChgCollectedResult {
 export async function ingestChgCollectedCsv(csvText: string, opts: { q?: Knex | Knex.Transaction; by?: string | null; fileName?: string | null } = {}): Promise<ChgCollectedResult> {
   const q = opts.q ?? db;
   await ensurePayrollSheetTables();
-  const raw: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true, relax_column_count: true, bom: true });
+  const raw: Record<string, string>[] = parseSheet(csvText, { columns: true, shortRows: "blank" });
   const rows = raw.map(normalizeRow);
   const matcher = await carMatcher(q);
   const vins: { id: string; vin: string }[] = await q("vehicle").select("id", "vin");

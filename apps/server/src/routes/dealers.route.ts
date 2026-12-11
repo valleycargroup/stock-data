@@ -21,6 +21,7 @@ import {
 
 import { requirePermission } from "../middleware/requireAuth";
 import { keepApart, keptApartList, undoKeepApart } from "../lib/dealerNameMerge";
+import { sheetErrorMessage } from "../lib/csvSheet";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -70,7 +71,7 @@ router.post("/import/check-status", requirePermission("dealers.upload_check_stat
     if (error instanceof Error && /CHECK STATUS column/.test(error.message)) {
       return res.status(400).json({ success: false, message: error.message });
     }
-    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+    return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });
   }
 });
 

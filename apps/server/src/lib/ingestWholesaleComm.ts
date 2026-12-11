@@ -1,4 +1,4 @@
-import { parse } from "csv-parse/sync";
+import { parseSheet } from "./csvSheet";
 import db from "./db";
 import { ensureRepColumns } from "./reps";
 
@@ -51,7 +51,7 @@ export interface WholesaleCommResult {
 
 export async function ingestWholesaleCommCsv(csvText: string): Promise<WholesaleCommResult> {
   await ensureRepColumns();
-  const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
+  const rows: Record<string, string>[] = parseSheet(csvText, { columns: true });
   const withVin = rows.filter((r) => (r["VIN"] || "").trim() && (r["MAKE"] || "").trim().toUpperCase() !== "DUMMY");
 
   const vins = Array.from(new Set(withVin.map((r) => r["VIN"].trim())));

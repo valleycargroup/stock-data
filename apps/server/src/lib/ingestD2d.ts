@@ -1,4 +1,4 @@
-import { parse } from "csv-parse/sync";
+import { parseSheet } from "./csvSheet";
 import db from "./db";
 import { ensureD2dBookColumns } from "./d2dBook";
 import { fromAppRow } from "./sheetExports";
@@ -40,7 +40,7 @@ export interface D2dIngestResult {
 }
 
 export async function ingestD2dCsv(csvText: string): Promise<D2dIngestResult> {
-  const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
+  const rows: Record<string, string>[] = parseSheet(csvText, { columns: true });
   // a deal exported from Stock Data that came from the Auction (SOURCE column) stays the Auction's: skipped
   const withVin = rows.filter((r) => (r["VIN"] || "").trim() && !fromAppRow(r));
   await ensureD2dBookColumns();

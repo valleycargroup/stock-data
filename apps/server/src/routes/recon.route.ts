@@ -5,6 +5,7 @@ import { ingestCostLinesCsv } from "../lib/ingestCostLines";
 import { costLines, filtersFrom, reconCars, reconReport, unmatchedLines } from "../lib/costReports";
 
 import { requirePermission } from "../middleware/requireAuth";
+import { sheetErrorMessage } from "../lib/csvSheet";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -23,7 +24,7 @@ router.post("/import/:feed", requirePermission("recon.upload"), upload.single("f
     return res.json({ success: true, data: result });
   } catch (error) {
     console.error("Failed to ingest cost line CSV", error);
-    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+    return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });
   }
 });
 
