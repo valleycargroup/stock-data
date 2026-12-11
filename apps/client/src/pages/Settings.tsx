@@ -280,7 +280,7 @@ const Settings = () => {
         </Table>
       </Section>
 
-      <Section title="Adding cars to the book" note="Darren's spreadsheet upload stays available on the Vehicles page; a car already in the book is updated, never added twice.">
+      <Section title="Adding cars to the book" note="The spreadsheet upload stays available on the Vehicles page; a car already in the book is updated, never added twice.">
         <Toggle
           label="Add new purchases from the CRM"
           busy={busy}
@@ -289,10 +289,11 @@ const Settings = () => {
           help={
             <>
               A car the CRM marks Purchased is added to the book (channel {book.crmChannel}, bought from its buy center).{" "}
-              {data.crmAutoAdd.enabled ? `Cars purchased from ${data.crmAutoAdd.fromDate ?? "—"}` : "Only cars purchased on or after the date you pick (today if blank)."}
+              {data.crmAutoAdd.enabled ? `On: cars purchased from ${data.crmAutoAdd.fromDate ?? "—"}.` : "Only cars purchased on or after the date you pick (today if blank)."}
               {!data.crmAutoAdd.enabled && (
                 <span className="mt-2 flex items-center gap-2">
                   From <Input type="date" className="h-8 w-40" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+                  <span className="text-xs">The date is saved when you press Turn on.</span>
                 </span>
               )}
               <span className="mt-1 block">
