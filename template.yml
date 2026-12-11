@@ -19,14 +19,13 @@ Description: S3 + CloudFront + Route53 + ALB/EC2 + Aurora — Stock Data
 #   prod  website stockdatasystem.com + www.stockdatasystem.com   API api.stockdatasystem.com
 #   dev   website dev.stockdatasystem.com                          API dev.api.stockdatasystem.com
 # The API names follow the CRM / Auction / Fleet Command pattern (api.<domain>, <env>.api.<domain>).
-# Certificates, as in those apps: CloudFront's (us-east-1, made by hand) covers the website names
-# (stockdatasystem.com + *.stockdatasystem.com); the load balancer's (us-east-2) covers the API name and is made
-# by this stack for its own environment.
+# Certificates, as in those apps, both made by hand on 2026-12-11 and shared by dev and prod: CloudFront's
+# (us-east-1) for the website names (stockdatasystem.com + *.stockdatasystem.com); the load balancer's
+# (us-east-2) for the API names (api., dev.api., *.api.stockdatasystem.com).
 #
 # Before the first `sam deploy` (see README.md, Deploy), made once by hand, shared by dev and prod:
 # - the Route 53 hosted zone for stockdatasystem.com (and the domain's name servers pointed at it)
-# - the CloudFront certificate in us-east-1 for stockdatasystem.com + *.stockdatasystem.com (a stack in
-#   us-east-2 can't make a us-east-1 certificate); the load balancer's own certificate is made by this stack
+# - the two certificates above (done 2026-12-11, ARNs below and in samconfig.toml)
 # - SSM SecureString /<env>/stockdata/db/password (us-east-2)
 # - EC2 key pair <env>-stockdata-key-pair (us-east-2)
 
@@ -49,6 +48,11 @@ Parameters:
     AcmCertificateArnUsEast1:
         Type: String
         Description: CloudFront certificate for DomainRoot + *.DomainRoot (must be in us-east-1; made once by hand)
+
+    AlbCertificateArn:
+        Type: String
+        Default: "arn:aws:acm:us-east-2:590183676974:certificate/ff2696df-d072-492b-a39d-66ae14d76e5d"
+        Description: Load balancer certificate in us-east-2 for api., dev.api. and *.api.DomainRoot (made once by hand)
 
     ImageId:
         Type: AWS::EC2::Image::Id
@@ -372,22 +376,11 @@ Resources:
             Port: 443
             Protocol: HTTPS
             Certificates:
-                - CertificateArn: !Ref AlbCertificate
+                - CertificateArn: !Ref AlbCertificateArn
             SslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
             DefaultActions:
                 - Type: forward
                   TargetGroupArn: !Ref StockDataTargetGroup
-
-    # The load balancer's certificate, in this stack's region; checked by DNS in the hosted zone (CloudFormation
-    # adds the check record itself and waits until the certificate is issued, a few minutes).
-    AlbCertificate:
-        Type: AWS::CertificateManager::Certificate
-        Properties:
-            DomainName: !If [IsProd, !Sub "api.${DomainRoot}", !Sub "dev.api.${DomainRoot}"]
-            ValidationMethod: DNS
-            DomainValidationOptions:
-                - DomainName: !If [IsProd, !Sub "api.${DomainRoot}", !Sub "dev.api.${DomainRoot}"]
-                  HostedZoneId: !Ref HostedZoneId
 
     StockDataTargetGroup:
         Type: AWS::ElasticLoadBalancingV2::TargetGroup

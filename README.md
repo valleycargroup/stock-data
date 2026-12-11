@@ -54,7 +54,8 @@ Order for the first release:
      names there (the domain answers nothing until this is done).
    - ACM in **us-east-1**: request a public certificate for `stockdatasystem.com` and
      `*.stockdatasystem.com`, DNS validation, "Create records in Route 53"; wait for Issued.
-     (The load balancer's certificate in us-east-2 is made by the stack itself.)
+   - ACM in **us-east-2** (the load balancer): `api.`, `dev.api.` and `*.api.stockdatasystem.com`,
+     same way (`…/ff2696df-d072-492b-a39d-66ae14d76e5d`, the template's default).
    - Put the zone id and that certificate's ARN in `samconfig.toml`.
    - Per environment, in us-east-2: EC2 key pair `prod-stockdata-key-pair` and SSM
      SecureString `/prod/stockdata/db/password` (`dev-` / `/dev/` for dev).
