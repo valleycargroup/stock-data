@@ -69,6 +69,93 @@ export async function setCrmAutoAdd(enabled: boolean, by: string, fromDate?: str
   return now;
 }
 
+// ---- "Bought from" for a car the CRM adds: the book's own name for that buy center
+// The CRM names its buy centers "DDB Phoenix, AZ"; the book (and every rule that spots a Buy Center car by the words
+// BUY CENTER) calls the same place "AZ BUY CENTER". Settings > "Adding cars to the book" keeps one row per CRM buy
+// center; one with no row yet uses the state's name (CA -> SOCAL BUY CENTER). The name is copied onto each car when it
+// is added, so changing a row, or a buy center closing and a new one opening, never changes cars already in the book.
+
+let fromTable: Promise<void> | null = null;
+function ensureBuyCenterFromTable(): Promise<void> {
+  if (!fromTable) {
+    fromTable = db
+      .raw(
+        `CREATE TABLE IF NOT EXISTS crm_buy_center_from (
+           crm_name text PRIMARY KEY,
+           book_name text NOT NULL,
+           changed_by text,
+           changed_at timestamptz NOT NULL DEFAULT now()
+         )`,
+      )
+      .then(() => undefined)
+      .catch((e) => {
+        fromTable = null;
+        throw e;
+      });
+  }
+  return fromTable;
+}
+
+export function defaultBookFrom(crmName: string): string {
+  const st = /,\s*([A-Za-z]{2})\s*$/.exec(crmName)?.[1]?.toUpperCase();
+  if (st === "CA") return "SOCAL BUY CENTER";
+  if (st) return `${st} BUY CENTER`;
+  return `${crmName.trim().toUpperCase()} BUY CENTER`;
+}
+
+async function savedBookFrom(q: Knex | Knex.Transaction = db): Promise<Map<string, string>> {
+  await ensureBuyCenterFromTable();
+  const rows: { crm_name: string; book_name: string }[] = await q("crm_buy_center_from").select("crm_name", "book_name");
+  return new Map(rows.map((r) => [r.crm_name, r.book_name]));
+}
+
+export interface BuyCenterFrom {
+  crmName: string;
+  bookName: string;
+  saved: boolean; // false = the state's name, nobody has set it yet
+  changedBy: string | null;
+  changedAt: string | null;
+  cars: number; // CRM purchases from this buy center (the CRM copy)
+}
+
+/** Every buy center the CRM's purchases name, plus any set before, with the book name each gets. */
+export async function buyCenterFromList(): Promise<BuyCenterFrom[]> {
+  await ensureBuyCenterFromTable();
+  const saved: { crm_name: string; book_name: string; changed_by: string | null; changed_at: Date | null }[] = await db("crm_buy_center_from").select("*");
+  const seen: { buy_center: string; cars: number }[] = await db("crm_vehicle")
+    .whereNotNull("buy_center")
+    .andWhereRaw("trim(buy_center) <> ''")
+    .groupBy("buy_center")
+    .select("buy_center", db.raw("count(*)::int as cars"))
+    .catch(() => []);
+  const cars = new Map(seen.map((s) => [s.buy_center, s.cars]));
+  const names = [...new Set([...seen.map((s) => s.buy_center), ...saved.map((s) => s.crm_name)])].sort();
+  return names.map((n) => {
+    const row = saved.find((s) => s.crm_name === n);
+    return {
+      crmName: n,
+      bookName: row?.book_name ?? defaultBookFrom(n),
+      saved: !!row,
+      changedBy: row?.changed_by ?? null,
+      changedAt: row?.changed_at ? new Date(row.changed_at).toISOString() : null,
+      cars: cars.get(n) ?? 0,
+    };
+  });
+}
+
+/** Sets the book name for one CRM buy center. Only cars added from now on get it. */
+export async function setBuyCenterFrom(crmName: string, bookName: string, by: string): Promise<void> {
+  await ensureBuyCenterFromTable();
+  const name = bookName.trim().toUpperCase();
+  if (!name) throw new Error("Type the name the book uses");
+  const before = (await savedBookFrom()).get(crmName) ?? defaultBookFrom(crmName);
+  await db("crm_buy_center_from")
+    .insert({ crm_name: crmName, book_name: name, changed_by: by, changed_at: db.fn.now() })
+    .onConflict("crm_name")
+    .merge(["book_name", "changed_by", "changed_at"]);
+  if (before !== name) await logSettingChange(`crm_buy_center_from:${crmName}`, before, name, by);
+}
+
 interface CrmCopyRow {
   vin: string;
   base_vin: string;
@@ -116,6 +203,7 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
   const inBook = new Set<string>(
     (await trx("vehicle").select(trx.raw("regexp_replace(upper(trim(vin)), '(BB)+$', '') as base"))).map((r: { base: string }) => r.base),
   );
+  const bookFrom = await savedBookFrom(trx); // Settings: CRM buy center -> the book's "Bought from"
   const added: string[] = [];
   const changes: Change[] = [];
   for (const r of crm) {
@@ -151,7 +239,7 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
         channel,
         channel_check: check,
         origin: where,
-        from_raw: r.buy_center ? r.buy_center.toUpperCase() : "CRM",
+        from_raw: r.buy_center ? bookFrom.get(r.buy_center) ?? defaultBookFrom(r.buy_center) : "CRM",
         created_by: "crm feed",
       })
       .returning("id");
@@ -162,6 +250,7 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
       const value = field === "purchase_price" ? (Number.isFinite(price) ? price : null) : field === "stock_number" ? r.stock_number?.trim() || null : date;
       if (value !== null) changes.push({ vehicleId: id, field, oldValue: null, newValue: value, source: "crm", by: `crm feed, new purchase (${by})`, runId });
     }
+    if (r.buy_center) changes.push({ vehicleId: id, field: "from_raw", oldValue: null, newValue: bookFrom.get(r.buy_center) ?? defaultBookFrom(r.buy_center), source: "crm", by: `crm feed, from buy center ${r.buy_center} (${by})`, runId });
     if (location) changes.push({ vehicleId: id, field: "location", oldValue: null, newValue: location, source: "crm", by: `crm feed, from the buy center (${by})`, runId });
     changes.push({ vehicleId: id, field: "pack_amount", oldValue: null, newValue: pack, source: "crm", by: `crm feed, pack for ${channel}${location ? ` in ${location}` : ""} (${by})`, runId });
     changes.push({ vehicleId: id, field: "created", oldValue: null, newValue: `added from the CRM (${[r.year, r.make, r.model].filter(Boolean).join(" ")})`, source: "crm", by: `crm feed (${by})`, runId });

@@ -13,6 +13,7 @@ import { useAccessChange } from "@/components/settings/useAccessChange";
 import { useAuth } from "@/contexts/AuthContext";
 import BookSetupCard from "@/components/settings/BookSetupCard";
 import DecisionsCard from "@/components/settings/DecisionsCard";
+import BuyCenterFromCard from "@/components/settings/BuyCenterFromCard";
 import { useBookGuard } from "@/components/settings/useBookGuard";
 import { useBookConfig, useReloadBookConfig } from "@/lib/bookConfig";
 // dashboard-d2d package (2026-12-04)
@@ -302,6 +303,7 @@ const Settings = () => {
             </>
           }
         />
+        <BuyCenterFromCard rows={data.buyCenterFrom ?? []} busy={busy} save={save} />
         <div className="rounded-md border p-4 text-sm text-muted-foreground">
           <span className="font-medium text-foreground">Cars bought at auction or traded in</span> are not in the CRM. They show on the{" "}
           <Link to="/vehicles" className="underline">Vehicles</Link> page as "waiting for purchase details" once Fleet Command has them; Add fills in what Fleet Command knows and you enter the price.

@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { can, vehiclesApi, type Vehicle } from "@/lib/api";
+import { useEffect, useState } from "react";
+import { can, vehicleLookupApi, vehiclesApi, type Vehicle } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { scrollToFirstError, getFirstErrorMessage } from "@/utils/formErrors";
 import { expectedPack, packMismatch } from "@/utils/packRule";
@@ -35,6 +36,18 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
   const { toast } = useToast();
   const { user } = useAuth();
   const canFee = mode === "edit" && can(user, "vehicles.auction_fee"); // the auction fee paid has its own permission
+  // "Bought from": the names already in the book, most used first (a new one can still be typed)
+  const [fromNames, setFromNames] = useState<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    vehicleLookupApi
+      .filterOptions()
+      .then((o) => live && setFromNames(o.fromNames ?? []))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const {
     register,
@@ -122,7 +135,12 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="from_raw">Bought from</Label>
-          <Input id="from_raw" placeholder="e.g. MANHEIM, ACV AUCTIONS" {...register("from_raw")} />
+          <Input id="from_raw" list="from-options" placeholder="Pick or type, e.g. AZ BUY CENTER, MANHEIM" {...register("from_raw")} />
+          <datalist id="from-options">
+            {fromNames.map((n) => (
+              <option key={n} value={n} />
+            ))}
+          </datalist>
         </div>
 
         <div className="flex flex-col gap-1.5">

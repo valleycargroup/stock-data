@@ -1387,6 +1387,8 @@ export interface StockDataSettings {
   // spreadsheet cost lines set aside because Fleet Command has those cars' costs
   setAside: { lines: number; cars: number; total: number };
   crmAutoAdd: CrmAutoAdd;
+  // the book's "Bought from" name for each CRM buy center (cars the CRM adds)
+  buyCenterFrom?: { crmName: string; bookName: string; saved: boolean; changedBy: string | null; changedAt: string | null; cars: number }[];
   costs: { lines: number; cars: number; total: number; paid: number; approved_unpaid: number };
   d2d: { from_auction: number; missing_fee: number };
   changes: SettingChange[];
@@ -1414,7 +1416,8 @@ export type SettingUpdate =
   | { setting: "auctionD2d"; enabled: boolean }
   | { setting: "helpTipsEveryone"; enabled: boolean }
   | { setting: "appsBeatSheet"; enabled: boolean }
-  | { setting: "crmAutoAdd"; enabled: boolean; fromDate?: string | null };
+  | { setting: "crmAutoAdd"; enabled: boolean; fromDate?: string | null }
+  | { setting: "buyCenterFrom"; crmName: string; bookName: string };
 export const settingsApi = {
   async get(): Promise<StockDataSettings> {
     const response = await api.get<ApiResponse<StockDataSettings>>("/api/settings");
@@ -1447,6 +1450,7 @@ export interface VehicleFilterOptions {
   locations: string[];
   channels: string[];
   titleStatuses: string[];
+  fromNames?: string[]; // "Bought from" names in the book, most used first
 }
 export const vehicleLookupApi = {
   async find(query: string): Promise<VehicleLookup[]> {

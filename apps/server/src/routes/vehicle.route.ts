@@ -87,7 +87,17 @@ router.get("/filter-options", async (_req, res) => {
     const [rawLocations, channels, titleStatuses, cfg] = await Promise.all([distinct("location"), distinct("channel"), distinct("title_status"), loadBookConfig()]);
     // a market's other spellings are offered as the one market (Settings > Book setup)
     const locations = Array.from(new Set(rawLocations.map((l) => foldLocation(cfg, l))));
-    return res.json({ success: true, data: { locations, channels, titleStatuses } });
+    // "Bought from" names already in the book, most used first: the pick list on the car form (a new name can still be typed)
+    const fromNames = (
+      await db("vehicle")
+        .whereNotNull("from_raw")
+        .whereRaw("trim(from_raw) <> ''")
+        .groupByRaw("upper(trim(from_raw))")
+        .select(db.raw("upper(trim(from_raw)) as name"), db.raw("count(*)::int as cars"))
+        .orderBy([{ column: "cars", order: "desc" }, { column: "name" }])
+        .limit(300)
+    ).map((r: { name: string }) => r.name);
+    return res.json({ success: true, data: { locations, channels, titleStatuses, fromNames } });
   } catch (error) {
     console.error("Failed to load filter options", error);
     return res.status(500).json({ success: false, message: "Failed to load filter options" });

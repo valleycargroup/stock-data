@@ -4,7 +4,7 @@ import db from "../lib/db";
 import { clearSetting, getSetting, setSetting, settingChanges, type SettingName } from "../lib/appSettings";
 import { envPullMinutes, pullMinutesFor, type FeedName } from "../lib/pullMinutes";
 import { feedPauseState, setFeedPaused } from "../lib/feedPause";
-import { crmAutoAddState, setCrmAutoAdd } from "../lib/crmAutoAdd";
+import { buyCenterFromList, crmAutoAddState, setBuyCenterFrom, setCrmAutoAdd } from "../lib/crmAutoAdd";
 import { crmConfig } from "../lib/crmFeed";
 import { auctionConfig } from "../lib/auctionFeed";
 import { fleetCommandConfig } from "../lib/fleetCommandFeed";
@@ -42,7 +42,7 @@ router.get("/", async (_req, res) => {
       }),
     );
     await ensureCostSetAsideTable();
-    const [fcCostLines, auctionD2d, helpTipsEveryone, appsBeatSheet, setAside, crmAutoAdd, costs, d2d, changes] = await Promise.all([
+    const [fcCostLines, auctionD2d, helpTipsEveryone, appsBeatSheet, setAside, crmAutoAdd, costs, d2d, changes, buyCenterFrom] = await Promise.all([
       getSetting("fcCostLines"),
       getSetting("auctionD2d"),
       getSetting("helpTipsEveryone"),
@@ -55,12 +55,13 @@ router.get("/", async (_req, res) => {
         db.raw("count(*) filter (where cardinality(auction_fields) > 0 and sale_fee is null)::int as missing_fee"),
       ),
       settingChanges(30),
+      buyCenterFromList(),
     ]);
     // a Book setup row's snapshot (what was there before) stays on the server; the page only needs to know Restore is possible
     const log = changes.map(({ snapshot, ...c }: { snapshot?: unknown }) => ({ ...c, can_restore: !!snapshot }));
     // titles-dealers-reps package (2026-12-04): Settings > Decisions
     const decisions = await decisionsNow();
-    return res.json({ success: true, data: { feeds, fcCostLines, auctionD2d, helpTipsEveryone, appsBeatSheet, setAside, crmAutoAdd, costs, d2d, changes: log, decisions, decisionGroups: DECISION_GROUPS } });
+    return res.json({ success: true, data: { feeds, fcCostLines, auctionD2d, helpTipsEveryone, appsBeatSheet, setAside, crmAutoAdd, buyCenterFrom, costs, d2d, changes: log, decisions, decisionGroups: DECISION_GROUPS } });
   } catch (error) {
     console.error("Failed to load settings", error);
     return res.status(500).json({ success: false, message: "Failed to load settings" });
@@ -75,13 +76,16 @@ const body = z.discriminatedUnion("setting", [
   z.object({ setting: z.literal("helpTipsEveryone"), enabled: z.boolean() }),
   z.object({ setting: z.literal("appsBeatSheet"), enabled: z.boolean() }),
   z.object({ setting: z.literal("crmAutoAdd"), enabled: z.boolean(), fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish() }),
+  // the book's "Bought from" name for one CRM buy center (lib/crmAutoAdd.ts)
+  z.object({ setting: z.literal("buyCenterFrom"), crmName: z.string().min(1).max(200), bookName: z.string().trim().min(1).max(100) }),
   // titles-dealers-reps package (2026-12-04): one of Settings > Decisions (lib/decisions.ts)
   z.object({ setting: z.literal("decision"), name: z.string(), value: z.union([z.boolean(), z.number().int()]) }),
 ]);
 
 type SettingBody = z.infer<typeof body>;
 const feedLabel = (f: string) => FEEDS.find((x) => x.feed === f)?.label ?? f;
-const settingKey = (b: SettingBody) => ("feed" in b ? `${b.setting}:${b.feed}` : b.setting === "decision" ? `decision:${b.name}` : b.setting);
+const settingKey = (b: SettingBody) =>
+  "feed" in b ? `${b.setting}:${b.feed}` : b.setting === "decision" ? `decision:${b.name}` : b.setting === "buyCenterFrom" ? `buyCenterFrom:${b.crmName}` : b.setting;
 const SETTING_LABEL = (b: SettingBody): string => {
   switch (b.setting) {
     case "pullMinutes": return `${feedLabel(b.feed)}: minutes between pulls`;
@@ -91,6 +95,7 @@ const SETTING_LABEL = (b: SettingBody): string => {
     case "helpTipsEveryone": return "Explanations on labels for everyone";
     case "appsBeatSheet": return "The apps win over the spreadsheet";
     case "crmAutoAdd": return "Add new purchases from the CRM";
+    case "buyCenterFrom": return `Bought from for CRM buy center ${b.crmName}`;
     case "decision": { const d = findDecision(b.name); return d ? `${d.group}: ${d.label}` : b.name; }
   }
 };
@@ -112,6 +117,8 @@ async function settingNow(b: SettingBody): Promise<Record<string, unknown>> {
       const s = await crmAutoAddState();
       return { enabled: s.enabled, from_date: s.fromDate ?? null };
     }
+    case "buyCenterFrom":
+      return { book_name: (await buyCenterFromList()).find((x) => x.crmName === b.crmName)?.bookName ?? null };
     case "decision": {
       const d = findDecision(b.name);
       if (!d) return {};
@@ -151,6 +158,9 @@ router.put("/", async (req, res) => {
         break;
       case "crmAutoAdd":
         await setCrmAutoAdd(b.enabled, by, b.fromDate ?? null);
+        break;
+      case "buyCenterFrom":
+        await setBuyCenterFrom(b.crmName, b.bookName, by);
         break;
       case "decision":
         await setDecision(b.name, b.value, by);
