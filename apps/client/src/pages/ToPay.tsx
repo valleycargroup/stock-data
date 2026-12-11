@@ -131,6 +131,7 @@ export default function ToPay() {
                             <div className="mb-1 flex flex-wrap items-center gap-2 text-xs">
                               <span className="rounded bg-sky-100 px-1.5 py-0.5 text-sky-900">
                                 Buyer paid the seller {c.crm_paid_at}
+                              {c.crm_paid_method ? ` by ${c.crm_paid_method.toLowerCase()}` : ""}
                                 {c.crm_paid_by ? ` (${c.crm_paid_by}, in the CRM)` : " (in the CRM)"}
                               </span>
                               <Button size="sm" variant="outline" className="h-7" disabled={busy === c.id} onClick={() => save(c, c.crm_paid_at!)}>

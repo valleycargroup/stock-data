@@ -2827,8 +2827,8 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: [],
     steps: [
       s('In the local CRM, as tech support, open Settings > Paid the Seller Now and turn on "Buyers can record that they paid the seller".', "Saved. A purchased car's page shows a chip \"Paid the seller now: no\" beside the Purchased chip."),
-      s('Set a test car to Purchased: in Check the Purchase tick "Paid the seller now (company card)" (the day is the purchase day) and confirm.', 'The car page chip reads "Seller paid <day>"; hovering shows who recorded it.'),
-      s("In Stock Data open the CRM page and press Pull now, then open To Pay.", 'The car (once in the book) shows "Buyer paid the seller <day> (<name>, in the CRM)" with a Confirm button. Its date we paid is still blank.'),
+      s('Set a test car to Purchased: in Check the Purchase tick "Paid the seller now", pick How "Check" (the day is the purchase day) and confirm.', 'The car page chip reads "Seller paid <day> · Check"; hovering shows who recorded it.'),
+      s("In Stock Data open the CRM page and press Pull now, then open To Pay.", 'The car (once in the book) shows "Buyer paid the seller <day> by check (<name>, in the CRM)" with a Confirm button. Its date we paid is still blank.'),
       s('Open Settings > Decisions and under "When a buyer records in the CRM that they paid the seller" pick "Sets the date we paid for the car". Pull the CRM again.', "The car leaves To Pay's waiting list; its date we paid is the CRM's day, and its History shows the CRM feed with the buyer's name."),
       s('On To Pay press "Not paid yet" on it, then pull the CRM again.', "It stays not paid: a date set or cleared by hand is never changed by the CRM."),
       s("Put the decision back to \"Shown on To Pay for accounts payable to confirm\", untick the CRM car's chip, and turn the CRM setting off.", "Back as it was; the CRM chip is gone."),

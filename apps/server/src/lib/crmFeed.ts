@@ -80,6 +80,7 @@ interface CrmFeedVehicle {
   // the buyer paid the seller on the spot (a CRM from 2026-12-11 on; older ones send neither)
   sellerPaidAt?: string | null;
   sellerPaidBy?: string | null;
+  sellerPaidMethod?: string | null;
   status: string | null;
   buyCenter: string | null;
   source: string | null;
@@ -153,6 +154,7 @@ export async function pullCrm(triggeredBy: string): Promise<CrmPullResult> {
         purchase_date: dateOnly(v.purchaseDate),
         seller_paid_at: v.sellerPaidAt && /^\d{4}-\d{2}-\d{2}$/.test(v.sellerPaidAt) ? v.sellerPaidAt : null,
         seller_paid_by: v.sellerPaidBy || null,
+        seller_paid_method: v.sellerPaidMethod || null,
         purchase_price: Number.isFinite(Number(v.purchasePrice)) && v.purchasePrice !== null ? Number(v.purchasePrice) : null,
         status: v.status,
         buy_center: v.buyCenter,
@@ -381,16 +383,17 @@ async function writePurchasesToBook(trx: Knex.Transaction, runId: string, by: st
   return { carsUpdated, fieldsWritten: changes.length };
 }
 
-// The CRM's "Paid the seller now" (a buyer paid the seller on the spot, company card). With Settings > Decisions
+// The CRM's "Paid the seller now" (a buyer paid the seller on the spot: company card, check, wire…). With Settings > Decisions
 // "When a buyer paid the seller in the CRM" on, it sets the book's date we paid for the car: a blank is filled and a
 // date the CRM set before is kept up to date (or cleared when the buyer takes it off). A date anyone set or cleared
 // here by hand (To Pay, Edit), or the sheet set, is never touched. Off = nothing is written; To Pay shows the CRM's day to confirm.
 export async function applyCrmSellerPaid(trx: Knex.Transaction, runId: string, by: string): Promise<number> {
   if (!(await getSetting("crmSellerPaidSetsPaid"))) return 0;
-  const crmRows: { base_vin: string; seller_paid_at: string | null; seller_paid_by: string | null }[] = await trx("crm_vehicle").select(
+  const crmRows: { base_vin: string; seller_paid_at: string | null; seller_paid_by: string | null; seller_paid_method: string | null }[] = await trx("crm_vehicle").select(
     "base_vin",
     trx.raw("to_char(seller_paid_at, 'YYYY-MM-DD') as seller_paid_at"),
     "seller_paid_by",
+    "seller_paid_method",
   );
   const counts = new Map<string, number>();
   for (const r of crmRows) counts.set(r.base_vin, (counts.get(r.base_vin) ?? 0) + 1);
@@ -419,7 +422,8 @@ export async function applyCrmSellerPaid(trx: Knex.Transaction, runId: string, b
     const mayWrite = current === null ? want !== null : owner === "crm";
     if (!mayWrite) continue;
     await trx("vehicle").where({ id: row.id }).update({ paid_for_at: want, updated_at: trx.fn.now() });
-    const who = crm.seller_paid_by ? ` - paid by ${crm.seller_paid_by}` : "";
+    const how = crm.seller_paid_method ? ` by ${crm.seller_paid_method.toLowerCase()}` : "";
+    const who = crm.seller_paid_by ? ` - paid${how}, recorded by ${crm.seller_paid_by}` : how ? ` - paid${how}` : "";
     changes.push({ vehicleId: row.id, field: "paid_for_at", oldValue: current, newValue: want, source: "crm", by: `crm feed (${by})${who}`, runId });
   }
   await recordChanges(trx, changes);

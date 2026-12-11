@@ -404,9 +404,10 @@ export async function ensureCrmFeedTables() {
     ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS booker_email text;
     ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS agent_crm_user_id text;
     ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS agent_email text;
-    -- the buyer paid the seller on the spot (company card) and recorded it in the CRM: the day and who recorded it
+    -- the buyer paid the seller on the spot and recorded it in the CRM: the day, how (company card, check, wire…), who
     ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS seller_paid_at date;
     ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS seller_paid_by text;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS seller_paid_method text;
     -- every CRM login (GET /external/db-access/stock-data/users there), for People: replaced on each pull; a login no
     -- longer in the CRM's list is kept with gone_at set, so a person's link still shows who it was
     CREATE TABLE IF NOT EXISTS crm_user (

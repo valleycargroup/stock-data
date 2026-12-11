@@ -10,7 +10,7 @@ import { requirePermission } from "../middleware/requireAuth";
 // ones paid in the last 30 days. Setting the date here is the same as on the car's Edit page (a hand edit, in the
 // car's history and the Activity log); for a Buy Center car it is what lets the buyer's commission go on a pay run.
 // A car the lender (CFAS) funded is marked: the lender paid for it. A car whose buyer recorded in the CRM that they
-// paid the seller on the spot (company card) shows that day and who, to confirm with one click (Settings > Decisions
+// paid the seller on the spot (company card, check, wire…) shows that day, how and who, to confirm with one click (Settings > Decisions
 // can let the CRM set the date itself).
 const router = Router();
 
@@ -42,6 +42,7 @@ router.get("/", async (_req, res) => {
         db.raw(`${cfasSql} as cfas_funded`),
         db.raw(`${crmPaid("to_char(cv.seller_paid_at, 'YYYY-MM-DD')")} as crm_paid_at`),
         db.raw(`${crmPaid("cv.seller_paid_by")} as crm_paid_by`),
+        db.raw(`${crmPaid("cv.seller_paid_method")} as crm_paid_method`),
       );
     // paid in the last 30 days, with who set the date (the car's history)
     const recent = await db("vehicle as v")
