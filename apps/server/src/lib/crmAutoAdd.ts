@@ -289,3 +289,124 @@ export async function confirmChannel(id: string, channel: string, by: string): P
     return true;
   });
 }
+
+// ---- Cars the CRM added that the CRM no longer has as Purchased
+// The CRM feed only sends purchase-status cars, so a car whose status was undone or moved on simply drops out of the
+// CRM copy; the book's car stays as it was and the CRM stops updating it. These are listed on the CRM page to
+// Remove (only while nothing hangs on the car: no sale, costs, commissions or pay lines) or Keep. Nothing is removed
+// by itself. A removed car is kept in crm_gone_removed (with the car as it was), a kept one in crm_gone_kept; a kept
+// car that comes back to Purchased and drops out again is listed again.
+
+let goneTables: Promise<void> | null = null;
+function ensureGoneTables(): Promise<void> {
+  if (!goneTables) {
+    goneTables = db
+      .raw(
+        `CREATE TABLE IF NOT EXISTS crm_gone_kept (
+           vehicle_id uuid PRIMARY KEY REFERENCES vehicle(id) ON DELETE CASCADE,
+           kept_by text,
+           kept_at timestamptz NOT NULL DEFAULT now()
+         );
+         CREATE TABLE IF NOT EXISTS crm_gone_removed (
+           id bigserial PRIMARY KEY,
+           vin text NOT NULL,
+           stock_number text,
+           car jsonb NOT NULL,
+           removed_by text,
+           removed_at timestamptz NOT NULL DEFAULT now()
+         );`,
+      )
+      .then(() => undefined)
+      .catch((e) => {
+        goneTables = null;
+        throw e;
+      });
+  }
+  return goneTables;
+}
+
+// What still hangs on a car; any of these blocks Remove.
+const HANGS_ON = [
+  ["vehicle_cost_line", "cost lines"],
+  ["vehicle_commission", "commissions"],
+  ["pay_run_line", "pay run lines"],
+  ["pay_adjustment", "pay adjustments"],
+  ["bc_paid_row", "Buy Center cheques"],
+  ["chg_collected_row", "chargebacks collected"],
+  ["vehicle_cost_line_set_aside", "set-aside cost lines"],
+] as const;
+
+async function whatHangsOn(q: Knex | Knex.Transaction, ids: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>(ids.map((id) => [id, []]));
+  if (!ids.length) return out;
+  for (const [table, word] of HANGS_ON) {
+    const rows: { vehicle_id: string }[] = await q(table).whereIn("vehicle_id", ids).distinct("vehicle_id").catch(() => []);
+    for (const r of rows) out.get(r.vehicle_id)?.push(word);
+  }
+  return out;
+}
+
+export interface CrmGoneCar {
+  id: string;
+  vin: string;
+  stock_number: string | null;
+  purchase_price: string | null;
+  purchase_date: string | null;
+  from_raw: string | null;
+  sale_date: string | null;
+  sale_price: string | null;
+  created_at: string;
+  blockers: string[]; // why it can't be removed (empty = it can)
+}
+
+/** Cars the CRM feed added whose VIN is no longer among the CRM's Purchased cars, not yet kept. */
+export async function crmGoneCars(): Promise<CrmGoneCar[]> {
+  await ensureGoneTables();
+  // never pulled (or the copy is empty): nothing to compare with, so nothing is listed
+  const copy = await db("crm_vehicle").first(db.raw("count(*)::int as n")).catch(() => ({ n: 0 }));
+  if (!copy || !Number(copy.n)) return [];
+  // a kept car that is Purchased in the CRM again starts fresh
+  await db.raw(
+    `DELETE FROM crm_gone_kept k USING vehicle v
+      WHERE k.vehicle_id = v.id
+        AND regexp_replace(upper(trim(v.vin)), '(BB)+$', '') IN (SELECT base_vin FROM crm_vehicle)`,
+  );
+  const cars: Omit<CrmGoneCar, "blockers">[] = await db("vehicle as v")
+    .where("v.created_by", "crm feed")
+    .whereNotExists(db("crm_vehicle as c").whereRaw("c.base_vin = regexp_replace(upper(trim(v.vin)), '(BB)+$', '')"))
+    .whereNotExists(db("crm_gone_kept as k").whereRaw("k.vehicle_id = v.id"))
+    .orderBy("v.created_at", "desc")
+    .select(
+      "v.id", "v.vin", "v.stock_number", "v.purchase_price", "v.from_raw", "v.sale_price", "v.created_at",
+      db.raw("to_char(v.purchase_date, 'YYYY-MM-DD') as purchase_date"),
+      db.raw("to_char(v.sale_date, 'YYYY-MM-DD') as sale_date"),
+    );
+  const hangs = await whatHangsOn(db, cars.map((c) => c.id));
+  return cars.map((c) => ({
+    ...c,
+    blockers: [...(c.sale_date || c.sale_price ? ["a sale"] : []), ...(hangs.get(c.id) ?? [])],
+  }));
+}
+
+/** Keep the car in the book: it really was bought, the CRM status just moved on. */
+export async function keepGoneCar(id: string, by: string): Promise<void> {
+  await ensureGoneTables();
+  await db("crm_gone_kept").insert({ vehicle_id: id, kept_by: by }).onConflict("vehicle_id").merge(["kept_by", "kept_at"]);
+}
+
+/** Remove a car the CRM added and no longer has as Purchased, if nothing hangs on it. Returns why not, or null. */
+export async function removeGoneCar(id: string, by: string): Promise<string | null> {
+  await ensureGoneTables();
+  const gone = (await crmGoneCars()).find((c) => c.id === id);
+  if (!gone) return "This car is not on the list (it is Purchased in the CRM again, was kept, or was not added by the CRM)";
+  if (gone.blockers.length) return `It has ${gone.blockers.join(", ")}, so it stays in the book`;
+  return db.transaction(async (trx) => {
+    const car = await trx("vehicle").where({ id }).first();
+    if (!car) return "Vehicle not found";
+    const changes = await trx("vehicle_change").where({ vehicle_id: id }).orderBy("changed_at").select("field", "old_value", "new_value", "source", "changed_by", "changed_at");
+    await trx("crm_gone_removed").insert({ vin: car.vin, stock_number: car.stock_number, car: JSON.stringify({ car, changes }), removed_by: by });
+    await trx("delivered_register").where({ vehicle_id: id }).update({ vehicle_id: null });
+    await trx("vehicle").where({ id }).del();
+    return null;
+  });
+}

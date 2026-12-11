@@ -11,6 +11,7 @@ import PingLine from "@/components/feeds/PingLine";
 import { useFeedRows } from "@/components/feeds/FeedRowFilter";
 import CrmAutoAddCard from "@/components/feeds/CrmAutoAddCard";
 import ChannelCheckCard from "@/components/feeds/ChannelCheckCard";
+import NoLongerPurchasedCard from "@/components/feeds/NoLongerPurchasedCard";
 import { PauseButton, PausedBanner } from "@/components/feeds/PauseControl";
 import { crmFeedApi, type CrmDifference, type CrmFeedSummary, type CrmOnly } from "@/lib/api";
 
@@ -198,6 +199,7 @@ const CrmFeed = () => {
         {status.pullMinutes ? `Pulled automatically every ${status.pullMinutes} minutes.` : "Pulled only when you press Pull now."}
       </p>
       <PingLine app="The CRM" ping={summary.ping} />
+      <NoLongerPurchasedCard cars={summary.noLongerPurchased ?? []} onChanged={refresh} />
       <CrmAutoAddCard autoAdd={summary.autoAdd} added={summary.recentlyAdded} onChanged={refresh} />
       <ChannelCheckCard cars={summary.channelsToCheck ?? []} onChanged={refresh} />
 

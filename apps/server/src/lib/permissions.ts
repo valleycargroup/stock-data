@@ -117,6 +117,7 @@ export const PERMISSIONS: PermissionDef[] = [
   p("rules.export_delivered", "Rules & Data Check", "Export the delivered sheet", "Download the last DELIVERED upload as the DELIVERED sheet."),
   p("dealers.merge_names", "Dealers", "Keep dealer names apart", "Spellings that differ only by spaces, punctuation or capitals count as one dealer (Settings). Keep one apart (with a reason), and undo that. Stored names are never changed; to count two different names as one dealer, link both to it."),
   p("crm_feed.confirm_channel", "App feeds", "Confirm a car's channel", "On the CRM page, confirm (or correct) the channel of a car the CRM added."),
+  p("crm_feed.no_longer_purchased", "App feeds", "Keep or remove cars no longer Purchased in the CRM", "On the CRM page, keep a car the CRM added but no longer has as Purchased, or remove it from the book (only while it has no sale, costs, commissions or pay lines)."),
   p("vehicles.auction_fee", "Vehicles", "Edit the auction fee paid", "Type the fee paid to an auction when we bought a car (counted in total cost while Settings says so)."),
 ];
 

@@ -1026,6 +1026,7 @@ export interface CrmFeedSummary {
   autoAdd?: CrmAutoAdd;
   recentlyAdded?: CrmAddedCar[];
   channelsToCheck?: import("@/lib/bookExtrasApi").ChannelToCheck[]; // titles-dealers-reps package (2026-12-04)
+  noLongerPurchased?: CrmGoneCar[]; // cars the CRM added that it no longer has as Purchased
   ping?: PingStatus;
   pause?: PauseState;
   status: {
@@ -1063,6 +1064,34 @@ export interface CrmPullResult {
   fieldsWritten: number;
 }
 
+export interface CrmGoneCar {
+  id: string;
+  vin: string;
+  stock_number: string | null;
+  purchase_price: string | null;
+  purchase_date: string | null;
+  from_raw: string | null;
+  sale_date: string | null;
+  sale_price: string | null;
+  created_at: string;
+  blockers: string[]; // why it can't be removed; empty = it can
+}
+export const crmGoneApi = {
+  async keep(id: string): Promise<void> {
+    try {
+      await api.post(`/api/crm-feed/no-longer-purchased/${id}/keep`);
+    } catch (error) {
+      throw reasonFrom(error, "Not kept");
+    }
+  },
+  async remove(id: string): Promise<void> {
+    try {
+      await api.post(`/api/crm-feed/no-longer-purchased/${id}/remove`);
+    } catch (error) {
+      throw reasonFrom(error, "Not removed");
+    }
+  },
+};
 export const crmFeedApi = {
   setPaused: (paused: boolean) => setFeedPaused("/api/crm-feed", paused),
   async summary(): Promise<CrmFeedSummary> {

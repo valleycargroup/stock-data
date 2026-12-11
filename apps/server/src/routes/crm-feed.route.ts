@@ -3,7 +3,7 @@ import { compareCrmWithBook, crmFeedStatus, pullCrm } from "../lib/crmFeed";
 import { pingStatus } from "../lib/feedPings";
 import { feedPauseState } from "../lib/feedPause";
 import { addPauseRoute } from "./feedPauseRoute";
-import { channelsToCheck, confirmChannel, crmAutoAddState, recentlyAddedFromCrm, setCrmAutoAdd } from "../lib/crmAutoAdd";
+import { channelsToCheck, confirmChannel, crmAutoAddState, crmGoneCars, keepGoneCar, recentlyAddedFromCrm, removeGoneCar, setCrmAutoAdd } from "../lib/crmAutoAdd";
 import { loadBookConfig } from "../lib/bookConfig";
 import db from "../lib/db";
 import { carLabel, diffFields, noteChange } from "../lib/activityLog";
@@ -15,8 +15,8 @@ const router = Router();
 
 router.get("/summary", async (_req, res) => {
   try {
-    const [status, comparison, pause, autoAdd, recentlyAdded, toCheck] = await Promise.all([crmFeedStatus(), compareCrmWithBook(), feedPauseState("crm"), crmAutoAddState(), recentlyAddedFromCrm(), channelsToCheck()]);
-    return res.json({ success: true, data: { status, comparison, ping: pingStatus("crm"), pause, autoAdd, recentlyAdded, channelsToCheck: toCheck } });
+    const [status, comparison, pause, autoAdd, recentlyAdded, toCheck, noLongerPurchased] = await Promise.all([crmFeedStatus(), compareCrmWithBook(), feedPauseState("crm"), crmAutoAddState(), recentlyAddedFromCrm(), channelsToCheck(), crmGoneCars()]);
+    return res.json({ success: true, data: { status, comparison, ping: pingStatus("crm"), pause, autoAdd, recentlyAdded, channelsToCheck: toCheck, noLongerPurchased } });
   } catch (error) {
     console.error("Failed to build CRM feed summary", error);
     return res.status(500).json({ success: false, message: "Failed to build CRM feed summary" });
@@ -62,6 +62,34 @@ router.post("/channel/:id/confirm", requirePermission("crm_feed.confirm_channel"
   } catch (error) {
     console.error("Failed to confirm the channel", error);
     return res.status(500).json({ success: false, message: "Failed to confirm the channel" });
+  }
+});
+
+// Cars the CRM added that the CRM no longer has as Purchased (lib/crmAutoAdd.ts): keep one, or remove it from the book
+router.post("/no-longer-purchased/:id/keep", requirePermission("crm_feed.no_longer_purchased"), async (req, res) => {
+  try {
+    const car = await db("vehicle").where({ id: req.params.id }).first("id", "vin", "stock_number");
+    if (!car) return res.status(404).json({ success: false, message: "Vehicle not found" });
+    await keepGoneCar(car.id, req.user?.email || "full_admin");
+    noteChange(req, { recordType: "vehicle", recordId: car.id, recordLabel: carLabel(car), changes: diffFields({ "no longer Purchased in the CRM": "listed" }, { "no longer Purchased in the CRM": "kept in the book" }) });
+    return res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to keep the car", error);
+    return res.status(500).json({ success: false, message: "Failed to keep the car" });
+  }
+});
+
+router.post("/no-longer-purchased/:id/remove", requirePermission("crm_feed.no_longer_purchased"), async (req, res) => {
+  try {
+    const car = await db("vehicle").where({ id: req.params.id }).first("id", "vin", "stock_number", "purchase_price", "purchase_date");
+    if (!car) return res.status(404).json({ success: false, message: "Vehicle not found" });
+    const why = await removeGoneCar(car.id, req.user?.email || "full_admin");
+    if (why) return res.status(409).json({ success: false, message: why });
+    noteChange(req, { recordType: "vehicle", recordId: car.id, recordLabel: carLabel(car), changes: diffFields({ "in the book": "yes" }, { "in the book": "removed (no longer Purchased in the CRM)" }) });
+    return res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to remove the car", error);
+    return res.status(500).json({ success: false, message: "Failed to remove the car" });
   }
 });
 
