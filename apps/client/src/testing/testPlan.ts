@@ -2821,6 +2821,20 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
   {
+    id: "vehicles-import-report",
+    tab: "Vehicles",
+    title: "STOCK_DATA upload: hand-set paid dates stay, and the report lists what was not taken",
+    scenarios: [],
+    steps: [
+      s('On To Pay set a car\'s date we paid to today. Save a STOCK_DATA CSV where that car has a different PAID FOR DATE, plus a row with no VIN, a DUMMY row, the same VIN twice (an older ENTER DATE first) and "next week" as a SALE DATE.', "The file is ready."),
+      s("On Vehicles press Import STOCK_DATA CSV and pick the file.", 'Toast "Import complete" with the rows not imported, values not readable and values not changed, and a link "See the import report".'),
+      s("Open the car.", "Its date we paid is still the one set on To Pay."),
+      s("Follow the link.", "Rows not imported: the no-VIN row, the DUMMY row and the older row of the VIN (the newer row named). Could not be read: SALE DATE \"next week\". Not changed: PAID FOR DATE, the sheet's date beside Stock Data's, \"Changed by hand in Stock Data by <you>\"."),
+      s('Tick Fixed on one line, then press "Download to send".', "The line greys out and hides with Hide fixed on; the CSV has one line per thing not taken with the why, without the fixed line."),
+      s("Open Vehicles > Import Reports.", "The upload is listed with its counts and how many lines are still to fix."),
+    ],
+  },
+  {
     id: "to-pay-crm-buyer-paid",
     tab: "To Pay",
     title: "A buyer who paid the seller on the spot (CRM): shown to confirm, or sets the date",

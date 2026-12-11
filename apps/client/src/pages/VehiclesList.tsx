@@ -80,9 +80,24 @@ const VehiclesList = () => {
     setIsImporting(true);
     try {
       const result = await vehicleImportApi.upload(file);
+      const c = result.reportCounts;
+      const toLook = c ? c.skipped + c.unreadable + c.kept : 0;
       toast({
         title: "Import complete",
-        description: `${result.processed} vehicles processed from ${result.rawRows} rows.`,
+        description: (
+          <span>
+            {result.processed} vehicles processed from {result.rawRows} rows.
+            {c && toLook > 0 && ` ${c.skipped} rows not imported, ${c.unreadable} values not readable, ${c.kept} values not changed.`}
+            {result.reportId && (
+              <>
+                {" "}
+                <Link to={`/import-reports/${result.reportId}`} className="underline">
+                  See the import report
+                </Link>
+              </>
+            )}
+          </span>
+        ),
       });
       fetchVehicles();
     } catch (error) {
@@ -109,6 +124,9 @@ const VehiclesList = () => {
                 <Button variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isImporting}>
                   <Upload className="h-4 w-4" />
                   {isImporting ? "Importing…" : "Import STOCK_DATA CSV"}
+                </Button>
+                <Button variant="outline" asChild>
+                  <Link to="/import-reports">Import Reports</Link>
                 </Button>
               </>
             )}

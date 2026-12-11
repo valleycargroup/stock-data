@@ -1264,11 +1264,62 @@ export const rulesApi = {
   },
 };
 
+export type ImportReportKind = "skipped" | "kept" | "blank" | "unreadable";
 export interface VehicleImportResult {
   rawRows: number;
   uniqueVehicles: number;
   processed: number;
+  // what the upload did not take, kept as a report (Vehicles > Import reports)
+  reportId?: string;
+  reportCounts?: Record<ImportReportKind, number>;
 }
+export interface ImportReportSummary {
+  id: string;
+  sheet: string;
+  file_name: string | null;
+  uploaded_by: string | null;
+  uploaded_at: string;
+  raw_rows: number | null;
+  processed: number | null;
+  counts: Partial<Record<ImportReportKind, number>>;
+  open_lines: number;
+}
+export interface ImportReportLine {
+  id: number;
+  kind: ImportReportKind;
+  row_number: number | null;
+  vin: string | null;
+  stock: string | null;
+  sheet_column: string | null;
+  sheet_value: string | null;
+  book_value: string | null;
+  reason: string;
+  fixed_at: string | null;
+  fixed_by: string | null;
+}
+export const importReportsApi = {
+  async list(): Promise<ImportReportSummary[]> {
+    const response = await api.get<ApiResponse<ImportReportSummary[]>>("/api/import-reports");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the import reports");
+    return response.data.data;
+  },
+  async get(id: string): Promise<{ report: ImportReportSummary; lines: ImportReportLine[] }> {
+    const response = await api.get<ApiResponse<{ report: ImportReportSummary; lines: ImportReportLine[] }>>(`/api/import-reports/${id}`);
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the report");
+    return response.data.data;
+  },
+  async csv(id: string, kinds: ImportReportKind[], openOnly: boolean): Promise<Blob> {
+    const response = await api.get(`/api/import-reports/${id}/csv`, {
+      params: { kinds: kinds.join(","), open: openOnly ? "1" : undefined },
+      responseType: "blob",
+    });
+    return response.data as Blob;
+  },
+  async setFixed(id: string, lineId: number, fixed: boolean): Promise<void> {
+    const response = await api.post<ApiResponse<unknown>>(`/api/import-reports/${id}/lines/${lineId}`, { fixed });
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to save");
+  },
+};
 
 export const vehicleImportApi = {
   async upload(file: File): Promise<VehicleImportResult> {

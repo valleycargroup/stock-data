@@ -13,6 +13,7 @@ import {
   ensureVehicleSoldToColumn,
 } from "./schema";
 import { RETAIL_SHEET_COLUMNS, ensureVehicleRetailColumns } from "./retailLeg";
+import type { ReportLine } from "./importReport";
 
 // The real ingestion path for the main STOCK_DATA feed, callable from an
 // API route (see routes/vehicle-import.route.ts) instead of only the
@@ -65,7 +66,13 @@ export interface IngestResult {
   keptFromApps?: number;
   // payroll package (2026-12-04): RETAIL GROSS and FUNDED DATE, when the sheet has them (lib/payroll/retailSheet.ts)
   retail?: RetailSheetResult;
+  // what the upload did not take, and why (lib/importReport.ts saves it)
+  report: ReportLine[];
 }
+
+// The columns read as dates or amounts: a cell with something in it that can't be read is reported (it counts as blank).
+const DATE_COLUMNS = ["ENTER DATE", "SALE DATE", "D-DELV", "SALE PAID DATE", "PAID FOR DATE", "CFAS PMT"];
+const MONEY_COLUMNS = ["PURCHASE PRICE", "PACK", "SALE PRICE", "BUY FEE", "TOTAL COST", "GROSS", "NET"];
 
 export async function ingestStockDataCsv(csvText: string): Promise<IngestResult> {
   await ensureVehicleSoldToColumn();
@@ -76,15 +83,39 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
   const rows: Record<string, string>[] = parseSheet(csvText, { columns: true });
   const classifyChannel = await classifyChannelFn();
 
-  const byVin = new Map<string, { row: Record<string, string>; enterDate: string }>();
-  rows.forEach((row) => {
+  const report: ReportLine[] = [];
+  const cell = (row: Record<string, string>, col: string) => (row[col] ?? "").trim() || null;
+  const byVin = new Map<string, { row: Record<string, string>; enterDate: string; rowNumber: number }>();
+  rows.forEach((row, i) => {
+    const rowNumber = i + 2; // the header is row 1
     const vin = (row["VIN"] || "").trim();
-    if (!vin) return;
-    if ((row["MAKE"] || "").trim().toUpperCase() === "DUMMY") return;
+    const stock = cell(row, "STOCK #");
+    if (!vin) {
+      if (Object.values(row).some((v) => (v ?? "").trim())) {
+        report.push({ kind: "skipped", rowNumber, vin: null, stock, column: "VIN", sheetValue: null, bookValue: null, reason: "No VIN: a row is matched to its car by VIN." });
+      }
+      return;
+    }
+    if ((row["MAKE"] || "").trim().toUpperCase() === "DUMMY") {
+      report.push({ kind: "skipped", rowNumber, vin, stock, column: "MAKE", sheetValue: "DUMMY", bookValue: null, reason: "A DUMMY row (MAKE is DUMMY): not a car." });
+      return;
+    }
+    for (const col of DATE_COLUMNS) {
+      if (cell(row, col) && !dateOf(row[col])) report.push({ kind: "unreadable", rowNumber, vin, stock, column: col, sheetValue: cell(row, col), bookValue: null, reason: "Not a date the upload can read, so it was taken as blank." });
+    }
+    for (const col of MONEY_COLUMNS) {
+      if (cell(row, col) && money(row[col]) === null) report.push({ kind: "unreadable", rowNumber, vin, stock, column: col, sheetValue: cell(row, col), bookValue: null, reason: "Not an amount the upload can read, so it was taken as blank." });
+    }
     const enterDate = dateOf(row["ENTER DATE"]) || "";
     const existing = byVin.get(vin);
+    const older = { kind: "skipped" as const, vin, column: "ENTER DATE", bookValue: null };
     if (!existing || enterDate >= existing.enterDate) {
-      byVin.set(vin, { row, enterDate });
+      if (existing) {
+        report.push({ ...older, rowNumber: existing.rowNumber, stock: cell(existing.row, "STOCK #"), sheetValue: existing.enterDate || null, reason: `The VIN is on the sheet more than once; row ${rowNumber} (the newer ENTER DATE) was used.` });
+      }
+      byVin.set(vin, { row, enterDate, rowNumber });
+    } else {
+      report.push({ ...older, rowNumber, stock, sheetValue: enterDate || null, reason: `The VIN is on the sheet more than once; row ${existing.rowNumber} (the newer ENTER DATE) was used.` });
     }
   });
 
@@ -166,7 +197,8 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
     mergeColumns.splice(mergeColumns.length - 1, 0, ...retailCols.map((c) => c.column));
   }
 
-  const csvChanges = await keepSaleFieldsFromApps(values);
+  const rowNumberOf = new Map(Array.from(byVin.values()).map((x) => [x.row["VIN"].trim(), x.rowNumber]));
+  const csvChanges = await keepSaleFieldsFromApps(values, rowNumberOf, report);
 
   const chunkSize = 200;
   for (let i = 0; i < values.length; i += chunkSize) {
@@ -177,7 +209,7 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
   const retail = await applyRetailColumns(Array.from(byVin.values()).map((x) => x.row));
 
   // keptFromApps: values in the sheet that differ from what an app (or a person) set, left as the book has them
-  return { rawRows: rows.length, uniqueVehicles: byVin.size, processed: values.length, keptFromApps: csvChanges.keptFromApps, retail };
+  return { rawRows: rows.length, uniqueVehicles: byVin.size, processed: values.length, keptFromApps: csvChanges.keptFromApps, retail, report };
 }
 
 // The fields the apps' feeds write: the sale from the Auction (lib/auctionFeed.ts), the purchase
@@ -188,9 +220,35 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
 //   - a field edited by hand in Stock Data stays as it is;
 //   - a value an app set stays (counted as keptFromApps), unless Settings has the sheet winning;
 //   - any other value the sheet changes is logged, and is the sheet's until an app sends its own.
-const APP_FIELDS = ["sale_price", "sale_date", "sold_to", "buy_fee", "purchase_price", "purchase_date", "stock_number", "delivered_at"] as const;
+// The two paid dates too (2026-12-11): a date accounts payable sets on To Pay or Edit, or the CRM sets from a
+// buyer's "Paid the seller now", stays; the sheet still fills a blank.
+const APP_FIELDS = ["sale_price", "sale_date", "sold_to", "buy_fee", "purchase_price", "purchase_date", "stock_number", "delivered_at", "paid_for_at", "dealer_paid_at"] as const;
 
-async function keepSaleFieldsFromApps(values: Array<Record<string, unknown> & { vin: string }>): Promise<Change[] & { keptFromApps: number }> {
+// each field's column on the sheet, for the import report
+const SHEET_COLUMN: Record<(typeof APP_FIELDS)[number], string> = {
+  sale_price: "SALE PRICE",
+  sale_date: "SALE DATE",
+  sold_to: "SOLD TO",
+  buy_fee: "BUY FEE",
+  purchase_price: "PURCHASE PRICE",
+  purchase_date: "ENTER DATE",
+  stock_number: "STOCK #",
+  delivered_at: "D-DELV",
+  paid_for_at: "PAID FOR DATE",
+  dealer_paid_at: "SALE PAID DATE",
+};
+const WHO_OWNS: Record<string, string> = {
+  auction: "the Auction",
+  crm: "the CRM",
+  fleet_command: "Fleet Command",
+};
+const asCell = (v: unknown): string | null => (v === null || v === undefined || v === "" ? null : String(v));
+
+async function keepSaleFieldsFromApps(
+  values: Array<Record<string, unknown> & { vin: string }>,
+  rowNumberOf: Map<string, number>,
+  report: ReportLine[],
+): Promise<Change[] & { keptFromApps: number }> {
   await ensureVehicleChangeTables();
   await ensureAuctionFeedTables();
   const existing: Array<Record<string, unknown> & { id: string; vin: string }> = await db("vehicle").select(
@@ -204,7 +262,14 @@ async function keepSaleFieldsFromApps(values: Array<Record<string, unknown> & { 
     db.raw("to_char(sale_date, 'YYYY-MM-DD') as sale_date"),
     db.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"),
     db.raw("to_char(delivered_at, 'YYYY-MM-DD') as delivered_at"),
+    db.raw("to_char(paid_for_at, 'YYYY-MM-DD') as paid_for_at"),
+    db.raw("to_char(dealer_paid_at, 'YYYY-MM-DD') as dealer_paid_at"),
   );
+  // who set each field by hand, for the report
+  const handBy = new Map<string, string | null>();
+  for (const r of (await db("vehicle_field_source").whereIn("field", [...APP_FIELDS]).where({ source: "hand" }).select("vehicle_id", "field", "set_by")) as { vehicle_id: string; field: string; set_by: string | null }[]) {
+    handBy.set(`${r.vehicle_id}:${r.field}`, r.set_by);
+  }
   const byVin = new Map(existing.map((row) => [row.vin, row]));
   const sources = await fieldSources(db, [...APP_FIELDS]);
   const appsWin = await getSetting("appsBeatSheet");
@@ -219,6 +284,19 @@ async function keepSaleFieldsFromApps(values: Array<Record<string, unknown> & { 
       if (!sheetMayWrite(row[field], value[field], owner, field, appsWin)) {
         // what the book has stays: a hand edit, an app's value (lib/vehicleChanges.ts), or a blank cell
         if (value[field] !== null && !sameValue(row[field], value[field]) && owner && owner !== "hand") keptFromApps += 1;
+        const sheetValue = asCell(value[field]);
+        const bookValue = asCell(row[field]);
+        if (bookValue !== null && !sameValue(row[field], value[field])) {
+          const base = { rowNumber: rowNumberOf.get(value.vin) ?? null, vin: value.vin, stock: asCell(value.stock_number) ?? asCell(row.stock_number), column: SHEET_COLUMN[field], sheetValue, bookValue };
+          if (sheetValue === null) {
+            report.push({ ...base, kind: "blank", reason: "Blank in the sheet: a blank cell never wipes a value Stock Data has." });
+          } else if (owner === "hand") {
+            const who = handBy.get(`${row.id}:${field}`);
+            report.push({ ...base, kind: "kept", reason: `Changed by hand in Stock Data${who ? ` by ${who}` : ""}; a hand change is never replaced by the sheet.` });
+          } else {
+            report.push({ ...base, kind: "kept", reason: `Comes from ${WHO_OWNS[owner ?? ""] ?? owner}, which owns this field; the sheet doesn't replace it.` });
+          }
+        }
         value[field] = row[field] ?? null;
         continue;
       }
