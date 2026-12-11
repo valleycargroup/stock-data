@@ -17,8 +17,9 @@ name: Deploy Stock Data (prod)
 #   STOCKDATA_PROD_SSH_PRIVATE_KEY (the prod-stockdata-key-pair private key), STOCKDATA_PROD_DB_USER (stockdataadmin),
 #   STOCKDATA_PROD_DB_PASSWORD (the value in SSM /prod/stockdata/db/password), STOCKDATA_PROD_DB_NAME (prod_stock_data),
 #   STOCKDATA_PROD_APP_URL (https://stockdatasystem.com), STOCKDATA_PROD_JWT_SECRET (a new long random value)
-# Already there for Fleet Command: AWS_S3_ACCESS_KEY_ID, AWS_S3_SECRET_ACCESS_KEY (they must be allowed to write
-#   the new bucket and invalidate the new distribution)
+# AWS_S3_ACCESS_KEY_ID, AWS_S3_SECRET_ACCESS_KEY: the key of IAM user stock-data-github-deploy (set in this repo
+#   2026-12-11). Once the prod stack exists, add its CloudFront distribution's ARN to that user's policy
+#   StockDataWebsiteDeploy (only the dev one is there; the prod bucket already is).
 # The feeds (each feed is off while its address is empty; see .env.example for what each one is):
 #   STOCKDATA_CRM_BASE_URL, STOCKDATA_CRM_DB_ACCESS_API_KEY,
 #   STOCKDATA_FLEET_COMMAND_BASE_URL, STOCKDATA_TO_FLEETCOMMAND_API_KEY,

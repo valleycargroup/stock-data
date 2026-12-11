@@ -19,8 +19,9 @@ name: Deploy Stock Data (dev)
 #   STOCKDATA_DEV_DB_PASSWORD (the value in SSM /dev/stockdata/db/password), STOCKDATA_DEV_DB_NAME (dev_stock_data),
 #   STOCKDATA_DEV_APP_URL (https://dev.stockdatasystem.com), STOCKDATA_DEV_JWT_SECRET (a new long random value,
 #   not the prod one)
-# Already there for Fleet Command: AWS_S3_ACCESS_KEY_ID, AWS_S3_SECRET_ACCESS_KEY (they must be allowed to write
-#   the new bucket and invalidate the new distribution)
+# AWS_S3_ACCESS_KEY_ID, AWS_S3_SECRET_ACCESS_KEY: the key of IAM user stock-data-github-deploy (made 2026-12-11;
+#   its only policy, StockDataWebsiteDeploy, allows writing the two Stock Data website buckets and refreshing the
+#   CloudFront distributions listed in it; no EC2 / database access, the server is reached by the SSH key)
 # The feeds, optional (each feed is off while its address is empty; point them at the other apps' DEV servers,
 #   never prod; see .env.example for what each one is):
 #   STOCKDATA_DEV_CRM_BASE_URL, STOCKDATA_DEV_CRM_DB_ACCESS_API_KEY,
