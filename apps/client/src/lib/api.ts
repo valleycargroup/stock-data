@@ -16,6 +16,8 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+let leavingForSignIn = false;
+
 // A refusal or a wrong password should read as the server's own words ("Not permitted", "Invalid email or
 // password"), not "Request failed with status code 403". Every page shows error.message, so it is swapped here.
 api.interceptors.response.use(
@@ -34,7 +36,11 @@ api.interceptors.response.use(
       } catch {
         /* private window: the sign-in page just shows no reason */
       }
-      if (window.location.pathname !== "/login") window.location.assign("/login");
+      // once: several calls refused together must not each start a load of the sign-in page
+      if (window.location.pathname !== "/login" && !leavingForSignIn) {
+        leavingForSignIn = true;
+        window.location.assign("/login");
+      }
     }
     return Promise.reject(error);
   },
