@@ -1064,6 +1064,35 @@ export interface CrmPullResult {
   fieldsWritten: number;
 }
 
+// To Pay (GET /api/paid-for): cars bought with no "date we paid for the car" yet, and the ones paid lately
+export interface ToPayCar {
+  id: string;
+  vin: string;
+  stock_number: string | null;
+  channel: string | null;
+  from_raw: string | null;
+  purchase_price: string | null;
+  purchase_date: string | null;
+  buy_center: boolean;
+  days_waiting?: number | null;
+  cfas_funded?: boolean;
+  paid_for_at?: string | null;
+  set_by?: string | null;
+}
+export const toPayApi = {
+  async list(): Promise<{ waiting: ToPayCar[]; recent: ToPayCar[] }> {
+    const response = await api.get<ApiResponse<{ waiting: ToPayCar[]; recent: ToPayCar[] }>>("/api/paid-for");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the cars to pay");
+    return response.data.data;
+  },
+  async setPaid(id: string, date: string | null): Promise<void> {
+    try {
+      await api.post(`/api/paid-for/${id}`, { date });
+    } catch (error) {
+      throw reasonFrom(error, "Not saved");
+    }
+  },
+};
 export interface CrmGoneCar {
   id: string;
   vin: string;

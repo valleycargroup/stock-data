@@ -118,6 +118,7 @@ export const PERMISSIONS: PermissionDef[] = [
   p("dealers.merge_names", "Dealers", "Keep dealer names apart", "Spellings that differ only by spaces, punctuation or capitals count as one dealer (Settings). Keep one apart (with a reason), and undo that. Stored names are never changed; to count two different names as one dealer, link both to it."),
   p("crm_feed.confirm_channel", "App feeds", "Confirm a car's channel", "On the CRM page, confirm (or correct) the channel of a car the CRM added."),
   p("crm_feed.no_longer_purchased", "App feeds", "Keep or remove cars no longer Purchased in the CRM", "On the CRM page, keep a car the CRM added but no longer has as Purchased, or remove it from the book (only while it has no sale, costs, commissions or pay lines)."),
+  p("paid_for.view", "To Pay", "Open the To Pay tab", "Cars bought that have no date we paid for them yet, oldest first, and the ones paid in the last 30 days."),
   p("vehicles.paid_for", "Vehicles", "Set the date we paid for a car", "On a car's Edit page, type the day the seller was paid (or use the purchase date). Buy Center commission goes on a pay run only once it is set."),
   p("vehicles.auction_fee", "Vehicles", "Edit the auction fee paid", "Type the fee paid to an auction when we bought a car (counted in total cost while Settings says so)."),
 ];
@@ -132,7 +133,7 @@ export const permissionDef = (key: string) => PERMISSIONS.find((x) => x.key === 
 export const TECH_SUPPORT = "tech_support";
 export const ACCESS_PERMISSION = "settings.access";
 
-// The six groups the old fixed roles became, with exactly the access each role had (app.ts mount allow-lists,
+// The groups the old fixed roles became (plus Accounts Payable, 2026-12-11), with exactly the access each role had (app.ts mount allow-lists,
 // the in-route role checks, the client's role checks). Applied only when a group or a permission is first created;
 // a later change in the Access tab is never overwritten.
 export const BUILT_IN_GROUPS: { key: string; label: string; description: string; permissions: string[] }[] = [
@@ -172,6 +173,12 @@ export const BUILT_IN_GROUPS: { key: string; label: string; description: string;
     description: "Dealer to Dealer: see the deal book, upload it, add and edit deals.",
     // dashboard-d2d package (2026-12-04): d2d.upload_goodwill, d2d.upload_costs
     permissions: ["d2d.view", "d2d.upload", "d2d.edit", "d2d.upload_goodwill", "d2d.upload_costs"],
+  },
+  {
+    key: "accounts_payable",
+    label: "Accounts Payable",
+    description: "To Pay: the cars we have not paid for yet, and setting the date the seller was paid. Can open the Vehicles list and a car's page; cannot edit anything else.",
+    permissions: ["paid_for.view", "vehicles.paid_for", "vehicles.view"],
   },
 ];
 

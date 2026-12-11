@@ -15,6 +15,7 @@ import RepDetail from "@/pages/RepDetail";
 import BuyCenter from "@/pages/BuyCenter";
 import BuyCenterDetail from "@/pages/BuyCenterDetail";
 import Payroll from "@/pages/Payroll";
+import ToPay from "@/pages/ToPay";
 import Recon from "@/pages/Recon";
 import Transport from "@/pages/Transport";
 import Dealers from "@/pages/Dealers";
@@ -65,6 +66,7 @@ function App() {
               <Route path="buy-center" element={<BuyCenter />} />
               <Route path="buy-center/:staffId" element={<BuyCenterDetail />} />
               <Route path="payroll" element={<Payroll />} />
+              <Route path="to-pay" element={<ToPay />} />
               <Route path="recon" element={<Recon />} />
               <Route path="transport" element={<Transport />} />
               <Route path="dealers" element={<Dealers />} />
