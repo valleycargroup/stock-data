@@ -24,7 +24,7 @@ export default function DecisionsCard({
     <div className="flex flex-col gap-4">
       <div className="rounded-md border bg-muted/40 p-4 text-sm">
         <p>
-          <b>How the book counts.</b> Every choice Stock Data makes where Darren's spreadsheets didn't settle a question, in one place. The one in use is
+          <b>How the book counts.</b> Every choice Stock Data makes where the spreadsheets didn't settle a question, in one place. The one in use is
           ticked. <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium">Starting choice</span> marks how Stock Data works unless changed here;
           pick it again to put it back. A change applies within a few seconds and is in the Change log tab.
         </p>

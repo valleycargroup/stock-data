@@ -355,7 +355,7 @@ const RepsList = () => {
             </TableBody>
           </Table>
           <p className="text-xs text-muted-foreground">
-            Names that sit on 5 or more cars sold in {y} with no commission paid on any of them. Darren's own name is a placeholder: as buyer it
+            Names that sit on 5 or more cars sold in {y} with no commission paid on any of them. The owner's own name is a placeholder: as buyer it
             means a Buy Center car, as seller it means no rep wholesaled it (his real buys from CUDA INC stay his).
           </p>
         </Fold>

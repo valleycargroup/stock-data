@@ -286,7 +286,7 @@ const Rules = () => {
             <p className="mt-3 text-xs text-muted-foreground">
               <CarsLink n={credit.nobody} onClick={() => setTarget({ set: `credit:${credit.year}:__nobody`, title: `${kindLabel(bookConfigNow(), "fleet")} cars ${credit.year} that name nobody` })} /> of{" "}
               <CarsLink n={credit.fleetSold} onClick={() => setTarget({ set: `credit:${credit.year}:__all`, title: `${kindLabel(bookConfigNow(), "fleet")} cars sold in ${credit.year}` })} /> name nobody.
-              Fleet cars do not count toward the ladder. As on Darren's board, James Onken (an override, held off the board) is
+              Fleet cars do not count toward the ladder. As on the old board, James Onken (an override, held off the board) is
               not counted as a credit.
             </p>
           </CardContent>

@@ -80,7 +80,7 @@ export const DECISIONS: Decision[] = [
     name: "payRetailSalePaidFunded",
     group: "Payroll",
     label: "A retail car counts as funded",
-    help: "A funded date can be typed on the car (Edit, \"Funded date\"). With none typed, the SALE PAID DATE can stand in for it, as Darren's code does.",
+    help: "A funded date can be typed on the car (Edit, \"Funded date\"). With none typed, the SALE PAID DATE can stand in for it, as the spreadsheet does.",
     choices: [
       { value: true, label: "On its funded date, or its sale paid date if none is typed" },
       { value: false, label: "Only on a funded date typed on the car" },
@@ -116,7 +116,7 @@ export const DECISIONS: Decision[] = [
     group: "Dealer to Dealer",
     label: "A D2D deal with its transport margin or one commission left blank",
     help:
-      "Worked out: a blank TRANS PROFIT is CHARGED TRANS less IN TRANS less OUT TRANS (the sheet's own formula), and a blank commission on one side is 10% of that side's fee when it has a rep. A typed value is never replaced, and every worked-out value is marked \"worked out\" on the deal. As $0: as in Darren's spreadsheet.",
+      "Worked out: a blank TRANS PROFIT is CHARGED TRANS less IN TRANS less OUT TRANS (the sheet's own formula), and a blank commission on one side is 10% of that side's fee when it has a rep. A typed value is never replaced, and every worked-out value is marked \"worked out\" on the deal. As $0: as in the spreadsheet.",
     choices: [
       { value: true, label: "Worked out" },
       { value: false, label: "Counted as $0" },
@@ -160,7 +160,7 @@ export const DECISIONS: Decision[] = [
     name: "auctionFeeInCost",
     group: "Cars and costs",
     label: "The auction fee paid when we bought a car",
-    help: "Typed on the car (Edit, \"Auction fee paid\") by someone with \"Edit the auction fee paid\". Darren's STOCK_DATA sheet has no column for it; the check against the sheet's TOTAL COST leaves it out.",
+    help: "Typed on the car (Edit, \"Auction fee paid\") by someone with \"Edit the auction fee paid\". The STOCK_DATA sheet has no column for it; the check against the sheet's TOTAL COST leaves it out.",
     choices: [
       { value: true, label: "Counted in the car's total cost" },
       { value: false, label: "Left out of cost" },
@@ -170,7 +170,7 @@ export const DECISIONS: Decision[] = [
     name: "retailPdiNoPaidDateUnpaid",
     group: "Cars and costs",
     label: "RETAIL PDI lines with no paid date",
-    help: "Darren's RETAIL PDI sheet has no paid-date column, so most of its lines have none.",
+    help: "The RETAIL PDI sheet has no paid-date column, so most of its lines have none.",
     choices: [
       { value: false, label: "Shown as \"paid date not on the sheet\", not counted as unpaid" },
       { value: true, label: "Counted as unpaid" },
@@ -204,7 +204,7 @@ export const DECISIONS: Decision[] = [
     name: "peopleDirectoryCounts",
     group: "Reps and people",
     label: "Who a typed name is, in every total",
-    help: "By person: every spelling linked to a person on People (\"JOHN SMITH\", \"JOHN SMITH (392671)\", \"JON SMITH\") counts as that one person on Payroll, Buyers & Sellers, Buy Center and a rep's own cars, and a renamed person keeps their history. By spelling: each spelling counts on its own (with Darren's few fixed spellings folded). Totals are the same either way; only the rows change.",
+    help: "By person: every spelling linked to a person on People (\"JOHN SMITH\", \"JOHN SMITH (392671)\", \"JON SMITH\") counts as that one person on Payroll, Buyers & Sellers, Buy Center and a rep's own cars, and a renamed person keeps their history. By spelling: each spelling counts on its own (with the few fixed spellings folded). Totals are the same either way; only the rows change.",
     choices: [
       { value: true, label: "By person (People)" },
       { value: false, label: "By spelling" },

@@ -231,7 +231,7 @@ const RepDetail = () => {
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
           Every year, his cars as buyer or seller. A kick: Fleet Command recorded a kick on the car, or the sheet's KICKED date is set. A buyback:
-          the car's BB row. A car that ended up at Overstock counts as neither (Darren, 7 Sep: pulled for retail, not rejected).
+          the car's BB row. A car that ended up at Overstock counts as neither (pulled for retail, not rejected).
         </p>
       </div>
 

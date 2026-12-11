@@ -380,7 +380,7 @@ export function moneyRules(book: BookCar[]): RuleResult[] {
     (v) => Math.abs(sellerComm(v) - SELLER_FLAT) <= 0.02,
   );
   rule("selfSold", "Buyer sold it himself → no flat", "", sold.filter((v) => v.buyerRep && v.sellerRep && v.buyerRep === v.sellerRep), (v) => sellerComm(v) === 0);
-  rule("darren", "Darren as seller → no flat", "", sold.filter((v) => isDarren(v.sellerRep)), (v) => sellerComm(v) === 0);
+  rule("darren", "Owner as seller → no flat", "", sold.filter((v) => isDarren(v.sellerRep)), (v) => sellerComm(v) === 0);
   return out;
 }
 
@@ -541,7 +541,7 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
     open.forEach((c) => openWho.set(c.who, (openWho.get(c.who) || 0) + c.amt));
     add("Buybacks and kicks", "buybackCharges", open.length ? "warn" : "ok", open.length, "Buyback chargebacks still owed back by sellers",
       open.length
-        ? `${money(open.reduce((s, c) => s + c.amt, 0))} of seller flats paid on cars we then bought back, not collected, not taken on a pay run here and not waived — ${Array.from(openWho.entries()).sort((a, b) => b[1] - a[1]).map(([k, a]) => `${k} ${money(a)}`).join(" · ")}. Darren, 9 Sept: the flat comes back off the seller's next cheque; the Pay run suggests each one.` +
+        ? `${money(open.reduce((s, c) => s + c.amt, 0))} of seller flats paid on cars we then bought back, not collected, not taken on a pay run here and not waived — ${Array.from(openWho.entries()).sort((a, b) => b[1] - a[1]).map(([k, a]) => `${k} ${money(a)}`).join(" · ")}. The flat comes back off the seller's next cheque; the Pay run suggests each one.` +
             (settled.length ? ` ${N(settled.length)} more were taken or waived on a pay run here.` : "")
         : `Nothing outstanding.${settled.length ? ` ${N(settled.length)} were taken or waived on a pay run here.` : ""}`, open.map((c) => c.car));
 
@@ -553,7 +553,7 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
     const named = kicked.filter((v) => v.seller);
     const paidFlat = named.filter((v) => v.seller?.paidAt);
     add("Buybacks and kicks", "kickedNamed", paidFlat.length ? "warn" : "ok", named.length, "Kicked cars still carrying a seller's name",
-      `Of ${N(kicked.length)} kicked cars (a KICKED date on the sheet, or kicked in Fleet Command; Overstock pulls left out), ${N(named.length)} still name a seller and ${N(paidFlat.length)} of those were paid the flat — ${money(sum(paidFlat, (v) => v.seller?.amount || 0))}. None of it should be charged back: a chargeback follows a buyback, never a kick (Darren, 16 Sept). The name is supposed to come off a kicked car at source.`, named);
+      `Of ${N(kicked.length)} kicked cars (a KICKED date on the sheet, or kicked in Fleet Command; Overstock pulls left out), ${N(named.length)} still name a seller and ${N(paidFlat.length)} of those were paid the flat — ${money(sum(paidFlat, (v) => v.seller?.amount || 0))}. None of it should be charged back: a chargeback follows a buyback, never a kick. The name is supposed to come off a kicked car at source.`, named);
 
     const repeats = Array.from(byBase.values()).filter((g) => g.length > 1);
     add("Buybacks and kicks", "vinRepeats", repeats.length ? "warn" : "ok", repeats.length, "VINs with more than one row",
@@ -595,7 +595,7 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
       if (p.uploads.PAYROLL) {
         add(G, "payrunGaps", p.gaps.length ? "warn" : "ok", p.gaps.length, "Cheque numbers in the run with no sheet behind them",
           p.gaps.length
-            ? `${p.gaps.slice(0, 20).join(" · ")}${p.gaps.length > 20 ? " …" : ""}. Darren: most likely people paid by direct deposit through Pay Velocity, which prints no cheque sheet, so the packet holds only the cheque-written part of the payroll and its total is a floor.`
+            ? `${p.gaps.slice(0, 20).join(" · ")}${p.gaps.length > 20 ? " …" : ""}. Most likely people paid by direct deposit through Pay Velocity, which prints no cheque sheet, so the packet holds only the cheque-written part of the payroll and its total is a floor.`
             : "The cheque numbers run without a gap.");
         add(G, "payrunZero", p.zero.length ? "warn" : "ok", p.zero.length, "On the payroll with nothing on the cheque",
           p.zero.length
@@ -798,7 +798,7 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
     const none = bc.filter((v) => !(isFleet(cfg, v.channel) && v.fleetTag) && !v.leadSource);
     const anyLead = real.some((v) => v.leadSource);
     if (!anyLead) {
-      add("Lead source", "noLeadSource", "warn", "—", "No lead source loaded", "Upload Darren's LEAD_SOURCE sheet below, or let the CRM feed pull: the CRM knows where every Buy Center lead came from.");
+      add("Lead source", "noLeadSource", "warn", "—", "No lead source loaded", "Upload the LEAD_SOURCE sheet below, or let the CRM feed pull: the CRM knows where every Buy Center lead came from.");
     } else {
       add("Lead source", "bcNamed", none.length ? "warn" : "ok", pct(fleet.length + lead.length, bc.length), "Buy Center cars with a source named",
         `${N(fleet.length + lead.length)} of ${N(bc.length)} — ${N(fleet.length)} bought direct off a fleet account and ${N(lead.length)} off a lead joined out of the CRM. The remaining ${N(none.length)} are neither, and that gap can only be closed going forward.`, none);
@@ -977,7 +977,7 @@ export async function carMoney(id: string) {
   // what the flat should be, by Darren's three rules
   let flatRule: { amount: number; why: string } | null = null;
   if (v.sold && v.sellerRep) {
-    if (isDarren(v.sellerRep)) flatRule = { amount: 0, why: "Darren is the seller: no flat" };
+    if (isDarren(v.sellerRep)) flatRule = { amount: 0, why: "The owner is the seller: no flat" };
     else if (v.buyerRep && v.buyerRep === v.sellerRep) flatRule = { amount: 0, why: "The buyer sold it himself: no flat" };
     else if (v.buyerRep) flatRule = { amount: SELLER_FLAT, why: "Two different people on the car: $100 flat" };
   }
@@ -1035,7 +1035,7 @@ export async function carMoney(id: string) {
       chargeBack: overstock
         ? "No — sold on to Overstock: pulled for retail, not a buyback"
         : orig?.seller?.paidAt
-          ? `${orig.seller.name} owes the $${orig.seller.amount.toLocaleString("en-US")} flat back on his next cheque (Darren, 9 Sept). Whether it was collected shows on Payroll's pay run (Take it / Waive).`
+          ? `${orig.seller.name} owes the $${orig.seller.amount.toLocaleString("en-US")} flat back on his next cheque. Whether it was collected shows on Payroll's pay run (Take it / Waive).`
           : orig?.seller
             ? "Nothing to claw back — the flat was never paid"
             : "No seller flat on the original",

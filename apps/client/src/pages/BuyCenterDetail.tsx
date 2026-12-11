@@ -166,7 +166,7 @@ const BuyCenterDetail = () => {
               </Table>
             )}
             <p className="mt-3 text-xs text-muted-foreground">
-              15 cars = $500, 21 = $1,500, in a calendar month, fleet excluded. Counted on the month the car sold, as Darren's face did. Reference
+              15 cars = $500, 21 = $1,500, in a calendar month, fleet excluded. Counted on the month the car sold, as the spreadsheet did. Reference
               only: Buy Center commission is entered by hand, and nothing here is paid.
             </p>
           </CardContent>

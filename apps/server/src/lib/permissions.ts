@@ -28,7 +28,7 @@ export const PERMISSIONS: PermissionDef[] = [
   p("vehicles.lookup_any", "Vehicles", "Look up any car", "Find any one car by full VIN, stock number or last six of the VIN, and see what we are in it (no pack) and whose it is. Needs Open the Vehicles tab."),
   p("vehicles.add", "Vehicles", "Add a vehicle", "Add a car by hand, including the cars Fleet Command has that are waiting for purchase details."),
   p("vehicles.edit", "Vehicles", "Edit vehicles", "Change a car's details in the book. A field changed by hand is never overwritten by a feed."),
-  p("vehicles.upload_stock_data", "Vehicles", "Upload STOCK_DATA", "Upload Darren's main STOCK_DATA sheet (adds and updates cars)."),
+  p("vehicles.upload_stock_data", "Vehicles", "Upload STOCK_DATA", "Upload the main STOCK_DATA sheet (adds and updates cars)."),
   p("vehicles.export_stock_data", "Vehicles", "Export STOCK_DATA", "Download every car as the STOCK_DATA sheet (purchase, sale, channel, payroll dates, buyer and seller commission), the same columns the upload reads.", "allow"),
   p("vehicles.money", "Vehicles", "See a car's money", "The money breakdown on a car's page: gross, the seller's flat, the split, Buy Center commission and what the company keeps (shows everyone's commission and the pack)."),
   p("vehicles.story", "Vehicles", "See Across the apps", "On a car's page, what the CRM, Fleet Command and the Auction each say about the car, which source set each field, and its change history."),

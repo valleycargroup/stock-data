@@ -522,7 +522,7 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s("Open Vehicles.", 'Two buttons at the top right: "Import STOCK_DATA CSV" (white, with an upload arrow) and "Add Vehicle" (dark).'),
       s(
-        '(Optional, only with a real STOCK_DATA export file from Darren.) Press "Import STOCK_DATA CSV" and pick the file.',
+        '(Optional, only with a real STOCK_DATA export file.) Press "Import STOCK_DATA CSV" and pick the file.',
         'Toast "Import complete", e.g. "3,912 vehicles processed from 3,950 rows." A car already in the book is updated, never added twice. Skip this step if you have no export.',
       ),
     ],
@@ -1098,7 +1098,7 @@ export const TEST_PLAN: TestCase[] = [
       s('Scroll to the card "Unwinds" (its title ends with the number of unwinds, e.g. "Unwinds · 1").', 'Its text explains an unwind is a "reversal, not a loss"; the table lists TD2DU003BB tagged UNWIND.'),
       s(
         `In the "Every deal" card (Ctrl+F TD2DU003) click TD2DU003 (tagged UNWOUND). Dates count back from ${TD}.`,
-        'The deal page, card "Worked out (Darren\'s rule)":\n• Sale fee $300\n• Buy fee $300\n• Transport margin (the dealer collected) $0\n• Goodwill $0\n• Gross $600\n• "Commission, brought in (TEST REP A), 10% of the sale fee" -$30\n• "Commission, sold by (TEST REP B), 10% of the buy fee" -$30\n• Net $540\nUnder it: "Value moved $16,000 … Collected 2026-09-15. Unwound by TD2DU003BB."',
+        'The deal page, card "Worked out":\n• Sale fee $300\n• Buy fee $300\n• Transport margin (the dealer collected) $0\n• Goodwill $0\n• Gross $600\n• "Commission, brought in (TEST REP A), 10% of the sale fee" -$30\n• "Commission, sold by (TEST REP B), 10% of the buy fee" -$30\n• Net $540\nUnder it: "Value moved $16,000 … Collected 2026-09-15. Unwound by TD2DU003BB."',
       ),
       s('Go back and click TD2DU003BB in the Unwinds card.', 'Under its heading: "· an unwind: a reversal, not a loss, and left out of the D2D totals"; below the figures "Reverses TD2DU003."'),
     ],
@@ -1283,7 +1283,7 @@ export const TEST_PLAN: TestCase[] = [
         'On Accounts scroll to "CFAS interest".',
         'Tiles e.g. "INTEREST, SEP 2026" ("30 of 30 days"), IN THE FACILITY TODAY, OUT IN CARS, CFAS CASH; a "By month" table with the columns Month, Days, Average in facility, Opened, Closed, Peak, Cars funded, Interest.',
       ),
-      s("Find Sep 2026 in By month (needs Darren's 30 Sept files loaded).", "Its Interest column: $6,114.23."),
+      s("Find Sep 2026 in By month (needs the 30 Sept files loaded).", "Its Interest column: $6,114.23."),
       s('Read the card "Cash moved and the cars do not explain it".', 'Rows with the columns Between, Cash moved, Paid back, Money put in, Unexplained, Cars funded in between; or "Every cash movement is explained."'),
       s("Check the buttons at the top right of the page.", "Import CFAS_FUNDED, Import CFAS_SETTLED, Import CFAS_CAPITAL, Import BANK_ACCOUNTS, Import CFAS_BALANCES."),
     ],
@@ -2204,11 +2204,11 @@ export const TEST_PLAN: TestCase[] = [
   {
     id: "settings-decisions-grouped",
     tab: "Settings",
-    title: "Decisions: every open choice in one place, grouped, with what Darren was asked",
+    title: "Decisions: every open choice in one place, grouped",
     scenarios: [],
     steps: [
       s('Signed in as Tech Support, open Settings and click the "Decisions" tab.', 'Tabs read Connections, Book setup, Decisions, Access, Users, Help, Change log (no Payroll tab). An intro box explains the "Starting choice" mark. Six cards in this order: Payroll, Dealer to Dealer, Cars and costs, Reps and people, Titles, Dealers, each with one line on what it covers.'),
-      s('Read the badges on each choice.', 'The ticked answer of each choice is the one in use; the starting answer is marked "Starting choice". No choice says who asked or decided it (no "Asked Darren" or "Darren\'s rule" labels).'),
+      s('Read the badges on each choice.', 'The ticked answer of each choice is the one in use; the starting answer is marked "Starting choice". No choice says who asked or decided it (no person\'s name on any choice).'),
       s('In the Payroll card, find the payday preview at the bottom of the card. Pick "The Friday before" for a weekend payday.', 'The preview of the next paydays moves at once, the choice shows "Changed", and a toast says it was saved. Pick "The Monday after" again: back to "Starting choice".'),
       s('In "Cars and costs", find "What \"BC fleet\" means" and pick "Our standard car inventory".', 'Saved. From now on a car the CRM adds that is not on the DRIVEWAY register goes on BC fleet, and its channel note says "standard inventory". Cars already in the book keep their channel. Pick "Cars bought from a fleet account" again.'),
       s('Open the "Change log" tab.', 'Four new rows (two changes and two put back), each naming the group and the choice (Payroll: weekend payday; Cars and costs: what BC fleet means), with from / to and who.'),
@@ -2477,7 +2477,7 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s('Open Settings > Decisions. At the bottom of the Payroll group, look at the box "The next paydays, with these settings".', 'Three lists: "Wholesale (1st and 15th)", "Buy Center and Retail (every other Friday)", "Next US bank holidays". A Wholesale payday on a weekend says "(moved off Saturday …)" or "(moved off Sunday …)" and shows the Monday after. The note above reads "A payday on a Saturday or Sunday is paid the Monday after. Bank holidays are not moved."'),
       s('Under "A payday that falls on a Saturday or Sunday is paid" pick "The Friday before".', 'Toast "Saved". The note says "the Friday before" and a weekend Wholesale payday now shows the Friday before it.'),
-      s('On Payroll, in "Pay run" click "Wholesale" and type 11/15/2026 (a Sunday) in the Pay date box.', 'The Cycle line ends "· scheduled Sunday 11/15/26, paid Friday 11/13/26". Under it the rule in words, then "Working assumption until Darren decides; Tech Support can change it in Settings > Decisions (Payroll)."'),
+      s('On Payroll, in "Pay run" click "Wholesale" and type 11/15/2026 (a Sunday) in the Pay date box.', 'The Cycle line ends "· scheduled Sunday 11/15/26, paid Friday 11/13/26". Under it the rule in words, then "Working assumption until it is decided; Tech Support can change it in Settings > Decisions (Payroll)."'),
       s('Back in Settings > Decisions (Payroll) under "A payday on a US bank holiday" pick "Moves off the holiday". On Payroll type 1/1/2027 (New Year\'s Day, a Friday) in the Pay date box.', 'The Cycle line says "scheduled Friday 1/1/27 (New Year\'s Day), paid Thursday 12/31/26".'),
       s('In Settings > Decisions (Payroll) pick "The Monday after". On Payroll type 1/1/2027 again.', '"scheduled Friday 1/1/27 (New Year\'s Day), paid Monday 1/4/27".'),
       s('Put it back: in Settings > Decisions (Payroll) pick "Stays on the holiday" (The Monday after is already picked).', 'No Payroll setting says "Changed". Settings > Change log has a row for each change you made.'),
@@ -2489,7 +2489,7 @@ export const TEST_PLAN: TestCase[] = [
     title: "The payroll packet: PAYROLL, BC_PAID and CHG_COLLECTED uploads",
     scenarios: [],
     steps: [
-      s('Needs Darren\'s PAYROLL, BC_PAID and CHG_COLLECTED sheets saved as CSV (the 17 Sept files). On Payroll scroll to the card "The payroll packet — cheques as they went out".', 'Three rows, PAYROLL, BC_PAID and CHG_COLLECTED, each with an "Import …" button, an export button and "not uploaded yet" (or the last upload\'s date, who and rows).'),
+      s('Needs the PAYROLL, BC_PAID and CHG_COLLECTED sheets saved as CSV (the 17 Sept files). On Payroll scroll to the card "The payroll packet — cheques as they went out".', 'Three rows, PAYROLL, BC_PAID and CHG_COLLECTED, each with an "Import …" button, an export button and "not uploaded yet" (or the last upload\'s date, who and rows).'),
       s('Press "Import PAYROLL" and pick the PAYROLL CSV.', 'A result like "16 cheques in 2 run(s), $25,994.45 before tax; 4 hourly; 0 rows without a person skipped." The card title adds "· 2 runs · $25,994.45 in cheques" and shows a Buy Center run (paid 9/18/26, 15 cheques) and a Retail run (paid 9/16/26, 1 cheque). Clicking a cheque with lines opens the cars paid on it.'),
       s('Press "Import BC_PAID" and pick the BC_PAID CSV.', 'A result listing lines read, filled, already keyed the same, keyed differently and not on the commission file (on the local copy of the book: 35 read, 32 already the same, 2 keyed differently, 1 not on the commission file). A line already paid is never changed: the 2 differences are listed under the runs.'),
       s('Press "Import CHG_COLLECTED" and pick the CHG_COLLECTED CSV.', 'A result "1 blanket row(s), 0 per-car row(s) …". The "$100 buyback chargebacks" card on the Wholesale run follows it (a buyback already taken off the seller shows as collected).'),
@@ -2570,7 +2570,7 @@ export const TEST_PLAN: TestCase[] = [
         'Three TEST rows (with any others already loaded):\n• TGOOD001 · goodwill · TEST DATA paint touch-up · $100 · not paid · Lands on: "D2D deal TGOOD001" (blue link)\n• TESTGOOD000000002 · transportation assistance · $75 · TEST DEALER GW TO · not paid · Lands on: "car TGOOD002"\n• TGOOD999 · goodwill · $40 · Lands on, in red: "Not matched: no deal or car with this stock # / VIN"',
       ),
       s(
-        'Click "D2D deal TGOOD001". Read the card "Worked out (Darren\'s rule)".',
+        'Click "D2D deal TGOOD001". Read the card "Worked out".',
         'Sale fee $300 · Buy fee $300 · Transport margin $0\n• Goodwill line reads "Goodwill ($50 on the deal + $100 from the goodwill and assistance list)" with -$150\n• under it "List: goodwill $100 · TEST DATA paint touch-up · not paid"\n• Gross $450\n• Commission, brought in (TEST REP A) -$30; sold by (TEST REP B) -$30\n• Net $390',
       ),
       s('Go back to Dealer to Dealer. In the "Every deal" table find TGOOD001.', 'Its goodwill shows $150 and its gross $450 (not $550): the list\'s $100 is counted on the deal.'),
@@ -2600,7 +2600,7 @@ export const TEST_PLAN: TestCase[] = [
         'The sheets table (with any lines already loaded added):\n• AUCTION_IN_TRANS: 2 lines, $500, not matched 0\n• AUCTION_OUT_TRANS: 2 lines, $1,050\n• AUCTION_KICK_TRANS: 1 line, $120\n• AUCTION_PDI: 2 lines, $200, not matched 1 (red)\nIn the lines table, TD2DC999 · PDI · $50 shows in red "Not matched: no D2D deal with this stock # / VIN"; every other TEST line links to TD2DC001 or TD2DC002.',
       ),
       s(
-        'Click TD2DC001 in the lines table. Read "Worked out (Darren\'s rule)".',
+        'Click TD2DC001 in the lines table. Read "Worked out".',
         'Sale fee $300 · Buy fee $300 · Transport margin $200, with "Charged $1,000 · in $200 · out $600" under it (no "from AUCTION_" note: the deal\'s own figures are used)\n• "The deal\'s own PDI and kicked transport (AUCTION_PDI, AUCTION_KICK_TRANS)" -$150\n• Gross $650\n• Net $590\nAt the bottom, "Transport and PDI lines from the AUCTION_ sheets" lists Inbound $200, Outbound $650, PDI $150.',
       ),
       s(
@@ -2636,7 +2636,7 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s(
         `${CREATE("D2D blanks and an unwind (d2d-blanks)")} Click Dealer to Dealer, pick "All", and in the "Every deal" table click TD2DB001.`,
-        'In "Worked out (Darren\'s rule)":\n• Transport margin $250, labelled "(worked out: charged − in − out, the sheet\'s TRANS PROFIT is blank)", with "Charged $1,000 · in $250 · out $500" under it\n• Gross $950\n• Commission, brought in (TEST REP A) -$30 (no marker: it was typed)\n• Commission, sold by (TEST REP B) -$40, labelled "worked out: 10% of the buy fee (blank on the sheet)"\n• Net $880',
+        'In "Worked out":\n• Transport margin $250, labelled "(worked out: charged − in − out, the sheet\'s TRANS PROFIT is blank)", with "Charged $1,000 · in $250 · out $500" under it\n• Gross $950\n• Commission, brought in (TEST REP A) -$30 (no marker: it was typed)\n• Commission, sold by (TEST REP B) -$40, labelled "worked out: 10% of the buy fee (blank on the sheet)"\n• Net $880',
       ),
       s('Go back to Dealer to Dealer and find TD2DB001 in "Every deal".', 'Its Transport cell shows $250 with "worked out" under it; its Commission cell $70 with "one side worked out".'),
       s('Scroll to "Data check: the D2D book against itself".', 'A line "Blank values worked out" says at least "1 deal with a blank transport margin worked out as charged − in − out; 1 with one side\'s blank commission worked out as 10% of its fee".'),
@@ -2646,7 +2646,7 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s(
         'On Dealer to Dealer scroll to the "Unwinds" card. (An unwind is a deal that came back through arbitration: a second row ending in BB with the dealers swapped.)',
-        'It lists TD2DB002BB (UNWIND) and its paragraph ends "The deal it reverses still counts, as in Darren\'s book …". TD2DB002 is in "Every deal" tagged UNWOUND, gross $600.',
+        'It lists TD2DB002BB (UNWIND) and its paragraph ends "The deal it reverses still counts, as in the old book …". TD2DB002 is in "Every deal" tagged UNWOUND, gross $600.',
       ),
       s(
         'Write down the Deals and Gross tiles at the top of Dealer to Dealer. Then in Settings > Decisions (Dealer to Dealer) under "A D2D deal that was unwound" pick "The original deal is left out too" and open Dealer to Dealer again.',
@@ -2687,14 +2687,14 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s(`${CREATE("Delivered sheet")}`, "The scenario box says Created."),
       s(
-        'Open Notepad and type these five lines exactly:\nSTOCK,VIN,DELIVERED,SOURCE\nTDLVR001,TESTDLVR000000001,,Darren by message\nTDLVR002,TESTDLVR000000002,11/30/2026,Darren by message\nTDLVR003,TESTDLVR000000003,11/29/2026,Darren by message\nTDLVR099,TESTDLVR000000099,,Darren by message\nSave it on the Desktop as delivered1.csv (in "Save as type" pick "All files").',
+        'Open Notepad and type these five lines exactly:\nSTOCK,VIN,DELIVERED,SOURCE\nTDLVR001,TESTDLVR000000001,,Owner by message\nTDLVR002,TESTDLVR000000002,11/30/2026,Owner by message\nTDLVR003,TESTDLVR000000003,11/29/2026,Owner by message\nTDLVR099,TESTDLVR000000099,,Owner by message\nSave it on the Desktop as delivered1.csv (in "Save as type" pick "All files").',
         "A file delivered1.csv on the Desktop.",
       ),
       s(
         'Click Rules & Data Check in the sidebar. Scroll to the card "Every input, and when it was pulled" (below Data check). Press "Import DELIVERED" and choose delivered1.csv.',
         'A message "Import complete": "4 rows: 2 with a date, 2 without. 1 delivered dates filled in, 1 cars marked delivered with no date. 1 already had a date in the book 1 not found."',
       ),
-      s('In the same card find the row File DELIVERED.', 'Source "Darren by message", Uploaded on "Rules & Data Check", Last uploaded is just now with delivered1.csv under it, By is your name (Dev Tech Support).'),
+      s('In the same card find the row File DELIVERED.', 'Source "Owner by message", Uploaded on "Rules & Data Check", Last uploaded is just now with delivered1.csv under it, By is your name (Dev Tech Support).'),
       s(
         'Scroll up to the Data check card, group "Delivery and driveway", line "Delivered on somebody\'s word, not the book". Click its "cars" link.',
         'The line lists "TDLVR001 (no date)" among the cars (other real cars may be listed too). The list that opens has the row TESTDLVR000000001 · TDLVR001.',

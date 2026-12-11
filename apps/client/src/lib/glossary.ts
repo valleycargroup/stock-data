@@ -63,7 +63,7 @@ const G: Record<string, string> = {
   "date dealer paid us": "The day the dealer paid us for the car.",
   delivered: "The day the car was delivered to the buying dealer. A payroll gate for wholesale commission.",
   pipeline: "Unsold cars by market and age (days since purchase).",
-  "send a statement": "Darren's three billing rules: bill only delivered cars whose title was sent, all delivered cars, or everything sold.",
+  "send a statement": "Three billing rules: bill only delivered cars whose title was sent, all delivered cars, or everything sold.",
   // payroll
   earned: "Commission earned on the cars, paid or not.",
   paid: "Commission already paid (the line has a paid date).",
@@ -72,7 +72,7 @@ const G: Record<string, string> = {
   "waiting on the gate": "Earned, but the car hasn't passed its gate yet (wholesale: delivered and dealer paid; Buy Center: we paid for the car).",
   "on the next run": "Due now: will be paid on the next pay run.",
   "paid to date": "Commission already paid.",
-  "seller flat paid": "The $100 the seller gets when two different people bought and sold the car (none if the buyer sold it himself, or Darren was the seller).",
+  "seller flat paid": "The $100 the seller gets when two different people bought and sold the car (none if the buyer sold it himself, or the owner was the seller).",
   "charged back": "Commission taken back from a person, e.g. on a buyback.",
   lane: "Which pay run a line belongs to: Wholesale (1st and 15th) or Buy Center (biweekly, paid Friday).",
   "payroll access": "Payroll is its own permission on top of full admin. Tech Support always has it.",
@@ -82,7 +82,7 @@ const G: Record<string, string> = {
   "not on the board": "People left off the board, with why: the house buyer or seller, trade, or no commission.",
   "his cars": "This rep's cars by stage: in inventory, inbound, on the ground, sold, recon open or ready.",
   "fleet cars": "Buy center cars bought from the four fleet accounts.",
-  "lead source": "Where the seller came from (website, Facebook, referral …), from Darren's LEAD_SOURCE file or the CRM.",
+  "lead source": "Where the seller came from (website, Facebook, referral …), from the LEAD_SOURCE file or the CRM.",
   // recon and transport
   recon: "Reconditioning: work done on a car before it's sold (PDI, detail, mechanical …).",
   "cars touched": "Cars with at least one recon line, and the average spent per car.",
@@ -91,7 +91,7 @@ const G: Record<string, string> = {
   inbound: "Transport bringing the car to us.",
   outbound: "Transport taking the car to the buying dealer.",
   kicked: "The dealer sent the car back. Kicked transport is the cost of bringing it back.",
-  loads: "Transport lines; one line is one load, as in Darren's file.",
+  loads: "Transport lines; one line is one load, as in the spreadsheet.",
   hauler: "The transport company.",
   // feeds
   "last good pull": "The last time Stock Data read this app successfully.",
@@ -127,9 +127,9 @@ const G: Record<string, string> = {
   "no billing email": "Dealers with no payment department email on the Auction. Their statements leave the To: line blank.",
   archived: "Unlinked by a person (with the reason shown). Nothing is deleted: Restore links the same name again, and its cars come back.",
   // titles and CFAS
-  "title status": "In Transit, In House or Clear (Darren's three).",
+  "title status": "In Transit, In House or Clear (the spreadsheet's three).",
   "paid for, no title": "We paid for the car but don't hold its title yet.",
-  "title sent": "The day the title was sent to the buying dealer (Darren's DATE TITLE SENT). With the car delivered and the dealer not paid, the car is fully exposed.",
+  "title sent": "The day the title was sent to the buying dealer (the spreadsheet's DATE TITLE SENT). With the car delivered and the dealer not paid, the car is fully exposed.",
   "title shipped": "The day the title was shipped to us (in the post).",
   "cfas funded": "Money CFAS (the flooring company) lent against this car.",
   "cfas paid off": "When this car's CFAS loan was paid back.",
@@ -150,7 +150,7 @@ const G: Record<string, string> = {
   limit: "Narrows what a person sees instead of letting them do more: Only their own cars, Only their own payroll row. Tech Support never has a limit.",
   "only their own cars": "Vehicles and Buyers & Sellers show only the cars this person bought or sold, and their own rep page. They never see pack or other reps.",
   "only their own payroll row": "The Payroll tab shows only this person's own earned, paid and due.",
-  "open and close pay runs": "Build a pay run, add bonuses and chargebacks, close it and see runs already paid. On top of seeing payroll totals (Darren: payroll is its own permission).",
+  "open and close pay runs": "Build a pay run, add bonuses and chargebacks, close it and see runs already paid. On top of seeing payroll totals (payroll is its own permission).",
   "manage access": "The Access tab in Settings. Whoever has it can change anyone's permissions, their own included, so give it with care.",
   "where it comes from": "Group: the person's group has it. Given: an extra permission for this person. Tech Support: Tech Support always has every permission.",
 };

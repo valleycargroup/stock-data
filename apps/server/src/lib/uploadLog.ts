@@ -17,15 +17,15 @@ export interface UploadSheet {
 }
 
 export const UPLOAD_SHEETS: UploadSheet[] = [
-  { file: "STOCK_DATA", source: "Darren's upload", page: "Vehicles", paths: ["/api/vehicles/import"] },
-  { file: "Wholesale commission (STOCK_DATA)", source: "Darren's upload", page: "Buyers & Sellers", paths: ["/api/reps/import"] },
-  { file: "BUY_CENTER_COMM", source: "Darren's upload", page: "Buy Center", paths: ["/api/buy-center/import"] },
-  { file: "PDI", source: "Darren's upload", page: "Recon", paths: ["/api/recon/import/pdi"] },
-  { file: "RETAIL_PDI", source: "Darren's upload", page: "Recon", paths: ["/api/recon/import/retail_pdi"] },
-  { file: "IN_TRANS", source: "Darren's upload", page: "Transport", paths: ["/api/transport/import/transport_in"] },
-  { file: "OUT_TRANS", source: "Darren's upload", page: "Transport", paths: ["/api/transport/import/transport_out"] },
-  { file: "KICKED_TRANS", source: "Darren's upload", page: "Transport", paths: ["/api/transport/import/kicked_trans"] },
-  { file: "AUCTION (D2D)", source: "Darren's upload", page: "Dealer to Dealer", paths: ["/api/d2d/import"] },
+  { file: "STOCK_DATA", source: "Spreadsheet upload", page: "Vehicles", paths: ["/api/vehicles/import"] },
+  { file: "Wholesale commission (STOCK_DATA)", source: "Spreadsheet upload", page: "Buyers & Sellers", paths: ["/api/reps/import"] },
+  { file: "BUY_CENTER_COMM", source: "Spreadsheet upload", page: "Buy Center", paths: ["/api/buy-center/import"] },
+  { file: "PDI", source: "Spreadsheet upload", page: "Recon", paths: ["/api/recon/import/pdi"] },
+  { file: "RETAIL_PDI", source: "Spreadsheet upload", page: "Recon", paths: ["/api/recon/import/retail_pdi"] },
+  { file: "IN_TRANS", source: "Spreadsheet upload", page: "Transport", paths: ["/api/transport/import/transport_in"] },
+  { file: "OUT_TRANS", source: "Spreadsheet upload", page: "Transport", paths: ["/api/transport/import/transport_out"] },
+  { file: "KICKED_TRANS", source: "Spreadsheet upload", page: "Transport", paths: ["/api/transport/import/kicked_trans"] },
+  { file: "AUCTION (D2D)", source: "Spreadsheet upload", page: "Dealer to Dealer", paths: ["/api/d2d/import"] },
   { file: "CHECK_STATUS", source: "Michelle's sheet", page: "Dealers", paths: ["/api/dealers/import/check-status"] },
   { file: "TITLES_SHIPPED", source: "auction email", page: "Titles", paths: ["/api/titles/import/shipped"] },
   { file: "TITLE_PRESENT", source: "auction email", page: "Titles", paths: ["/api/titles/import/present"] },
@@ -37,8 +37,8 @@ export const UPLOAD_SHEETS: UploadSheet[] = [
   { file: "CFAS_FUNDED", source: "the daily payment email", page: "Accounts", paths: ["/api/accounts/import/cfas-funded"] },
   { file: "CFAS_SETTLED", source: "the daily payment email", page: "Accounts", paths: ["/api/accounts/import/cfas-settled"] },
   { file: "CFAS_CAPITAL", source: "the daily payment email", page: "Accounts", paths: ["/api/accounts/import/cfas-capital"] },
-  { file: "LEAD_SOURCE", source: "Darren's register", page: "Rules & Data Check", paths: ["/api/rules/lead-source/import"] },
-  { file: "DELIVERED", source: "Darren by message", page: "Rules & Data Check", paths: ["/api/rules/delivered/import"] },
+  { file: "LEAD_SOURCE", source: "Register file", page: "Rules & Data Check", paths: ["/api/rules/lead-source/import"] },
+  { file: "DELIVERED", source: "Owner by message", page: "Rules & Data Check", paths: ["/api/rules/delivered/import"] },
 ];
 
 export interface UploadRow {

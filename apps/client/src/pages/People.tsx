@@ -67,7 +67,7 @@ const FAQ: [string, ReactNode][] = [
   [
     "Where do the names come from?",
     <>
-      They are typed by hand: in Darren's sheets (the BUYER and SELLER columns of STOCK_DATA, the COMMISSIONS column of the Buy Center commission
+      They are typed by hand: in the spreadsheets (the BUYER and SELLER columns of STOCK_DATA, the COMMISSIONS column of the Buy Center commission
       sheet, the BOOKER column of LEAD_SOURCE, the BUYER REP and SELLER REP columns of the D2D sheet) and in Stock Data itself (bonuses and chargebacks
       in Payroll, the rep name on a login). Each card under Names to check lists exactly where its name was typed and how many times.
     </>,
@@ -1081,7 +1081,7 @@ export default function People() {
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold">Names to check ({data.toCheck.length})</CardTitle>
             <p className="text-sm text-muted-foreground">
-              Names are typed by hand into Darren's sheets and Stock Data, so the same person is sometimes typed differently: a typo, a first name only, an
+              Names are typed by hand into the spreadsheets and Stock Data, so the same person is sometimes typed differently: a typo, a first name only, an
               initial, a number added. Each card shows a name typed differently from someone already here, where it was typed, and who it looks like.
               Stock Data does not guess, because the answer decides whose cars and pay those rows count toward. For each one, say whether it is the same
               person.

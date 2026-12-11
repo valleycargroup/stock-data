@@ -345,7 +345,7 @@ const AccessCard = () => {
 
       <Section
         title={<HelpTerm text="Open and close pay runs" />}
-        note="Who can open and close pay runs. It is a separate right on top of seeing the payroll totals, as Darren's 8 Sept notes asked. Each full admin is off until someone turns them on here; Tech Support always has it. This replaces the old Payroll access tab."
+        note="Who can open and close pay runs. It is a separate right on top of seeing the payroll totals. Each full admin is off until someone turns them on here; Tech Support always has it. This replaces the old Payroll access tab."
       >
         <Table>
           <TableHeader>

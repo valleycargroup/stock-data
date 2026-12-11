@@ -164,7 +164,7 @@ const PayRun = () => {
             )}
             {run && (
               <span>
-                {run.calendar_note} <b>Working assumption</b> until Darren decides; Tech Support can change it in Settings &gt; Decisions (Payroll).
+                {run.calendar_note} <b>Working assumption</b> until it is decided; Tech Support can change it in Settings &gt; Decisions (Payroll).
               </span>
             )}
           </div>
@@ -207,7 +207,7 @@ const PayRun = () => {
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
                 <p className="text-xs text-muted-foreground">
-                  Darren, 9 Sept: a seller paid his flat on a car we then bought back owes it back on his next cheque. Worked out from the book's BB rows: the seller must have been paid, an Overstock pull is not a buyback, and a kick never is. Buybacks will later come from Fleet Command; until then
+                  A seller paid his flat on a car we then bought back owes it back on his next cheque. Worked out from the book's BB rows: the seller must have been paid, an Overstock pull is not a buyback, and a kick never is. Buybacks will later come from Fleet Command; until then
                   nothing comes off a sheet until you press <b>Take it</b>. <b>Waive</b> if it was settled another way.
                 </p>
                 {bbOpen.length > 0 && (

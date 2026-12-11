@@ -327,7 +327,7 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
   "fc-kick-buyback": {
     feature: "Kicks and buybacks entered in Fleet Command, and what Stock Data does with them.",
     does: "Fleet Command's Kicked button (the dealer sent the car back before paying) and Buyback button (they had paid and we buy it back; only on a delivered car) tell Stock Data which it was, and when the car was back on our ground. A buyback gets its BB record by itself once the car is back; a kick doesn't. The original sale keeps its dealer. The Dashboard counts each once and lists which dealers kicked and which we bought back from.",
-    why: "Darren decided kicks and buybacks are entered in Fleet Command only. If Stock Data guessed wrong or counted a buyback as a kick too, the kick and buyback counts, the BB records and the $100 chargebacks would all be off.",
+    why: "Kicks and buybacks are entered in Fleet Command only. If Stock Data guessed wrong or counted a buyback as a kick too, the kick and buyback counts, the BB records and the $100 chargebacks would all be off.",
   },
   "fc-differences": {
     feature: "The difference lists on the Fleet Command tab, such as \"Delivered in Fleet Command, no delivered date in the book\" and \"Delivered date differs\".",
@@ -376,7 +376,7 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
   },
   "rules-data-check": {
     feature: "The \"Data check\" card on the Rules & Data Check tab.",
-    does: "It runs a set of checks on the book, grouped under Money, Buybacks and kicks, Payroll packet, Delivery and driveway, Costs and vendors, Adjustments, Titles, Dates, Lead source, Accounts and Keys, for example cars \"Delivered and still unpaid\". Each check has a green, amber or red count, and clicking the count lists the cars. Darren's checks on the payroll packet (PAYROLL, BC_PAID), chargebacks collected (CHG_COLLECTED), standing adjustments (ADJ_RULES) and TOTAL GROSS against its retail parts run as soon as their sheet is loaded.",
+    does: "It runs a set of checks on the book, grouped under Money, Buybacks and kicks, Payroll packet, Delivery and driveway, Costs and vendors, Adjustments, Titles, Dates, Lead source, Accounts and Keys, for example cars \"Delivered and still unpaid\". Each check has a green, amber or red count, and clicking the count lists the cars. The checks on the payroll packet (PAYROLL, BC_PAID), chargebacks collected (CHG_COLLECTED), standing adjustments (ADJ_RULES) and TOTAL GROSS against its retail parts run as soon as their sheet is loaded.",
     why: "It is the main way to find gaps and mistakes in the book before they cost money. If a check counted wrong or missed cars, problems such as unpaid delivered cars or missing dates would go unnoticed.",
   },
   "rules-fleet-lead": {
@@ -552,7 +552,7 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
   "settings-decisions-grouped": {
     feature: "Settings > Decisions: every choice about how the book counts, in six groups (Payroll, Dealer to Dealer, Cars and costs, Reps and people, Titles, Dealers).",
     does: "Each choice is a set of plain answers; the one in use is ticked and the starting one is marked. A change applies within seconds, goes in the Change log and is undone by picking the starting answer. New: what \"BC fleet\" means (fleet accounts, or our standard car inventory) sets the channel of cars the CRM adds.",
-    why: "The choices were spread over a Payroll tab, a card on Connections and a box on the D2D page; one grouped page means Darren's answers can be set the day they come back, with no release.",
+    why: "The choices were spread over a Payroll tab, a card on Connections and a box on the D2D page; one grouped page means the answers can be set the day they come back, with no release.",
   },
   "people-add-by-hand": {
     feature: "\"Add a person\" on People, and \"Add a bonus for someone not on this run\" on the pay run.",
@@ -598,17 +598,17 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
   "payroll-retail-run": {
     feature: "The Retail pay run: commission on cars with a RETAIL GROSS, paid once the car is funded, and the two Settings > Decisions (Payroll) switches that shape it.",
     does: "A retail car's buyer and seller commission goes on the Retail run once it has a Funded date (typed on the car) or, while Settings > Decisions (Payroll) counts \"its sale paid date if none is typed\" is on, a sale paid date. Until then it waits on \"not funded yet\". Turning off \"Cars with a retail gross pay in the Retail lane\" sends those cars back to the Wholesale run, as before.",
-    why: "Darren's sheets pay retail commission only when the money is in. Paying it on the wholesale rule would pay people before the bank has funded the deal.",
+    why: "The spreadsheets pay retail commission only when the money is in. Paying it on the wholesale rule would pay people before the bank has funded the deal.",
   },
   "payroll-negative-buyer": {
     feature: "Settings > Decisions (Payroll): \"A car that lost money: the buyer's negative commission\".",
-    does: "On (the starting choice, as in Darren's code): a car that lost money takes the buyer's negative commission off their pay. Off: the line shows at $0, is listed apart under \"not taken off pay\", and stays unpaid, so turning the switch back on puts it on the next run.",
-    why: "Darren has not said yet whether a loss should come off a buyer's pay. The switch lets him decide without a release, and nothing is lost either way.",
+    does: "On (the starting choice, as in the spreadsheet): a car that lost money takes the buyer's negative commission off their pay. Off: the line shows at $0, is listed apart under \"not taken off pay\", and stays unpaid, so turning the switch back on puts it on the next run.",
+    why: "It is not decided yet whether a loss should come off a buyer's pay. The switch lets it be decided without a release, and nothing is lost either way.",
   },
   "payroll-weekend-holiday-settings": {
     feature: "Settings > Decisions (Payroll): which day a weekend payday is paid, and whether US bank holidays move it too.",
     does: "A payday on a Saturday or Sunday is paid the Monday after (the starting choice) or the Friday before. With \"Moves off the holiday\" picked, a payday on a bank holiday moves the same way. The Pay run and the list of next paydays follow the setting straight away.",
-    why: "Darren has not said how weekend and holiday paydays should fall. Getting the pay date wrong moves which cars are on which run.",
+    why: "It is not decided yet how weekend and holiday paydays should fall. Getting the pay date wrong moves which cars are on which run.",
   },
   "payroll-packet-uploads": {
     feature: "The payroll packet on the Payroll page: uploading and exporting PAYROLL, BC_PAID and CHG_COLLECTED.",
@@ -634,18 +634,18 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
   "d2d-auction-costs": {
     feature: "The \"Transport and PDI on D2D deals\" card on Dealer to Dealer (the AUCTION_IN_TRANS, AUCTION_OUT_TRANS, AUCTION_KICK_TRANS and AUCTION_PDI sheets), the deal page, and the setting \"Count the D2D deals' own transport and PDI\" in Settings > Decisions (Dealer to Dealer).",
     does: "Each line is matched to its D2D deal by VIN or stock #. With the setting on, an inbound or outbound line stands in for the deal's IN TRANS or OUT TRANS only where the AUCTION sheet left it blank, and PDI and kicked-transport lines come off the deal's gross. A line beside a typed IN / OUT TRANS that disagrees is listed in the data check, and the deal's own figure is used. With the setting off the lines are only listed. Each sheet can be imported and exported.",
-    why: "These are bills the company paid for a D2D car. Counted twice, the deal looks worse than it was; missed, it looks better. Darren has not said yet how he uses these sheets, so the choice is one switch that can be put back.",
+    why: "These are bills the company paid for a D2D car. Counted twice, the deal looks worse than it was; missed, it looks better. It is not settled yet how these sheets are used, so the choice is one switch that can be put back.",
   },
   "d2d-blanks-and-unwinds": {
     feature: "D2D values worked out when the sheet leaves them blank, and two settings in Settings > Decisions (Dealer to Dealer): \"A D2D deal with its transport margin or one commission left blank\" and \"A D2D deal that was unwound\".",
-    does: "A blank transport margin is worked out as charged less in less out, and one side's blank commission as 10% of its fee when that side has a rep; a typed value is never replaced and every worked-out value is labelled on the deal and in the deal list. The unwind setting decides whether only the BB return row is left out of the D2D figures (Darren's rule, the default) or the deal it reverses too.",
-    why: "A blank on the sheet is not always $0: leaving the margin or a commission at $0 makes a deal look better or worse than it was. Marking what was worked out lets the team check it. Whether an unwound deal should count at all is still Darren's call, so it is one switch.",
+    does: "A blank transport margin is worked out as charged less in less out, and one side's blank commission as 10% of its fee when that side has a rep; a typed value is never replaced and every worked-out value is labelled on the deal and in the deal list. The unwind setting decides whether only the BB return row is left out of the D2D figures (the default) or the deal it reverses too.",
+    why: "A blank on the sheet is not always $0: leaving the margin or a commission at $0 makes a deal look better or worse than it was. Marking what was worked out lets the team check it. Whether an unwound deal should count at all is still undecided, so it is one switch.",
   },
   // titles-dealers-reps package (2026-12-04)
   "titles-notes-upload-history": {
     feature: "The \"Import TITLE_NOTES\" button on Titles, the \"Title updates from the TITLE_NOTES sheet\" card on a car's title page, and \"Export TITLE_NOTES\".",
     does: "Each row of the title notes sheet (the auctions' dated updates on a title) is kept as its own entry on the car, newest first. Uploading the same sheet again adds nothing twice, and nothing already kept is changed. A note for a car not in the book yet is kept for when the car arrives. The notes never change the title status or the title notes typed on the car.",
-    why: "Darren's sheet used to overwrite the notes each time, so the history of who said what about a title was lost. Title staff need the whole story to chase a title, and a re-upload must never wipe or double it.",
+    why: "The spreadsheet used to overwrite the notes each time, so the history of who said what about a title was lost. Title staff need the whole story to chase a title, and a re-upload must never wipe or double it.",
   },
   "rules-delivered-upload": {
     feature: "The \"Import DELIVERED\" and \"Export DELIVERED\" buttons and the \"Every input, and when it was pulled\" card on Rules & Data Check, the data check line \"Delivered on somebody's word, not the book\", and the Payroll waiting list.",
@@ -654,12 +654,12 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
   },
   "rules-open-cars-decision": {
     feature: "\"How many cars are open\" in the Data check on Rules & Data Check, and \"Which cars count as open\" in Settings > Decisions.",
-    does: "There are three ways to count open cars. The count uses the one chosen in Settings > Decisions (Darren's own: not sold-and-delivered and the dealer hasn't paid), and the line still shows the other two answers. Each rep's open cars follow the same choice.",
+    does: "There are three ways to count open cars. The count uses the one chosen in Settings > Decisions (the spreadsheet's own: not sold-and-delivered and the dealer hasn't paid), and the line still shows the other two answers. Each rep's open cars follow the same choice.",
     why: "The three answers differ by dozens of cars. One has to be used everywhere so the open-car numbers agree, and it must be possible to change the choice without a new release.",
   },
   "recon-retail-pdi-no-date": {
     feature: "Recon: RETAIL PDI lines with no paid date, and Settings > Decisions \"RETAIL PDI lines with no paid date\".",
-    does: "Darren's RETAIL PDI sheet has no payment column, so its lines with no paid date show \"paid date not on the sheet\" and are not counted as unpaid (the starting choice). The other choice counts them as unpaid, as before.",
+    does: "The RETAIL PDI sheet has no payment column, so its lines with no paid date show \"paid date not on the sheet\" and are not counted as unpaid (the starting choice). The other choice counts them as unpaid, as before.",
     why: "Counting them as unpaid made it look as if most retail recon was still owed to vendors, when the sheet simply never says.",
   },
   "recon-transport-unmatched-lines": {

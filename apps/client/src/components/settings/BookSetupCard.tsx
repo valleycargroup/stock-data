@@ -588,7 +588,7 @@ const BookSetupCard = () => {
           onReset={() => reset("rules", "the channel rules", "Channel rules")}
           note={
             <>
-              When Darren&apos;s spreadsheet is uploaded on the Vehicles page, each car&apos;s channel comes from the first rule that matches its row,
+              When the spreadsheet is uploaded on the Vehicles page, each car&apos;s channel comes from the first rule that matches its row,
               top to bottom; a row no rule matches gets the &quot;anything else&quot; channel. Words are compared in capitals with spaces at the ends
               trimmed. A rule changes cars already in the book at the next upload (the upload rewrites their channel), so a change shows how many cars from the
               sheet would get a different channel before it saves.

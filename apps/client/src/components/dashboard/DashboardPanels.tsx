@@ -180,7 +180,7 @@ const DashboardPanels = ({ year, show }: { year: number; show: (t: CarsTarget) =
       <Card>
         <CardHeader>
           <CardTitle className="text-sm font-semibold text-muted-foreground">Pipeline</CardTitle>
-          <CardDescription>Unsold cars by market and age. Age counts from the purchase date until the book holds Darren's ENTER DATE. Click a number for its cars.</CardDescription>
+          <CardDescription>Unsold cars by market and age. Age counts from the purchase date until the book holds the ENTER DATE. Click a number for its cars.</CardDescription>
         </CardHeader>
         <CardContent>
           <Table>

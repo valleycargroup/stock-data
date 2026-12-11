@@ -417,11 +417,11 @@ const D2D = () => {
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <p className="rounded-md border px-4 py-3 text-sm">
-              An arbitration unwind is a <b>reversal, not a loss</b>. The car goes back the way it came (the two dealers swap sides) and the fees are given back. Darren's book marks the return leg with a stock number ending
+              An arbitration unwind is a <b>reversal, not a loss</b>. The car goes back the way it came (the two dealers swap sides) and the fees are given back. The old book marks the return leg with a stock number ending
               in <b>BB</b>. It is held out of every figure above; counting it as a losing deal would show a loss that never happened. The deal it reverses is tagged UNWOUND.
               {book.unwindBothHalves
                 ? " The deal it reverses is held out too (Settings > Decisions (Dealer to Dealer)), so it is listed here and counts nowhere."
-                : " The deal it reverses still counts, as in Darren's book (a setting in Settings > Decisions (Dealer to Dealer) can hold it out too)."}
+                : " The deal it reverses still counts, as in the old book (a setting in Settings > Decisions (Dealer to Dealer) can hold it out too)."}
             </p>
             <D2dDealsTable deals={unwinds} />
             {unwinds.map((u) =>
