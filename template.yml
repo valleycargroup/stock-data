@@ -1,0 +1,477 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: S3 + CloudFront + Route53 + ALB/EC2 + Aurora — Stock Data
+
+# Stock Data's own stack, modelled on fleet-command/template.yml (same account, region, VPCs and subnets),
+# deployed separately from the CRM / Auction / Fleet Command stacks so a Stock Data change can never touch theirs.
+#
+# Differences from Fleet Command, on purpose:
+# - No image / files buckets: Stock Data keeps its uploads (sheets, test screenshots) in its database.
+# - The database holds payroll and seller details, so it is encrypted, not publicly reachable, and only the
+#   app's own server can reach it (its own security group). Fleet Command's is public and open on 5432.
+# - The app port (3002) is reachable only from the load balancer, not from the internet.
+# - The website and the API share one name: CloudFront sends /api/* to the load balancer, so the client is
+#   built with VITE_API_BASE_URL = the website address (no cross-site calls).
+# - The database password comes from a SecureString parameter (resolve:ssm-secure).
+# - The server's health check is /api/health.
+#
+# Before the first `sam deploy` (see README.md, Deploy):
+# - SSM SecureString /<env>/stockdata/db/password (us-east-2)
+# - EC2 key pair <env>-stockdata-key-pair (us-east-2)
+# - the domain names, the hosted zone and two ACM certificates for them (one in us-east-1 for CloudFront,
+#   one in us-east-2 for the load balancer), given as parameter overrides in samconfig.toml
+
+Parameters:
+    Environment:
+        Type: String
+        Default: "dev"
+        AllowedValues: ["dev", "prod"]
+        Description: Deployment environment
+
+    AppDomainName:
+        Type: String
+        Description: The website address, e.g. stockdata.example.com (prod) or dev.stockdata.example.com (dev)
+
+    ApiDomainName:
+        Type: String
+        Description: The API's own address on the load balancer, e.g. api.stockdata.example.com (prod)
+
+    HostedZoneId:
+        Type: AWS::Route53::HostedZone::Id
+        Description: Route53 public hosted zone that holds both names above
+
+    AcmCertificateArnUsEast1:
+        Type: String
+        Description: CloudFront TLS certificate for AppDomainName (must be in us-east-1)
+
+    AlbCertificateArn:
+        Type: String
+        Description: Load balancer TLS certificate for ApiDomainName (us-east-2)
+
+    ImageId:
+        Type: AWS::EC2::Image::Id
+        Default: ami-0a9f08a6603f3338e
+        Description: >-
+            EC2 image (arm64, for t4g). Fleet Command's AMI. Kept as a fixed value, not the "latest" SSM alias,
+            so a stack update never replaces the server.
+
+    InstanceType:
+        Type: String
+        Default: t4g.medium
+        AllowedValues: [t4g.small, t4g.medium, t4g.large]
+        Description: Server size (Fleet Command uses t4g.medium)
+
+    SshCidr:
+        Type: String
+        Default: "0.0.0.0/0"
+        Description: >-
+            Who may SSH to the server. The GitHub deploy connects from GitHub's runners (no fixed address),
+            which is why Fleet Command leaves it open too; key-only login.
+
+Conditions:
+    IsDev: !Equals [!Ref Environment, "dev"]
+    IsProd: !Equals [!Ref Environment, "prod"]
+
+Mappings:
+    # the same VPCs and subnets as Fleet Command
+    SubnetMappings:
+        dev:
+            Subnets:
+                - "subnet-0e664673d56a17967"
+                - "subnet-0723b5115fedda4da"
+                - "subnet-0fa61695a0ed79220"
+        prod:
+            Subnets:
+                - "subnet-01dc5e935231203a4"
+                - "subnet-0cf1871e407cfaea8"
+                - "subnet-0a2da0e02985e8889"
+
+    VpcMappings:
+        dev:
+            VpcId: "vpc-0616514cef28684d9"
+        prod:
+            VpcId: "vpc-009e13c65c43cc065"
+
+Resources:
+    # =========================
+    # Frontend (S3 + CloudFront)
+    # =========================
+    WebsiteBucket:
+        Type: AWS::S3::Bucket
+        DeletionPolicy: Retain
+        UpdateReplacePolicy: Retain
+        Properties:
+            BucketName: !Sub "${Environment}-stock-data-website"
+            BucketEncryption:
+                ServerSideEncryptionConfiguration:
+                    - ServerSideEncryptionByDefault:
+                          SSEAlgorithm: AES256
+            PublicAccessBlockConfiguration:
+                BlockPublicAcls: true
+                IgnorePublicAcls: true
+                BlockPublicPolicy: true
+                RestrictPublicBuckets: true
+
+    WebsiteOAI:
+        Type: AWS::CloudFront::CloudFrontOriginAccessIdentity
+        Properties:
+            CloudFrontOriginAccessIdentityConfig:
+                Comment: !Sub "${Environment} stock-data website OAI"
+
+    WebsiteBucketPolicy:
+        Type: AWS::S3::BucketPolicy
+        Properties:
+            Bucket: !Ref WebsiteBucket
+            PolicyDocument:
+                Version: "2012-10-17"
+                Statement:
+                    - Sid: AllowCloudFrontOAI
+                      Effect: Allow
+                      Principal:
+                          AWS: !Sub "arn:aws:iam::cloudfront:user/CloudFront Origin Access Identity ${WebsiteOAI}"
+                      Action: "s3:GetObject"
+                      Resource: !Sub "${WebsiteBucket.Arn}/*"
+
+    WebsiteDistribution:
+        Type: AWS::CloudFront::Distribution
+        Properties:
+            DistributionConfig:
+                Enabled: true
+                PriceClass: PriceClass_100
+                DefaultRootObject: "index.html"
+                Aliases:
+                    - !Ref AppDomainName
+
+                Origins:
+                    - Id: WebsiteS3
+                      DomainName: !GetAtt WebsiteBucket.RegionalDomainName
+                      S3OriginConfig:
+                          OriginAccessIdentity: !Sub "origin-access-identity/cloudfront/${WebsiteOAI}"
+                    # HTTPS to the load balancer by its own name (its certificate covers ApiDomainName)
+                    - Id: AlbApi
+                      DomainName: !Ref ApiDomainName
+                      CustomOriginConfig:
+                          HTTPSPort: 443
+                          OriginProtocolPolicy: https-only
+                          OriginSSLProtocols: [TLSv1.2]
+
+                ViewerCertificate:
+                    AcmCertificateArn: !Ref AcmCertificateArnUsEast1
+                    SslSupportMethod: sni-only
+                    MinimumProtocolVersion: TLSv1.2_2021
+
+                DefaultCacheBehavior:
+                    TargetOriginId: WebsiteS3
+                    ViewerProtocolPolicy: redirect-to-https
+                    AllowedMethods: [GET, HEAD]
+                    CachedMethods: [GET, HEAD]
+                    Compress: true
+                    ForwardedValues:
+                        QueryString: true
+                        Cookies:
+                            Forward: none
+                    MinTTL: 0
+                    DefaultTTL: 0
+                    MaxTTL: 0
+
+                CacheBehaviors:
+                    # the app's API, never cached; the sheet uploads are multipart POSTs
+                    - PathPattern: "/api/*"
+                      TargetOriginId: AlbApi
+                      ViewerProtocolPolicy: https-only
+                      AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+                      CachedMethods: [GET, HEAD]
+                      Compress: false
+                      ForwardedValues:
+                          QueryString: true
+                          Headers:
+                              - Authorization
+                              - Content-Type
+                              - X-Stock-Data-Page
+                              - X-Api-Key
+                          Cookies:
+                              Forward: all
+                      MinTTL: 0
+                      DefaultTTL: 0
+                      MaxTTL: 0
+
+                # the single-page app answers every other path with index.html
+                CustomErrorResponses:
+                    - ErrorCode: 404
+                      ResponsePagePath: /index.html
+                      ResponseCode: 200
+                      ErrorCachingMinTTL: 300
+                    - ErrorCode: 403
+                      ResponsePagePath: /index.html
+                      ResponseCode: 200
+                      ErrorCachingMinTTL: 300
+
+    WebsiteRecord:
+        Type: AWS::Route53::RecordSet
+        DeletionPolicy: Retain
+        UpdateReplacePolicy: Retain
+        Properties:
+            HostedZoneId: !Ref HostedZoneId
+            Name: !Ref AppDomainName
+            Type: A
+            AliasTarget:
+                DNSName: !GetAtt WebsiteDistribution.DomainName
+                HostedZoneId: "Z2FDTNDATAQYW2" # CloudFront's fixed hosted zone
+                EvaluateTargetHealth: false
+
+    # =========================
+    # Backend (EC2 + ALB)
+    # =========================
+    LoadBalancerSecurityGroup:
+        Type: AWS::EC2::SecurityGroup
+        Properties:
+            GroupDescription: Stock Data load balancer
+            VpcId: !FindInMap [VpcMappings, !Ref Environment, VpcId]
+            SecurityGroupIngress:
+                - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: "HTTP (redirected to HTTPS)" }
+                - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: "HTTPS" }
+            Tags:
+                - { Key: Name, Value: !Sub "${Environment}-stock-data-alb-sg" }
+
+    InstanceSecurityGroup:
+        Type: AWS::EC2::SecurityGroup
+        Properties:
+            GroupDescription: Stock Data server
+            VpcId: !FindInMap [VpcMappings, !Ref Environment, VpcId]
+            SecurityGroupIngress:
+                - IpProtocol: tcp
+                  FromPort: 3002
+                  ToPort: 3002
+                  SourceSecurityGroupId: !Ref LoadBalancerSecurityGroup
+                  Description: "The app, from the load balancer only"
+                - { IpProtocol: tcp, FromPort: 22, ToPort: 22, CidrIp: !Ref SshCidr, Description: "SSH (deploys)" }
+            Tags:
+                - { Key: Name, Value: !Sub "${Environment}-stock-data-server-sg" }
+
+    DatabaseSecurityGroup:
+        Type: AWS::EC2::SecurityGroup
+        Properties:
+            GroupDescription: Stock Data database (the server only)
+            VpcId: !FindInMap [VpcMappings, !Ref Environment, VpcId]
+            SecurityGroupIngress:
+                - IpProtocol: tcp
+                  FromPort: 5432
+                  ToPort: 5432
+                  SourceSecurityGroupId: !Ref InstanceSecurityGroup
+                  Description: "Postgres, from the Stock Data server only"
+            Tags:
+                - { Key: Name, Value: !Sub "${Environment}-stock-data-db-sg" }
+
+    StockDataInstanceRole:
+        Type: AWS::IAM::Role
+        Properties:
+            RoleName: !Sub "${Environment}-stock-data-instance-role"
+            AssumeRolePolicyDocument:
+                Version: "2012-10-17"
+                Statement:
+                    - Effect: Allow
+                      Principal: { Service: ec2.amazonaws.com }
+                      Action: sts:AssumeRole
+            ManagedPolicyArns:
+                - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+                - arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy
+            Policies:
+                - PolicyName: StockDataSSMParameters
+                  PolicyDocument:
+                      Version: "2012-10-17"
+                      Statement:
+                          - Effect: Allow
+                            Action:
+                                - ssm:GetParameter
+                                - ssm:GetParameters
+                                - ssm:GetParametersByPath
+                            Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${Environment}/stockdata/*"
+
+    StockDataInstanceProfile:
+        Type: AWS::IAM::InstanceProfile
+        Properties:
+            Roles: [!Ref StockDataInstanceRole]
+
+    EC2Instance:
+        Type: AWS::EC2::Instance
+        Properties:
+            SubnetId: !Select [0, !FindInMap [SubnetMappings, !Ref Environment, Subnets]]
+            ImageId: !Ref ImageId
+            InstanceType: !Ref InstanceType
+            KeyName: !Sub "${Environment}-stockdata-key-pair"
+            SecurityGroupIds: [!GetAtt InstanceSecurityGroup.GroupId]
+            IamInstanceProfile: !Ref StockDataInstanceProfile
+            Tags:
+                - { Key: Name, Value: !Sub "${Environment}-stock-data-instance" }
+            BlockDeviceMappings:
+                - DeviceName: /dev/xvda
+                  Ebs: { VolumeSize: 30, VolumeType: gp3, Encrypted: true }
+            # Docker is installed here (Fleet Command's server had it added by hand); the deploy workflow
+            # adds the compose and buildx plugins.
+            UserData:
+                Fn::Base64: !Sub |
+                    #!/bin/bash
+                    dnf update -y || yum update -y
+                    dnf install -y docker rsync || yum install -y docker rsync
+                    systemctl enable --now docker
+                    usermod -aG docker ec2-user
+                    timedatectl set-timezone UTC
+                    ENV_FILE="/etc/profile.d/env_vars.sh"
+                    echo "#!/bin/bash" > $ENV_FILE
+                    case "${Environment}" in
+                      dev)  echo "export NODE_ENV=development" >> $ENV_FILE ;;
+                      prod) echo "export NODE_ENV=production" >> $ENV_FILE ;;
+                    esac
+
+    StockDataLoadBalancer:
+        Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+        Properties:
+            Subnets: !FindInMap [SubnetMappings, !Ref Environment, Subnets]
+            SecurityGroups: [!Ref LoadBalancerSecurityGroup]
+            Scheme: internet-facing
+            LoadBalancerAttributes:
+                # sheet uploads and the book's bigger reports can take a while
+                - Key: idle_timeout.timeout_seconds
+                  Value: "120"
+
+    HTTPListener:
+        Type: AWS::ElasticLoadBalancingV2::Listener
+        Properties:
+            LoadBalancerArn: !Ref StockDataLoadBalancer
+            Port: 80
+            Protocol: HTTP
+            DefaultActions:
+                - Type: redirect
+                  RedirectConfig:
+                      Protocol: HTTPS
+                      Port: "443"
+                      StatusCode: HTTP_301
+
+    HTTPSListener:
+        Type: AWS::ElasticLoadBalancingV2::Listener
+        Properties:
+            LoadBalancerArn: !Ref StockDataLoadBalancer
+            Port: 443
+            Protocol: HTTPS
+            Certificates:
+                - CertificateArn: !Ref AlbCertificateArn
+            SslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
+            DefaultActions:
+                - Type: forward
+                  TargetGroupArn: !Ref StockDataTargetGroup
+
+    StockDataTargetGroup:
+        Type: AWS::ElasticLoadBalancingV2::TargetGroup
+        Properties:
+            Port: 3002
+            Protocol: HTTP
+            VpcId: !FindInMap [VpcMappings, !Ref Environment, VpcId]
+            TargetType: instance
+            Targets:
+                - Id: !Ref EC2Instance
+            HealthCheckPath: /api/health
+            HealthCheckIntervalSeconds: 30
+            HealthyThresholdCount: 2
+            UnhealthyThresholdCount: 3
+
+    DevEIP:
+        Type: AWS::EC2::EIP
+        Condition: IsDev
+        DeletionPolicy: Retain
+        UpdateReplacePolicy: Retain
+        Properties:
+            Domain: vpc
+            InstanceId: !Ref EC2Instance
+            Tags:
+                - { Key: Name, Value: dev-stock-data-eip }
+
+    ProdEIP:
+        Type: AWS::EC2::EIP
+        Condition: IsProd
+        DeletionPolicy: Retain
+        UpdateReplacePolicy: Retain
+        Properties:
+            Domain: vpc
+            InstanceId: !Ref EC2Instance
+            Tags:
+                - { Key: Name, Value: prod-stock-data-eip }
+
+    ApiRecordSet:
+        Type: AWS::Route53::RecordSet
+        Properties:
+            HostedZoneId: !Ref HostedZoneId
+            Name: !Ref ApiDomainName
+            Type: A
+            AliasTarget:
+                HostedZoneId: !GetAtt StockDataLoadBalancer.CanonicalHostedZoneID
+                DNSName: !GetAtt StockDataLoadBalancer.DNSName
+                EvaluateTargetHealth: false
+
+    # =========================
+    # Aurora PostgreSQL
+    # =========================
+    AuroraDBSubnetGroup:
+        Type: AWS::RDS::DBSubnetGroup
+        DeletionPolicy: Retain
+        UpdateReplacePolicy: Retain
+        Properties:
+            DBSubnetGroupDescription: "Stock Data Aurora subnet group"
+            SubnetIds: !FindInMap [SubnetMappings, !Ref Environment, Subnets]
+
+    AuroraServerlessCluster:
+        Type: AWS::RDS::DBCluster
+        DeletionPolicy: Retain
+        UpdateReplacePolicy: Retain
+        Properties:
+            Engine: aurora-postgresql
+            DatabaseName: !Sub "${Environment}_stock_data"
+            DBSubnetGroupName: !Ref AuroraDBSubnetGroup
+            VpcSecurityGroupIds: [!Ref DatabaseSecurityGroup]
+            MasterUsername: stockdataadmin
+            MasterUserPassword: !Sub "{{resolve:ssm-secure:/${Environment}/stockdata/db/password}}"
+            StorageEncrypted: true
+            ServerlessV2ScalingConfiguration:
+                MinCapacity: 0.5
+                MaxCapacity: 8
+            DeletionProtection: true
+            BackupRetentionPeriod: 14
+            PreferredMaintenanceWindow: "sun:06:00-sun:06:30"
+            CopyTagsToSnapshot: true
+
+    AuroraDBInstance:
+        Type: AWS::RDS::DBInstance
+        DeletionPolicy: Retain
+        UpdateReplacePolicy: Retain
+        Properties:
+            DBClusterIdentifier: !Ref AuroraServerlessCluster
+            DBInstanceIdentifier: !Sub "${Environment}-stock-data-db"
+            Engine: aurora-postgresql
+            DBInstanceClass: db.serverless
+            PubliclyAccessible: false
+            Tags:
+                - { Key: Name, Value: !Sub "${Environment}-stock-data-db" }
+
+Outputs:
+    WebsiteURL:
+        Description: The website address
+        Value: !Sub "https://${AppDomainName}"
+
+    CloudFrontDistributionId:
+        Description: For the deploy's CloudFront invalidation (GitHub secret STOCKDATA_PROD_CLOUDFRONT_DISTRIBUTION_ID)
+        Value: !Ref WebsiteDistribution
+
+    WebsiteBucketName:
+        Description: Where the deploy uploads the built client (GitHub secret STOCKDATA_PROD_S3_BUCKET)
+        Value: !Ref WebsiteBucket
+
+    ApiRecordSetName:
+        Description: The API's own address on the load balancer
+        Value: !Ref ApiDomainName
+
+    ServerPublicIp:
+        Description: The server's fixed address, for SSH and the deploy (GitHub secret STOCKDATA_PROD_SSH_HOST)
+        Value: !If [IsProd, !Ref ProdEIP, !Ref DevEIP]
+
+    DatabaseEndpoint:
+        Description: Aurora writer endpoint (GitHub secret STOCKDATA_PROD_DB_HOST)
+        Value: !GetAtt AuroraServerlessCluster.Endpoint.Address

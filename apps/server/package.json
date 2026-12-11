@@ -2,12 +2,12 @@
   "name": "stock-data-server",
   "version": "0.1.0",
   "private": true,
-  "main": "dist/server.js",
+  "main": "dist/src/server.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "dev:debug": "ts-node-dev --inspect=0.0.0.0:9233 --respawn --transpile-only src/server.ts",
     "build": "tsc -p .",
-    "start": "node dist/server.js",
+    "start": "node dist/src/server.js",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {

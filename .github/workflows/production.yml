@@ -1,0 +1,206 @@
+name: Deploy Stock Data (prod)
+
+# Modelled on Fleet Command's production.yml: the server is rsynced to the EC2 in template.yml and run with
+# docker-compose.prod.yml; the client is built here, uploaded to S3 and CloudFront is refreshed.
+#
+# Differences from Fleet Command:
+# - Runs only by hand (Actions > Deploy Stock Data (prod) > Run workflow, on main) until the first release is
+#   done; switch on `push: branches: [main]` afterwards if wanted.
+# - The server makes its own tables at start (apps/server/src/lib/ensureAllSchema.ts), so the only database step
+#   is db/init.sql (safe to repeat), run before the server starts.
+# - The deploy fails if the server does not answer /api/health within two minutes.
+#
+# GitHub secrets (Settings > Secrets and variables > Actions). From the stack's outputs:
+#   STOCKDATA_PROD_SSH_HOST (ServerPublicIp), STOCKDATA_PROD_DB_HOST (DatabaseEndpoint),
+#   STOCKDATA_PROD_S3_BUCKET (WebsiteBucketName), STOCKDATA_PROD_CLOUDFRONT_DISTRIBUTION_ID (CloudFrontDistributionId)
+# Chosen when the stack is made:
+#   STOCKDATA_PROD_SSH_PRIVATE_KEY (the prod-stockdata-key-pair private key), STOCKDATA_PROD_DB_USER (stockdataadmin),
+#   STOCKDATA_PROD_DB_PASSWORD (the value in SSM /prod/stockdata/db/password), STOCKDATA_PROD_DB_NAME (prod_stock_data),
+#   STOCKDATA_PROD_APP_URL (https://<AppDomainName>), STOCKDATA_PROD_JWT_SECRET (a new long random value)
+# Already there for Fleet Command: AWS_S3_ACCESS_KEY_ID, AWS_S3_SECRET_ACCESS_KEY (they must be allowed to write
+#   the new bucket and invalidate the new distribution)
+# The feeds (each feed is off while its address is empty; see .env.example for what each one is):
+#   STOCKDATA_CRM_BASE_URL, STOCKDATA_CRM_DB_ACCESS_API_KEY,
+#   STOCKDATA_FLEET_COMMAND_BASE_URL, STOCKDATA_TO_FLEETCOMMAND_API_KEY,
+#   STOCKDATA_AUCTION_BASE_URL, STOCKDATA_TO_AUCTION_API_KEY,
+#   CRM_TO_STOCKDATA_API_KEY, FLEETCOMMAND_TO_STOCKDATA_API_KEY, AUCTION_TO_STOCKDATA_API_KEY,
+#   STOCKDATA_CRM_WEB_URL, STOCKDATA_FLEET_COMMAND_WEB_URL, STOCKDATA_AUCTION_WEB_URL
+
+on:
+    workflow_dispatch:
+
+concurrency:
+    group: stock-data-prod
+    cancel-in-progress: false
+
+jobs:
+    deploy-stock-data-prod:
+        runs-on: ubuntu-latest
+        if: github.ref == 'refs/heads/main'
+
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
+            - name: Validate required secrets
+              run: |
+                  [ -n "${{ secrets.STOCKDATA_PROD_SSH_HOST }}" ] || (echo "Missing STOCKDATA_PROD_SSH_HOST" && exit 1)
+                  [ -n "${{ secrets.STOCKDATA_PROD_SSH_PRIVATE_KEY }}" ] || (echo "Missing STOCKDATA_PROD_SSH_PRIVATE_KEY" && exit 1)
+                  [ -n "${{ secrets.STOCKDATA_PROD_DB_USER }}" ] || (echo "Missing STOCKDATA_PROD_DB_USER" && exit 1)
+                  [ -n "${{ secrets.STOCKDATA_PROD_DB_PASSWORD }}" ] || (echo "Missing STOCKDATA_PROD_DB_PASSWORD" && exit 1)
+                  [ -n "${{ secrets.STOCKDATA_PROD_DB_NAME }}" ] || (echo "Missing STOCKDATA_PROD_DB_NAME" && exit 1)
+                  [ -n "${{ secrets.STOCKDATA_PROD_DB_HOST }}" ] || (echo "Missing STOCKDATA_PROD_DB_HOST" && exit 1)
+                  [ -n "${{ secrets.STOCKDATA_PROD_JWT_SECRET }}" ] || (echo "Missing STOCKDATA_PROD_JWT_SECRET" && exit 1)
+                  [ -n "${{ secrets.STOCKDATA_PROD_APP_URL }}" ] || (echo "Missing STOCKDATA_PROD_APP_URL" && exit 1)
+                  [ -n "${{ secrets.STOCKDATA_PROD_S3_BUCKET }}" ] || (echo "Missing STOCKDATA_PROD_S3_BUCKET" && exit 1)
+                  [ -n "${{ secrets.STOCKDATA_PROD_CLOUDFRONT_DISTRIBUTION_ID }}" ] || (echo "Missing STOCKDATA_PROD_CLOUDFRONT_DISTRIBUTION_ID" && exit 1)
+                  [ -n "${{ secrets.AWS_S3_ACCESS_KEY_ID }}" ] || (echo "Missing AWS_S3_ACCESS_KEY_ID" && exit 1)
+                  [ -n "${{ secrets.AWS_S3_SECRET_ACCESS_KEY }}" ] || (echo "Missing AWS_S3_SECRET_ACCESS_KEY" && exit 1)
+
+            - name: Setup SSH
+              run: |
+                  mkdir -p ~/.ssh
+                  printf "%s" "${{ secrets.STOCKDATA_PROD_SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+                  chmod 600 ~/.ssh/id_rsa
+                  ssh-keyscan -H "${{ secrets.STOCKDATA_PROD_SSH_HOST }}" >> ~/.ssh/known_hosts
+
+            - name: Test SSH connection
+              run: ssh ec2-user@${{ secrets.STOCKDATA_PROD_SSH_HOST }} "echo Connected"
+
+            - name: Ensure Docker, Buildx, and Compose are installed on EC2
+              run: |
+                  ssh ec2-user@${{ secrets.STOCKDATA_PROD_SSH_HOST }} 'bash -s' << 'SSH'
+                  set -e
+                  command -v docker >/dev/null 2>&1 || { echo "Docker missing (the stack's UserData installs it)"; exit 1; }
+                  sudo systemctl enable --now docker
+
+                  ARCH=$(uname -m)
+                  COMPOSE_BIN="docker-compose-linux-x86_64"
+                  BUILDX_ARCH="amd64"
+                  if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then
+                    COMPOSE_BIN="docker-compose-linux-aarch64"
+                    BUILDX_ARCH="arm64"
+                  fi
+
+                  sudo mkdir -p /usr/local/lib/docker/cli-plugins
+                  if ! docker compose version >/dev/null 2>&1; then
+                    sudo curl -fSL "https://github.com/docker/compose/releases/latest/download/${COMPOSE_BIN}" \
+                      -o /usr/local/lib/docker/cli-plugins/docker-compose
+                    sudo chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+                  fi
+                  if ! docker buildx version >/dev/null 2>&1; then
+                    BUILDX_VERSION=$(curl -fsSL https://api.github.com/repos/docker/buildx/releases/latest | grep -m1 '"tag_name":' | cut -d '"' -f4)
+                    sudo curl -fSL "https://github.com/docker/buildx/releases/download/${BUILDX_VERSION}/buildx-${BUILDX_VERSION}.linux-${BUILDX_ARCH}" \
+                      -o /usr/local/lib/docker/cli-plugins/docker-buildx
+                    sudo chmod +x /usr/local/lib/docker/cli-plugins/docker-buildx
+                  fi
+                  docker compose version
+                  docker buildx version
+                  SSH
+
+            - name: Rsync repository to EC2
+              run: |
+                  rsync -e "ssh" -az --delete \
+                    --exclude ".git" \
+                    --exclude "node_modules" \
+                    --exclude ".env" \
+                    --exclude "prototype" \
+                    ./ ec2-user@${{ secrets.STOCKDATA_PROD_SSH_HOST }}:~/stock-data/
+
+            - name: Write environment file (.env) on EC2
+              env:
+                  ENV_FILE: |
+                      NODE_ENV=production
+                      DB_USER=${{ secrets.STOCKDATA_PROD_DB_USER }}
+                      DB_PASSWORD=${{ secrets.STOCKDATA_PROD_DB_PASSWORD }}
+                      DB_NAME=${{ secrets.STOCKDATA_PROD_DB_NAME }}
+                      DB_HOST=${{ secrets.STOCKDATA_PROD_DB_HOST }}
+                      DB_PORT=5432
+                      DATABASE_URL=
+                      DB_SSL=verify
+                      DB_POOL_MAX=5
+                      SERVER_PORT=3002
+                      JWT_SECRET=${{ secrets.STOCKDATA_PROD_JWT_SECRET }}
+                      CRM_BASE_URL=${{ secrets.STOCKDATA_CRM_BASE_URL }}
+                      CRM_DB_ACCESS_API_KEY=${{ secrets.STOCKDATA_CRM_DB_ACCESS_API_KEY }}
+                      FLEET_COMMAND_BASE_URL=${{ secrets.STOCKDATA_FLEET_COMMAND_BASE_URL }}
+                      STOCKDATA_TO_FLEETCOMMAND_API_KEY=${{ secrets.STOCKDATA_TO_FLEETCOMMAND_API_KEY }}
+                      FLEET_COMMAND_AUTO_BUYBACK=false
+                      AUCTION_BASE_URL=${{ secrets.STOCKDATA_AUCTION_BASE_URL }}
+                      STOCKDATA_TO_AUCTION_API_KEY=${{ secrets.STOCKDATA_TO_AUCTION_API_KEY }}
+                      CRM_TO_STOCKDATA_API_KEY=${{ secrets.CRM_TO_STOCKDATA_API_KEY }}
+                      FLEETCOMMAND_TO_STOCKDATA_API_KEY=${{ secrets.FLEETCOMMAND_TO_STOCKDATA_API_KEY }}
+                      AUCTION_TO_STOCKDATA_API_KEY=${{ secrets.AUCTION_TO_STOCKDATA_API_KEY }}
+                      CRM_WEB_URL=${{ secrets.STOCKDATA_CRM_WEB_URL }}
+                      FLEET_COMMAND_WEB_URL=${{ secrets.STOCKDATA_FLEET_COMMAND_WEB_URL }}
+                      AUCTION_WEB_URL=${{ secrets.STOCKDATA_AUCTION_WEB_URL }}
+                      DEV_LOGIN_ENABLED=false
+                      TEST_DATA_ENABLED=false
+              # sent on stdin, so no secret is put on a command line
+              run: |
+                  printf "%s" "$ENV_FILE" | ssh ec2-user@${{ secrets.STOCKDATA_PROD_SSH_HOST }} \
+                    "umask 077 && cat > ~/stock-data/.env"
+
+            - name: Database tables from db/init.sql (safe to repeat)
+              run: |
+                  ssh ec2-user@${{ secrets.STOCKDATA_PROD_SSH_HOST }} 'bash -s' << 'SSH'
+                  set -e
+                  cd ~/stock-data
+                  set -a; . ./.env; set +a
+                  sudo docker run --rm -i -e PGPASSWORD="$DB_PASSWORD" postgres:16-alpine \
+                    psql "host=$DB_HOST port=$DB_PORT dbname=$DB_NAME user=$DB_USER sslmode=require" \
+                    -v ON_ERROR_STOP=1 -q < db/init.sql
+                  echo "db/init.sql applied"
+                  SSH
+
+            - name: Docker compose deploy
+              run: |
+                  ssh ec2-user@${{ secrets.STOCKDATA_PROD_SSH_HOST }} 'bash -s' << 'SSH'
+                  set -e
+                  cd ~/stock-data
+                  sudo docker compose -f docker-compose.prod.yml --env-file .env up -d --build --remove-orphans
+                  sudo docker compose -f docker-compose.prod.yml ps
+                  SSH
+
+            - name: Wait for the server to answer
+              run: |
+                  ssh ec2-user@${{ secrets.STOCKDATA_PROD_SSH_HOST }} 'bash -s' << 'SSH'
+                  for i in $(seq 1 24); do
+                    if curl -fsS http://localhost:3002/api/health >/dev/null; then echo "Server is up"; exit 0; fi
+                    sleep 5
+                  done
+                  echo "The server did not answer /api/health in two minutes"; exit 1
+                  SSH
+
+            - name: Show server logs
+              if: always()
+              run: |
+                  ssh ec2-user@${{ secrets.STOCKDATA_PROD_SSH_HOST }} \
+                    "cd ~/stock-data && sudo docker compose -f docker-compose.prod.yml logs --tail=100 server || true"
+
+            # ── Frontend: build → S3 → CloudFront ──────────────────────────
+            # The API is on the same address (CloudFront sends /api/* to the server), so the client calls its own
+            # site.
+            - name: Build frontend (Vite)
+              env:
+                  VITE_API_BASE_URL: ${{ secrets.STOCKDATA_PROD_APP_URL }}
+              run: |
+                  cd apps/client
+                  npm ci
+                  npm run build
+
+            - name: Configure AWS credentials
+              uses: aws-actions/configure-aws-credentials@v4
+              with:
+                  aws-access-key-id: ${{ secrets.AWS_S3_ACCESS_KEY_ID }}
+                  aws-secret-access-key: ${{ secrets.AWS_S3_SECRET_ACCESS_KEY }}
+                  aws-region: us-east-2
+
+            - name: Upload frontend to S3
+              run: aws s3 sync apps/client/dist s3://${{ secrets.STOCKDATA_PROD_S3_BUCKET }} --delete
+
+            - name: CloudFront invalidation
+              run: |
+                  aws cloudfront create-invalidation \
+                    --distribution-id "${{ secrets.STOCKDATA_PROD_CLOUDFRONT_DISTRIBUTION_ID }}" \
+                    --paths "/*"

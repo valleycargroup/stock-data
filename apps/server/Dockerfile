@@ -31,9 +31,11 @@ ENV NODE_ENV=production
 COPY package*.json ./
 RUN npm ci --omit=dev
 COPY --from=builder /usr/src/app/dist ./dist
+# Amazon's database certificates, so the server can check it is really talking to Aurora (src/lib/db.ts, DB_SSL)
+ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /etc/ssl/certs/rds-global-bundle.pem
 # knexfile.ts is a dev-only convenience for the Knex CLI (schema inspection,
 # ad hoc queries) - the running server never imports it, src/lib/db.ts owns
 # the real runtime connection, so it's deliberately not copied into the
 # production image.
 EXPOSE 3002
-CMD ["node", "dist/server.js"]
+CMD ["node", "dist/src/server.js"]

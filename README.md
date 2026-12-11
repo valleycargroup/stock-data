@@ -38,11 +38,36 @@ Straight from the handoff doc's target model:
   idempotency_key)` on the event-driven tables, per the handoff doc's own integration
   rule: a retried event must not double-apply.
 
-## Deploy (not set up yet)
+## Deploy (written 2026-12-10, nothing created in AWS yet)
 
-Deliberately not scaffolded yet: no `.github/workflows/`, no provisioned AWS
-resources. Per the infra handoff notes for this project, the target pattern once this
-is ready to actually deploy is:
+Stock Data has its own stack, like Fleet Command (not part of the CRM / Auction / Fleet
+Command templates): `template.yml` + `samconfig.toml` here, and the deploy
+`.github/workflows/production.yml` (run by hand from main). `sam validate --lint` and
+actionlint pass. Read the top of each file for what differs from Fleet Command and why.
+
+Order for the first release:
+1. Choose the website and API names (in an existing hosted zone), request the two ACM
+   certificates (us-east-1 for CloudFront, us-east-2 for the load balancer), create the EC2
+   key pair `prod-stockdata-key-pair` and the SSM SecureString `/prod/stockdata/db/password`
+   (us-east-2), and put the names / zone / certificate ARNs in `samconfig.toml`.
+2. `sam deploy --config-env prod` (asks before it changes anything).
+3. Add the GitHub secrets listed at the top of `production.yml` (most come from the stack's
+   outputs), then run the workflow on main.
+4. Make the first sign-in on the server (a new database has nobody):
+   `sudo docker compose -f docker-compose.prod.yml exec server node dist/src/cli/createFirstUser.js you@example.com "Your Name"`
+   (prints a temporary password, refuses once a Tech Support sign-in exists). Everyone else
+   is added in Settings > Users.
+5. Load Darren's sheets through the app's own Import buttons, then turn the feeds on (their
+   addresses and keys are GitHub secrets; each feed stays off while its address is empty).
+   The CRM side needs `STOCK_DATA_PING_URL` / `STOCK_DATA_PING_KEY` in its prod `.env`;
+   Fleet Command and the Auction their `STOCK_DATA_API_KEY` and ping settings.
+
+A new, empty database works: the server makes every table at start
+(`apps/server/src/lib/ensureAllSchema.ts`) after `db/init.sql`, which the deploy applies. On
+the deployed server the database connection is encrypted and checked against Amazon's
+certificates (`DB_SSL`, `src/lib/db.ts`; the bundle is added in the Dockerfile).
+
+The original plan this follows:
 - CI-validated secrets → rsync+SSH → `docker compose up -d --build` on EC2 for the
   backend (matching `auction`).
 - CI-built Vite frontend → S3 sync + CloudFront invalidation for the client.
