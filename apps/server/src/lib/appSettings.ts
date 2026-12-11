@@ -70,6 +70,9 @@ export const SETTINGS = {
   // what "BC fleet" means (asked Darren 2026-12-09): 1 = a car bought from a fleet account (Book setup), 2 = our
   // standard car inventory, so a car the CRM adds (not on the DRIVEWAY register) comes in as BC fleet (lib/crmAutoAdd.ts)
   fleetMeaning: { key: "fleet_meaning", default: 1 },
+  // the CRM's "Paid the seller now" (a buyer paid on the spot, company card): off = shown on To Pay for accounts
+  // payable to confirm; on = it sets the date we paid for the car (a hand edit still wins; lib/crmFeed.ts)
+  crmSellerPaidSetsPaid: { key: "crm_seller_paid_sets_paid", default: false },
 } satisfies Record<string, SettingDef>;
 
 export type SettingName = keyof typeof SETTINGS;

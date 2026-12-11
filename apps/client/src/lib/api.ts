@@ -1076,6 +1076,9 @@ export interface ToPayCar {
   buy_center: boolean;
   days_waiting?: number | null;
   cfas_funded?: boolean;
+  // the buyer recorded in the CRM that they paid the seller on the spot (company card): the day and who
+  crm_paid_at?: string | null;
+  crm_paid_by?: string | null;
   paid_for_at?: string | null;
   set_by?: string | null;
 }

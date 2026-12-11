@@ -72,6 +72,7 @@ const NAMES: Record<string, string> = {
   pay_negative_buyer_comm: "Decisions, Payroll: a losing car's negative buyer commission is taken off pay",
   pay_retail_lane: "Decisions, Payroll: cars with a RETAIL GROSS are paid on the Retail run",
   pay_retail_sale_paid_funded: "Decisions, Payroll: the sale paid date counts as funded when none is typed",
+  crm_seller_paid_sets_paid: "Decisions, Payroll: a buyer's \"paid the seller\" in the CRM sets the date we paid for the car",
   dateless_delivery_pays: "Decisions, Payroll: a car delivered with no date can be paid",
   d2d_auction_costs_against_gross: "Decisions, Dealer to Dealer: the AUCTION_ sheets are counted in the deal's figures",
   d2d_fill_blanks: "Decisions, Dealer to Dealer: a blank margin or commission is worked out",

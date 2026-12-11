@@ -77,6 +77,9 @@ interface CrmFeedVehicle {
   mileage: number | null;
   purchaseDate: string | null;
   purchasePrice: number | null;
+  // the buyer paid the seller on the spot (a CRM from 2026-12-11 on; older ones send neither)
+  sellerPaidAt?: string | null;
+  sellerPaidBy?: string | null;
   status: string | null;
   buyCenter: string | null;
   source: string | null;
@@ -148,6 +151,8 @@ export async function pullCrm(triggeredBy: string): Promise<CrmPullResult> {
         color: v.color,
         mileage: Number.isFinite(Number(v.mileage)) && v.mileage !== null ? Number(v.mileage) : null,
         purchase_date: dateOnly(v.purchaseDate),
+        seller_paid_at: v.sellerPaidAt && /^\d{4}-\d{2}-\d{2}$/.test(v.sellerPaidAt) ? v.sellerPaidAt : null,
+        seller_paid_by: v.sellerPaidBy || null,
         purchase_price: Number.isFinite(Number(v.purchasePrice)) && v.purchasePrice !== null ? Number(v.purchasePrice) : null,
         status: v.status,
         buy_center: v.buyCenter,
@@ -203,7 +208,9 @@ export async function pullCrm(triggeredBy: string): Promise<CrmPullResult> {
       const updated = await writePurchasesToBook(trx, runId, triggeredBy);
       // new purchases since the "add new purchases" switch was turned on (lib/crmAutoAdd.ts)
       const added = await addNewCrmPurchases(trx, runId, triggeredBy);
-      return { ...updated, carsAdded: added.carsAdded, fieldsWritten: updated.fieldsWritten + added.carsAdded };
+      // the buyer paid the seller on the spot (Settings > Decisions; off = nothing written)
+      const paidSet = await applyCrmSellerPaid(trx, runId, triggeredBy);
+      return { ...updated, carsAdded: added.carsAdded, fieldsWritten: updated.fieldsWritten + added.carsAdded + paidSet };
     });
 
     await db("feed_run")
@@ -372,6 +379,51 @@ async function writePurchasesToBook(trx: Knex.Transaction, runId: string, by: st
   }
   await recordChanges(trx, changes);
   return { carsUpdated, fieldsWritten: changes.length };
+}
+
+// The CRM's "Paid the seller now" (a buyer paid the seller on the spot, company card). With Settings > Decisions
+// "When a buyer paid the seller in the CRM" on, it sets the book's date we paid for the car: a blank is filled and a
+// date the CRM set before is kept up to date (or cleared when the buyer takes it off). A date anyone set or cleared
+// here by hand (To Pay, Edit), or the sheet set, is never touched. Off = nothing is written; To Pay shows the CRM's day to confirm.
+export async function applyCrmSellerPaid(trx: Knex.Transaction, runId: string, by: string): Promise<number> {
+  if (!(await getSetting("crmSellerPaidSetsPaid"))) return 0;
+  const crmRows: { base_vin: string; seller_paid_at: string | null; seller_paid_by: string | null }[] = await trx("crm_vehicle").select(
+    "base_vin",
+    trx.raw("to_char(seller_paid_at, 'YYYY-MM-DD') as seller_paid_at"),
+    "seller_paid_by",
+  );
+  const counts = new Map<string, number>();
+  for (const r of crmRows) counts.set(r.base_vin, (counts.get(r.base_vin) ?? 0) + 1);
+  const book = await loadOriginals(trx);
+  const ids = [...book.values()].map((b) => b.id);
+  const paid = new Map<string, string | null>();
+  for (let i = 0; i < ids.length; i += 1000) {
+    const rows: { id: string; paid_for_at: string | null }[] = await trx("vehicle")
+      .whereIn("id", ids.slice(i, i + 1000))
+      .select("id", trx.raw("to_char(paid_for_at, 'YYYY-MM-DD') as paid_for_at"));
+    for (const r of rows) paid.set(r.id, r.paid_for_at);
+  }
+  const owners = await fieldSources(trx, ["paid_for_at"]);
+  const changes: Change[] = [];
+  for (const crm of crmRows) {
+    if ((counts.get(crm.base_vin) ?? 0) > 1) continue;
+    const row = book.get(crm.base_vin);
+    if (!row) continue;
+    const current = paid.get(row.id) ?? null;
+    const owner = owners.get(row.id)?.get("paid_for_at");
+    const want = crm.seller_paid_at;
+    if (current === want) continue;
+    // a date set or cleared by hand (To Pay "Not paid yet" too) always wins; otherwise a blank is filled and a date the
+    // CRM set is kept in step; a date from the sheet stays
+    if (owner === "hand") continue;
+    const mayWrite = current === null ? want !== null : owner === "crm";
+    if (!mayWrite) continue;
+    await trx("vehicle").where({ id: row.id }).update({ paid_for_at: want, updated_at: trx.fn.now() });
+    const who = crm.seller_paid_by ? ` - paid by ${crm.seller_paid_by}` : "";
+    changes.push({ vehicleId: row.id, field: "paid_for_at", oldValue: current, newValue: want, source: "crm", by: `crm feed (${by})${who}`, runId });
+  }
+  await recordChanges(trx, changes);
+  return changes.length;
 }
 
 export async function compareCrmWithBook(): Promise<CrmComparison> {

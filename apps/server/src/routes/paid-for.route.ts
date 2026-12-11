@@ -2,14 +2,16 @@ import { Router } from "express";
 import db from "../lib/db";
 import { isBuyCenter, loadBookConfig } from "../lib/bookConfig";
 import { recordChanges } from "../lib/vehicleChanges";
-import { ensureVehicleChangeTables } from "../lib/schema";
+import { ensureCrmFeedTables, ensureVehicleChangeTables } from "../lib/schema";
 import { carLabel, diffFields, noteChange } from "../lib/activityLog";
 import { requirePermission } from "../middleware/requireAuth";
 
 // To Pay (Accounts Payable): cars bought that the book has no "date we paid for the car" for, oldest first, and the
 // ones paid in the last 30 days. Setting the date here is the same as on the car's Edit page (a hand edit, in the
 // car's history and the Activity log); for a Buy Center car it is what lets the buyer's commission go on a pay run.
-// A car the lender (CFAS) funded is marked: the lender paid for it.
+// A car the lender (CFAS) funded is marked: the lender paid for it. A car whose buyer recorded in the CRM that they
+// paid the seller on the spot (company card) shows that day and who, to confirm with one click (Settings > Decisions
+// can let the CRM set the date itself).
 const router = Router();
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -24,6 +26,11 @@ router.get("/", async (_req, res) => {
       ? `exists (select 1 from cfas_funded f where upper(trim(f.vin)) = regexp_replace(upper(trim(v.vin)), '(BB)+$', '')
            or (v.stock_number is not null and f.stock_number = v.stock_number))`
       : "false";
+    await ensureCrmFeedTables();
+    // the CRM's "Paid the seller now": from the CRM's copy of the same car (the base VIN, a buyback's BB taken off)
+    const crmPaid = (col: string) =>
+      `(select ${col} from crm_vehicle cv where cv.base_vin = regexp_replace(upper(trim(v.vin)), '(BB)+$', '')
+         and cv.seller_paid_at is not null order by cv.purchase_date desc nulls last limit 1)`;
     const waiting = await db("vehicle as v")
       .whereNull("v.paid_for_at")
       .whereNotNull("v.purchase_date")
@@ -33,6 +40,8 @@ router.get("/", async (_req, res) => {
         db.raw("to_char(v.purchase_date, 'YYYY-MM-DD') as purchase_date"),
         db.raw("(current_date - v.purchase_date)::int as days_waiting"),
         db.raw(`${cfasSql} as cfas_funded`),
+        db.raw(`${crmPaid("to_char(cv.seller_paid_at, 'YYYY-MM-DD')")} as crm_paid_at`),
+        db.raw(`${crmPaid("cv.seller_paid_by")} as crm_paid_by`),
       );
     // paid in the last 30 days, with who set the date (the car's history)
     const recent = await db("vehicle as v")
