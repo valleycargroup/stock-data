@@ -69,7 +69,7 @@ const PayPacket = ({ onUploaded }: { onUploaded?: () => void }) => {
             <div key={s.sheet} className="flex flex-wrap items-center gap-2 text-sm">
               <span className="w-36 font-medium">{s.tab}</span>
               {canUpload && (
-                <CsvUploadButton
+                <CsvUploadButton permission="payroll.upload"
                   label={`Import ${s.tab}`}
                   onUpload={(file) => payrollRunsApi.importSheet(s.sheet, file)}
                   describeResult={(r) => describe(s.sheet, r)}

@@ -132,8 +132,8 @@ const Recon = () => {
       <h1 className="text-2xl font-semibold">Recon</h1>
       <div className="flex flex-wrap items-center gap-2">
         <MarketPicker value={market} onChange={setMarket} />
-        <CsvUploadButton label="Import PDI" onUpload={reconApi.importPdi} describeResult={describeCostLineImport} onSuccess={afterUpload} />
-        <CsvUploadButton label="Import RETAIL_PDI" onUpload={reconApi.importRetailPdi} describeResult={describeCostLineImport} onSuccess={afterUpload} />
+        <CsvUploadButton permission="recon.upload" label="Import PDI" onUpload={reconApi.importPdi} describeResult={describeCostLineImport} onSuccess={afterUpload} />
+        <CsvUploadButton permission="recon.upload" label="Import RETAIL_PDI" onUpload={reconApi.importRetailPdi} describeResult={describeCostLineImport} onSuccess={afterUpload} />
         <ExportButton sheet="pdi" tab="PDI" permission="recon.export" />
         <ExportButton sheet="retail_pdi" tab="RETAIL_PDI" permission="recon.export" />
       </div>

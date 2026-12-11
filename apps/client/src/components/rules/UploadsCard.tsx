@@ -45,7 +45,7 @@ export default function UploadsCard({ onChanged }: { onChanged?: () => void }) {
       <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
         <CardTitle className="text-sm font-semibold text-muted-foreground">Every input, and when it was pulled</CardTitle>
         <div className="flex flex-wrap gap-2">
-          <CsvUploadButton
+          <CsvUploadButton permission="rules.upload_delivered"
             label="Import DELIVERED"
             onUpload={deliveredApi.import}
             describeResult={describeDelivered}

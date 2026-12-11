@@ -86,9 +86,9 @@ const Transport = () => {
       <h1 className="text-2xl font-semibold">Transport</h1>
       <div className="flex flex-wrap items-center gap-2">
         <MarketPicker value={market} onChange={setMarket} />
-        <CsvUploadButton label="Import IN_TRANS" onUpload={transportApi.importIn} describeResult={describeCostLineImport} onSuccess={afterUpload} />
-        <CsvUploadButton label="Import OUT_TRANS" onUpload={transportApi.importOut} describeResult={describeCostLineImport} onSuccess={afterUpload} />
-        <CsvUploadButton label="Import KICKED_TRANS" onUpload={transportApi.importKicked} describeResult={describeCostLineImport} onSuccess={afterUpload} />
+        <CsvUploadButton permission="transport.upload" label="Import IN_TRANS" onUpload={transportApi.importIn} describeResult={describeCostLineImport} onSuccess={afterUpload} />
+        <CsvUploadButton permission="transport.upload" label="Import OUT_TRANS" onUpload={transportApi.importOut} describeResult={describeCostLineImport} onSuccess={afterUpload} />
+        <CsvUploadButton permission="transport.upload" label="Import KICKED_TRANS" onUpload={transportApi.importKicked} describeResult={describeCostLineImport} onSuccess={afterUpload} />
         <ExportButton sheet="in_trans" tab="IN_TRANS" permission="transport.export" />
         <ExportButton sheet="out_trans" tab="OUT_TRANS" permission="transport.export" />
         <ExportButton sheet="kicked_trans" tab="KICKED_TRANS" permission="transport.export" />

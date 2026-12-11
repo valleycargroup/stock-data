@@ -33,7 +33,7 @@ export default function GoodwillCard({ onChange }: { onChange?: () => void }) {
         <CardTitle className="text-sm font-semibold text-muted-foreground">Goodwill and assistance list{data ? ` · ${data.rows.length} row${data.rows.length === 1 ? "" : "s"}` : ""}</CardTitle>
         <div className="flex flex-wrap gap-2">
           {can(user, "d2d.upload_goodwill") && (
-            <CsvUploadButton
+            <CsvUploadButton permission="d2d.upload_goodwill"
               label="Import GOODWILL_TP_ASSISTANCE CSV"
               onUpload={goodwillApi.upload}
               describeResult={(r) =>

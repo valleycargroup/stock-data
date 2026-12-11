@@ -64,7 +64,7 @@ export default function D2dCostsCard({ onChange }: { onChange?: () => void }) {
                     <TableCell>
                       <div className="flex flex-wrap justify-end gap-2">
                         {canUpload && (
-                          <CsvUploadButton
+                          <CsvUploadButton permission="d2d.upload_costs"
                             label={`Import ${s.tab} CSV`}
                             onUpload={d2dCostsApi.upload(s.kind)}
                             describeResult={(r) =>

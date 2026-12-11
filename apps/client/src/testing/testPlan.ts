@@ -2163,7 +2163,7 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s(
         'Sign in as "Title admin — Dev Title Admin" (sidebar box), without logging out first.',
-        'The sidebar shows Transport and Titles. Transport opens with its numbers (only seeing it was given; uploading its sheets is a separate permission).',
+        'The sidebar shows Transport and Titles. Transport opens with its numbers but has no "Import IN_TRANS", "Import OUT_TRANS" or "Import KICKED_TRANS" buttons: only seeing it was given; uploading its sheets is a separate permission ("Upload the transport sheets"). Every page hides its Import buttons the same way from anyone without that sheet\'s upload permission.',
       ),
       BACK_TO_SUPPORT,
       s(

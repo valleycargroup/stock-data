@@ -156,7 +156,7 @@ const D2D = () => {
           <p className="text-sm text-muted-foreground">One dealer's car to another dealer, direct. We are paid in fees, not in the car.</p>
         </div>
         <div className="flex gap-2">
-          <CsvUploadButton label="Import AUCTION CSV" onUpload={d2dApi.import} describeResult={describeD2dImport} onSuccess={() => refresh()} />
+          <CsvUploadButton permission="d2d.upload" label="Import AUCTION CSV" onUpload={d2dApi.import} describeResult={describeD2dImport} onSuccess={() => refresh()} />
           <ExportButton sheet="auction" tab="AUCTION" permission="d2d.export" />
           <Button asChild>
             <Link to="/d2d/new">Add Deal</Link>
