@@ -146,7 +146,7 @@ const AuctionFeed = () => {
       const result = await auctionFeedApi.pull();
       toast({
         title: "Pulled from the Auction",
-        description: `${result.sales} sales read; ${result.fieldsWritten} values written to ${result.carsUpdated} cars.`,
+        description: `${result.sales} ${result.sales === 1 ? "sale" : "sales"} read; ${result.fieldsWritten} ${result.fieldsWritten === 1 ? "value" : "values"} written to ${result.carsUpdated} ${result.carsUpdated === 1 ? "car" : "cars"}.`,
       });
       await refresh();
     } catch (error) {
@@ -213,7 +213,7 @@ const AuctionFeed = () => {
         <StatTile
           label="Last good pull"
           value={status.lastGoodRun ? new Date(status.lastGoodRun).toLocaleDateString() : "Never"}
-          sublabel={last?.ok ? `${last.bookChanges ?? 0} values written` : when(status.lastGoodRun)}
+          sublabel={last?.ok ? `${last.bookChanges ?? 0} ${last.bookChanges === 1 ? "value" : "values"} written` : when(status.lastGoodRun)}
         />
         <StatTile
           label="Our cars sold"

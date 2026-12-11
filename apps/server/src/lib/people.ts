@@ -31,7 +31,8 @@ const NAME_SOURCES: { source: string; label: string; sql: string }[] = [
   { source: "comm_wholesale_seller", label: "Wholesale seller commissions", sql: "select staff_id as name, count(*) n from vehicle_commission where commission_type = 'wholesale_seller' group by 1" },
   { source: "comm_bc", label: "Buy Center commissions", sql: "select staff_id as name, count(*) n from vehicle_commission where commission_type = 'bc_buyer' group by 1" },
   { source: "pay_run", label: "Pay run lines", sql: "select staff_id as name, count(*) n from pay_run_line group by 1" },
-  { source: "pay_adjustment", label: "Bonuses and chargebacks", sql: "select staff_id as name, count(*) n from pay_adjustment group by 1" },
+  // a bonus or chargeback removed before its run is not a use of the name (2026-12-11)
+  { source: "pay_adjustment", label: "Bonuses and chargebacks", sql: "select staff_id as name, count(*) n from pay_adjustment where removed_at is null group by 1" },
   { source: "d2d_buyer", label: "D2D buyer rep", sql: "select buyer_rep as name, count(*) n from d2d_deal where coalesce(trim(buyer_rep),'') <> '' group by 1" },
   { source: "d2d_seller", label: "D2D seller rep", sql: "select seller_rep as name, count(*) n from d2d_deal where coalesce(trim(seller_rep),'') <> '' group by 1" },
   { source: "lead_booker", label: "Lead source booker", sql: "select booker as name, count(*) n from lead_source where coalesce(trim(booker),'') <> '' group by 1" },

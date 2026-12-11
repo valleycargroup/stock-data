@@ -1425,7 +1425,7 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s(
         'Press "Pull now".',
-        'The toast ends "; 1 new cars added." A table under the card, one row:\n• VIN TESTCRMP000000001, Stock # TCRMP001, Price $18,500, Bought 2026-09-30, Channel BC regular, Buy center DDB PHOENIX, AZ',
+        'The toast ends "; 1 new car added." A table under the card, one row:\n• VIN TESTCRMP000000001, Stock # TCRMP001, Price $18,500, Bought 2026-09-30, Channel BC regular, Buy center DDB PHOENIX, AZ',
       ),
       s("Click the VIN in that table.", "The car page: Purchase price $18,500, Bought from DDB PHOENIX, AZ, Origin PHOENIX, AZ, Channel BC regular."),
       s('Go back to CRM and press "Turn off".', 'Toast "New CRM purchases are no longer added". (Clearing the scenario also puts the switch back how it was.)'),
@@ -1463,7 +1463,7 @@ export const TEST_PLAN: TestCase[] = [
         `Turn on "Add new purchases" with ${TD} in the date box. Then wait longer than the CRM's automatic pull time (Settings > Connections shows e.g. "Pulls every 15 minutes").`,
         "TESTCRMP000000001 is not added while paused: the table under the card stays empty and a Vehicles search for TESTCRMP000000001 finds nothing.",
       ),
-      s('Press "Resume sync", then "Pull now".', 'The pull runs and adds TESTCRMP000000001 (the toast ends "1 new cars added"). Then press "Turn off" on Add new purchases.'),
+      s('Press "Resume sync", then "Pull now".', 'The pull runs and adds TESTCRMP000000001 (the toast ends "1 new car added"). Then press "Turn off" on Add new purchases.'),
     ],
   },
 
@@ -2069,6 +2069,10 @@ export const TEST_PLAN: TestCase[] = [
         "Click Payroll in the sidebar.",
         'Only CASEY ARAGON\'s row; no "Pay run". Against what you wrote down:\n• Earned +$800\n• Due +$350\n• Waiting +$450\n(his TEST lines: $150 as buyer on TREPS001, TREPS002, TREPS003 and TREPS007; $100 as seller on TREPS004 and TREPS005)',
       ),
+      s(
+        'Go back to Buyers & Sellers and read "His commission".',
+        '"On the next run" is exactly Payroll\'s Due and "Waiting on the gate" exactly Payroll\'s Waiting (same dollars; "Paid to date" is Payroll\'s Paid).',
+      ),
       BACK_TO_SUPPORT,
     ],
   },
@@ -2321,7 +2325,7 @@ export const TEST_PLAN: TestCase[] = [
       s('Type Casey Aragn and press Add.', 'An amber box: "CASEY ARAGN is close to someone already here: CASEY ARAGON (1 letter different)", with Cancel and "It is someone else: add them". Press Cancel: nothing is added.'),
       s('Type Pat Testhire and press Add.', 'Toast "Pat Testhire added to People". Search Pat: one person, no logins, nothing used yet. Recent changes has "added" by you.'),
       s('Open Payroll > Pay run (Wholesale). Scroll below the pay sheets to "Add a bonus for someone not on this run". Pick Pat Testhire, type 250 and "Test bonus", press Add bonus.', 'Toast "Bonus added". A pay sheet PAT TESTHIRE appears with no cars, the bonus $250.00 and total $250.00, asking for payment details like any other sheet. Pat is no longer offered in the picker.'),
-      s("Press \"remove\" on Pat's bonus line. On People, archive Pat Testhire with a reason.", 'The sheet is gone from the run; Pat is under Archived.'),
+      s("Press \"remove\" on Pat's bonus line. On People, find Pat Testhire, then archive Pat with a reason.", 'The sheet is gone from the run. Before archiving, Pat\'s row says Used on 0 again (a removed bonus is not counted). Then Pat is under Archived.'),
     ],
   },
   {

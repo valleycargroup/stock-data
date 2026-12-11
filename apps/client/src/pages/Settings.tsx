@@ -353,8 +353,8 @@ const Settings = () => {
           help={
             <>
               Another dealer's car sold through our Auction goes into the <Link to="/d2d" className="underline">Dealer to Dealer</Link> book: date,
-              seller, buyer, price and buy fee. The sale fee and goodwill are still typed in. Now: {data.d2d.from_auction} deals from the Auction,{" "}
-              {data.d2d.missing_fee} still need a sale fee.
+              seller, buyer, price and buy fee. The sale fee and goodwill are still typed in. Now: {data.d2d.from_auction} {data.d2d.from_auction === 1 ? "deal" : "deals"} from the Auction,{" "}
+              {data.d2d.missing_fee} still {data.d2d.missing_fee === 1 ? "needs" : "need"} a sale fee.
             </>
           }
         />
