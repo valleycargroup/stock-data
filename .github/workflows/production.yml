@@ -89,7 +89,9 @@ jobs:
                       -o /usr/local/lib/docker/cli-plugins/docker-compose
                     sudo chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
                   fi
-                  if ! docker buildx version >/dev/null 2>&1; then
+                  # compose build needs buildx 0.17+; Amazon Linux's own package reports v0.0.0, so check the version
+                  BX=$(docker buildx version 2>/dev/null | awk '{print $2}' | sed 's/^v//; s/+.*//')
+                  if [ -z "$BX" ] || [ "$(printf '%s\n' 0.17.0 "$BX" | sort -V | head -n1)" != "0.17.0" ]; then
                     BUILDX_VERSION=$(curl -fsSL https://api.github.com/repos/docker/buildx/releases/latest | grep -m1 '"tag_name":' | cut -d '"' -f4)
                     sudo curl -fSL "https://github.com/docker/buildx/releases/download/${BUILDX_VERSION}/buildx-${BUILDX_VERSION}.linux-${BUILDX_ARCH}" \
                       -o /usr/local/lib/docker/cli-plugins/docker-buildx
