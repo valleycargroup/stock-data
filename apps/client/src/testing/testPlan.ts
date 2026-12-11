@@ -1593,6 +1593,7 @@ export const TEST_PLAN: TestCase[] = [
         'Toast "Saved" with "Auction paused"; Now: "Paused", "by support@stockdata.local". The Auction page shows the red paused text and a greyed "Pull now".',
       ),
       s('Back on Settings (the "Connections" tab) press "Resume" on the Auction row.', 'Toast "Saved" with "Auction resumed"; Now: e.g. "Pulls every 15 minutes".'),
+      s('Click the "Change log" tab.', 'Two rows "Auction: sync paused" by you: From "off" To "on" (the pause), then From "on" To "off" (the resume). A pause pressed on the Auction page itself is listed the same way.'),
     ],
   },
   {
@@ -1605,7 +1606,8 @@ export const TEST_PLAN: TestCase[] = [
         'Open Settings and click the "Connections" tab at the top. In the card "Adding cars to the book", pick a date in the "From" box under "Add new purchases from the CRM" (e.g. 11/10/2026) and press "Turn on".',
         'Toast "Saved" with "New CRM purchases will be added"; it shows On and "Cars purchased from 2026-11-10". The CRM page\'s card says "On since 2026-11-10".',
       ),
-      s('Press "Turn off".', 'Toast "Saved" with "CRM purchases are no longer added"; Off. Both changes are in the "Change log" tab.'),
+      s('Press "Turn off".', 'Toast "Saved" with "CRM purchases are no longer added"; Off.'),
+      s('Click the "Change log" tab.', 'Two rows "Add new purchases from the CRM", each by you: From "off" To "on from 2026-11-10", then From "on from 2026-11-10" To "off". Like the other on / off switches there, they have no Restore (only Book setup and Access rows do).'),
     ],
   },
   {

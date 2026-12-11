@@ -142,6 +142,18 @@ export async function clearSetting(name: SettingName, by: string | null) {
   cache = null;
 }
 
+// A switch kept in its own table rather than app_setting (the CRM's "Add new purchases", each feed's pause) still
+// writes its change here, so Settings > Change log lists it with the others (2026-12-11).
+export async function logSettingChange(key: string, oldValue: unknown, newValue: unknown, by: string | null) {
+  await ensureAppSettingTables();
+  await db("app_setting_change").insert({
+    key,
+    old_value: oldValue === undefined ? null : JSON.stringify(oldValue),
+    new_value: newValue === undefined ? null : JSON.stringify(newValue),
+    changed_by: by,
+  });
+}
+
 export async function settingChanges(limit = 50) {
   await ensureAppSettingTables();
   return db("app_setting_change").orderBy("changed_at", "desc").limit(limit);

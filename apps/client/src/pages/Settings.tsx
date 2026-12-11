@@ -44,6 +44,10 @@ const NAMES: Record<string, string> = {
   crm_pull_minutes: "CRM pull timing",
   auction_pull_minutes: "Auction pull timing",
   fleet_command_pull_minutes: "Fleet Command pull timing",
+  crm_auto_add: "Add new purchases from the CRM",
+  crm_paused: "CRM: sync paused",
+  auction_paused: "Auction: sync paused",
+  fleet_command_paused: "Fleet Command: sync paused",
   book_channels: "Book setup: channels",
   book_markets: "Book setup: markets",
   book_pack: "Book setup: pack",
@@ -385,7 +389,7 @@ const Settings = () => {
       {tab === "log" && (
       <Section title="Change log" note="The latest 30 changes. A Book setup change keeps why it was made, how many cars it touched and what was there before; Restore puts that back (with the same warning if it touches cars).">
         {data.changes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No changes yet (pause and CRM switches are also logged on their own pages).</p>
+          <p className="text-sm text-muted-foreground">No changes yet.</p>
         ) : (
           <Table>
             <TableHeader>
