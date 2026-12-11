@@ -9,6 +9,7 @@ import { requirePermission } from "../middleware/requireAuth";
 import { carLabel, diffFields, noteChange } from "../lib/activityLog";
 import { carRow, pickYear, salesYears } from "../lib/reps";
 import { addBcEntry, bcBoard, bcCars, bcPerson, findCarForEntry, knownBcNames, removeBcEntry } from "../lib/buyCenter";
+import { sheetErrorMessage } from "../lib/csvSheet";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -26,7 +27,7 @@ router.post("/import", requirePermission("buy_center.upload"), upload.single("fi
     return res.json({ success: true, data: result });
   } catch (error) {
     console.error("Failed to ingest BUY_CENTER_COMM CSV", error);
-    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+    return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });
   }
 });
 

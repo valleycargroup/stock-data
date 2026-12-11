@@ -1,4 +1,4 @@
-import { parse } from "csv-parse/sync";
+import { parseSheet } from "./csvSheet";
 import db from "./db";
 import { claimCsvImportKey, hashRow } from "./idempotency";
 import { getSetting } from "./appSettings";
@@ -96,7 +96,7 @@ export interface CostLineResult {
 
 export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): Promise<CostLineResult> {
   const { costType, descCol, kicked } = FEEDS[feed];
-  const rawRows: Record<string, string>[] = parse(csvText, { columns: headerNames, skip_empty_lines: true, relax_column_count: true });
+  const rawRows: Record<string, string>[] = parseSheet(csvText, { columns: headerNames, shortRows: "blank" });
   const rows = rawRows.map(normalizeKeys);
   // a row needs a VIN or a stock number, and an amount; the VIN is used first when the sheet has one (lib/vin.ts)
   // a line exported from Stock Data that came from Fleet Command (SOURCE column) stays Fleet Command's: skipped

@@ -8,6 +8,7 @@ import { computeCfasInterest } from "../lib/cfasInterest";
 import { dailyBalances } from "../lib/dailyBalances";
 
 import { requirePermission } from "../middleware/requireAuth";
+import { sheetErrorMessage } from "../lib/csvSheet";
 const router = Router();
 // every upload on Accounts (bank accounts, CFAS balances, CFAS funded / settled / capital)
 router.use("/import", requirePermission("accounts.upload"));
@@ -26,7 +27,7 @@ router.post("/import/bank-accounts", upload.single("file"), async (req, res) => 
     return res.json({ success: true, data: result });
   } catch (error) {
     console.error("Failed to ingest BANK_ACCOUNTS CSV", error);
-    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+    return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });
   }
 });
 
@@ -39,7 +40,7 @@ router.post("/import/cfas-balances", upload.single("file"), async (req, res) => 
     return res.json({ success: true, data: result });
   } catch (error) {
     console.error("Failed to ingest CFAS_BALANCES CSV", error);
-    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+    return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });
   }
 });
 
@@ -61,7 +62,7 @@ for (const [path, feed] of Object.entries(CFAS_FEEDS)) {
       return res.json({ success: true, data: result });
     } catch (error) {
       console.error(`Failed to ingest ${feed.name} CSV`, error);
-      return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+      return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });
     }
   });
 }

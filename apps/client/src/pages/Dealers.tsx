@@ -78,7 +78,7 @@ const Dealers = () => {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">Dealers</h1>
         <div className="flex flex-wrap gap-2">
-          <CsvUploadButton
+          <CsvUploadButton permission="dealers.upload_check_status"
             label="Import CHECK_STATUS"
             onUpload={dealerBookApi.importCheckStatus}
             describeResult={describeCheckStatus}

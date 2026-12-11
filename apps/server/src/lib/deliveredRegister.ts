@@ -1,4 +1,4 @@
-import { parse } from "csv-parse/sync";
+import { parseSheet } from "./csvSheet";
 import type { Knex } from "knex";
 import db from "./db";
 import { carMatcher } from "./vin";
@@ -55,7 +55,7 @@ function dateOf(v: string | undefined): string | null {
 export async function ingestDeliveredCsv(csvText: string, opts: { by?: string | null; trx?: Knex.Transaction } = {}): Promise<DeliveredResult> {
   await ensureBookExtras();
   const run = async (trx: Knex.Transaction) => {
-    const raw: Record<string, string>[] = parse(csvText, { columns: (h: string[]) => h.map((x) => x.trim().toUpperCase()), skip_empty_lines: true, relax_column_count: true, bom: true });
+    const raw: Record<string, string>[] = parseSheet(csvText, { columns: (h: string[]) => h.map((x) => x.trim().toUpperCase()), shortRows: "blank" });
     const matcher = await carMatcher(trx);
     const appsWin = await getSetting("appsBeatSheet");
     const res: DeliveredResult = { rawRows: raw.length, rows: 0, dated: 0, dateless: 0, datesWritten: 0, flagged: 0, flagsCleared: 0, bookHasDate: 0, keptByOwner: 0, notFound: 0, ambiguous: 0 };

@@ -15,21 +15,36 @@ import { paydayRuleText, payrollRules, type PayrollRules } from "./settings";
 export const notTaken = (l: BookLine, rules: PayrollRules) => !rules.negativeBuyerCounts && l.commission_type === "wholesale_buyer" && l.amount < 0 && !isPaid(l);
 
 // ---------------------------------------------------------------------------------------------
-// the summary tiles (earned / paid / due / waiting per person), same lanes and gates as the run
+// the summary tiles (earned / paid / due / waiting per person), same lanes and gates as the run. A rep's own page
+// ("His commission", lib/reps.ts repPage) reads its figures from here too, so the two always put a side on the same
+// side of the gate (2026-12-11: the rep page used to apply the wholesale gate to every line and skip closed runs).
 
-export async function buildSummary() {
+export interface PersonPaySummary {
+  staff_id: string;
+  earned: number;
+  paid: number;
+  due: number;
+  waiting: number;
+  // sides (commission lines with an amount) behind each figure
+  paidSides: number;
+  dueSides: number;
+  waitingSides: number;
+}
+
+export async function buildSummary(): Promise<PersonPaySummary[]> {
   await ensurePayrollRunTables();
   const lines = await loadBookLines();
   const rules = await payrollRules();
-  const byStaff = new Map<string, { staff_id: string; earned: number; paid: number; due: number; waiting: number }>();
+  const byStaff = new Map<string, PersonPaySummary>();
   for (const l of lines) {
     if (notTaken(l, rules)) continue; // shown as zero (Settings > Decisions (Payroll))
-    const e = byStaff.get(l.staff) || { staff_id: l.staff, earned: 0, paid: 0, due: 0, waiting: 0 };
+    const e = byStaff.get(l.staff) || { staff_id: l.staff, earned: 0, paid: 0, due: 0, waiting: 0, paidSides: 0, dueSides: 0, waitingSides: 0 };
     e.earned += l.amount;
     const lane = laneOf(l);
-    if (isPaid(l)) e.paid += l.amount;
-    else if (lane && gateMet(l, lane)) e.due += l.amount;
-    else e.waiting += l.amount;
+    const side = l.amount ? 1 : 0;
+    if (isPaid(l)) { e.paid += l.amount; e.paidSides += side; }
+    else if (lane && gateMet(l, lane)) { e.due += l.amount; e.dueSides += side; }
+    else { e.waiting += l.amount; e.waitingSides += side; }
     byStaff.set(l.staff, e);
   }
   return Array.from(byStaff.values()).sort((a, b) => b.earned - a.earned);

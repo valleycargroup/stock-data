@@ -10,6 +10,7 @@ import { ingestTitleNotesCsv, titleNotesFor } from "../lib/titleNotes";
 
 import { can, requirePermission } from "../middleware/requireAuth";
 import { carLabel, diffFields, noteChange } from "../lib/activityLog";
+import { sheetErrorMessage } from "../lib/csvSheet";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -133,7 +134,7 @@ router.post("/import/shipped", requirePermission("titles.upload"), upload.single
     return res.json({ success: true, data: result });
   } catch (error) {
     console.error("Failed to ingest TITLES_SHIPPED CSV", error);
-    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+    return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });
   }
 });
 
@@ -147,7 +148,7 @@ router.post("/import/present", requirePermission("titles.upload"), upload.single
     return res.json({ success: true, data: result });
   } catch (error) {
     console.error("Failed to ingest TITLE_PRESENT CSV", error);
-    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+    return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });
   }
 });
 
@@ -161,7 +162,7 @@ router.post("/import/in-house", requirePermission("titles.upload"), upload.singl
     return res.json({ success: true, data: result });
   } catch (error) {
     console.error("Failed to ingest TITLES_IN_HOUSE CSV", error);
-    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+    return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });
   }
 });
 
@@ -176,7 +177,7 @@ router.post("/import/notes", requirePermission("titles.upload"), upload.single("
     return res.json({ success: true, data: result });
   } catch (error) {
     console.error("Failed to ingest TITLE_NOTES CSV", error);
-    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+    return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });
   }
 });
 

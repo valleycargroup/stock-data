@@ -1,4 +1,4 @@
-import { parse } from "csv-parse/sync";
+import { parseSheet } from "./csvSheet";
 import db from "./db";
 import { baseVin } from "./vin";
 import { loadBook, type BookCar } from "./rulesBook";
@@ -76,7 +76,7 @@ const up = (s: unknown) => String(s ?? "").trim().toUpperCase().replace(/\s+/g, 
 /** Headings read loosely: case, spaces and a trailing "#" don't matter. */
 export const headingKey = (h: string) => String(h || "").replace(/^﻿/, "").trim().toUpperCase().replace(/\s+/g, " ");
 export function readSheet(csvText: string): Record<string, string>[] {
-  return parse(csvText, { columns: (hs: string[]) => hs.map(headingKey), skip_empty_lines: true, bom: true, relax_column_count: true, trim: true });
+  return parseSheet(csvText, { columns: (hs: string[]) => hs.map(headingKey), trim: true, shortRows: "blank" });
 }
 
 // Darren's bucket: what the adjustment comes out of

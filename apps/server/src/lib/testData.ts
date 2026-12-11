@@ -629,6 +629,9 @@ async function restoreCrmAutoAdd(trx: Knex.Transaction, before: { enabled: boole
   const now = await crmAutoAddState(trx);
   if (now.enabled === before.enabled && now.fromDate === before.fromDate) return;
   await trx("crm_auto_add").where({ id: 1 }).update({ enabled: before.enabled, from_date: before.fromDate, changed_by: "test data cleared (put back)", changed_at: trx.fn.now() });
+  // Settings > Change log, worded as lib/crmAutoAdd.ts setCrmAutoAdd words it
+  const word = (s: { enabled: boolean; fromDate: string | null }) => JSON.stringify(s.enabled ? `on from ${s.fromDate ?? "today"}` : false);
+  await trx("app_setting_change").insert({ key: "crm_auto_add", old_value: word(now), new_value: word(before), changed_by: "test data cleared (put back)" });
   bump(counts, "Settings put back: CRM add new purchases", 1);
 }
 

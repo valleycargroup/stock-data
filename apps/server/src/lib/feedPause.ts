@@ -1,4 +1,5 @@
 import db from "./db";
+import { logSettingChange } from "./appSettings";
 
 // The pause switch per feed (VB-811), for an emergency or a feed not trusted yet. Stock Data is
 // the only side that pulls, so pausing a feed here stops that sync at once, with no restart: no
@@ -39,10 +40,13 @@ export async function feedPauseState(source: PausableFeed): Promise<PauseState> 
 
 export async function setFeedPaused(source: PausableFeed, paused: boolean, by: string): Promise<PauseState> {
   await ensureFeedSettingTable();
+  const was = await feedPauseState(source);
   await db("feed_setting")
     .insert({ source, paused, changed_by: by, changed_at: db.fn.now() })
     .onConflict("source")
     .merge(["paused", "changed_by", "changed_at"]);
+  // Settings > Change log: "<feed>: sync paused" off -> on (pause) or on -> off (resume)
+  if (was.paused !== paused) await logSettingChange(`${source}_paused`, was.paused, paused, by);
   return feedPauseState(source);
 }
 

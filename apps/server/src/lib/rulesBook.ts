@@ -1,4 +1,4 @@
-import { parse } from "csv-parse/sync";
+import { parseSheet } from "./csvSheet";
 import type { Knex } from "knex";
 import db from "./db";
 import { businessToday } from "./businessDay";
@@ -103,7 +103,7 @@ function dateOf(v: string | undefined): string | null {
 // so an upload replaces the previous one.
 export async function ingestLeadSourceCsv(csvText: string, by: string | null) {
   await ensureLeadSourceTable();
-  const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true, bom: true });
+  const rows: Record<string, string>[] = parseSheet(csvText, { columns: true });
   if (rows.length && !("VIN" in rows[0]) ) throw new Error("This doesn't look like the LEAD_SOURCE sheet (no VIN column)");
   if (rows.length && !("LEAD SOURCE" in rows[0])) throw new Error("This doesn't look like the LEAD_SOURCE sheet (no LEAD SOURCE column)");
   const byVin = new Map<string, Record<string, unknown>>();

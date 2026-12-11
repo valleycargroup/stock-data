@@ -1,4 +1,4 @@
-import { parse } from "csv-parse/sync";
+import { parseGrid } from "./csvSheet";
 import db from "./db";
 import { ensureDrivewayRegisterColumns } from "./titleBook";
 
@@ -40,7 +40,7 @@ export async function ingestDrivewayCsv(csvText: string): Promise<DrivewayResult
 
   // The register's chase note sits in an unheadered column right after PICKUP DATE ("GET WITH DERREK",
   // "THEY PICKUP", "OLD SD"), so the header is read by position rather than by name (2026-11-10).
-  const grid: string[][] = parse(csvText, { bom: true, relax_column_count: true, skip_empty_lines: true });
+  const grid: string[][] = parseGrid(csvText);
   const header = (grid[0] || []).map((h) => String(h || "").trim());
   const pickupCol = header.indexOf("PICKUP DATE");
   const noteCol = pickupCol >= 0 && header[pickupCol + 1] === "" ? pickupCol + 1 : header.indexOf("NOTE");

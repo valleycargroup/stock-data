@@ -37,7 +37,7 @@ export default function AdjustmentsCard() {
         <CardTitle className="text-sm font-semibold text-muted-foreground">Standing adjustments{data ? ` · ${data.rules.length} rule${data.rules.length === 1 ? "" : "s"}` : ""}</CardTitle>
         <div className="flex flex-wrap gap-2">
           {can(user, "rules.upload_adj_rules") && (
-            <CsvUploadButton
+            <CsvUploadButton permission="rules.upload_adj_rules"
               label="Import ADJ_RULES CSV"
               onUpload={adjustmentsApi.uploadRules}
               describeResult={(r) =>

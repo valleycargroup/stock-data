@@ -147,9 +147,11 @@ const CrmFeed = () => {
     setPulling(true);
     try {
       const result = await crmFeedApi.pull();
+      // the server counts each car it adds as one value written (the last pull's tile); here they are told apart
+      const written = Math.max(0, result.fieldsWritten - (result.carsAdded || 0));
       toast({
         title: "Pulled from the CRM",
-        description: `${result.vehicles} purchased cars read; ${result.fieldsWritten} values written to ${result.carsUpdated} cars${result.carsAdded ? `; ${result.carsAdded} new cars added` : ""}.`,
+        description: `${result.vehicles} ${result.vehicles === 1 ? "purchased car" : "purchased cars"} read; ${written} ${written === 1 ? "value" : "values"} written to ${result.carsUpdated} ${result.carsUpdated === 1 ? "car" : "cars"}${result.carsAdded ? `; ${result.carsAdded} ${result.carsAdded === 1 ? "new car" : "new cars"} added` : ""}.`,
       });
       await refresh();
     } catch (error) {
@@ -219,7 +221,7 @@ const CrmFeed = () => {
         <StatTile
           label="Last good pull"
           value={status.lastGoodRun ? new Date(status.lastGoodRun).toLocaleDateString() : "Never"}
-          sublabel={last?.ok ? `${last.bookChanges ?? 0} values written` : when(status.lastGoodRun)}
+          sublabel={last?.ok ? `${last.bookChanges ?? 0} ${last.bookChanges === 1 ? "value" : "values"} written` : when(status.lastGoodRun)}
         />
         <StatTile label="Bought in the CRM" value={comparison.crmVehicles.toLocaleString()} sublabel={`${comparison.matched.toLocaleString()} found in the book`} />
         <StatTile label="Not in the book" value={comparison.counts.onlyInCrm.toLocaleString()} sublabel="in the CRM only" />

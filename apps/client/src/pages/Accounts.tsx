@@ -78,31 +78,31 @@ const Accounts = () => {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Accounts</h1>
         <div className="flex flex-wrap justify-end gap-2">
-          <CsvUploadButton
+          <CsvUploadButton permission="accounts.upload"
             label="Import CFAS_FUNDED"
             onUpload={accountsApi.importCfasFunded}
             describeResult={describeCfasFeedImport}
             onSuccess={refresh}
           />
-          <CsvUploadButton
+          <CsvUploadButton permission="accounts.upload"
             label="Import CFAS_SETTLED"
             onUpload={accountsApi.importCfasSettled}
             describeResult={describeCfasFeedImport}
             onSuccess={refresh}
           />
-          <CsvUploadButton
+          <CsvUploadButton permission="accounts.upload"
             label="Import CFAS_CAPITAL"
             onUpload={accountsApi.importCfasCapital}
             describeResult={describeCfasFeedImport}
             onSuccess={refresh}
           />
-          <CsvUploadButton
+          <CsvUploadButton permission="accounts.upload"
             label="Import BANK_ACCOUNTS"
             onUpload={accountsApi.importBankAccounts}
             describeResult={describeBankAccountsImport}
             onSuccess={refresh}
           />
-          <CsvUploadButton
+          <CsvUploadButton permission="accounts.upload"
             label="Import CFAS_BALANCES"
             onUpload={accountsApi.importCfasBalances}
             describeResult={describeCfasImport}

@@ -2,7 +2,7 @@ import type { Knex } from "knex";
 import db from "./db";
 import { recordChanges, type Change } from "./vehicleChanges";
 import { channelName, loadBookConfig } from "./bookConfig";
-import { getSetting } from "./appSettings";
+import { getSetting, logSettingChange } from "./appSettings";
 import { ensureBookExtras } from "./bookExtras";
 
 // New CRM purchases into the book by themselves (VB-811, Michael 2026-11-10: "a setting to auto pull new
@@ -62,7 +62,11 @@ export async function setCrmAutoAdd(enabled: boolean, by: string, fromDate?: str
   if (enabled && fromDate && /^\d{4}-\d{2}-\d{2}$/.test(fromDate)) update.from_date = fromDate;
   else if (enabled && !was.enabled) update.from_date = new Date().toISOString().slice(0, 10);
   await db("crm_auto_add").where({ id: 1 }).update(update);
-  return crmAutoAddState();
+  const now = await crmAutoAddState();
+  // Settings > Change log (as "off" or "on from <day>"), like the settings kept in app_setting
+  const word = (s: CrmAutoAdd) => (s.enabled ? `on from ${s.fromDate ?? "today"}` : false);
+  if (word(was) !== word(now)) await logSettingChange("crm_auto_add", word(was), word(now), by);
+  return now;
 }
 
 interface CrmCopyRow {

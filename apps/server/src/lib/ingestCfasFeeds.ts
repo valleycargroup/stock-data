@@ -1,4 +1,4 @@
-import { parse } from "csv-parse/sync";
+import { parseSheet } from "./csvSheet";
 import db from "./db";
 import { ensureCfasTables } from "./schema";
 
@@ -27,7 +27,7 @@ function dateOf(v: string | undefined): string | null {
 }
 
 function rowsOf(csvText: string): Record<string, string>[] {
-  const raw: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
+  const raw: Record<string, string>[] = parseSheet(csvText, { columns: true });
   return raw.map((row) => {
     const out: Record<string, string> = {};
     for (const key of Object.keys(row)) out[key.trim().toUpperCase()] = row[key];

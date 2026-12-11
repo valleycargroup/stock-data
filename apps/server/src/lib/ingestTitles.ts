@@ -1,4 +1,4 @@
-import { parse } from "csv-parse/sync";
+import { parseSheet } from "./csvSheet";
 import db from "./db";
 import { currentVehicleForVin } from "./vin";
 import { ensureTitleFeedColumns } from "./titleBook";
@@ -34,7 +34,7 @@ export interface TitleFeedResult {
 
 export async function ingestTitlesShippedCsv(csvText: string): Promise<TitleFeedResult> {
   await ensureTitleFeedColumns();
-  const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
+  const rows: Record<string, string>[] = parseSheet(csvText, { columns: true });
   const withVin = rows.filter((r) => (r["VIN"] || "").trim());
   // a title can be re-sent: the latest notice per VIN is the live one (Darren's TSHIP reader). The source,
   // tracking number and who it was addressed to are kept for the Titles tab's "In the post" (2026-11-10).
@@ -64,7 +64,7 @@ export async function ingestTitlesShippedCsv(csvText: string): Promise<TitleFeed
 
 export async function ingestTitlePresentCsv(csvText: string): Promise<TitleFeedResult> {
   await ensureTitleFeedColumns();
-  const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
+  const rows: Record<string, string>[] = parseSheet(csvText, { columns: true });
   const withVin = rows.filter((r) => (r["VIN"] || "").trim());
   // latest notice per VIN; the auction and where the paper is held are kept for "Inbound by holder"
   const latest = new Map<string, Record<string, string>>();
@@ -106,7 +106,7 @@ export async function ingestTitlePresentCsv(csvText: string): Promise<TitleFeedR
 export async function ingestTitlesInHouseCsv(
   csvText: string,
 ): Promise<TitleFeedResult & { sentToBuybackRow: number }> {
-  const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
+  const rows: Record<string, string>[] = parseSheet(csvText, { columns: true });
   const withVin = rows.filter((r) => (r["VIN"] || "").trim());
 
   await ensureTitleFeedColumns();

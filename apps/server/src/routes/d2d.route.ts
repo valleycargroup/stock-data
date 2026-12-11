@@ -9,6 +9,7 @@ import { buildD2dBook, ensureD2dBookColumns, workedDeal, type D2dPeriod } from "
 
 import { requirePermission } from "../middleware/requireAuth";
 import { carLabel, diffFields, noteChange } from "../lib/activityLog";
+import { sheetErrorMessage } from "../lib/csvSheet";
 
 const dealLabel = (d: { vin?: string | null; stock_number?: string | null; year?: unknown; make?: string | null; model?: string | null; from_dealer?: string | null; sold_to?: string | null }) =>
   [carLabel(d), d.from_dealer && d.sold_to ? `${d.from_dealer} → ${d.sold_to}` : null].filter(Boolean).join(" · ") || null;
@@ -87,7 +88,7 @@ router.post("/import", requirePermission("d2d.upload"), upload.single("file"), a
     return res.json({ success: true, data: result });
   } catch (error) {
     console.error("Failed to ingest AUCTION (D2D) CSV", error);
-    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+    return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });
   }
 });
 

@@ -6,7 +6,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { rulesApi, type FleetAuditSummary } from "@/lib/api";
+import { can, rulesApi, type FleetAuditSummary } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   rulesExtrasApi,
   type CheckLine,
@@ -65,6 +66,7 @@ function GpuCell({ row, min }: { row: GroupRow; min: number }) {
 }
 
 const Rules = () => {
+  const { user } = useAuth();
   const { toast } = useToast();
   const [fleetAudit, setFleetAudit] = useState<FleetAuditSummary | null>(null);
   const [rules, setRules] = useState<CommissionRules | null>(null);
@@ -300,11 +302,15 @@ const Rules = () => {
               {leads.bcCars.toLocaleString()} named
             </CardTitle>
             <div className="flex flex-wrap gap-2">
-              <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={onLeadFile} />
-              <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={uploading}>
-                <Upload className="h-4 w-4" />
-                {uploading ? "Loading…" : "Import LEAD_SOURCE CSV"}
-              </Button>
+              {can(user, "rules.upload_lead_sources") && (
+                <>
+                  <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={onLeadFile} />
+                  <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={uploading}>
+                    <Upload className="h-4 w-4" />
+                    {uploading ? "Loading…" : "Import LEAD_SOURCE CSV"}
+                  </Button>
+                </>
+              )}
               <ExportButton sheet="lead_source" tab="LEAD_SOURCE" permission="rules.export_lead_sources" />
             </div>
           </CardHeader>

@@ -2,7 +2,9 @@ import db from "./db";
 import { foldName } from "./nameFold";
 import { activeMarkets, foldLocation, isTrade as isTradeChannel, isWholesale, loadBookConfig, type BookConfig } from "./bookConfig";
 import { ensureBookExtras } from "./bookExtras";
-import { datelessDeliveryPays, isOpenCar, openCarDefinition, repAtCostWithPack } from "./openCars";
+import { isOpenCar, openCarDefinition, repAtCostWithPack } from "./openCars";
+import { buildSummary } from "./payroll/buildRun";
+import { isPaid, loadBookLines } from "./payroll/bookLines";
 
 // Buyers & Sellers (VB-811, rebuilt 2026-11-10 from Darren's 17 Sept face, source/part4_faces.js
 // renderReps / repFace / marketSplit, and the car states in source/part2_engine.js).
@@ -412,22 +414,12 @@ export async function repPage(name: string, year: number, forRep: boolean) {
     over60: b.list.filter((v) => v.age !== null && v.age > AGE_AMBER).length,
   }));
 
-  // his commission, from the commission lines (all years, as Darren's face)
-  const lines = await db("vehicle_commission")
-    .join("vehicle", "vehicle.id", "vehicle_commission.vehicle_id")
-    .whereIn("vehicle_commission.commission_type", ["wholesale_buyer", "wholesale_seller"])
-    .select("vehicle_commission.staff_id", "vehicle_commission.amount", "vehicle_commission.paid_at", "vehicle.delivered_at", "vehicle.dealer_paid_at", "vehicle.delivered_no_date");
-  // the pay-run gate: a delivered date (or a dateless delivery when Settings > Decisions allows it) and the dealer paid
-  const noDateOk = await datelessDeliveryPays();
-  let paid = 0, paidSides = 0, due = 0, dueSides = 0, waiting = 0, waitingSides = 0;
-  for (const l of lines) {
-    if (foldName(l.staff_id) !== name) continue;
-    const amt = Number(l.amount) || 0;
-    if (!amt) continue;
-    if (l.paid_at) { paid += amt; paidSides++; }
-    else if ((l.delivered_at || (noDateOk && l.delivered_no_date)) && l.dealer_paid_at) { due += amt; dueSides++; }
-    else { waiting += amt; waitingSides++; }
-  }
+  // his commission (all years, as Darren's face): Payroll's own per-person figures (lib/payroll/buildRun.ts
+  // buildSummary), so "On the next run" / "Waiting on the gate" here are Payroll's Due / Waiting to the cent - the
+  // same lanes and gates (a retail or Buy Center car's side passes on funded / we paid, not delivered + dealer paid),
+  // and a side paid in a run closed here counts as paid even before the sheet has its paid date.
+  const pay = (await buildSummary()).find((p) => p.staff_id === name);
+  const { paid = 0, paidSides = 0, due = 0, dueSides = 0, waiting = 0, waitingSides = 0 } = pay ?? {};
 
   const owed = mine.filter((v) => v.owed);
   const undelivered = mine.filter((v) => v.sold && !v.delivered);
@@ -519,12 +511,9 @@ export async function repCars(who: string, set: string, year: number): Promise<C
     case "open": out = mine.filter((v) => v.open); break;
     case "box": out = repBoxes(mine.filter((v) => v.open))[Number(a)]?.list || []; break;
     case "paid": {
-      const lines = await db("vehicle_commission")
-        .whereIn("commission_type", ["wholesale_buyer", "wholesale_seller"])
-        .whereNotNull("paid_at")
-        .whereNot("amount", 0)
-        .select("vehicle_id", "staff_id");
-      const ids = new Set(lines.filter((l) => foldName(l.staff_id) === who).map((l) => l.vehicle_id));
+      // the sides "Paid to date" counts (Payroll's rule: paid on the sheet or in a run closed here)
+      const lines = await loadBookLines();
+      const ids = new Set(lines.filter((l) => l.staff === who && l.amount && isPaid(l)).map((l) => l.vehicle_id));
       out = cars.filter((v) => ids.has(v.id));
       break;
     }

@@ -100,7 +100,7 @@ const BuyCenter = () => {
           <Button size="sm" variant="outline" onClick={() => setEntryOpen(true)}>
             Add a commission
           </Button>
-          <CsvUploadButton label="Import BUY_CENTER_COMM" onUpload={buyCenterApi.import} describeResult={describeBcImport} onSuccess={refresh} />
+          <CsvUploadButton permission="buy_center.upload" label="Import BUY_CENTER_COMM" onUpload={buyCenterApi.import} describeResult={describeBcImport} onSuccess={refresh} />
           <ExportButton sheet="buy_center_comm" tab="BUY_CENTER_COMM" permission="buy_center.export" />
         </div>
       </div>

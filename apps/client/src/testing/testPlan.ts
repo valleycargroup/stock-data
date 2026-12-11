@@ -1425,7 +1425,7 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s(
         'Press "Pull now".',
-        'The toast ends "; 1 new cars added." A table under the card, one row:\n• VIN TESTCRMP000000001, Stock # TCRMP001, Price $18,500, Bought 2026-09-30, Channel BC regular, Buy center DDB PHOENIX, AZ',
+        'The toast ends "; 1 new car added." A table under the card, one row:\n• VIN TESTCRMP000000001, Stock # TCRMP001, Price $18,500, Bought 2026-09-30, Channel BC regular, Buy center DDB PHOENIX, AZ',
       ),
       s("Click the VIN in that table.", "The car page: Purchase price $18,500, Bought from DDB PHOENIX, AZ, Origin PHOENIX, AZ, Channel BC regular."),
       s('Go back to CRM and press "Turn off".', 'Toast "New CRM purchases are no longer added". (Clearing the scenario also puts the switch back how it was.)'),
@@ -1463,7 +1463,7 @@ export const TEST_PLAN: TestCase[] = [
         `Turn on "Add new purchases" with ${TD} in the date box. Then wait longer than the CRM's automatic pull time (Settings > Connections shows e.g. "Pulls every 15 minutes").`,
         "TESTCRMP000000001 is not added while paused: the table under the card stays empty and a Vehicles search for TESTCRMP000000001 finds nothing.",
       ),
-      s('Press "Resume sync", then "Pull now".', 'The pull runs and adds TESTCRMP000000001 (the toast ends "1 new cars added"). Then press "Turn off" on Add new purchases.'),
+      s('Press "Resume sync", then "Pull now".', 'The pull runs and adds TESTCRMP000000001 (the toast ends "1 new car added"). Then press "Turn off" on Add new purchases.'),
     ],
   },
 
@@ -1593,6 +1593,7 @@ export const TEST_PLAN: TestCase[] = [
         'Toast "Saved" with "Auction paused"; Now: "Paused", "by support@stockdata.local". The Auction page shows the red paused text and a greyed "Pull now".',
       ),
       s('Back on Settings (the "Connections" tab) press "Resume" on the Auction row.', 'Toast "Saved" with "Auction resumed"; Now: e.g. "Pulls every 15 minutes".'),
+      s('Click the "Change log" tab.', 'Two rows "Auction: sync paused" by you: From "off" To "on" (the pause), then From "on" To "off" (the resume). A pause pressed on the Auction page itself is listed the same way.'),
     ],
   },
   {
@@ -1605,7 +1606,8 @@ export const TEST_PLAN: TestCase[] = [
         'Open Settings and click the "Connections" tab at the top. In the card "Adding cars to the book", pick a date in the "From" box under "Add new purchases from the CRM" (e.g. 11/10/2026) and press "Turn on".',
         'Toast "Saved" with "New CRM purchases will be added"; it shows On and "Cars purchased from 2026-11-10". The CRM page\'s card says "On since 2026-11-10".',
       ),
-      s('Press "Turn off".', 'Toast "Saved" with "CRM purchases are no longer added"; Off. Both changes are in the "Change log" tab.'),
+      s('Press "Turn off".', 'Toast "Saved" with "CRM purchases are no longer added"; Off.'),
+      s('Click the "Change log" tab.', 'Two rows "Add new purchases from the CRM", each by you: From "off" To "on from 2026-11-10", then From "on from 2026-11-10" To "off". Like the other on / off switches there, they have no Restore (only Book setup and Access rows do).'),
     ],
   },
   {
@@ -2070,6 +2072,10 @@ export const TEST_PLAN: TestCase[] = [
         "Click Payroll in the sidebar.",
         'Only CASEY ARAGON\'s row; no "Pay run". Against what you wrote down:\n• Earned +$800\n• Due +$350\n• Waiting +$450\n(his TEST lines: $150 as buyer on TREPS001, TREPS002, TREPS003 and TREPS007; $100 as seller on TREPS004 and TREPS005)',
       ),
+      s(
+        'Go back to Buyers & Sellers and read "His commission".',
+        '"On the next run" is exactly Payroll\'s Due and "Waiting on the gate" exactly Payroll\'s Waiting (same dollars; "Paid to date" is Payroll\'s Paid).',
+      ),
       BACK_TO_SUPPORT,
     ],
   },
@@ -2140,8 +2146,11 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s('Open Settings > Access. Press "Add a group" (top right of the "Groups" section), name it Test Group, start it empty and save with the reason "Test of groups".', 'In the "Groups" section a new row: Test Group, "What it is for" empty, People 0, Permissions 0, Kind "Added", with "Rename…" and a red "Remove…". The six built-in groups say "Built in" and have no Remove; Tech Support says "Always everything (fixed)". Permissions has a new column "Test Group".'),
       s('On the Full admin row, look for "Remove…".', 'There is none: a built-in group cannot be removed.'),
+      s('In the Permissions grid, tick "Open Transport" in the Test Group column (reason "Test of groups").', 'Saved; nobody gets anything (nobody is in the group). The Test Group row shows Permissions 1.'),
       s('On the Test Group row press "Remove…".', 'A dialog "Remove the group Test Group?" says What happens (the group and its ticks are removed; Restore in the Change log puts it back) and What does NOT happen (nobody loses access; no other group or person changes). The red "Remove Test Group" button is greyed out.'),
-      s('Type "Test of groups" in "Why?" and Test Group in "To confirm, type the group\'s name", then press "Remove Test Group".', 'Toast "Test Group removed"; the row and its Permissions column are gone. The Change log tab has "Access: group added" and "Access: group removed" rows with your reason.'),
+      s('Type "Test of groups" in "Why?" and Test Group in "To confirm, type the group\'s name", then press "Remove Test Group".', 'Toast "Test Group removed"; the row and its Permissions column are gone. The Change log tab has "Access: group added" and "Access: group removed" rows with your reason, and both have a Restore button.'),
+      s('On the "Access: group removed" row press "Restore" and give the reason "Test of groups".', 'Saved. Settings > Access has Test Group again: People 0, Permissions 1, "Open Transport" ticked in its column. The Change log has a new "Access: group added" row "Test Group (put back with its 1 ticked permission)", marked "a Restore".'),
+      s('Remove Test Group again (as above) to leave Access as found.', 'Toast "Test Group removed"; the row is gone.'),
       s('(Optional) Add a group again, move one test login into it on the Users tab (Edit), then come back.', 'Its "Remove…" is greyed out; hovering says to move the person to another group first. Move them back, and Remove works again.'),
     ],
   },
@@ -2161,7 +2170,7 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s(
         'Sign in as "Title admin — Dev Title Admin" (sidebar box), without logging out first.',
-        'The sidebar shows Transport and Titles. Transport opens with its numbers (only seeing it was given; uploading its sheets is a separate permission).',
+        'The sidebar shows Transport and Titles. Transport opens with its numbers but has no "Import IN_TRANS", "Import OUT_TRANS" or "Import KICKED_TRANS" buttons: only seeing it was given; uploading its sheets is a separate permission ("Upload the transport sheets"). Every page hides its Import buttons the same way from anyone without that sheet\'s upload permission.',
       ),
       BACK_TO_SUPPORT,
       s(
@@ -2214,7 +2223,7 @@ export const TEST_PLAN: TestCase[] = [
       s('Open Auction (left sidebar) and press "Pull now". Wait for the message, then open Dealers.', 'The pull finishes with no "Dealers:" error. On Dealers, a card "Match dealer names" says how many dealers are in Stock Data, copied from the Auction (1,119 on the local copy). The "Dealers owing" tile shows the same amount as before the pull.'),
       s('In the dealer table, type Rusty in the search box and click "Rusty Eck Ford".', 'The dealer page has a card "On the Auction" with the city (Wichita, KS), phone, "Billing email: none on the Auction", "Auction purchases: 0", "Last purchase: none", "In the book: 32 cars, $421,675 owed on 17", and "Copied from the Auction (last pulled …)". Its tiles show the same figures as before the pull.'),
       s('On Rusty Eck Ford’s page, under "Send a statement", press "Email text" on "Everything sold".', 'The box shows "No billing email on the Auction" in place of a To: line (the general email reck@eckautogroup.com is NOT used), then the Subject and the text. Copy copies no To: line. Nothing is sent.'),
-      s('Open Dealers, find "Roswell Honda" and click it.', '"On the Auction" shows "Auction purchases: 2", "Last purchase: 7/14/2026" and "In the book: 121 cars, $82,980 owed on 4".'),
+      s('Open Dealers, find "Roswell Honda" and click it.', '"On the Auction" shows "Auction purchases: 2", "Last purchase: 7/14/2026" and "In the book: 121 cars (119 sold; 2 with no sale date yet: …), $82,980 owed on 4" — the same 121 cars Match dealer names shows for it; the two named have no sale date, so "Every vehicle sold to this dealer" lists 119.'),
       s('Go back to Dealers and click "Match dealer names". Find JAY HATFIELD CHEV GMC PITTS and press "Link" next to "Jay Hatfield Chevrolet GMC of Pittsburgh".', 'A message says the name was linked. It leaves the "Unmatched names" list and shows under "Linked names" as linked by a person, with your email and today’s date. On Dealers, the row reads "Jay Hatfield Chevrolet GMC of Pittsburgh", with "also known as JAY HATFIELD CHEV GMC PITTS" under it. The tiles at the top are unchanged.'),
       s('Under "Linked names", press "Unlink…" on that row.', 'A red warning box opens: "Unlink "JAY HATFIELD CHEV GMC PITTS" from Jay Hatfield Chevrolet GMC of Pittsburgh", "30 cars affected, $55,240 still owed on them", and that nothing is deleted. The Unlink button in the box is greyed out.'),
       s('In the box, type JAY HATFIELD (only part of the name) and the reason "Test of the unlink guard".', 'The Unlink button stays greyed out. Change the name box to the whole name JAY HATFIELD CHEV GMC PITTS and clear the reason to "abc": still greyed out (a reason needs 5 or more characters).'),
@@ -2319,7 +2328,7 @@ export const TEST_PLAN: TestCase[] = [
       s('Type Casey Aragn and press Add.', 'An amber box: "CASEY ARAGN is close to someone already here: CASEY ARAGON (1 letter different)", with Cancel and "It is someone else: add them". Press Cancel: nothing is added.'),
       s('Type Pat Testhire and press Add.', 'Toast "Pat Testhire added to People". Search Pat: one person, no logins, nothing used yet. Recent changes has "added" by you.'),
       s('Open Payroll > Pay run (Wholesale). Scroll below the pay sheets to "Add a bonus for someone not on this run". Pick Pat Testhire, type 250 and "Test bonus", press Add bonus.', 'Toast "Bonus added". A pay sheet PAT TESTHIRE appears with no cars, the bonus $250.00 and total $250.00, asking for payment details like any other sheet. Pat is no longer offered in the picker.'),
-      s("Press \"remove\" on Pat's bonus line. On People, archive Pat Testhire with a reason.", 'The sheet is gone from the run; Pat is under Archived.'),
+      s("Press \"remove\" on Pat's bonus line. On People, find Pat Testhire, then archive Pat with a reason.", 'The sheet is gone from the run. Before archiving, Pat\'s row says Used on 0 again (a removed bonus is not counted). Then Pat is under Archived.'),
     ],
   },
   {
@@ -2741,6 +2750,9 @@ export const TEST_PLAN: TestCase[] = [
       s('Open the fold "Lines that match no car" (above "Every recon line" / "Every load").', 'Its hint shows the count and amount. Each row: Sheet (PDI, RETAIL PDI, IN TRANS, OUT TRANS or KICKED TRANS), Stock, VIN, Date, Vendor or Hauler, the amount and Why ("no car in the book with this stock number or VIN", or "the stock number fits more than one car").'),
       s('Type one of the listed stock numbers in its find box.', "Only that stock's lines show. The page's totals above do not include them (the note under the fold says so)."),
       s("Upload the same sheet again.", "The list is the same, not doubled: each upload replaces that sheet's own unmatched lines."),
+      s('Line endings: take a sheet exported from the page (its lines end in CRLF) and add two rows at the end whose lines end in LF only (for example typed in an editor set to Unix / LF line endings). Upload it.', 'Both added rows are read as two rows: the message counts both, and both are in "Lines that match no car" (no row is swallowed by the one before it).'),
+      s('Row with too many cells: in a copy of the sheet, delete the line break between two rows so they become one line. Upload it.', '"Import failed": "1 row does not have the same number of columns as the heading row (…): line … has … cells. Nothing was loaded. …". The page\'s lines and totals are as before.'),
+      s("Put back: upload the unchanged export.", 'The upload message has no unmatched rows and "Lines that match no car" is back to what it was before this case.'),
     ],
   },
   {

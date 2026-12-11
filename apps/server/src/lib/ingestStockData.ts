@@ -1,4 +1,4 @@
-import { parse } from "csv-parse/sync";
+import { parseSheet } from "./csvSheet";
 import db from "./db";
 import { classifyStockDataRow, loadBookConfig } from "./bookConfig";
 import { fieldSources, recordChanges, sameValue, sheetMayWrite, type Change } from "./vehicleChanges";
@@ -73,7 +73,7 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
   await ensureVehicleAuditColumns();
   await ensureCfasTables();
 
-  const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
+  const rows: Record<string, string>[] = parseSheet(csvText, { columns: true });
   const classifyChannel = await classifyChannelFn();
 
   const byVin = new Map<string, { row: Record<string, string>; enterDate: string }>();

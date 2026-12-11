@@ -1,4 +1,4 @@
-import { parse } from "csv-parse/sync";
+import { parseSheet } from "../csvSheet";
 import type { Knex } from "knex";
 import db from "../db";
 import { baseVin, carMatcher } from "../vin";
@@ -45,7 +45,7 @@ export interface BcPaidResult {
 export async function ingestBcPaidCsv(csvText: string, opts: { q?: Knex | Knex.Transaction; by?: string | null; fileName?: string | null } = {}): Promise<BcPaidResult> {
   const q = opts.q ?? db;
   await ensurePayrollSheetTables();
-  const raw: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true, relax_column_count: true, bom: true });
+  const raw: Record<string, string>[] = parseSheet(csvText, { columns: true, shortRows: "blank" });
   const rows = raw.map(normalizeRow);
   const matcher = await carMatcher(q);
   const out: Record<string, unknown>[] = [];
@@ -163,7 +163,7 @@ export interface PayrollPacketResult {
 export async function ingestPayrollCsv(csvText: string, opts: { q?: Knex | Knex.Transaction; by?: string | null; fileName?: string | null } = {}): Promise<PayrollPacketResult> {
   const q = opts.q ?? db;
   await ensurePayrollSheetTables();
-  const raw: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true, relax_column_count: true, bom: true });
+  const raw: Record<string, string>[] = parseSheet(csvText, { columns: true, shortRows: "blank" });
   const rows = raw.map(normalizeRow);
   const out: Record<string, unknown>[] = [];
   let skipped = 0;

@@ -207,6 +207,10 @@ export interface DealerPosition extends DealerRow {
   gpu: number;
   owed: DealerCar[];
   all: DealerCar[];
+  // every car linked to the dealer (what "In the book" counts, as on Match dealer names), and those of them with no
+  // sale date yet (stock # or VIN); `all` is the sold ones
+  linkedCars?: number;
+  noSaleDate?: string[];
   dealerInfo?: DealerInfo;
 }
 

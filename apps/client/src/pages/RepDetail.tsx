@@ -140,8 +140,9 @@ const RepDetail = () => {
           <StatTile label="Waiting on the gate" value={money(page.commission.waiting)} sublabel={`${page.commission.waitingSides} sides`} />
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          "On the next run" is earned, not yet paid, and through the wholesale gate: delivered and the dealer has paid. Waiting is earned but not
-          through the gate, so it is not owed yet. Bonuses and chargebacks are not in Stock Data yet, so they are not added here.
+          "On the next run" is earned, not yet paid, and through its gate, the same as Due on Payroll: delivered and the dealer has paid (a retail
+          car: funded; a Buy Center car: we paid for it). Waiting is earned but not through the gate, so it is not owed yet. Bonuses and chargebacks
+          are on the pay run, not added here.
         </p>
       </div>
 

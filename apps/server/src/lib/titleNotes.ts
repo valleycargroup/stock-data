@@ -1,5 +1,5 @@
 import { createHash } from "crypto";
-import { parse } from "csv-parse/sync";
+import { parseSheet } from "./csvSheet";
 import type { Knex } from "knex";
 import db from "./db";
 import { baseVin } from "./vin";
@@ -39,7 +39,7 @@ export interface TitleNoteRow {
 }
 
 export function titleNoteRows(csvText: string): { rows: TitleNoteRow[]; rawRows: number; noVin: number } {
-  const raw: Record<string, string>[] = parse(csvText, { columns: (h: string[]) => h.map((x) => x.trim().toUpperCase()), skip_empty_lines: true, relax_column_count: true, bom: true });
+  const raw: Record<string, string>[] = parseSheet(csvText, { columns: (h: string[]) => h.map((x) => x.trim().toUpperCase()), shortRows: "blank" });
   const rows: TitleNoteRow[] = [];
   let noVin = 0;
   for (const r of raw) {

@@ -1,4 +1,4 @@
-import { parse } from "csv-parse/sync";
+import { parseSheet } from "./csvSheet";
 import { carMatcher } from "./vin";
 import { fromAppRow } from "./sheetExports";
 import db from "./db";
@@ -59,7 +59,7 @@ export interface BuyCenterCommResult {
 }
 
 export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenterCommResult> {
-  const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
+  const rows: Record<string, string>[] = parseSheet(csvText, { columns: true });
   // a row needs a VIN or a stock number, and a name; the VIN is used first when the sheet has one (lib/vin.ts)
   // a line exported from Stock Data that was typed in Stock Data (SOURCE column) is kept as it is: skipped
   const validRows = rows.filter((r) => !fromAppRow(r) && ((r["VIN"] || "").trim() || (r["STOCK"] || "").trim()) && (r["COMMISSIONS"] || "").trim());

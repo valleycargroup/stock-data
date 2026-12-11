@@ -44,7 +44,7 @@ function usedWhere(uses: PersonUse[]): string {
     comm_wholesale_seller: (n) => `on ${n} wholesale seller commission line${n === "1" ? "" : "s"}`,
     comm_bc: (n) => `on ${n} Buy Center commission line${n === "1" ? "" : "s"}`,
     pay_run: (n) => `on ${n} pay run line${n === "1" ? "" : "s"}`,
-    pay_adjustment: (n) => `on ${n} bonuses or chargeback${n === "1" ? "" : "s"}`,
+    pay_adjustment: (n) => `on ${n} bonus or chargeback line${n === "1" ? "" : "s"}`,
     d2d_buyer: (n) => `as the buyer rep on ${n} D2D deal${n === "1" ? "" : "s"}`,
     d2d_seller: (n) => `as the seller rep on ${n} D2D deal${n === "1" ? "" : "s"}`,
     lead_booker: (n) => `as the booker on ${n} lead source row${n === "1" ? "" : "s"}`,
@@ -631,7 +631,7 @@ function PersonDetail({ p, manage, run, logins }: { p: Person; manage: boolean; 
                             items={optionsFor(r.system)}
                             label={(l) => l.name || l.email || l.externalId}
                             text={(l) => `${l.name || ""} ${l.email || ""}`}
-                            sub={(l) => [l.email, l.total ? `${l.total} purchased cars` : null, loginState(l).trim() || null].filter(Boolean).join(" · ") || null}
+                            sub={(l) => [l.email, l.total ? `${l.total} purchased car${l.total === 1 ? "" : "s"}` : null, loginState(l).trim() || null].filter(Boolean).join(" · ") || null}
                             placeholder={`Type part of a name in the ${appLabel}`}
                             value={loginPick}
                             onPick={setLoginPick}

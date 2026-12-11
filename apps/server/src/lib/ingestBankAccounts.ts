@@ -1,4 +1,4 @@
-import { parse } from "csv-parse/sync";
+import { parseSheet } from "./csvSheet";
 import db from "./db";
 import { ensureBankAccountTables } from "./schema";
 
@@ -37,7 +37,7 @@ export interface BankAccountsResult {
 export async function ingestBankAccountsCsv(csvText: string): Promise<{ accountsReplaced: number }> {
   await ensureBankAccountTables();
 
-  const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
+  const rows: Record<string, string>[] = parseSheet(csvText, { columns: true });
   const validRows = rows.filter((r) => (r["ACCOUNT NAME"] || "").trim());
 
   const accountRows = validRows.map((row) => ({
@@ -66,7 +66,7 @@ export async function ingestCfasBalancesCsv(csvText: string): Promise<{
 }> {
   await ensureBankAccountTables();
 
-  const rows: Record<string, string>[] = parse(csvText, { columns: true, skip_empty_lines: true });
+  const rows: Record<string, string>[] = parseSheet(csvText, { columns: true });
   const validRows = rows.filter((r) => (r["ACCOUNT"] || "").trim() && money(r["BALANCE"]) !== null);
 
   let inserted = 0;

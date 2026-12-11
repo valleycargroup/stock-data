@@ -93,25 +93,25 @@ const Titles = () => {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Titles</h1>
         <div className="flex flex-wrap justify-end gap-2">
-          <CsvUploadButton
+          <CsvUploadButton permission="titles.upload"
             label="Import TITLES_SHIPPED"
             onUpload={titlesApi.importShipped}
             describeResult={describeTitleFeed}
             onSuccess={refresh}
           />
-          <CsvUploadButton
+          <CsvUploadButton permission="titles.upload"
             label="Import TITLE_PRESENT"
             onUpload={titlesApi.importPresent}
             describeResult={describeTitleFeed}
             onSuccess={refresh}
           />
-          <CsvUploadButton
+          <CsvUploadButton permission="titles.upload"
             label="Import TITLES_IN_HOUSE"
             onUpload={titlesApi.importInHouse}
             describeResult={describeTitleFeed}
             onSuccess={refresh}
           />
-          <CsvUploadButton
+          <CsvUploadButton permission="titles.upload_driveway"
             label="Import DRIVEWAY"
             onUpload={drivewayApi.import}
             describeResult={describeDrivewayImport}
@@ -122,7 +122,7 @@ const Titles = () => {
           <ExportButton sheet="titles_in_house" tab="TITLES_IN_HOUSE" permission="titles.export" />
           <ExportButton sheet="driveway" tab="DRIVEWAY" permission="titles.export_driveway" />
           {/* titles-dealers-reps package (2026-12-04): title notes are added to each car's history, never overwritten */}
-          <CsvUploadButton
+          <CsvUploadButton permission="titles.upload"
             label="Import TITLE_NOTES"
             onUpload={titleNotesApi.import}
             describeResult={(r: TitleNotesResult) =>

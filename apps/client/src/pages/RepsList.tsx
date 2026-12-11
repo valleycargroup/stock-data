@@ -138,7 +138,7 @@ const RepsList = () => {
             </Button>
           ))}
           {can(user, "reps.upload_comm") && (
-            <CsvUploadButton label="Import STOCK_DATA CSV (commissions)" onUpload={repsApi.import} describeResult={describeCommImport} onSuccess={refresh} />
+            <CsvUploadButton permission="reps.upload_comm" label="Import STOCK_DATA CSV (commissions)" onUpload={repsApi.import} describeResult={describeCommImport} onSuccess={refresh} />
           )}
           <ExportButton sheet="stock_data" tab="STOCK_DATA" permission="vehicles.export_stock_data" />
         </div>
