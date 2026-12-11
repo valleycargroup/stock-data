@@ -59,7 +59,7 @@ Order for the first release:
    - Per environment, in us-east-2: EC2 key pair `prod-stockdata-key-pair` and SSM
      SecureString `/prod/stockdata/db/password` (`dev-` / `/dev/` for dev).
    Addresses: prod `stockdatasystem.com` (+ www) and `api.stockdatasystem.com`; dev
-   `dev.stockdatasystem.com` and `dev-api.stockdatasystem.com`.
+   `dev.stockdatasystem.com` and `dev.api.stockdatasystem.com`.
 2. `sam deploy --config-env prod` (asks before it changes anything).
 3. Add the GitHub secrets listed at the top of `production.yml` (most come from the stack's
    outputs), then run the workflow on main.

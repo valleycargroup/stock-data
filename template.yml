@@ -17,9 +17,11 @@ Description: S3 + CloudFront + Route53 + ALB/EC2 + Aurora — Stock Data
 #
 # Addresses (domain stockdatasystem.com, registered 2026-12):
 #   prod  website stockdatasystem.com + www.stockdatasystem.com   API api.stockdatasystem.com
-#   dev   website dev.stockdatasystem.com                          API dev-api.stockdatasystem.com
-# Every name is the domain itself or one level under it, so one certificate for "stockdatasystem.com" +
-# "*.stockdatasystem.com" covers them all.
+#   dev   website dev.stockdatasystem.com                          API dev.api.stockdatasystem.com
+# The API names follow the CRM / Auction / Fleet Command pattern (api.<domain>, <env>.api.<domain>).
+# Certificates, as in those apps: CloudFront's (us-east-1, made by hand) covers the website names
+# (stockdatasystem.com + *.stockdatasystem.com); the load balancer's (us-east-2) covers the API name and is made
+# by this stack for its own environment.
 #
 # Before the first `sam deploy` (see README.md, Deploy), made once by hand, shared by dev and prod:
 # - the Route 53 hosted zone for stockdatasystem.com (and the domain's name servers pointed at it)
@@ -151,7 +153,7 @@ Resources:
                           OriginAccessIdentity: !Sub "origin-access-identity/cloudfront/${WebsiteOAI}"
                     # HTTPS to the load balancer by its own name (its certificate covers the API name)
                     - Id: AlbApi
-                      DomainName: !If [IsProd, !Sub "api.${DomainRoot}", !Sub "dev-api.${DomainRoot}"]
+                      DomainName: !If [IsProd, !Sub "api.${DomainRoot}", !Sub "dev.api.${DomainRoot}"]
                       CustomOriginConfig:
                           HTTPSPort: 443
                           OriginProtocolPolicy: https-only
@@ -381,10 +383,10 @@ Resources:
     AlbCertificate:
         Type: AWS::CertificateManager::Certificate
         Properties:
-            DomainName: !If [IsProd, !Sub "api.${DomainRoot}", !Sub "dev-api.${DomainRoot}"]
+            DomainName: !If [IsProd, !Sub "api.${DomainRoot}", !Sub "dev.api.${DomainRoot}"]
             ValidationMethod: DNS
             DomainValidationOptions:
-                - DomainName: !If [IsProd, !Sub "api.${DomainRoot}", !Sub "dev-api.${DomainRoot}"]
+                - DomainName: !If [IsProd, !Sub "api.${DomainRoot}", !Sub "dev.api.${DomainRoot}"]
                   HostedZoneId: !Ref HostedZoneId
 
     StockDataTargetGroup:
@@ -427,7 +429,7 @@ Resources:
         Type: AWS::Route53::RecordSet
         Properties:
             HostedZoneId: !Ref HostedZoneId
-            Name: !If [IsProd, !Sub "api.${DomainRoot}", !Sub "dev-api.${DomainRoot}"]
+            Name: !If [IsProd, !Sub "api.${DomainRoot}", !Sub "dev.api.${DomainRoot}"]
             Type: A
             AliasTarget:
                 HostedZoneId: !GetAtt StockDataLoadBalancer.CanonicalHostedZoneID
@@ -493,7 +495,7 @@ Outputs:
 
     ApiRecordSetName:
         Description: The API's own address on the load balancer
-        Value: !If [IsProd, !Sub "api.${DomainRoot}", !Sub "dev-api.${DomainRoot}"]
+        Value: !If [IsProd, !Sub "api.${DomainRoot}", !Sub "dev.api.${DomainRoot}"]
 
     ServerPublicIp:
         Description: The server's fixed address, for SSH and the deploy (GitHub secret STOCKDATA_PROD_SSH_HOST)
