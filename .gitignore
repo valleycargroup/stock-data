@@ -34,3 +34,5 @@ backups/
 
 # Claude Code personal/local settings
 .claude/settings.local.json
+
+.aws-sam/

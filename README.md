@@ -38,12 +38,17 @@ Straight from the handoff doc's target model:
   idempotency_key)` on the event-driven tables, per the handoff doc's own integration
   rule: a retried event must not double-apply.
 
-## Deploy (written 2026-12-10, nothing created in AWS yet)
+## Deploy (written 2026-12-10; dev stack created 2026-12-11, prod not yet)
 
 Stock Data has its own stack, like Fleet Command (not part of the CRM / Auction / Fleet
-Command templates): `template.yml` + `samconfig.toml` here, and the deploy
-`.github/workflows/production.yml` (run by hand from main). `sam validate --lint` and
-actionlint pass. Read the top of each file for what differs from Fleet Command and why.
+Command templates): `template.yml` + `samconfig.toml` here, and two deploys:
+`.github/workflows/production.yml` (run by hand from main) and
+`.github/workflows/develop.yml` (every push to `develop`, or by hand from any branch, to the
+`stock-data-dev` stack; its secrets are the `STOCKDATA_DEV_*` ones listed at its top).
+Read the top of each file for what differs from Fleet Command and why.
+
+`sam deploy` needs a two-step (MFA) session on Michael's AWS user: `source ~/.aws/mfa-session.sh`
+first in Git Bash.
 
 Order for the first release:
 1. Once, shared by dev and prod. **Done 2026-12-11:** zone `Z0728558NCTA4PHR4QJ`, the domain's name
