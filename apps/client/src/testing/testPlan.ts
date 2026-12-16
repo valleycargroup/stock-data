@@ -38,7 +38,8 @@ export type ScenarioId =
   | "d2d-costs" // two D2D deals with AUCTION_ transport / PDI lines (one with its own IN / OUT TRANS typed), plus a line that matches no deal
   | "d2d-blanks" // D2D deals with a blank transport margin, one blank commission side, and an unwind, for the worked-out values and the unwind setting
   // titles-dealers-reps package (2026-12-04)
-  | "delivered-sheet"; // sold cars with no delivered date for the DELIVERED upload (one dealer-paid with a waiting commission)
+  | "delivered-sheet" // sold cars with no delivered date for the DELIVERED upload (one dealer-paid with a waiting commission)
+  | "proposals"; // a Buy Center car with two changes proposed from outside Stock Data, waiting for review
 
 export interface TestStep {
   do: string;
@@ -2572,6 +2573,32 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
   // 2026-12-15: Settings changes in the change log are Tech Support only, whoever else can open Activity
+  // 2026-12-15: changes proposed from outside Stock Data (the Vehicle Buyers MCP), approved here
+  {
+    id: "proposals-review",
+    tab: "Activity",
+    title: "Proposed changes: approve as sent, approve edited, reject",
+    scenarios: ["proposals"],
+    steps: [
+      s('Look down the left sidebar and click "Proposed Changes".', '"Proposed changes (2)". Two cards for TESTPROP000000001, each "Proposed by TEST PROPOSER": "Change to the car" (Why: price was wrong on the bill of sale) and "Buy Center commission".'),
+      s('On "Change to the car" read the table.', "Paid for: Now —, Proposed today. Purchase price: Now 9000.00, Proposed 9500. The car itself still has $9,000 and no paid-for date (open it from the VIN link)."),
+      s('Change 9500 to 9400 and press "Approve with my changes".', 'Toast "Approved: Applied with your changes." The card moves to Decided: "Asked: Purchase price 9500, Paid for … Applied: Purchase price 9400 …", Approved by you. The car now has $9,400 and paid for today; its History shows both, set by you; Activity > Change log: "Approved a change proposed by TEST PROPOSER (edited first)".'),
+      s('On "Buy Center commission" read the line under the boxes.', '"Lines on this car now: TEST REP A $200. Approving changes TEST REP A\'s unpaid line typed in by hand; it does not add a second."'),
+      s('Type a note "Use $250" and change Amount to 250; press "Approve with my changes".', "Buy Center > Lines on cars not sold yet: TEST REP A $250 on TESTPROP000000001, one line only. Decided shows Asked $300, Applied $250, with your note."),
+      s("Clear the scenario on the Testing tab.", "The car, its lines and both proposals are gone."),
+    ],
+  },
+  {
+    id: "proposals-access",
+    tab: "Activity",
+    title: "Only Tech Support reviews proposed changes",
+    scenarios: [],
+    steps: [
+      SIGN_IN(ADMIN, "Dashboard"),
+      s("Look down the left sidebar.", 'No "Proposed Changes" (Full admin does not have "Review proposed changes" until Tech Support gives it in Settings > Access).'),
+      BACK_TO_SUPPORT,
+    ],
+  },
   {
     id: "activity-settings-tech-only",
     tab: "Activity",

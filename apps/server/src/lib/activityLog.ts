@@ -421,6 +421,8 @@ const CATALOGUE: Record<string, { area: string; action: string }> = {
   "POST /api/paid-for/:id": { area: "Payables", action: "Set the date we paid for a car" },
   "POST /api/import-reports/:id/lines/:lineId": { area: "Import Reports", action: "Marked an import report line fixed or not" },
   "POST /api/crm-feed/no-longer-purchased/:id/keep": { area: "CRM", action: "Kept a car no longer Purchased in the CRM" },
+  "POST /api/proposals/:id/approve": { area: "Proposed changes", action: "Approved a proposed change" },
+  "POST /api/proposals/:id/reject": { area: "Proposed changes", action: "Rejected a proposed change" },
   "POST /api/crm-feed/no-longer-purchased/:id/remove": { area: "CRM", action: "Removed a car no longer Purchased in the CRM" },
   "PUT /api/settings/bc-rates": { area: "Settings", action: "Changed the Buy Center commission rates" },
   "POST /api/settings/bc-rates/not-paid": { area: "Settings", action: "Marked people as not paid Buy Center commission" },

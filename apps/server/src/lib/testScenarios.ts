@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import type { Knex } from "knex";
 import { RETAIL_COLUMNS_SQL } from "./retailLeg";
+import { ensureProposalTables } from "./proposals";
 import { ADJ_RULE_TABLE_SQL } from "./adjustments";
 import { CAR_ADJ_TABLE_SQL, D2D_COST_TABLE_SQL } from "./d2dExtras";
 
@@ -48,7 +49,9 @@ export type ScenarioId =
   | "d2d-costs"
   | "d2d-blanks"
   // titles-dealers-reps package (2026-12-04)
-  | "delivered-sheet";
+  | "delivered-sheet"
+  // 2026-12-15: proposed changes from outside Stock Data (lib/proposals.ts)
+  | "proposals";
 
 export type SystemId = "stock_data" | "crm" | "fleet_command" | "auction";
 export type FeedId = "crm" | "fleet_command" | "auction";
@@ -1023,6 +1026,28 @@ export const SCENARIOS: ScenarioDef[] = [
       const l2 = await car(ctx, "DLVR", { n: 2, ...W, purchase_price: 9000, purchase_date: ctx.d(-20), sale_price: 10500, sale_date: ctx.d(-10) });
       await comm(ctx, l2, "wholesale_buyer", TEST_REP_E, 150);
       await car(ctx, "DLVR", { n: 3, ...W, purchase_price: 11000, purchase_date: ctx.d(-25), sale_price: 13000, sale_date: ctx.d(-18), delivered_at: ctx.d(-12) });
+    },
+  },
+  {
+    id: "proposals",
+    code: "PROP",
+    label: "Proposed changes waiting",
+    summary: "A Buy Center car with two changes proposed from outside Stock Data (as the Vehicle Buyers MCP sends them), waiting on the Proposed Changes page. Nothing in the book changes until one is approved.",
+    systems: ["stock_data"],
+    pulls: [],
+    creates: [
+      "Car TESTPROP000000001, stock TPROP001, BC regular, PHOENIX, bought 5 days ago for $9,000, not paid for yet; one Buy Center line typed in by hand: TEST REP A $200.",
+      "Proposed by TEST PROPOSER (test-proposer@example.com): purchase price $9,500 and paid for today, why \"price was wrong on the bill of sale\".",
+      "Proposed by TEST PROPOSER: Buy Center commission TEST REP A $300 (approving it changes the $200 line, it does not add a second).",
+    ],
+    async create(ctx) {
+      await ensureProposalTables();
+      const id = await car(ctx, "PROP", { n: 1, channel: "BC regular", location: "PHOENIX", purchase_price: 9000, purchase_date: ctx.d(-5) });
+      const line = await comm(ctx, id, "bc_buyer", TEST_REP_A, 200);
+      await ctx.insert("stock_data", "bc_commission_entry", { commission_id: line, added_by: "Test data", note: null }, "commission_id");
+      const who = { proposed_by_email: "test-proposer@example.com", proposed_by_name: "TEST PROPOSER" };
+      await ctx.insert("stock_data", "change_proposal", { kind: "car", vehicle_id: id, payload: JSON.stringify({ purchase_price: 9500, paid_for_at: ctx.today }), reason: "price was wrong on the bill of sale", ...who });
+      await ctx.insert("stock_data", "change_proposal", { kind: "bc_commission", vehicle_id: id, payload: JSON.stringify({ person: TEST_REP_A, amount: 300 }), reason: null, ...who });
     },
   },
 ];

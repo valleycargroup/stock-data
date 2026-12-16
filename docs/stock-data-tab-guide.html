@@ -115,6 +115,7 @@ footer { font-size: 13px; color: var(--muted); }
     <a href="#tab-config">Settings <span class="who">tech support</span></a>
     <a href="#tab-testing">Testing <span class="who">tech support</span></a>
     <a href="#tab-activity">Activity <span class="who">tech support</span></a>
+    <a href="#tab-proposals">Proposed Changes <span class="who">tech support</span></a>
     <a href="#tab-people">People <span class="who">admin Â· tech support</span></a>
     <span class="label">History</span>
     <a href="#open">Still open</a>
@@ -660,6 +661,19 @@ footer { font-size: 13px; color: var(--muted); }
         <li>Tick <b>What the feeds wrote</b> to add what the CRM, Fleet Command and Auction feeds and the STOCK_DATA upload wrote onto each car, field by field (one row per car per pull).</li>
       </ol></div>
       <p><span class="st new">New</span> The old file had no activity or change log. Tech Support has it; give it to anyone else in Settings &gt; Access ("Open Activity"). Changes made in Settings (rates, access, sign-ins, feed switches) are listed for Tech Support only, whoever else is given Activity. Sign-ins and visits are kept two years; the change log is kept for good and is never cleared, not even by Clear all test data. A visit is counted at most once every 15 minutes per person, as in the CRM and the Auction.</p>
+    </section>
+
+    <section class="tab" id="tab-proposals">
+      <div class="tab-head"><h2>Proposed Changes</h2><div class="roles"><span class="chip">tech support (others when given "Review proposed changes")</span></div></div>
+      <p class="summary">Changes asked for from outside Stock Data, through the Vehicle Buyers MCP, waiting for someone to approve them. Nothing in the book changes until one is approved.</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li>Each card is one request: the car (click the VIN to open it), who asked, when and why.</li>
+        <li><b>Change to the car</b>: each field with what the car has <b>Now</b> and what was <b>Proposed</b>. A proposed value can be changed before approving (the box turns orange and the button reads "Approve with my changes").</li>
+        <li><b>Buy Center commission</b>: the person and amount, and the lines the car has now. As on Buy Center, approving changes the person's unpaid line typed in by hand instead of adding a second.</li>
+        <li><b>Approve</b> applies it exactly as if you had typed it in: the car's History, Buy Center and the Activity change log show it, naming who proposed it and who approved it. <b>Reject</b> changes nothing. Either way the note box goes back to the person who asked.</li>
+        <li><b>Decided</b> lists every request already approved, rejected or withdrawn, with what was asked and, when it was changed first, what was applied.</li>
+      </ol></div>
+      <p><span class="st new">New</span> What can be asked for so far: the car's fields (dates, prices, channel, location, title status, paid for, funded, auction fee) and Buy Center commission lines. It works only once the server has the MCP's key; without it no request can come in.</p>
     </section>
 
     <section class="tab" id="tab-people">

@@ -4,10 +4,10 @@ import { baseVin } from "../lib/vin";
 import { foldName } from "../lib/nameFold";
 import { ensureVehicleChangeTables } from "../lib/schema";
 import { ensureRetailColumns } from "../lib/payroll/sheetTables";
-import { recordChanges, sameValue, type Change } from "../lib/vehicleChanges";
 import { carLabel, diffFields, fieldLabel, noteChange, valueText } from "../lib/activityLog";
 import { can, requirePermission } from "../middleware/requireAuth";
 import { ensureBookExtras } from "../lib/bookExtras";
+import { editVehicle } from "../lib/vehicleEdit";
 import { lookupInApps } from "../lib/appLookup";
 import { carMoney } from "../lib/rulesBook";
 import { activeMarkets, foldLocation, loadBookConfig, marketLocations } from "../lib/bookConfig";
@@ -347,30 +347,18 @@ router.put("/:id", requirePermission("vehicles.edit"), async (req, res) => {
     await ensureVehicleChangeTables();
     await ensureRetailColumns(); // payroll package (2026-12-04): funded_at
     await ensureBookExtras();
-    // A field edited here is the person's from now on: no feed overwrites it (lib/vehicleChanges.ts).
-    const vehicle = await db.transaction(async (trx) => {
-      const before = await trx("vehicle")
-        .where({ id: req.params.id })
-        .first("*", trx.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"), trx.raw("to_char(sale_date, 'YYYY-MM-DD') as sale_date"), trx.raw("to_char(funded_at, 'YYYY-MM-DD') as funded_at"), trx.raw("to_char(paid_for_at, 'YYYY-MM-DD') as paid_for_at"));
-      if (!before) return null;
-      const [updated] = await trx("vehicle")
-        .where({ id: req.params.id })
-        // a channel changed by hand is a checked channel (titles-dealers-reps package: "check channel" on the CRM page)
-        .update({ ...parsed.data, ...(parsed.data.channel !== undefined && parsed.data.channel !== before.channel ? { channel_check: null, channel_checked_by: req.user?.email ?? null, channel_checked_at: trx.fn.now() } : {}), updated_at: trx.fn.now() })
-        .returning("*");
-      const changes: Change[] = Object.entries(parsed.data)
-        .filter(([field, value]) => value !== undefined && !sameValue(before[field], value))
-        .map(([field, value]) => ({ vehicleId: before.id, field, oldValue: before[field], newValue: value, source: "hand", by: req.user?.email ?? null }));
-      await recordChanges(trx, changes);
+    // A field edited here is the person's from now on: no feed overwrites it (lib/vehicleEdit.ts).
+    const edited = await editVehicle(req.params.id, parsed.data, req.user?.email ?? null);
+    const vehicle = edited?.updated ?? null;
+    if (edited) {
       // Activity > Change log: the same fields, before and after
       noteChange(req, {
         recordType: "vehicle",
-        recordId: before.id,
-        recordLabel: carLabel(updated),
-        changes: changes.map((c) => ({ field: c.field, label: fieldLabel(c.field), from: valueText(c.oldValue), to: valueText(c.newValue) })),
+        recordId: edited.updated.id,
+        recordLabel: carLabel(edited.updated),
+        changes: edited.changes.map((c) => ({ field: c.field, label: fieldLabel(c.field), from: valueText(c.oldValue), to: valueText(c.newValue) })),
       });
-      return updated;
-    });
+    }
 
     if (!vehicle) {
       return res.status(404).json({ success: false, message: "Vehicle not found" });

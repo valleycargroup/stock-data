@@ -20,6 +20,7 @@ import {
   Contact,
   Banknote,
   FileWarning,
+  Inbox,
 } from "lucide-react";
 import { can, type AuthUser } from "@/lib/api";
 
@@ -58,6 +59,7 @@ export const NAV_ITEMS: { to: string; label: string; icon: typeof LayoutDashboar
   { to: "/settings", label: "Settings", icon: Settings, permission: "settings.view" },
   { to: "/testing", label: "Testing", icon: FlaskConical, permission: "testing.view" },
   { to: "/activity", label: "Activity", icon: Activity, permission: "activity.view" },
+  { to: "/proposals", label: "Proposed Changes", icon: Inbox, permission: "proposals.review" },
 ];
 
 export const visibleNav = (user: AuthUser | null | undefined) => NAV_ITEMS.filter((item) => canNav(user, item.permission));

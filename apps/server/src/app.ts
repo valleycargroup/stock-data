@@ -32,6 +32,8 @@ import testingRouter from "./routes/testing.route";
 import accessRouter from "./routes/access.route";
 import usersRouter from "./routes/users.route";
 import activityRouter from "./routes/activity.route";
+import mcpIntegrationRouter from "./routes/mcp-integration.route";
+import proposalsRouter from "./routes/proposals.route";
 import exportsRouter from "./routes/exports.route";
 import peopleRouter from "./routes/people.route";
 import { changeLogMiddleware } from "./lib/activityLog";
@@ -52,6 +54,8 @@ app.use("/api/health", healthRouter);
 // The apps' "something changed, pull me" pings (VB-811, lib/feedPings.ts): no session, each app
 // has its own key. Ahead of the session-gated routes on purpose.
 app.use("/api/feeds", feedPingRouter);
+// The Vehicle Buyers MCP: look a car up and propose changes, its own key, no session (lib/proposals.ts)
+app.use("/api/integrations/mcp", mcpIntegrationRouter);
 // Passwordless sign-in for local development only - see the gate in
 // routes/dev-login.route.ts. Mounted ahead of authRouter so /api/auth/dev/*
 // resolves here; on any deployed server this block never runs.
@@ -121,6 +125,8 @@ app.use("/api/testing", requireAuth, requirePermission("testing.view"), testingR
 app.use("/api/people", requireAuth, requirePermission("people.view"), peopleRouter);
 // Activity: who is on now, sign-ins, each person's use, and the change log (read-only)
 app.use("/api/activity", requireAuth, requirePermission("activity.view"), activityRouter);
+// Proposed changes from outside Stock Data, approved or rejected here (lib/proposals.ts)
+app.use("/api/proposals", requireAuth, requirePermission("proposals.review"), proposalsRouter);
 // Exports: each of Darren's sheets in the shape its upload reads; each sheet has its own "Export …" permission
 app.use("/api/exports", requireAuth, exportsRouter);
 // dashboard-d2d package (2026-12-04): standing adjustments, the goodwill register and the D2D deals' own transport
