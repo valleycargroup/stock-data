@@ -120,9 +120,9 @@ export const DECISIONS: Decision[] = [
     name: "crmSellerPaidSetsPaid",
     group: "Payroll",
     label: "When a buyer records in the CRM that they paid the seller (company card, check, wire…)",
-    help: "Only while the CRM lets buyers record it (a CRM support setting, off at first). The day is sent with the purchase. Either way, a date set here by hand on To Pay or Edit is never changed by the CRM. The Buy Center pay rule waits for the date we paid for the car.",
+    help: "Only while the CRM lets buyers record it (a CRM support setting, off at first). The day is sent with the purchase. Either way, a date set here by hand on Payables or Edit is never changed by the CRM. The Buy Center pay rule waits for the date we paid for the car.",
     choices: [
-      { value: false, label: "Shown on To Pay for accounts payable to confirm" },
+      { value: false, label: "Shown on Payables for accounts payable to confirm" },
       { value: true, label: "Sets the date we paid for the car" },
     ],
   },

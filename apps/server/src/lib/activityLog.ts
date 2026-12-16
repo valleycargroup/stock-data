@@ -418,7 +418,7 @@ const CATALOGUE: Record<string, { area: string; action: string }> = {
   "POST /api/dealers/names/keep-apart": { area: "Dealers", action: "Kept a dealer name apart" },
   "POST /api/dealers/names/merges/:id/undo": { area: "Dealers", action: "Merged a kept-apart dealer name again" },
   "POST /api/crm-feed/channel/:id/confirm": { area: "CRM", action: "Confirmed a car's channel" },
-  "POST /api/paid-for/:id": { area: "To Pay", action: "Set the date we paid for a car" },
+  "POST /api/paid-for/:id": { area: "Payables", action: "Set the date we paid for a car" },
   "POST /api/import-reports/:id/lines/:lineId": { area: "Import Reports", action: "Marked an import report line fixed or not" },
   "POST /api/crm-feed/no-longer-purchased/:id/keep": { area: "CRM", action: "Kept a car no longer Purchased in the CRM" },
   "POST /api/crm-feed/no-longer-purchased/:id/remove": { area: "CRM", action: "Removed a car no longer Purchased in the CRM" },

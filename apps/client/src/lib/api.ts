@@ -1077,7 +1077,7 @@ export interface CrmPullResult {
   fieldsWritten: number;
 }
 
-// To Pay (GET /api/paid-for): cars bought with no "date we paid for the car" yet, and the ones paid lately
+// Payables (GET /api/paid-for): cars bought with no "date we paid for the car" yet, and the ones paid lately
 export interface ToPayCar {
   id: string;
   vin: string;

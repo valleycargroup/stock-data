@@ -77,7 +77,7 @@ app.use("/api/buy-center", requireAuth, requirePermission("buy_center.view"), bu
 app.use("/api/payroll", requireAuth, payrollRouter);
 app.use("/api/recon", requireAuth, requirePermission("recon.view"), reconRouter);
 app.use("/api/transport", requireAuth, requirePermission("transport.view"), transportRouter);
-// To Pay: cars bought with no "date we paid for the car" (Accounts Payable)
+// Payables: cars bought with no "date we paid for the car" (Accounts Payable)
 app.use("/api/paid-for", requireAuth, requirePermission("paid_for.view"), paidForRouter);
 app.use("/api/dealers", requireAuth, requirePermission("dealers.view"), dealersRouter);
 app.use("/api/d2d", requireAuth, requirePermission("d2d.view"), d2dRouter);

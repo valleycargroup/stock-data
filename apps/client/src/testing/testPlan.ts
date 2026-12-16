@@ -2882,11 +2882,11 @@ export const TEST_PLAN: TestCase[] = [
   },
   {
     id: "to-pay-set-date",
-    tab: "To Pay",
-    title: "To Pay: set the date we paid for a car, and put it back",
+    tab: "Payables",
+    title: "Payables: set the date we paid for a car, and put it back",
     scenarios: [],
     steps: [
-      s("Open To Pay and pick All cars.", "Cars with no date we paid for them, oldest first, with days waiting (red after a week); CFAS-funded cars say so."),
+      s("Open Payables and pick All cars.", "Cars with no date we paid for them, oldest first, with days waiting (red after a week); CFAS-funded cars say so."),
       s('On one car press "Paid the day bought".', 'Toast "Saved". The car moves to the paid list with its purchase date and your email under Set by.'),
       s("On a car type a date before its purchase date and press Save.", "Refused: the car was bought on that date; the seller can't have been paid before that."),
       s('In the paid list press "Not paid yet" on the car from step 2.', "It is back in the list waiting. Its History has both changes by you; Activity > Change log has both."),
@@ -2898,9 +2898,9 @@ export const TEST_PLAN: TestCase[] = [
     title: "STOCK_DATA upload: hand-set paid dates stay, and the report lists what was not taken",
     scenarios: [],
     steps: [
-      s('On To Pay set a car\'s date we paid to today. Save a STOCK_DATA CSV where that car has a different PAID FOR DATE, plus a row with no VIN, a DUMMY row, the same VIN twice (an older ENTER DATE first) and "next week" as a SALE DATE.', "The file is ready."),
+      s('On Payables set a car\'s date we paid to today. Save a STOCK_DATA CSV where that car has a different PAID FOR DATE, plus a row with no VIN, a DUMMY row, the same VIN twice (an older ENTER DATE first) and "next week" as a SALE DATE.', "The file is ready."),
       s("On Vehicles press Import STOCK_DATA CSV and pick the file.", 'Toast "Import complete" with the rows not imported, values not readable and values not changed, and a link "See the import report".'),
-      s("Open the car.", "Its date we paid is still the one set on To Pay."),
+      s("Open the car.", "Its date we paid is still the one set on Payables."),
       s("Follow the link.", "Rows not imported: the no-VIN row, the DUMMY row and the older row of the VIN (the newer row named). Could not be read: SALE DATE \"next week\". Not changed: PAID FOR DATE, the sheet's date beside Stock Data's, \"Changed by hand in Stock Data by <you>\"."),
       s('Tick Fixed on one line, then press "Download to send".', "The line greys out and hides with Hide fixed on; the CSV has one line per thing not taken with the why, without the fixed line."),
       s("Open Vehicles > Import Reports.", "The upload is listed with its counts and how many lines are still to fix."),
@@ -2921,16 +2921,16 @@ export const TEST_PLAN: TestCase[] = [
   },
   {
     id: "to-pay-crm-buyer-paid",
-    tab: "To Pay",
+    tab: "Payables",
     title: "A buyer who paid the seller on the spot (CRM): shown to confirm, or sets the date",
     scenarios: [],
     steps: [
       s('In the local CRM, as tech support, open Settings > Paid the Seller Now and turn on "Buyers can record that they paid the seller".', "Saved. A purchased car's page shows a chip \"Paid the seller now: no\" beside the Purchased chip."),
       s('Set a test car to Purchased: in Check the Purchase tick "Paid the seller now", pick How "Check" (the day is the purchase day) and confirm.', 'The car page chip reads "Seller paid <day> · Check"; hovering shows who recorded it.'),
-      s("In Stock Data open the CRM page and press Pull now, then open To Pay.", 'The car (once in the book) shows "Buyer paid the seller <day> by check (<name>, in the CRM)" with a Confirm button. Its date we paid is still blank.'),
-      s('Open Settings > Book Rules and under "When a buyer records in the CRM that they paid the seller" pick "Sets the date we paid for the car". Pull the CRM again.', "The car leaves To Pay's waiting list; its date we paid is the CRM's day, and its History shows the CRM feed with the buyer's name."),
-      s('On To Pay press "Not paid yet" on it, then pull the CRM again.', "It stays not paid: a date set or cleared by hand is never changed by the CRM."),
-      s("Put the decision back to \"Shown on To Pay for accounts payable to confirm\", untick the CRM car's chip, and turn the CRM setting off.", "Back as it was; the CRM chip is gone."),
+      s("In Stock Data open the CRM page and press Pull now, then open Payables.", 'The car (once in the book) shows "Buyer paid the seller <day> by check (<name>, in the CRM)" with a Confirm button. Its date we paid is still blank.'),
+      s('Open Settings > Book Rules and under "When a buyer records in the CRM that they paid the seller" pick "Sets the date we paid for the car". Pull the CRM again.', "The car leaves Payables's waiting list; its date we paid is the CRM's day, and its History shows the CRM feed with the buyer's name."),
+      s('On Payables press "Not paid yet" on it, then pull the CRM again.', "It stays not paid: a date set or cleared by hand is never changed by the CRM."),
+      s("Put the decision back to \"Shown on Payables for accounts payable to confirm\", untick the CRM car's chip, and turn the CRM setting off.", "Back as it was; the CRM chip is gone."),
     ],
   },
 ];

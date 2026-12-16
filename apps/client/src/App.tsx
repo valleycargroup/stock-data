@@ -67,7 +67,8 @@ function App() {
               <Route path="buy-center" element={<BuyCenter />} />
               <Route path="buy-center/:staffId" element={<BuyCenterDetail />} />
               <Route path="payroll" element={<Payroll />} />
-              <Route path="to-pay" element={<ToPay />} />
+              <Route path="payables" element={<ToPay />} />
+              <Route path="to-pay" element={<Navigate to="/payables" replace />} />
               <Route path="import-reports" element={<ImportReports />} />
               <Route path="import-reports/:id" element={<ImportReports />} />
               <Route path="recon" element={<Recon />} />
