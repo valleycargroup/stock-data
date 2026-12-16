@@ -10,7 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { can, toPayApi, type ToPayCar } from "@/lib/api";
 
-// Payables (Accounts Payable): every car bought that has no "date we paid for the car" yet, oldest first. Setting the
+// Seller Payments (Accounts Payable): every car bought that has no "date we paid for the car" yet, oldest first. Setting the
 // date here is the same as on the car's Edit page. For a Buy Center car it is what lets the buyer's commission go on
 // a pay run, so it is set once the seller has really been paid.
 
@@ -58,7 +58,7 @@ export default function ToPay() {
   if (!data) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-2xl font-semibold">Payables</h1>
+        <h1 className="text-2xl font-semibold">Seller Payments</h1>
         <Skeleton className="h-64 w-full" />
       </div>
     );
@@ -72,7 +72,7 @@ export default function ToPay() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Payables</h1>
+          <h1 className="text-2xl font-semibold">Seller Payments</h1>
           <p className="text-sm text-muted-foreground">
             Cars we bought that have no date we paid for them yet, oldest first. Set the date once the seller has been paid: for a Buy Center
             car that is what lets the buyer's commission go on the next pay run.

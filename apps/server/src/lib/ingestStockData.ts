@@ -220,7 +220,7 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
 //   - a field edited by hand in Stock Data stays as it is;
 //   - a value an app set stays (counted as keptFromApps), unless Settings has the sheet winning;
 //   - any other value the sheet changes is logged, and is the sheet's until an app sends its own.
-// The two paid dates too (2026-12-11): a date accounts payable sets on Payables or Edit, or the CRM sets from a
+// The two paid dates too (2026-12-11): a date accounts payable sets on Seller Payments or Edit, or the CRM sets from a
 // buyer's "Paid the seller now", stays; the sheet still fills a blank.
 // 2026-12-15 (Michael: "the hierarchy rule should be consistent across the site"): every other field the sheet writes
 // that a person or an app can also set follows the same order: channel, location, origin, pack, FROM, the CFAS columns

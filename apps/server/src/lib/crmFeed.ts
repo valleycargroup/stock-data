@@ -400,7 +400,7 @@ async function writePurchasesToBook(trx: Knex.Transaction, runId: string, by: st
 // The CRM's "Paid the seller now" (a buyer paid the seller on the spot: company card, check, wire…). With Settings > Book Rules
 // "When a buyer paid the seller in the CRM" on, it sets the book's date we paid for the car: a blank is filled and a
 // date the CRM set before is kept up to date (or cleared when the buyer takes it off). A date anyone set or cleared
-// here by hand (Payables, Edit), or the sheet set, is never touched. Off = nothing is written; Payables shows the CRM's day to confirm.
+// here by hand (Seller Payments, Edit), or the sheet set, is never touched. Off = nothing is written; Seller Payments shows the CRM's day to confirm.
 export async function applyCrmSellerPaid(trx: Knex.Transaction, runId: string, by: string): Promise<number> {
   if (!(await getSetting("crmSellerPaidSetsPaid"))) return 0;
   const crmRows: { base_vin: string; seller_paid_at: string | null; seller_paid_by: string | null; seller_paid_method: string | null }[] = await trx("crm_vehicle").select(
@@ -430,7 +430,7 @@ export async function applyCrmSellerPaid(trx: Knex.Transaction, runId: string, b
     const owner = owners.get(row.id)?.get("paid_for_at");
     const want = crm.seller_paid_at;
     if (current === want) continue;
-    // a date set or cleared by hand (Payables "Not paid yet" too) always wins; otherwise a blank is filled and a date the
+    // a date set or cleared by hand (Seller Payments "Not paid yet" too) always wins; otherwise a blank is filled and a date the
     // CRM set is kept in step; a date from the sheet stays
     if (owner === "hand") continue;
     const mayWrite = current === null ? want !== null : owner === "crm";

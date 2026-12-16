@@ -6,7 +6,7 @@ import { ensureCrmFeedTables, ensureVehicleChangeTables } from "../lib/schema";
 import { carLabel, diffFields, noteChange } from "../lib/activityLog";
 import { requirePermission } from "../middleware/requireAuth";
 
-// Payables (Accounts Payable): cars bought that the book has no "date we paid for the car" for, oldest first, and the
+// Seller Payments (Accounts Payable): cars bought that the book has no "date we paid for the car" for, oldest first, and the
 // ones paid in the last 30 days. Setting the date here is the same as on the car's Edit page (a hand edit, in the
 // car's history and the Activity log); for a Buy Center car it is what lets the buyer's commission go on a pay run.
 // A car the lender (CFAS) funded is marked: the lender paid for it. A car whose buyer recorded in the CRM that they
@@ -69,7 +69,7 @@ router.get("/", async (_req, res) => {
       },
     });
   } catch (error) {
-    console.error("Failed to load Payables", error);
+    console.error("Failed to load Seller Payments", error);
     return res.status(500).json({ success: false, message: "Failed to load the cars to pay" });
   }
 });

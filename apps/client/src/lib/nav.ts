@@ -43,7 +43,7 @@ export const NAV_ITEMS: { to: string; label: string; icon: typeof LayoutDashboar
   { to: "/reps", label: "Buyers & Sellers", icon: Users, permission: "reps.view" },
   { to: "/buy-center", label: "Buy Center", icon: Building2, permission: "buy_center.view" },
   { to: "/payroll", label: "Payroll", icon: Wallet, permission: "payroll.view" },
-  { to: "/payables", label: "Payables", icon: Banknote, permission: "paid_for.view" },
+  { to: "/payables", label: "Seller Payments", icon: Banknote, permission: "paid_for.view" },
   { to: "/recon", label: "Recon", icon: Wrench, permission: "recon.view" },
   { to: "/transport", label: "Transport", icon: Truck, permission: "transport.view" },
   { to: "/dealers", label: "Dealers", icon: Handshake, permission: "dealers.view" },
