@@ -1,6 +1,7 @@
 import db from "./db";
 import { foldName } from "./nameFold";
 import { applyWholesaleCommissions, ensureWsRateTables } from "./wholesaleRates";
+import { getSetting } from "./appSettings";
 
 // Wholesale commission typed in by hand on a car's page (Michael 2026-12-16: "yes build it", for when the spreadsheet
 // goes away and the rule from the apps misses a car: no Buyer in Fleet Command, no rep on the Auction purchase order, a
@@ -98,4 +99,36 @@ export async function removeWsEntry(commissionId: string): Promise<boolean> {
     .del();
   if (n > 0) await applyWholesaleCommissions().catch((e) => console.error("[ws-entry] rule after a removal failed", e));
   return n > 0;
+}
+
+/**
+ * How each of a car's commission lines was worked out, for its page's Commissions card (Settings > Book Rules (Payroll)
+ * "How each commission was worked out"; null when that is set to hide). Line id -> one short sentence.
+ */
+export async function commissionHow(vehicleId: string): Promise<Map<string, string> | null> {
+  if (!(await getSetting("showCommissionHow"))) return null;
+  await ensureWsEntryTable();
+  const has = async (t: string) => !!(await db.raw("select to_regclass(?) as t", [`public.${t}`])).rows[0]?.t;
+  const lines: { id: string; commission_type: string; paid_at: string | null }[] = await db("vehicle_commission")
+    .where({ vehicle_id: vehicleId })
+    .select("id", "commission_type", "paid_at");
+  const ids = lines.map((l) => l.id);
+  const out = new Map<string, string>();
+  if (!ids.length) return out;
+  const rule: { commission_id: string; why: string | null }[] = await db("ws_rate_line").whereIn("commission_id", ids).select("commission_id", "why");
+  const typed: { commission_id: string; added_by: string | null; note: string | null }[] = await db("ws_commission_entry").whereIn("commission_id", ids).select("commission_id", "added_by", "note");
+  const bc: { commission_id: string; added_by: string | null; note: string | null }[] = (await has("bc_commission_entry"))
+    ? await db("bc_commission_entry").whereIn("commission_id", ids).select("commission_id", "added_by", "note")
+    : [];
+  for (const r of rule) out.set(r.commission_id, `Rule from the apps: ${r.why ?? "worked out on the next pull"} (Settings > Book setup > Wholesale commission)`);
+  for (const t of typed) out.set(t.commission_id, `Typed in by ${t.added_by || "someone"}${t.note ? `: ${t.note}` : ""}`);
+  for (const b of bc) {
+    if (b.added_by === "Rate table") out.set(b.commission_id, `Rate table: ${b.note ?? "Settings > Book setup > Buy Center commission"}`);
+    else out.set(b.commission_id, `Typed in by ${b.added_by || "someone"}${b.note ? `: ${b.note}` : ""}`);
+  }
+  for (const l of lines) {
+    if (out.has(l.id)) continue;
+    out.set(l.id, l.commission_type === "bc_buyer" || l.commission_type === "booker" ? "From the Buy Center commission spreadsheet" : "From the commission spreadsheet");
+  }
+  return out;
 }

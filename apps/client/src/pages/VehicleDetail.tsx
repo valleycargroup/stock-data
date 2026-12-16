@@ -256,6 +256,7 @@ const VehicleDetail = () => {
                   <TableHead>Type</TableHead>
                   <TableHead>Staff</TableHead>
                   <TableHead>Amount</TableHead>
+                  {vehicle.commissions.some((c) => c.how) && <TableHead>How it was worked out</TableHead>}
                   <TableHead>Eligible</TableHead>
                   <TableHead>Paid</TableHead>
                   <TableHead>Payment</TableHead>
@@ -268,6 +269,7 @@ const VehicleDetail = () => {
                     <TableCell>{commission.commission_type}</TableCell>
                     <TableCell>{commission.staff_id}</TableCell>
                     <TableCell>{formatMoney(commission.amount)}</TableCell>
+                    {vehicle.commissions.some((c) => c.how) && <TableCell className="max-w-sm text-xs text-muted-foreground">{commission.how ?? "—"}</TableCell>}
                     <TableCell>
                       {commission.pay_status === "ready" ? (
                         <span className="text-green-700">Ready to pay{commission.pay_status_date ? ` since ${commission.pay_status_date}` : ""}</span>

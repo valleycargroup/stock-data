@@ -5,7 +5,7 @@ import { foldName } from "../lib/nameFold";
 import { ensureVehicleChangeTables } from "../lib/schema";
 import { ensureRetailColumns } from "../lib/payroll/sheetTables";
 import { loadBookLines, payStatus } from "../lib/payroll/bookLines";
-import { addWsEntry, removeWsEntry, typedWsLineIds, type WsSide } from "../lib/wsEntry";
+import { addWsEntry, removeWsEntry, typedWsLineIds, commissionHow, type WsSide } from "../lib/wsEntry";
 import { z } from "zod";
 import { carLabel, diffFields, fieldLabel, noteChange, valueText } from "../lib/activityLog";
 import { can, requirePermission } from "../middleware/requireAuth";
@@ -246,17 +246,18 @@ router.get("/:id", async (req, res) => {
       }
     }
 
-    const [costLines, rawCommissions, bookLines, typedWs] = await Promise.all([
+    const [costLines, rawCommissions, bookLines, typedWs, howOf] = await Promise.all([
       db("vehicle_cost_line").where({ vehicle_id: vehicle.id }).orderBy("line_date", "desc"),
       db("vehicle_commission").where({ vehicle_id: vehicle.id }).orderBy("created_at", "desc"),
       loadBookLines(vehicle.id),
       typedWsLineIds(vehicle.id),
+      commissionHow(vehicle.id),
     ]);
     // each line's standing with Payroll (paid / ready to pay / waiting on ...), by the pay run's own lanes and gates
     const statusOf = new Map(bookLines.map((l) => [l.id, payStatus(l)]));
     const commissions = rawCommissions.map((c: { id: string; staff_id: string }) => {
       const s = statusOf.get(c.id);
-      return { ...c, pay_status: s?.status ?? null, pay_status_date: s?.date ?? null, pay_status_note: s?.note ?? null, typed_wholesale: typedWs.has(c.id) };
+      return { ...c, pay_status: s?.status ?? null, pay_status_date: s?.date ?? null, pay_status_note: s?.note ?? null, typed_wholesale: typedWs.has(c.id), how: howOf ? howOf.get(c.id) ?? null : null };
     });
 
     if (can(req, "vehicles.own_only")) {

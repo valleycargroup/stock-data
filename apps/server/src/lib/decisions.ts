@@ -136,6 +136,16 @@ export const DECISIONS: Decision[] = [
     darren: "asked",
   },
   {
+    name: "showCommissionHow",
+    group: "Payroll",
+    label: "How each commission was worked out, on a car's page",
+    help: "The Commissions card on a car's page can show, beside each line (column \"How it was worked out\"), where it came from and the sum behind it: e.g. \"50% of (gross $1,200.00 - seller $100.00)\", \"Buyer + Booker on a BC regular car\", \"Typed in by ...\" or \"From the commission spreadsheet\".",
+    choices: [
+      { value: true, label: "Show it" },
+      { value: false, label: "Hide it" },
+    ],
+  },
+  {
     name: "payBcSellerWaits",
     group: "Payroll",
     label: "The seller's commission on a Buy Center car can be paid",
