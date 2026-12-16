@@ -1,6 +1,7 @@
 import { parseSheet } from "./csvSheet";
 import db from "./db";
 import { ensureRepColumns } from "./reps";
+import { markSheetCars } from "./wholesaleRates";
 import type { ReportLine } from "./importReport";
 
 // Real ingestion path for wholesale buyer/seller commission lines, replacing
@@ -80,6 +81,7 @@ export async function ingestWholesaleCommCsv(csvText: string): Promise<Wholesale
   const vehicleByVin = new Map(vehicles.map((v) => [v.vin, v.id]));
 
   let unmatchedVehicle = 0;
+  const sheetCars = new Set<string>();
   let inserted = 0;
   let updated = 0;
 
@@ -133,6 +135,7 @@ export async function ingestWholesaleCommCsv(csvText: string): Promise<Wholesale
       report.push({ kind: "unmatched", rowNumber, vin, stock, column: "VIN", sheetValue: vin, bookValue: null, reason: "This VIN is not in Stock Data, so its commission and people were not loaded. Upload STOCK_DATA first, or check the VIN." });
       continue;
     }
+    sheetCars.add(vehicleId);
     for (const col of COMM_DATE_COLUMNS) {
       if (cell(row, col) && !dateOf(row[col])) report.push({ kind: "unreadable", rowNumber, vin, stock, column: col, sheetValue: cell(row, col), bookValue: null, reason: "Not a date the upload can read, so it was taken as blank." });
     }
@@ -170,6 +173,8 @@ export async function ingestWholesaleCommCsv(csvText: string): Promise<Wholesale
       await dropUnpaidLine(vehicleId, "wholesale_seller");
     }
   }
+  // the spreadsheet has these cars: the apps' wholesale commission rule leaves them alone (lib/wholesaleRates.ts)
+  await markSheetCars([...sheetCars]);
 
   return { rowsWithVin: withVin.length, unmatchedVehicle, inserted, updated, removed, rawRows: rows.length, report };
 }

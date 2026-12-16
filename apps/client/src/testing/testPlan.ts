@@ -2267,6 +2267,22 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
   {
+    id: "wholesale-commission-from-apps",
+    tab: "Settings",
+    title: "Wholesale (sales) commission lines from the Auction and Fleet Command",
+    scenarios: [],
+    steps: [
+      s("Settings > Book setup > Wholesale commission.", "Seller $100 per car, buyer 50% of the gross after the seller's commission. Change one, Save: the Change log lists it."),
+      s('Settings > Book Rules > Payroll: turn on "Wholesale commission lines from the apps".', "Saved; cars sold before today are not touched. The card now lists sold cars it cannot do yet."),
+      s("In Fleet Command set a Buyer on a car; in the Auction sell it (Wholesale) to a dealership that has a rep. Pull Fleet Command, then the Auction.", "The car has a seller line (the dealership's rep, $100) and a buyer line (Fleet Command's buyer, 50% of the gross minus $100)."),
+      s("Add a recon cost to that car in Fleet Command and pull again.", "The buyer line goes down by half the cost; the seller line stays $100."),
+      s("Sell a car whose Buyer in Fleet Command is the same person as the dealership's rep.", "No seller line; the buyer gets 50% of the whole gross."),
+      s("Sell a car that has no Buyer in Fleet Command.", "Only the seller line; the card lists the car under Sold cars it cannot do yet, with no buyer in Fleet Command."),
+      s("Upload a commission sheet (the STOCK_DATA export) with a row for one of those cars.", "The sheet's amounts replace the lines and later pulls leave that car alone."),
+      s("Turn the setting off again.", "Back to the spreadsheet only; lines already made stay."),
+    ],
+  },
+  {
     id: "who-wins-order",
     tab: "Settings",
     title: "Who wins when a person, an app and the spreadsheet disagree",

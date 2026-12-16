@@ -348,6 +348,8 @@ async function ensureFleetCommandTablesOnce() {
     ALTER TABLE fleet_command_vehicle ADD COLUMN IF NOT EXISTS location text;
     ALTER TABLE fleet_command_vehicle ADD COLUMN IF NOT EXISTS purchase_date date;
     ALTER TABLE fleet_command_vehicle ADD COLUMN IF NOT EXISTS enter_date date;
+    -- who bought the car for us (Fleet Command's Buyer; lib/wholesaleRates.ts pays them the wholesale buyer commission)
+    ALTER TABLE fleet_command_vehicle ADD COLUMN IF NOT EXISTS buyer text;
     -- recon and transport cost lines from Fleet Command (lib/fleetCommandCosts.ts): each keeps Fleet
     -- Command's own id in source_event_id ("fc:..."), plus whether it is approved and paid there
     ALTER TABLE vehicle_cost_line ADD COLUMN IF NOT EXISTS approved boolean;

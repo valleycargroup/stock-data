@@ -73,6 +73,16 @@ export const DECISIONS: Decision[] = [
     ],
   },
   {
+    name: "wsAutoCommission",
+    group: "Payroll",
+    label: "Wholesale commission lines from the apps",
+    help: "On: each car sold from the day this is turned on gets its wholesale seller and buyer commission lines without the spreadsheet: the seller is the buying dealership's rep in the Auction, the buyer is the car's Buyer in Fleet Command, at the amounts in Settings > Book setup > Wholesale commission (the seller $100 flat, none when the buyer sold it himself or the owner is the seller; the buyer 50% of the gross after the seller's commission). The buyer's line is worked out again on every pull until it is paid, as costs come in. A line typed in, and every car the spreadsheet's commission upload has a row for, is left alone. Off: the lines come from the spreadsheet, as now.",
+    choices: [
+      { value: false, label: "Off: from the spreadsheet" },
+      { value: true, label: "On: from the Auction and Fleet Command" },
+    ],
+  },
+  {
     name: "payWeekendRule",
     group: "Payroll",
     label: "A payday that falls on a Saturday or Sunday is paid",

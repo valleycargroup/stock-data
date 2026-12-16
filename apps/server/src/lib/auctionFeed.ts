@@ -1,4 +1,5 @@
 import { ensureCrmRecheckReady, recheckCrmChannels } from "./crmAutoAdd";
+import { applyWholesaleCommissions } from "./wholesaleRates";
 import { pullMinutesFor, startFeedSchedule } from "./pullMinutes";
 import { pullD2dFromAuctionCopy, type D2dWriteResult } from "./auctionD2d";
 import type { Knex } from "knex";
@@ -302,6 +303,13 @@ export async function pullAuction(triggeredBy: string): Promise<AuctionPullResul
     } catch (error) {
       dealersError = error instanceof Error ? error.message : String(error);
       console.error("[auction-feed] dealers failed:", dealersError);
+    }
+
+    // wholesale buyer / seller commission lines (lib/wholesaleRates.ts; Book Rules, off at first); not fatal
+    try {
+      await applyWholesaleCommissions();
+    } catch (error) {
+      console.error("[auction-feed] wholesale commission failed:", error instanceof Error ? error.message : error);
     }
 
     const problems = [d2dError ? `D2D: ${d2dError}` : null, dealersError ? `Dealers: ${dealersError}` : null].filter(Boolean).join("; ");

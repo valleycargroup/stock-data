@@ -25,6 +25,8 @@ export const SETTINGS = {
   bcAutoCommission: { key: "bc_auto_commission", default: false },
   // one person in two roles on a car: 1 paid for both (added up), 2 only the larger amount
   bcSamePerson: { key: "bc_same_person", default: 1 },
+  // wholesale buyer / seller commission lines from the Auction rep and Fleet Command buyer (lib/wholesaleRates.ts); off at first
+  wsAutoCommission: { key: "ws_auto_commission", default: false },
   // hover explanations on labels (GPU, pack …) for everyone; Tech Support always sees them
   helpTipsEveryone: { key: "help_tips_everyone", default: false },
   // minutes between automatic pulls per feed; 0 = off. No row = the server's .env / 15 minutes.

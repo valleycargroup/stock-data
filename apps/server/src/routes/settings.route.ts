@@ -17,6 +17,7 @@ import payrollSettingsRouter from "./payroll-settings.route";
 import { diffFields, noteChange } from "../lib/activityLog";
 import { BC_KINDS, BC_ROLES, bcRates, setBcOverride, setBcRates } from "../lib/bcRates";
 import { setPersonBcCommission } from "../lib/people";
+import { setWsRates, wsRatesView } from "../lib/wholesaleRates";
 import { DECISION_GROUPS, decisionsNow, findDecision, setDecision } from "../lib/decisions";
 
 // Settings (full admin, the mount gate in app.ts): everything about how Stock Data gets its data, in one
@@ -37,6 +38,26 @@ router.get("/bc-rates", async (_req, res) => {
     return res.status(500).json({ success: false, message: "Failed to load the Buy Center commission amounts" });
   }
 });
+// Settings > Book setup > Wholesale commission (lib/wholesaleRates.ts)
+router.get("/ws-rates", async (_req, res) => {
+  try {
+    return res.json({ success: true, data: await wsRatesView() });
+  } catch (error) {
+    console.error("Failed to load the wholesale rates", error);
+    return res.status(500).json({ success: false, message: "Failed to load the wholesale commission amounts" });
+  }
+});
+router.put("/ws-rates", async (req, res) => {
+  const body = z.object({ sellerFlat: z.number().optional(), buyerPercent: z.number().optional() }).safeParse(req.body);
+  if (!body.success) return res.status(400).json({ success: false, message: "Send the seller's amount and the buyer's percent" });
+  try {
+    const changed = await setWsRates(body.data, req.user?.email ?? "tech support");
+    return res.json({ success: true, data: { changed, ...(await wsRatesView()) } });
+  } catch (error) {
+    return res.status(400).json({ success: false, message: error instanceof Error ? error.message : "Could not save" });
+  }
+});
+
 // "Mark these as not paid": the people the book never paid (bcRates().suggestNotPaid), unticked on People at once
 router.post("/bc-rates/not-paid", async (req, res) => {
   const body = z.object({ personIds: z.array(z.string().uuid()).min(1).max(200) }).safeParse(req.body);

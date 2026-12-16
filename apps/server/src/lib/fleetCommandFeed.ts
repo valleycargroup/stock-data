@@ -1,4 +1,5 @@
 import { pullMinutesFor, startFeedSchedule } from "./pullMinutes";
+import { applyWholesaleCommissions } from "./wholesaleRates";
 import { pullFleetCommandCosts, type CostPullResult } from "./fleetCommandCosts";
 import type { Knex } from "knex";
 import { getSetting, whoWinsOrder } from "./appSettings";
@@ -105,6 +106,8 @@ interface FeedVehicle {
   source?: string | null;
   origin?: string | null;
   location?: string | null;
+  // who bought the car for us (Fleet Command sends it since 2026-12-15): the wholesale buyer commission's person
+  buyer?: string | null;
   purchaseDate?: string | null;
   enterDate?: string | null;
   vin: string | null;
@@ -170,6 +173,7 @@ export async function pullFleetCommand(triggeredBy: string): Promise<PullResult>
       source: v.source ?? null,
       origin: v.origin ?? null,
       location: v.location ?? null,
+      buyer: v.buyer ? String(v.buyer).trim() || null : null,
       purchase_date: v.purchaseDate ?? null,
       enter_date: v.enterDate ?? null,
       vin: v.vin,
@@ -235,6 +239,13 @@ export async function pullFleetCommand(triggeredBy: string): Promise<PullResult>
           console.error(`[fleet-command-feed] buyback record for ${car.baseVin} not created:`, error instanceof Error ? error.message : error);
         }
       }
+    }
+
+    // wholesale buyer / seller commission lines (lib/wholesaleRates.ts; Book Rules, off at first); not fatal
+    try {
+      await applyWholesaleCommissions();
+    } catch (error) {
+      console.error("[fleet-command-feed] wholesale commission failed:", error instanceof Error ? error.message : error);
     }
 
     await db("feed_run").where({ id: runId }).update({
