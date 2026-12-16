@@ -422,6 +422,11 @@ const CATALOGUE: Record<string, { area: string; action: string }> = {
   "POST /api/import-reports/:id/lines/:lineId": { area: "Import Reports", action: "Marked an import report line fixed or not" },
   "POST /api/crm-feed/no-longer-purchased/:id/keep": { area: "CRM", action: "Kept a car no longer Purchased in the CRM" },
   "POST /api/crm-feed/no-longer-purchased/:id/remove": { area: "CRM", action: "Removed a car no longer Purchased in the CRM" },
+  "PUT /api/settings/bc-rates": { area: "Settings", action: "Changed the Buy Center commission rates" },
+  "POST /api/settings/bc-rates/not-paid": { area: "Settings", action: "Marked people as not paid Buy Center commission" },
+  "PUT /api/settings/ws-rates": { area: "Settings", action: "Changed the wholesale commission rates" },
+  "POST /api/people/:id/bc-commission": { area: "People", action: "Changed whether a person is paid Buy Center commission" },
+  "POST /api/fleet-command/waiting/add": { area: "Fleet Command", action: "Added a waiting car to the book" },
 };
 
 // Writes that change nothing in the book: not logged. (A preview, the Testing tab's own run bookkeeping, and the

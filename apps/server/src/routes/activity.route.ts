@@ -2,6 +2,8 @@ import { Router } from "express";
 import db from "../lib/db";
 import { ACTIVITY_THROTTLE_MS, FEED_SOURCE, KEPT_FEED_CHANGE, ON_NOW_MS, ensureActivityTables, feedChangeColumns, fieldLabel } from "../lib/activityLog";
 import { ensureVehicleChangeTables } from "../lib/schema";
+import { loadUserAccess } from "../lib/access";
+import type { Request } from "express";
 
 // Activity (lib/activityLog.ts): who is using Stock Data now, each person's use and sign-ins, and the change log.
 // Mounted behind the "activity.view" permission (app.ts). Read-only.
@@ -13,6 +15,14 @@ const text = (q: unknown) => String(q ?? "").trim();
 // date boxes send YYYY-MM-DD; "to" includes the whole day
 const fromDate = (q: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(text(q)) ? `${text(q)}T00:00:00` : null);
 const toDate = (q: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(text(q)) ? `${text(q)}T23:59:59.999` : null);
+// Settings changes (rates, access, sign-ins, feeds...) are for Tech Support only, whoever else may open Activity
+// (Michael, 2026-12-15: "regardless of role only tech support can see entries like this in the change log").
+const TECH_ONLY_AREAS = ["Settings"];
+async function hiddenAreas(req: Request): Promise<string[]> {
+  const sub = (req as { user?: { sub?: string } }).user?.sub;
+  if (!sub) return TECH_ONLY_AREAS;
+  return (await loadUserAccess(sub)).isTechSupport ? [] : TECH_ONLY_AREAS;
+}
 const like = (s: string) => `%${s.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
 
 router.use(async (_req, _res, next) => {
@@ -26,8 +36,9 @@ router.use(async (_req, _res, next) => {
 });
 
 // The tiles and the "On now" list.
-router.get("/summary", async (_req, res) => {
+router.get("/summary", async (req, res) => {
   try {
+    const hide = await hiddenAreas(req);
     const onNowCutoff = new Date(Date.now() - ON_NOW_MS).toISOString();
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
@@ -59,7 +70,7 @@ router.get("/summary", async (_req, res) => {
         .countDistinct({ n: "s.user_id" })
         .first(),
       db("sign_in_event").where({ kind: "failed" }).where("occurred_at", ">=", day).count({ n: "*" }).first(),
-      db("change_event").where("occurred_at", ">=", day).count({ n: "*" }).first(),
+      db("change_event").where("occurred_at", ">=", day).whereNotIn("area", hide).count({ n: "*" }).first(),
       db("app_user").where({ active: true }).count({ n: "*" }).first(),
     ]);
     return res.json({
@@ -91,6 +102,7 @@ router.get("/people", async (req, res) => {
     const from = fromDate(req.query.from);
     const to = toDate(req.query.to);
     const search = text(req.query.search);
+    const hide = await hiddenAreas(req);
     const range = (col: string) => {
       const parts: string[] = [];
       const binds: string[] = [];
@@ -114,7 +126,7 @@ router.get("/people", async (req, res) => {
         db.raw(`(select count(*) from user_activity_event a where a.user_id = u.id${a.sql})::int as activity_count`, a.binds),
         db.raw(`(select count(*) from sign_in_event s where s.user_id = u.id and s.kind in ('signed_in','dev_sign_in')${s.sql})::int as sign_in_count`, s.binds),
         db.raw(`(select count(*) from sign_in_event s where s.user_id = u.id and s.kind = 'failed'${s.sql})::int as failed_count`, s.binds),
-        db.raw(`(select count(*) from change_event c where c.user_id = u.id${c.sql})::int as change_count`, c.binds),
+        db.raw(`(select count(*) from change_event c where c.user_id = u.id${c.sql}${hide.length ? ` and c.area not in (${hide.map(() => "?").join(",")})` : ""})::int as change_count`, [...c.binds, ...hide]),
       )
       .orderByRaw("u.last_seen_at desc nulls last, u.full_name");
     if (search) q = q.where((b) => b.whereILike("u.full_name", like(search)).orWhereILike("u.email", like(search)).orWhereILike("g.label", like(search)));
@@ -199,6 +211,7 @@ router.get("/changes", async (req, res) => {
     const from = fromDate(req.query.from);
     const to = toDate(req.query.to);
     const feeds = req.query.feeds === "1" || req.query.feeds === "true";
+    const hide = await hiddenAreas(req);
 
     // change_event also holds what the feeds wrote onto cars removed since (Testing: Clear; detail.kept_from): those
     // are feed rows, shown only with "What the feeds wrote"
@@ -251,6 +264,7 @@ router.get("/changes", async (req, res) => {
       union = db.select("*").from(db.raw("(? union all ?) as u", [people, feedRows])) as typeof people;
     }
     let q = db.select("*").from(union.as("x"));
+    if (hide.length) q = q.whereNotIn("x.area", hide);
     if (area) q = q.where("x.area", area);
     if (userId === "feeds") q = q.where("x.kind", "feed");
     else if (userId) q = q.where("x.user_id", userId);
@@ -279,10 +293,11 @@ router.get("/changes", async (req, res) => {
       if (Array.isArray(r.changes)) r.changes = r.changes.map((c: { field: string; label?: string }) => ({ ...c, label: fieldLabel(c.field) }));
     }
     const [areas, who] = await Promise.all([
-      db("change_event").distinct("area").orderBy("area").pluck("area"),
+      db("change_event").distinct("area").whereNotIn("area", hide).orderBy("area").pluck("area"),
       db("change_event as e")
         .leftJoin("app_user as u", "u.id", "e.user_id")
         .whereNotNull("e.user_id")
+        .whereNotIn("e.area", hide)
         .groupBy("e.user_id", "u.full_name", "u.email")
         .select("e.user_id as id", db.raw("coalesce(u.full_name, u.email) as name"))
         .orderBy("name"),

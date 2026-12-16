@@ -2256,7 +2256,7 @@ export const TEST_PLAN: TestCase[] = [
     title: "Buy Center commission lines made from the rate table",
     scenarios: [],
     steps: [
-      s("Settings > Book setup > Buy Center commission.", "Buyer $200, booker $100, searcher $0, agent $0, override $50 for BC regular, fleet and driveway; Override paid to JAMES ONKEN. Change one, Save: the Change log lists it; Undo puts the boxes back before saving."),
+      s("Settings > Book setup > Buy Center commission.", "Buyer $200, booker $100, searcher $0, agent $0, override $50 for BC regular, fleet and driveway; Override paid to is empty (Nobody) on a new database: no override line until a name is typed. Searcher and agent are hidden behind \"Show the 2 roles paid $0\". Change one, Save: the Change log lists it; Undo puts the boxes back before saving."),
       s("On People, open someone who books but is never paid (or any test person) and untick Paid Buy Center commission.", "Saved; the person's change list shows it, and the Settings card lists them under Not paid Buy Center commission. Where the book has the spreadsheet's lines, the card also offers to mark the people it never paid."),
       s('Settings > Book Rules > Payroll: turn on "Buy Center commission lines from the CRM" ("One person in two roles" on Paid for both).', "Saved; nothing happens to cars already in the book."),
       s("In the CRM buy a car where one person is buyer and booker; Pull now on the CRM page.", "On Buy Center the car has two lines: that person $300 (Buyer + Booker), the override $50, each added by Rate table with the roles in the note."),
@@ -2553,6 +2553,20 @@ export const TEST_PLAN: TestCase[] = [
       s(`Go to the Activity page by typing its address: ${ADDR("/activity")}.`, 'The page does not show anyone\'s activity: the tiles do not load and a red message "Not permitted" appears.'),
       BACK_TO_SUPPORT,
       s('Open Settings > Access. Find the heading "Activity" in the permission list.', 'One row "Open Activity", ticked for Tech Support only (Tech Support\'s column is always all ticked).'),
+    ],
+  },
+  // 2026-12-15: Settings changes in the change log are Tech Support only, whoever else can open Activity
+  {
+    id: "activity-settings-tech-only",
+    tab: "Activity",
+    title: "Settings changes in the change log: Tech Support only",
+    scenarios: [],
+    steps: [
+      s('As Tech Support open Settings > Book setup > Buy Center commission, change Buyer (BC regular) to 201 and Save, then put it back to 200 and Save.', 'Toast "Saved" both times.'),
+      s('Open Activity > Change log.', 'Two rows by you, Area "Settings", What "Changed the Buy Center commission rates" (not "PUT /api/settings/bc-rates"). The Area filter lists Settings.'),
+      s('In Settings > Access tick "Open Activity" for Full admin (reason "test"). Sign in as a Full admin and open Activity > Change log.', 'No Settings rows at all and no "Settings" in the Area filter; other areas (Vehicles, Payables...) are listed as before.'),
+      BACK_TO_SUPPORT,
+      s('In Settings > Access untick "Open Activity" for Full admin again (reason "test done").', 'Toast "Saved".'),
     ],
   },
   // payroll package (2026-12-04)

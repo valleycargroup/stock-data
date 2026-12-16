@@ -4,7 +4,7 @@ import { getSetting, logSettingChange } from "./appSettings";
 import { loadBookConfig } from "./bookConfig";
 import { ensureBcEntryTable } from "./buyCenter";
 import { ensurePeopleTables } from "./people";
-import { BC_EXCLUDE, foldName, foldSpelling } from "./nameFold";
+import { foldName, foldSpelling } from "./nameFold";
 
 // Buy Center commission rate table (Michael 2026-12-15: "lets add default, etc", there was no place for a commission
 // formula). Darren's sheet never worked these out: every BUY_CENTER_COMM line is typed by hand. Matched against the
@@ -12,7 +12,9 @@ import { BC_EXCLUDE, foldName, foldSpelling } from "./nameFold";
 // reproduce"), the typed lines follow one rule: $300 a car between the buyer ($200) and the booker ($100); a buyer who
 // also booked gets the $300; a booker who is never paid Buy Center commission (People: the person's "Paid Buy Center
 // commission" unticked) leaves their $100 to the buyer; the searcher and the agent are not paid separately; and the
-// override (JAMES ONKEN, lib/nameFold.ts BC_EXCLUDE) gets $50 on every car. That rule gives the same amounts as the
+// override (a manager's cut: one person, JAMES ONKEN in the sheet, paid on every car whoever bought it) gets $50.
+// No name is filled in at first, on any server (Michael, 2026-12-15: "dont default a name on dev or prod"): Tech
+// Support types it in Settings. That rule gives the same amounts as the
 // sheet on 473 of the 712 cars; the rest are hand extras ($225 / $125, a second $100) still typed on Buy Center.
 // Those are the starting amounts; Settings > Book setup > Buy Center commission changes them, per role and per kind of
 // Buy Center car (regular, fleet, driveway).
@@ -31,8 +33,6 @@ export const BC_KINDS = ["regular", "fleet", "driveway"] as const;
 export type BcKind = (typeof BC_KINDS)[number];
 export const RATE_ADDED_BY = "Rate table";
 const STARTING: Record<BcRole, number> = { buyer: 200, booker: 100, searcher: 0, agent: 0, override: 50 };
-// the override's starting name: the one the sheet pays on nearly every car (lib/nameFold.ts)
-const STARTING_OVERRIDE = Array.from(BC_EXCLUDE)[0] ?? null;
 const ROLE_LABEL: Record<BcRole, string> = { buyer: "Buyer", booker: "Booker", searcher: "Searcher", agent: "Agent", override: "Override" };
 
 export interface BcRate {
@@ -75,7 +75,7 @@ function ensureTables(): Promise<void> {
           // searcher and the agent at $50)
           await db("bc_commission_rate").where({ role, kind }).whereNull("changed_by").update({ amount: STARTING[role] });
         }
-      await db("bc_rate_override").insert({ id: 1, name: STARTING_OVERRIDE }).onConflict("id").ignore();
+      await db("bc_rate_override").insert({ id: 1, name: null }).onConflict("id").ignore();
       await ensureBcEntryTable();
       await ensurePeopleTables();
     })().catch((e) => {

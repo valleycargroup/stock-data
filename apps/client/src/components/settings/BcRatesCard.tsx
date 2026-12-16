@@ -33,7 +33,7 @@ const ROLES: { role: Role; label: string; note: string }[] = [
   { role: "booker", label: "Booker", note: "who booked the appointment" },
   { role: "searcher", label: "Searcher", note: "who found the car (usually the booker)" },
   { role: "agent", label: "Agent", note: "the CRM's agent on the purchase" },
-  { role: "override", label: "Override", note: "the person named below, on every car" },
+  { role: "override", label: "Override", note: "a manager's cut on every car, to the person named below" },
 ];
 const KINDS: { kind: Kind; label: string }[] = [
   { kind: "regular", label: "BC regular" },
@@ -125,7 +125,10 @@ export default function BcRatesCard() {
             Someone not paid Buy Center commission (the tick on their{" "}
             <Link to="/people" className="underline">People</Link> page) gets no line; a booker's amount then goes to the buyer.
           </li>
-          <li>The override is one person paid on every car, whoever bought it.</li>
+          <li>
+            The override is a manager's cut: one person paid on every car, whoever bought it. It is paid on top and takes nothing
+            from the buyer or the booker; it overrides nothing. Leave the name empty for no override line.
+          </li>
           <li>
             The starting amounts are how the spreadsheet's typed lines were paid: buyer ${starting.buyer} and booker ${starting.booker} ($
             {starting.buyer + starting.booker} to a buyer who booked it or whose booker is not paid), searcher and agent ${starting.searcher}, override $
