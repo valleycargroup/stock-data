@@ -52,6 +52,9 @@ export const SETTINGS = {
   // a car page's Commissions card shows how each line was worked out (Michael 2026-12-16: "make the formula visible for
   // now, maybe with a hide setting"); on at first
   showCommissionHow: { key: "show_commission_how", default: true },
+  // the Vehicles page card "N cars in Fleet Command waiting for purchase details" (Michael 2026-12-16: hide it for
+  // the demo); shown at first, as before
+  showFcWaiting: { key: "show_fc_waiting", default: true },
   // dashboard-d2d package (2026-12-04): how the book reads what Darren has not settled yet (shown on Settings >
   // Connections > "How the book decides", routes/decision-settings.route.ts)
   // the four AUCTION_ tabs are the D2D deals' own transport and PDI: IN / OUT lines stand in for a blank IN / OUT TRANS,

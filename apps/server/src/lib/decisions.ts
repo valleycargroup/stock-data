@@ -146,6 +146,16 @@ export const DECISIONS: Decision[] = [
     ],
   },
   {
+    name: "showFcWaiting",
+    group: "Cars and costs",
+    label: "Cars in Fleet Command waiting for purchase details, on the Vehicles page",
+    help: "The card above the Vehicles list that counts the cars Fleet Command has and the book does not yet (bought at auction or traded in), with Show and Add. Hidden, the cars are still counted on the Fleet Command page under Not in the book.",
+    choices: [
+      { value: true, label: "Show the card" },
+      { value: false, label: "Hide the card" },
+    ],
+  },
+  {
     name: "payBcSellerWaits",
     group: "Payroll",
     label: "The seller's commission on a Buy Center car can be paid",
