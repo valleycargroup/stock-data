@@ -216,13 +216,16 @@ router.post("/disconnect", SETTINGS, async (req, res) => {
   }
 });
 
-// The company's accounts, for the "paying a seller" choice
+// The company's accounts, for the "paying a seller" choice. Only accounts a payment's lines can post the car to: the
+// bank / card account it is paid FROM, A/P, A/R, equity and income never say what a payment was for, so they are not offered.
+const NOT_WHAT_IT_PAID_FOR = new Set(["Bank", "Credit Card", "Accounts Payable", "Accounts Receivable", "Equity", "Income", "Other Income"]);
 router.get("/accounts", SETTINGS, async (_req, res) => {
   try {
     const rows = await query("Account", "Active = true");
     return res.json({
       success: true,
       data: rows
+        .filter((a: any) => !NOT_WHAT_IT_PAID_FOR.has(String(a.AccountType || "")))
         .map((a: any) => ({ id: String(a.Id), name: String(a.FullyQualifiedName || a.Name), type: String(a.AccountType || "") }))
         .sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name)),
     });

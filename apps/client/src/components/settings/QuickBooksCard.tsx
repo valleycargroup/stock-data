@@ -181,7 +181,7 @@ export default function QuickBooksCard() {
         <div className="rounded-md border p-4">
           <div className="font-medium">Accounts that mean "we paid a seller for a car"</div>
           <p className="mt-1 text-muted-foreground">
-            Money out on one of these accounts that names a car counts as paying its seller. With none picked, a payment counts only when its amount is the car's
+            Pick the account the car itself is booked to when it is bought (usually vehicle inventory, e.g. "Inventory - Vehicles", or a vehicle cost of goods sold account); not the bank or card it is paid from. Money out on one of these accounts that names a car counts as paying its seller. With none picked, a payment counts only when its amount is the car's
             purchase price. Money out on any other account (recon, transport, fees) is left alone. Now:{" "}
             {s.sellerAccounts.length ? s.sellerAccounts.map((a) => a.name).join(", ") : "none picked"}.
           </p>
