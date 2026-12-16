@@ -2266,6 +2266,19 @@ export const TEST_PLAN: TestCase[] = [
       s("Turn the setting off again.", "Back to typed and uploaded lines only."),
     ],
   },
+  // 2026-12-15: the hand-entry dialog fills the amount from the rate table
+  {
+    id: "bc-entry-from-rate-table",
+    tab: "Buy Center",
+    title: "Add a commission: amount from the rate table",
+    scenarios: [],
+    steps: [
+      s('On Buy Center press "Add a commission", type the VIN of a Buy Center car the CRM has (one person as buyer and booker) and press Find.', 'Person "Person (who gets this line)" is filled with the CRM\'s buyer; under it "In the CRM on this car:" lists each name with its roles (no nameless "Login 1234"). Amount is filled with 300. A box "What the rate table pays on this car (BC regular)" lists that person $300 (Buyer + Booker): only roles paid more than $0 are named.'),
+      s("Type an override name in Settings first, then do the same on a car with a different booker.", 'The box lists the buyer, the booker and the override, each with its amount, and a "Save all 3 lines" button. Clicking a name fills Person and Amount.'),
+      s("Type a different amount, then change Person.", "The typed amount stays (it is only filled while nobody has typed one)."),
+      s("Save the line, then open the dialog again for the same car and person.", 'An amber note: "This car already has a Buy Center line for … $300. Saving adds another line on top."'),
+    ],
+  },
   {
     id: "wholesale-commission-from-apps",
     tab: "Settings",

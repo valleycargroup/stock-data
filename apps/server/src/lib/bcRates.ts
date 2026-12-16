@@ -249,7 +249,7 @@ export function planLines(
     const passed = e.passed.filter((p) => p.amount > 0);
     return {
       person,
-      parts: [...e.roles.map((r) => ROLE_LABEL[r]), ...passed.map((p) => `${ROLE_LABEL[p.role]}'s share (${p.from} is not paid Buy Center commission)`)],
+      parts: [...e.roles.filter((r) => rateFor(r) > 0).map((r) => ROLE_LABEL[r]), ...passed.map((p) => `${ROLE_LABEL[p.role]}'s share (${p.from} is not paid Buy Center commission)`)],
       amount: own + passed.reduce((a, p) => a + p.amount, 0),
     };
   });
@@ -305,6 +305,40 @@ export async function addRateCommissions(trx: Knex.Transaction): Promise<number>
     if (plan.length) carsWithLines += 1;
   }
   return carsWithLines;
+}
+
+/**
+ * What the rate table pays on these cars, whatever the "lines from the CRM" switch says: the Add a commission dialog
+ * fills the amount from it (Michael 2026-12-15: "isnt that what we built the commission settings for, to default the
+ * value here?"). A car that is not Buy Center, or the CRM does not have, gets no lines.
+ */
+export async function ratePlanForCars(cars: { id: string; vin: string; channel: string | null }[]): Promise<Map<string, { kind: BcKind; lines: RateLinePlan[] }>> {
+  const out = new Map<string, { kind: BcKind; lines: RateLinePlan[] }>();
+  if (!cars.length) return out;
+  await ensureTables();
+  const cfg = await loadBookConfig();
+  const kindOf = new Map(cfg.channels.filter((c) => c.counts_as === "buy_center" && c.bc_kind).map((c) => [c.name, c.bc_kind as BcKind]));
+  const bcCars = cars.filter((c) => c.channel && kindOf.has(c.channel));
+  if (!bcCars.length) return out;
+  const base = (vin: string) => String(vin).trim().toUpperCase().replace(/(BB)+$/, "");
+  const crm: { base_vin: string; buyer: string | null; booker: string | null; searcher: string | null; agent: string | null }[] = await db("crm_vehicle")
+    .whereIn("base_vin", bcCars.map((c) => base(c.vin)))
+    .select("base_vin", "buyer", "booker", "searcher", "agent")
+    .catch(() => []);
+  if (!crm.length) return out;
+  const crmBy = new Map(crm.map((r) => [r.base_vin, r]));
+  const rates = new Map((await db("bc_commission_rate").select("role", "kind", "amount")).map((r: { role: string; kind: string; amount: string }) => [`${r.role}:${r.kind}`, Number(r.amount)]));
+  const samePerson = Number(await getSetting("bcSamePerson")) || 1;
+  const directory = await personByName();
+  const isPaid = (name: string) => directory.get(name)?.paid ?? true;
+  const override: string | null = (await db("bc_rate_override").where({ id: 1 }).first())?.name ?? null;
+  for (const car of bcCars) {
+    const onCar = crmBy.get(base(car.vin));
+    if (!onCar) continue;
+    const kind = kindOf.get(car.channel as string) as BcKind;
+    out.set(car.id, { kind, lines: planLines(onCar, (role) => rates.get(`${role}:${kind}`) ?? STARTING[role], samePerson, isPaid, override) });
+  }
+  return out;
 }
 
 /** A BUY_CENTER_COMM upload that has lines for these cars replaces their unpaid rate-table lines. */

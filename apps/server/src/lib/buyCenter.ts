@@ -257,12 +257,27 @@ export async function findCarForEntry(query: string) {
     .limit(10);
   // the buyer the CRM names on the car, offered as the person (the CRM copy holds its Purchased cars)
   const bases = rows.map((r) => String(r.vin).trim().toUpperCase().replace(/(BB)+$/, ""));
-  const crmBuyers: { base_vin: string; buyer: string | null }[] = bases.length
-    ? await db("crm_vehicle").whereIn("base_vin", bases).select("base_vin", "buyer").catch(() => [])
+  const crmBuyers: { base_vin: string; buyer: string | null; booker: string | null; searcher: string | null; agent: string | null }[] = bases.length
+    ? await db("crm_vehicle").whereIn("base_vin", bases).select("base_vin", "buyer", "booker", "searcher", "agent").catch(() => [])
     : [];
   const buyerOf = new Map(crmBuyers.filter((b) => b.buyer).map((b) => [b.base_vin, foldName(b.buyer as string)]));
+  // everyone the CRM names on the car, by role, shown under Person so it is clear whose line is being typed
+  const crmOf = new Map(crmBuyers.map((b) => [b.base_vin, b]));
+  const peopleOf = (base: string) => {
+    const b = crmOf.get(base);
+    if (!b) return [];
+    return (["buyer", "booker", "searcher", "agent"] as const)
+      .filter((role) => b[role] && String(b[role]).trim() && !/^LOGIN \d+$/.test(foldName(b[role] as string)))
+      .map((role) => ({ role, name: foldName(b[role] as string) }));
+  };
+  // the Buy Center lines the car already has, so the dialog can warn before a second one for the same person
+  const have: { vehicle_id: string; staff_id: string; amount: string; paid_at: Date | null; payment_id: string | null }[] = rows.length
+    ? await db("vehicle_commission").whereIn("vehicle_id", rows.map((r) => r.id)).where("commission_type", "bc_buyer").select("vehicle_id", "staff_id", "amount", "paid_at", "payment_id")
+    : [];
   return rows.map((r) => ({
+    existing_lines: have.filter((h) => h.vehicle_id === r.id).map((h) => ({ person: h.staff_id, amount: Number(h.amount), paid: !!(h.paid_at || h.payment_id) })),
     crm_buyer: buyerOf.get(String(r.vin).trim().toUpperCase().replace(/(BB)+$/, "")) ?? null,
+    crm_people: peopleOf(String(r.vin).trim().toUpperCase().replace(/(BB)+$/, "")),
     id: r.id,
     vin: r.vin,
     stock_number: r.stock_number,

@@ -11,6 +11,7 @@ import { carLabel, diffFields, noteChange } from "../lib/activityLog";
 import { carRow, pickYear, salesYears } from "../lib/reps";
 import { addBcEntry, bcBoard, bcCars, bcPerson, findCarForEntry, knownBcNames, removeBcEntry } from "../lib/buyCenter";
 import { sheetErrorMessage } from "../lib/csvSheet";
+import { ratePlanForCars } from "../lib/bcRates";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -97,7 +98,10 @@ router.get("/cars", async (req, res) => {
 // Hand entry: find the car, the names already used, add a line, remove a line typed in by hand.
 router.get("/entry/car", async (req, res) => {
   try {
-    return res.json({ success: true, data: await findCarForEntry(String(req.query.q || "")) });
+    const cars = await findCarForEntry(String(req.query.q || ""));
+    // what Settings > Book setup > Buy Center commission pays on each car: the dialog fills the amount from it
+    const plans = await ratePlanForCars(cars).catch(() => new Map());
+    return res.json({ success: true, data: cars.map((c) => ({ ...c, rate_kind: plans.get(c.id)?.kind ?? null, rate_lines: plans.get(c.id)?.lines ?? [] })) });
   } catch (error) {
     console.error("Failed to find a car for a Buy Center entry", error);
     return res.status(500).json({ success: false, message: "Failed to find the car" });

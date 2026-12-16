@@ -86,6 +86,11 @@ export interface EntryCar {
   purchase_date: string | null;
   sale_date: string | null;
   crm_buyer?: string | null; // the buyer the CRM names on the car
+  // what Settings > Book setup > Buy Center commission pays on the car (empty: not Buy Center, or not in the CRM)
+  rate_kind?: string | null;
+  existing_lines?: { person: string; amount: number; paid: boolean }[]; // Buy Center lines already on the car
+  crm_people?: { role: "buyer" | "booker" | "searcher" | "agent"; name: string }[]; // who the CRM names on the car
+  rate_lines?: { person: string; parts: string[]; amount: number }[];
 }
 
 export const bcBoardApi = {

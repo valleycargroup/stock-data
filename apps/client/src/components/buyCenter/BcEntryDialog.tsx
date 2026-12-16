@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,8 @@ const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson, carQuery 
   const [names, setNames] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // the amount follows the rate table until someone types one
+  const amountTyped = useRef(false);
   // picking a car fills in the buyer the CRM names on it, unless a person is already typed
   const pick = (c: EntryCar) => {
     setCar(c);
@@ -32,6 +34,14 @@ const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson, carQuery 
   };
   const shownNames = names.filter((n) => !person.trim() || n.toLowerCase().includes(person.trim().toLowerCase())).slice(0, 8);
   const exact = names.some((n) => n.toLowerCase() === person.trim().toLowerCase());
+  // what the rate table (Settings > Book setup > Buy Center commission) pays this person on this car
+  const rateLines = car?.rate_lines ?? [];
+  const rateLine = rateLines.find((l) => l.person.toLowerCase() === person.trim().toLowerCase()) ?? null;
+  const already = (car?.existing_lines ?? []).filter((l) => l.person.toLowerCase() === person.trim().toLowerCase());
+  useEffect(() => {
+    if (amountTyped.current || !car) return;
+    setAmount(rateLine ? String(rateLine.amount) : "");
+  }, [car, rateLine]);
 
   useEffect(() => {
     if (!open) return;
@@ -49,6 +59,7 @@ const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson, carQuery 
     }
     setPerson(presetPerson || "");
     setAmount("");
+    amountTyped.current = false;
     setPaidAt("");
     setNote("");
     setError(null);
@@ -81,6 +92,31 @@ const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson, carQuery 
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to save");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // every line the rate table gives the car, in one go (each saved as its own typed line)
+  async function saveAll() {
+    setError(null);
+    if (!car || !rateLines.length) return;
+    setSaving(true);
+    let done = 0;
+    try {
+      for (const l of rateLines) {
+        await bcBoardApi.addEntry({ vehicleId: car.id, person: l.person, amount: l.amount, paidAt: paidAt || null, note: note.trim() || `${l.parts.join(" + ")} (rate table)` });
+        done += 1;
+      }
+      toast({
+        title: `${done} commission line${done === 1 ? "" : "s"} saved`,
+        description: rateLines.map((l) => `${l.person} ${l.amount.toLocaleString()}`).join(", ") + ` on ${car.stock_number || car.vin}.`,
+      });
+      onSaved();
+      onClose();
+    } catch (e) {
+      setError(`${done ? `${done} of ${rateLines.length} saved, then: ` : ""}${e instanceof Error ? e.message : "Failed to save"}`);
+      if (done) onSaved();
     } finally {
       setSaving(false);
     }
@@ -120,7 +156,7 @@ const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson, carQuery 
             )}
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="bc-person">Person</Label>
+            <Label htmlFor="bc-person">Person (who gets this line)</Label>
             <Input id="bc-person" placeholder="Type to search names" autoComplete="off" value={person} onChange={(e) => setPerson(e.target.value)} />
             {!exact && shownNames.length > 0 && (
               <div className="flex max-h-40 flex-col overflow-y-auto rounded-md border">
@@ -131,7 +167,19 @@ const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson, carQuery 
                 ))}
               </div>
             )}
-            {car?.crm_buyer && <p className="text-xs text-muted-foreground">The CRM's buyer on this car: {car.crm_buyer}</p>}
+            {car && (car.crm_people?.length ?? 0) > 0 && (
+              <p className="text-xs text-muted-foreground">
+                In the CRM on this car:{" "}
+                {Object.entries(
+                  (car.crm_people ?? []).reduce<Record<string, string[]>>((acc, p) => {
+                    (acc[p.name] ??= []).push(p.role.charAt(0).toUpperCase() + p.role.slice(1));
+                    return acc;
+                  }, {}),
+                )
+                  .map(([name, roles]) => `${name} (${roles.join(", ")})`)
+                  .join(" · ")}
+              </p>
+            )}
             {person.trim().length > 1 && !exact && shownNames.length === 0 && (
               <p className="text-xs text-amber-600">Not a name we know yet: check the spelling, or it is saved as a new name.</p>
             )}
@@ -139,13 +187,61 @@ const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson, carQuery 
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1">
               <Label htmlFor="bc-amount">Amount</Label>
-              <Input id="bc-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <Input
+                id="bc-amount"
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => {
+                  amountTyped.current = true;
+                  setAmount(e.target.value);
+                }}
+              />
+              {car && rateLines.length > 0 && !rateLine && person.trim().length > 1 && (
+                <p className="text-xs text-amber-600">The rate table pays {person.trim()} nothing on this car.</p>
+              )}
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="bc-paid">Paid on (leave blank if not paid yet)</Label>
               <Input id="bc-paid" type="date" value={paidAt} onChange={(e) => setPaidAt(e.target.value)} />
             </div>
           </div>
+          {already.length > 0 && (
+            <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              This car already has {already.length === 1 ? "a Buy Center line" : `${already.length} Buy Center lines`} for {person.trim()}:{" "}
+              {already.map((l) => `${l.amount.toLocaleString()}${l.paid ? " (paid)" : ""}`).join(", ")}. Saving adds another line on top.
+            </p>
+          )}
+          {car && rateLines.length > 0 && (
+            <div className="rounded-md border bg-muted/40 px-3 py-2 text-xs">
+              <p className="mb-1 font-medium">What the rate table pays on this car ({car.channel})</p>
+              <ul className="flex flex-col gap-0.5">
+                {rateLines.map((l) => (
+                  <li key={l.person}>
+                    <button
+                      type="button"
+                      className="underline-offset-2 hover:underline"
+                      onClick={() => {
+                        amountTyped.current = false;
+                        setPerson(l.person);
+                      }}
+                    >
+                      {l.person}: ${l.amount.toLocaleString()}
+                    </button>{" "}
+                    <span className="text-muted-foreground">({l.parts.join(" + ")})</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 text-muted-foreground">
+                Everyone the rate table pays on this car. Click a name to fill in that line (the amount can be changed).
+              </p>
+              {rateLines.length > 1 && (
+                <Button type="button" size="sm" variant="outline" className="mt-2" onClick={saveAll} disabled={saving}>
+                Save all {rateLines.length} line{rateLines.length === 1 ? "" : "s"} ($
+                {rateLines.reduce((a, l) => a + l.amount, 0).toLocaleString()})
+              </Button>
+              )}
+            </div>
+          )}
           <div className="flex flex-col gap-1">
             <Label htmlFor="bc-note">Note (optional)</Label>
             <Textarea id="bc-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
