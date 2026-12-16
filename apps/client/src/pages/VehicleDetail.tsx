@@ -234,7 +234,17 @@ const VehicleDetail = () => {
                     <TableCell>{commission.commission_type}</TableCell>
                     <TableCell>{commission.staff_id}</TableCell>
                     <TableCell>{formatMoney(commission.amount)}</TableCell>
-                    <TableCell>{shortDate(commission.eligible_at)}</TableCell>
+                    <TableCell>
+                      {commission.pay_status === "ready" ? (
+                        <span className="text-green-700">Ready to pay{commission.pay_status_date ? ` since ${commission.pay_status_date}` : ""}</span>
+                      ) : commission.pay_status === "paid" ? (
+                        <span className="text-muted-foreground">Paid</span>
+                      ) : commission.pay_status_note ? (
+                        <span className="text-muted-foreground">{commission.pay_status_note.replace(/^./, (c) => c.toUpperCase())}</span>
+                      ) : (
+                        shortDate(commission.eligible_at)
+                      )}
+                    </TableCell>
                     <TableCell>{shortDate(commission.paid_at)}</TableCell>
                     <TableCell>{commission.payment_id ?? "—"}</TableCell>
                   </TableRow>

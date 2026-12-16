@@ -4,6 +4,7 @@ import { baseVin } from "../lib/vin";
 import { foldName } from "../lib/nameFold";
 import { ensureVehicleChangeTables } from "../lib/schema";
 import { ensureRetailColumns } from "../lib/payroll/sheetTables";
+import { loadBookLines, payStatus } from "../lib/payroll/bookLines";
 import { carLabel, diffFields, fieldLabel, noteChange, valueText } from "../lib/activityLog";
 import { can, requirePermission } from "../middleware/requireAuth";
 import { ensureBookExtras } from "../lib/bookExtras";
@@ -243,10 +244,17 @@ router.get("/:id", async (req, res) => {
       }
     }
 
-    const [costLines, commissions] = await Promise.all([
+    const [costLines, rawCommissions, bookLines] = await Promise.all([
       db("vehicle_cost_line").where({ vehicle_id: vehicle.id }).orderBy("line_date", "desc"),
       db("vehicle_commission").where({ vehicle_id: vehicle.id }).orderBy("created_at", "desc"),
+      loadBookLines(vehicle.id),
     ]);
+    // each line's standing with Payroll (paid / ready to pay / waiting on ...), by the pay run's own lanes and gates
+    const statusOf = new Map(bookLines.map((l) => [l.id, payStatus(l)]));
+    const commissions = rawCommissions.map((c: { id: string; staff_id: string }) => {
+      const s = statusOf.get(c.id);
+      return { ...c, pay_status: s?.status ?? null, pay_status_date: s?.date ?? null, pay_status_note: s?.note ?? null };
+    });
 
     if (can(req, "vehicles.own_only")) {
       // a rep sees their own commission on the car, not the other person's, and no pack

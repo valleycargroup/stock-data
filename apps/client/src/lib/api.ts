@@ -162,6 +162,10 @@ export interface VehicleCommission {
   eligible_at: string | null;
   paid_at: string | null;
   created_at: string;
+  // where the line stands with Payroll, worked out by the pay run's own lanes and gates (car page)
+  pay_status?: "paid" | "ready" | "waiting" | "no_lane" | null;
+  pay_status_date?: string | null;
+  pay_status_note?: string | null;
 }
 
 export interface VehicleDetail extends Vehicle {
