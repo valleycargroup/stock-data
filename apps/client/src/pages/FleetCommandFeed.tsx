@@ -171,7 +171,9 @@ const FleetCommandFeed = () => {
       <PausedBanner app="Fleet Command" pause={summary.pause} />
       <p className="text-sm text-muted-foreground">
         Where Fleet Command says each car is, read straight from Fleet Command and set beside the book. A pull writes
-        one thing into the book: the delivered date, from the day Fleet Command marked outbound transport delivered. A
+        two things into the book. First, each car's recon and transport costs: a recon job once it is done and approved
+        for payment, a transport leg once it has a cost (they show on the car, and on the Recon and Transport pages).
+        Second, the delivered date, from the day Fleet Command marked outbound transport delivered. A
         blank is filled, a date from the spreadsheet is replaced and a date Fleet Command set before is kept up to date; a
         date edited here by a person is never overwritten. It is not written when the car has been kicked since, is on its way back, or has no sale in the
         book. The delivered date is one of the commission gates, so filling it can make a commission payable. Sales
