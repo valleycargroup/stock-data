@@ -170,7 +170,7 @@ const Transport = () => {
       </Fold>
 
       <Fold title="Haulers" hint={`${count(report.haulers.count)} of them`}>
-        <GroupTable label="Hauler" countLabel="Loads" groups={report.haulers.rows} total={report.haulers.count} onPick={(k) => show({ vendor: k })} />
+        <GroupTable label="Hauler" countLabel="Loads" groups={report.haulers.rows} total={report.haulers.count} onPick={(k) => show({ vendor: k })} showPaid />
       </Fold>
 
       <Fold title="Lanes" hint={`${count(report.lanes.count)} distinct`}>

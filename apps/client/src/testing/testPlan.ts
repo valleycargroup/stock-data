@@ -924,7 +924,7 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s(
         "Click Transport in the sidebar.",
-        'Tiles INBOUND, OUTBOUND, KICKED, ALL TRANSPORT, each like "2,310 loads · $420 each", split by market, with blue "See the loads". Then "When the haulers were paid", "Each leg, month by month", "Haulers", "Lanes", "Kicked transport: what the unwinds cost" (only when there are kicked loads), and "Every load".',
+        'Tiles INBOUND, OUTBOUND, KICKED, ALL TRANSPORT, each like "2,310 loads · $420 each", split by market, with blue "See the loads". Then "When the haulers were paid", "Each leg, month by month", "Haulers" (Spent, Paid, Not paid), "Lanes", "Kicked transport: what the unwinds cost" (only when there are kicked loads), and "Every load".',
       ),
       s("Click the market buttons at the top right: Phoenix, Dallas, Other, All markets.", "Every number follows the market."),
       s(
