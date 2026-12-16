@@ -39,6 +39,9 @@ const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson, carQuery 
   const rateLines = car?.rate_lines ?? [];
   const rateLine = rateLines.find((l) => l.person.toLowerCase() === person.trim().toLowerCase()) ?? null;
   const already = (car?.existing_lines ?? []).filter((l) => l.person.toLowerCase() === person.trim().toLowerCase());
+  // the person's unpaid line typed in by hand: saving updates it, unless "add another" is ticked
+  const toUpdate = already.find((l) => l.typed && !l.paid) ?? null;
+  const [addAnother, setAddAnother] = useState(false);
   useEffect(() => {
     if (amountTyped.current || !car) return;
     setAmount(rateLine ? String(rateLine.amount) : "");
@@ -60,6 +63,7 @@ const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson, carQuery 
     }
     setPerson(presetPerson || "");
     setAmount("");
+    setAddAnother(false);
     amountTyped.current = false;
     setPaidAt("");
     setNote("");
@@ -87,8 +91,13 @@ const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson, carQuery 
     if (!Number.isFinite(n) || n === 0) return setError("Enter an amount other than zero.");
     setSaving(true);
     try {
-      const r = await bcBoardApi.addEntry({ vehicleId: car.id, person: person.trim(), amount: n, paidAt: paidAt || null, note: note.trim() || null });
-      toast({ title: "Commission saved", description: `$${n.toLocaleString()} for ${r.person} on ${car.stock_number || car.vin}.` });
+      const r = await bcBoardApi.addEntry({ vehicleId: car.id, person: person.trim(), amount: n, paidAt: paidAt || null, note: note.trim() || null, addAnother });
+      toast({
+        title: r.updated ? "Commission updated" : "Commission saved",
+        description: r.updated
+          ? `${r.person} on ${car.stock_number || car.vin}: ${r.updated.from.toLocaleString()} → ${n.toLocaleString()}.`
+          : `${n.toLocaleString()} for ${r.person} on ${car.stock_number || car.vin}.`,
+      });
       onSaved();
       onClose();
     } catch (e) {
@@ -207,18 +216,30 @@ const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson, carQuery 
             </div>
           </div>
           {already.length > 0 && (
-            <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              This car already has {already.length === 1 ? "a Buy Center line" : `${already.length} Buy Center lines`} for {person.trim()}:{" "}
-              {already.map((l) => `$${l.amount.toLocaleString()}${l.paid ? " (paid)" : ""}`).join(", ")}. Saving adds another line on top. They are on{" "}
-              <Link to={`/vehicles/${car!.id}`} onClick={onClose} className="underline">
-                the car's page
-              </Link>{" "}
-              and on{" "}
-              <Link to={`/buy-center/${encodeURIComponent(person.trim())}`} onClick={onClose} className="underline">
-                {person.trim()}'s Buy Center page
-              </Link>
-              , where a line typed in by mistake can be removed.
-            </p>
+            <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              <p>
+                {person.trim()} already has {already.length === 1 ? "a Buy Center line" : `${already.length} Buy Center lines`} on this car:{" "}
+                {already.map((l) => `$${l.amount.toLocaleString()}${l.paid ? " (paid)" : l.typed ? "" : " (from the upload)"}`).join(", ")}.{" "}
+                {toUpdate && !addAnother
+                  ? `Saving changes that line ($${toUpdate.amount.toLocaleString()}) to the amount below; it does not add another.`
+                  : "Saving adds another line on top."}{" "}
+                See them on{" "}
+                <Link to={`/vehicles/${car!.id}`} onClick={onClose} className="underline">
+                  the car's page
+                </Link>{" "}
+                or{" "}
+                <Link to={`/buy-center/${encodeURIComponent(person.trim())}`} onClick={onClose} className="underline">
+                  {person.trim()}'s Buy Center page
+                </Link>
+                .
+              </p>
+              {toUpdate && (
+                <label className="mt-1 flex items-center gap-2">
+                  <input type="checkbox" checked={addAnother} onChange={(e) => setAddAnother(e.target.checked)} />
+                  Add it as an extra line on top instead (e.g. a bonus on this car)
+                </label>
+              )}
+            </div>
           )}
           {car && rateLines.length > 0 && (
             <div className="rounded-md border bg-muted/40 px-3 py-2 text-xs">
@@ -262,7 +283,7 @@ const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson, carQuery 
             Cancel
           </Button>
           <Button onClick={save} disabled={saving}>
-            {saving ? "Saving…" : "Save commission"}
+            {saving ? "Saving…" : toUpdate && !addAnother ? "Update commission" : "Save commission"}
           </Button>
         </DialogFooter>
       </DialogContent>

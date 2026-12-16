@@ -88,7 +88,7 @@ export interface EntryCar {
   crm_buyer?: string | null; // the buyer the CRM names on the car
   // what Settings > Book setup > Buy Center commission pays on the car (empty: not Buy Center, or not in the CRM)
   rate_kind?: string | null;
-  existing_lines?: { person: string; amount: number; paid: boolean }[]; // Buy Center lines already on the car
+  existing_lines?: { person: string; amount: number; paid: boolean; typed: boolean }[]; // Buy Center lines already on the car
   crm_people?: { role: "buyer" | "booker" | "searcher" | "agent"; name: string }[]; // who the CRM names on the car
   rate_lines?: { person: string; parts: string[]; amount: number }[];
 }
@@ -116,9 +116,9 @@ export const bcBoardApi = {
   cars: (who: string, set: string, year: number, q = "") => get<CarList>("/api/buy-center/cars", { who, set, year, q: q || undefined }),
   findCar: (q: string) => get<EntryCar[]>("/api/buy-center/entry/car", { q }),
   names: () => get<string[]>("/api/buy-center/entry/names"),
-  async addEntry(body: { vehicleId: string; person: string; amount: number; paidAt: string | null; note: string | null }) {
+  async addEntry(body: { vehicleId: string; person: string; amount: number; paidAt: string | null; note: string | null; addAnother?: boolean }) {
     try {
-      const r = await api.post<Resp<{ id: string; person: string }>>("/api/buy-center/entry", body);
+      const r = await api.post<Resp<{ id: string; person: string; updated: { from: number } | null }>>("/api/buy-center/entry", body);
       if (!r.data.success) throw new Error(r.data.message ?? "Failed to save");
       return r.data.data;
     } catch (e: any) {

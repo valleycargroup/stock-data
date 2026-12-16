@@ -2277,6 +2277,8 @@ export const TEST_PLAN: TestCase[] = [
       s("Type an override name in Settings first, then do the same on a car with a different booker.", 'The box lists the buyer, the booker and the override, each with its amount, and a "Save all 3 lines" button. Clicking a name fills Person and Amount.'),
       s("Type a different amount, then change Person.", "The typed amount stays (it is only filled while nobody has typed one)."),
       s("Save the line, then open the dialog again for the same car and person.", 'An amber note: "This car already has a Buy Center line for … $300. Saving adds another line on top." with links to the car\'s page and the person\'s Buy Center page.'),
+      s("Type 250 and press the button, now called \"Update commission\".", 'Toast "Commission updated" … $300 → $250. Still one line for that person on the car (no second line); Activity > Change log: "Buy Center commission changed: … 300 → 250".'),
+      s("Open the dialog again, tick \"Add it as an extra line on top instead\", amount 25, Save commission.", "A second line of $25 is added; the first stays $250."),
       s("Close the dialog and scroll down on Buy Center.", 'A card "Lines on cars not sold yet" lists both lines (VIN, channel, bought, person, $300, due or waiting, who typed it). Remove on one: it goes, the count drops by one.'),
     ],
   },

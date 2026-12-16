@@ -271,11 +271,16 @@ export async function findCarForEntry(query: string) {
       .map((role) => ({ role, name: foldName(b[role] as string) }));
   };
   // the Buy Center lines the car already has, so the dialog can warn before a second one for the same person
-  const have: { vehicle_id: string; staff_id: string; amount: string; paid_at: Date | null; payment_id: string | null }[] = rows.length
-    ? await db("vehicle_commission").whereIn("vehicle_id", rows.map((r) => r.id)).where("commission_type", "bc_buyer").select("vehicle_id", "staff_id", "amount", "paid_at", "payment_id")
+  const have: { vehicle_id: string; staff_id: string; amount: string; paid_at: Date | null; payment_id: string | null; typed: string | null }[] = rows.length
+    ? await db("vehicle_commission as c")
+        .leftJoin("bc_commission_entry as e", "e.commission_id", "c.id")
+        .whereIn("c.vehicle_id", rows.map((r) => r.id))
+        .where("c.commission_type", "bc_buyer")
+        .orderBy("c.created_at", "asc")
+        .select("c.vehicle_id", "c.staff_id", "c.amount", "c.paid_at", "c.payment_id", "e.commission_id as typed")
     : [];
   return rows.map((r) => ({
-    existing_lines: have.filter((h) => h.vehicle_id === r.id).map((h) => ({ person: h.staff_id, amount: Number(h.amount), paid: !!(h.paid_at || h.payment_id) })),
+    existing_lines: have.filter((h) => h.vehicle_id === r.id).map((h) => ({ person: h.staff_id, amount: Number(h.amount), paid: !!(h.paid_at || h.payment_id), typed: !!h.typed })),
     crm_buyer: buyerOf.get(String(r.vin).trim().toUpperCase().replace(/(BB)+$/, "")) ?? null,
     crm_people: peopleOf(String(r.vin).trim().toUpperCase().replace(/(BB)+$/, "")),
     id: r.id,
@@ -296,9 +301,33 @@ export async function knownBcNames(): Promise<string[]> {
   return Array.from(new Set(all.map((n) => foldName(n)))).filter((n) => !BC_EXCLUDE.has(n)).sort();
 }
 
-export async function addBcEntry(input: { vehicleId: string; person: string; amount: number; paidAt: string | null; note: string | null }, by: { name: string; email: string }) {
+/**
+ * A typed line. When the person already has an unpaid line typed in by hand on the car, that line is updated instead
+ * of a second one being added (Michael 2026-12-15: "why would it allow 2 and not just update the original?"), unless
+ * addAnother asks for an extra line on top. Paid lines and uploaded lines are never changed here.
+ */
+export async function addBcEntry(
+  input: { vehicleId: string; person: string; amount: number; paidAt: string | null; note: string | null; addAnother?: boolean },
+  by: { name: string; email: string },
+): Promise<{ id: string; updated: { from: number; fromPaidAt: string | null } | null }> {
   await ensureBcEntryTable();
   return db.transaction(async (trx) => {
+    if (!input.addAnother) {
+      const mine = await trx("vehicle_commission as c")
+        .join("bc_commission_entry as e", "e.commission_id", "c.id")
+        .where({ "c.vehicle_id": input.vehicleId, "c.commission_type": "bc_buyer", "c.staff_id": foldName(input.person) })
+        .whereNull("c.payment_id")
+        .whereNull("c.paid_at")
+        .orderBy("c.created_at", "asc")
+        .first("c.id", "c.amount", "c.paid_at");
+      if (mine) {
+        await trx("vehicle_commission").where({ id: mine.id }).update({ amount: input.amount, paid_at: input.paidAt });
+        await trx("bc_commission_entry")
+          .where({ commission_id: mine.id })
+          .update({ added_by: by.name, added_by_email: by.email, ...(input.note !== null ? { note: input.note } : {}) });
+        return { id: mine.id as string, updated: { from: Number(mine.amount), fromPaidAt: null } };
+      }
+    }
     const [line] = await trx("vehicle_commission")
       .insert({
         vehicle_id: input.vehicleId,
@@ -311,7 +340,7 @@ export async function addBcEntry(input: { vehicleId: string; person: string; amo
       })
       .returning(["id"]);
     await trx("bc_commission_entry").insert({ commission_id: line.id, added_by: by.name, added_by_email: by.email, note: input.note });
-    return line.id as string;
+    return { id: line.id as string, updated: null };
   });
 }
 

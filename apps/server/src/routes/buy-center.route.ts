@@ -132,6 +132,7 @@ const entrySchema = z.object({
   amount: z.coerce.number().refine((n) => Number.isFinite(n) && n !== 0 && Math.abs(n) < 100000, "Enter an amount other than zero"),
   paidAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   note: z.string().trim().max(500).nullable().optional(),
+  addAnother: z.boolean().optional(), // an extra line on top instead of updating the person's unpaid typed line
 });
 
 router.post("/entry", requirePermission("buy_center.hand_entry"), async (req, res) => {
@@ -143,12 +144,14 @@ router.post("/entry", requirePermission("buy_center.hand_entry"), async (req, re
     const car = await db("vehicle").where({ id: parsed.data.vehicleId }).first("id");
     if (!car) return res.status(404).json({ success: false, message: "That car is not in the book" });
     const person = foldName(parsed.data.person);
-    if (BC_EXCLUDE.has(person)) {
+    // the override (Settings > Book setup > Buy Center commission) may be typed in; anyone else held off the board may not
+    const override = foldName((await db("bc_rate_override").where({ id: 1 }).first("name").catch(() => null))?.name || "");
+    if (BC_EXCLUDE.has(person) && person !== override) {
       return res.status(400).json({ success: false, message: `${person} is left off the Buy Center board (an override, not a buyer)` });
     }
     const me = await db("app_user").where({ id: req.user!.sub }).first("full_name", "email");
-    const id = await addBcEntry(
-      { vehicleId: car.id, person, amount: parsed.data.amount, paidAt: parsed.data.paidAt || null, note: parsed.data.note || null },
+    const { id, updated } = await addBcEntry(
+      { vehicleId: car.id, person, amount: parsed.data.amount, paidAt: parsed.data.paidAt || null, note: parsed.data.note || null, addAnother: parsed.data.addAnother },
       { name: me?.full_name || me?.email || req.user!.email, email: me?.email || req.user!.email },
     );
     const v = await db("vehicle").where({ id: car.id }).first("vin", "stock_number");
@@ -156,10 +159,14 @@ router.post("/entry", requirePermission("buy_center.hand_entry"), async (req, re
       recordType: "vehicle",
       recordId: car.id,
       recordLabel: carLabel(v),
-      summary: `Buy Center commission typed in: ${person} ${parsed.data.amount}`,
-      changes: diffFields(null, { person, amount: parsed.data.amount, paid_at: parsed.data.paidAt || null, note: parsed.data.note || null }),
+      summary: updated
+        ? `Buy Center commission changed: ${person} ${updated.from} → ${parsed.data.amount}`
+        : `Buy Center commission typed in: ${person} ${parsed.data.amount}`,
+      changes: updated
+        ? diffFields({ person, amount: updated.from }, { person, amount: parsed.data.amount })
+        : diffFields(null, { person, amount: parsed.data.amount, paid_at: parsed.data.paidAt || null, note: parsed.data.note || null }),
     });
-    return res.json({ success: true, data: { id, person } });
+    return res.json({ success: true, data: { id, person, updated: updated ? { from: updated.from } : null } });
   } catch (error) {
     console.error("Failed to add a Buy Center commission", error);
     return res.status(500).json({ success: false, message: "Failed to save the commission" });
