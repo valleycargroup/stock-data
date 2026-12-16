@@ -1923,6 +1923,8 @@ export interface Person {
   name: string;
   status: "current" | "left";
   statusReason: string | null;
+  // paid Buy Center commission by the rate table (Settings > Book setup > Buy Center commission)
+  bcCommission: boolean;
   note: string | null;
   createdBy: string | null;
   createdAt: string;
@@ -2003,6 +2005,7 @@ export const peopleApi = {
   unlink: (aliasId: string, reason: string) => api.post(`/api/people/aliases/${aliasId}/unlink`, { reason }),
   rename: (personId: string, name: string) => api.post(`/api/people/${personId}/rename`, { name }),
   status: (personId: string, status: "current" | "left", reason: string | null) => api.post(`/api/people/${personId}/status`, { status, reason }),
+  bcCommission: (personId: string, paid: boolean) => api.post(`/api/people/${personId}/bc-commission`, { paid }),
   linkApp: (system: AppSystem, externalId: string, personId: string) => api.post("/api/people/apps/link", { system, externalId, personId }),
   newFromApp: (system: AppSystem, externalId: string, name: string | null) => api.post("/api/people/apps/new", { system, externalId, name }),
   skipApp: (system: AppSystem, externalId: string, reason: string | null) => api.post("/api/people/apps/skip", { system, externalId, reason }),

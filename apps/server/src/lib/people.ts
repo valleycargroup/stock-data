@@ -113,6 +113,9 @@ export function ensurePeopleTables(): Promise<void> {
         skipped_at timestamptz NOT NULL DEFAULT now(),
         PRIMARY KEY (system, external_id)
       );
+      -- 2026-12-15: whether the person is paid Buy Center commission (lib/bcRates.ts): unticked, the rate table gives
+      -- them no line and a booker's amount goes to the buyer (the sheet never paid some bookers)
+      ALTER TABLE person ADD COLUMN IF NOT EXISTS bc_commission boolean NOT NULL DEFAULT true;
     `,
       )
       .then(() => undefined)
@@ -494,6 +497,7 @@ export async function peopleDirectory() {
       name: p.name,
       status: p.status,
       statusReason: p.status_reason,
+      bcCommission: p.bc_commission !== false,
       note: p.note,
       createdBy: p.created_by,
       createdAt: p.created_at,
@@ -683,6 +687,23 @@ export async function renamePerson(personId: string, name: string, by: string): 
       await trx("person_alias").insert({ person_id: personId, alias: oldKey, source: "rename", created_by: by });
     }
     await log(trx, { by, action: "renamed", personId, personName: display, alias: p.name, detail: `${p.name} → ${display}` });
+  });
+}
+
+// Paid Buy Center commission or not (lib/bcRates.ts). Only cars given lines after the change follow it.
+export async function setPersonBcCommission(personIds: string[], paid: boolean, by: string, why: string | null = null): Promise<number> {
+  await ensurePeopleTables();
+  return db.transaction(async (trx) => {
+    let n = 0;
+    for (const id of personIds) {
+      const p = await trx("person").where({ id }).first();
+      if (!p) throw new PersonError("That person is not in the directory.");
+      if ((p.bc_commission !== false) === paid) continue;
+      await trx("person").where({ id }).update({ bc_commission: paid, updated_at: trx.fn.now() });
+      await log(trx, { by, action: paid ? "paid Buy Center commission" : "not paid Buy Center commission", personId: id, personName: p.name, detail: why });
+      n += 1;
+    }
+    return n;
   });
 }
 

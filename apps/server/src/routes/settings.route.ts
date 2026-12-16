@@ -15,7 +15,8 @@ import { ensureFleetCommandTables } from "../lib/schema";
 import bookConfigRouter from "./book-config.route";
 import payrollSettingsRouter from "./payroll-settings.route";
 import { diffFields, noteChange } from "../lib/activityLog";
-import { BC_KINDS, BC_ROLES, bcRates, setBcRates } from "../lib/bcRates";
+import { BC_KINDS, BC_ROLES, bcRates, setBcOverride, setBcRates } from "../lib/bcRates";
+import { setPersonBcCommission } from "../lib/people";
 import { DECISION_GROUPS, decisionsNow, findDecision, setDecision } from "../lib/decisions";
 
 // Settings (full admin, the mount gate in app.ts): everything about how Stock Data gets its data, in one
@@ -36,11 +37,29 @@ router.get("/bc-rates", async (_req, res) => {
     return res.status(500).json({ success: false, message: "Failed to load the Buy Center commission amounts" });
   }
 });
+// "Mark these as not paid": the people the book never paid (bcRates().suggestNotPaid), unticked on People at once
+router.post("/bc-rates/not-paid", async (req, res) => {
+  const body = z.object({ personIds: z.array(z.string().uuid()).min(1).max(200) }).safeParse(req.body);
+  if (!body.success) return res.status(400).json({ success: false, message: "Pick the people" });
+  try {
+    const changed = await setPersonBcCommission(body.data.personIds, false, req.user?.email ?? "tech support", "from Settings > Book setup > Buy Center commission: the book never paid them");
+    return res.json({ success: true, data: { changed, ...(await bcRates()) } });
+  } catch (error) {
+    return res.status(400).json({ success: false, message: error instanceof Error ? error.message : "Could not save" });
+  }
+});
 router.put("/bc-rates", async (req, res) => {
-  const body = z.object({ rates: z.array(z.object({ role: z.enum(BC_ROLES), kind: z.enum(BC_KINDS), amount: z.number() })).max(50) }).safeParse(req.body);
+  const body = z
+    .object({
+      rates: z.array(z.object({ role: z.enum(BC_ROLES), kind: z.enum(BC_KINDS), amount: z.number() })).max(50),
+      override: z.string().trim().max(120).nullish(),
+    })
+    .safeParse(req.body);
   if (!body.success) return res.status(400).json({ success: false, message: "Send each role, kind and amount" });
   try {
-    const changed = await setBcRates(body.data.rates, req.user?.email ?? "tech support");
+    const by = req.user?.email ?? "tech support";
+    let changed = await setBcRates(body.data.rates, by);
+    if (body.data.override !== undefined && (await setBcOverride(body.data.override ?? null, by))) changed += 1;
     return res.json({ success: true, data: { changed, ...(await bcRates()) } });
   } catch (error) {
     return res.status(400).json({ success: false, message: error instanceof Error ? error.message : "Could not save" });

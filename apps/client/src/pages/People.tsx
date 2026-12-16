@@ -671,6 +671,18 @@ function PersonDetail({ p, manage, run, logins }: { p: Person; manage: boolean; 
           <span />
         )}
         <div className="flex items-center gap-3">
+          <label
+            className="flex items-center gap-2 text-sm"
+            title="Unticked, the Buy Center commission rate table gives them no line; a booker's amount goes to the buyer instead (Settings > Book setup > Buy Center commission). Lines already made, and lines typed by hand, are not changed."
+          >
+            <input
+              type="checkbox"
+              checked={p.bcCommission}
+              disabled={!manage}
+              onChange={(e) => run(peopleApi.bcCommission(p.id, e.target.checked), e.target.checked ? `${p.name} is paid Buy Center commission` : `${p.name} is not paid Buy Center commission`)}
+            />
+            Paid Buy Center commission
+          </label>
           <span className="text-xs text-muted-foreground">
             Added {when(p.createdAt)} by {p.createdBy || "—"}
           </span>

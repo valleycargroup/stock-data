@@ -14,6 +14,7 @@ import {
   newPerson,
   peopleDirectory,
   renamePerson,
+  setPersonBcCommission,
   setPersonStatus,
   skipName,
   unlinkName,
@@ -181,6 +182,17 @@ router.post("/:id/rename", manage, async (req, res) => {
     return res.json({ success: true });
   } catch (error) {
     return fail(res, error, "rename the person");
+  }
+});
+
+router.post("/:id/bc-commission", manage, async (req, res) => {
+  const b = z.object({ paid: z.boolean() }).safeParse(req.body);
+  if (!b.success) return res.status(400).json({ success: false, message: "Say paid or not paid" });
+  try {
+    await setPersonBcCommission([req.params.id], b.data.paid, who(req));
+    return res.json({ success: true });
+  } catch (error) {
+    return fail(res, error, "change Buy Center commission");
   }
 });
 

@@ -3,28 +3,37 @@ import db from "./db";
 import { getSetting, logSettingChange } from "./appSettings";
 import { loadBookConfig } from "./bookConfig";
 import { ensureBcEntryTable } from "./buyCenter";
-import { foldName } from "./nameFold";
+import { ensurePeopleTables } from "./people";
+import { BC_EXCLUDE, foldName, foldSpelling } from "./nameFold";
 
 // Buy Center commission rate table (Michael 2026-12-15: "lets add default, etc", there was no place for a commission
-// formula). Darren's sheet never worked these out: every BUY_CENTER_COMM line is typed by hand. The amounts typed
-// follow a pattern by role (in the book on 2026-12-11: 300 + 50 on 224 cars, 50 on 215, 200 + 100 + 50 on 189, ...),
-// read as buyer $200, booker $100, searcher $50 and a second $50 for the agent, one person in two roles getting both.
+// formula). Darren's sheet never worked these out: every BUY_CENTER_COMM line is typed by hand. Matched against the
+// CRM's people on 712 of the sheet's cars (2026-12-15, "base on the stockdata sheet how can this be set up to
+// reproduce"), the typed lines follow one rule: $300 a car between the buyer ($200) and the booker ($100); a buyer who
+// also booked gets the $300; a booker who is never paid Buy Center commission (People: the person's "Paid Buy Center
+// commission" unticked) leaves their $100 to the buyer; the searcher and the agent are not paid separately; and the
+// override (JAMES ONKEN, lib/nameFold.ts BC_EXCLUDE) gets $50 on every car. That rule gives the same amounts as the
+// sheet on 473 of the 712 cars; the rest are hand extras ($225 / $125, a second $100) still typed on Buy Center.
 // Those are the starting amounts; Settings > Book setup > Buy Center commission changes them, per role and per kind of
 // Buy Center car (regular, fleet, driveway).
 //
 // Settings > Book Rules (Payroll) "Buy Center commission lines from the CRM" (off at first): when on, a car the CRM
-// adds to the book (from the day it was turned on) gets one line per person the CRM names on the purchase (buyer,
-// booker, searcher, agent), at these amounts, once. The lines are ordinary bc_buyer lines, recorded in
-// bc_commission_entry as added by "Rate table", so Payroll counts them and they can be removed like a typed line.
-// A BUY_CENTER_COMM upload that has lines for the car replaces its unpaid rate-table lines (a typed amount wins).
+// adds to the book (from the day it was turned on) gets its lines once. The lines are ordinary bc_buyer lines,
+// recorded in bc_commission_entry as added by "Rate table", so Payroll counts them and they can be removed like a typed
+// line. A BUY_CENTER_COMM upload that has lines for the car replaces its unpaid rate-table lines (a typed amount wins).
 
-export const BC_ROLES = ["buyer", "booker", "searcher", "agent"] as const;
+export const CRM_ROLES = ["buyer", "booker", "searcher", "agent"] as const;
+export type CrmRole = (typeof CRM_ROLES)[number];
+// the rate table's rows: the CRM's people on the purchase, then the override (one named person on every car)
+export const BC_ROLES = [...CRM_ROLES, "override"] as const;
 export type BcRole = (typeof BC_ROLES)[number];
 export const BC_KINDS = ["regular", "fleet", "driveway"] as const;
 export type BcKind = (typeof BC_KINDS)[number];
 export const RATE_ADDED_BY = "Rate table";
-const STARTING: Record<BcRole, number> = { buyer: 200, booker: 100, searcher: 50, agent: 50 };
-const ROLE_LABEL: Record<BcRole, string> = { buyer: "Buyer", booker: "Booker", searcher: "Searcher", agent: "Agent" };
+const STARTING: Record<BcRole, number> = { buyer: 200, booker: 100, searcher: 0, agent: 0, override: 50 };
+// the override's starting name: the one the sheet pays on nearly every car (lib/nameFold.ts)
+const STARTING_OVERRIDE = Array.from(BC_EXCLUDE)[0] ?? null;
+const ROLE_LABEL: Record<BcRole, string> = { buyer: "Buyer", booker: "Booker", searcher: "Searcher", agent: "Agent", override: "Override" };
 
 export interface BcRate {
   role: BcRole;
@@ -52,11 +61,23 @@ function ensureTables(): Promise<void> {
           lines integer NOT NULL,
           applied_at timestamptz NOT NULL DEFAULT now()
         );
+        CREATE TABLE IF NOT EXISTS bc_rate_override (
+          id integer PRIMARY KEY CHECK (id = 1),
+          name text,
+          changed_by text,
+          changed_at timestamptz
+        );
       `);
       for (const role of BC_ROLES)
-        for (const kind of BC_KINDS)
+        for (const kind of BC_KINDS) {
           await db("bc_commission_rate").insert({ role, kind, amount: STARTING[role] }).onConflict(["role", "kind"]).ignore();
+          // an amount nobody has changed follows the starting amount (the first table, 2026-12-15, started the
+          // searcher and the agent at $50)
+          await db("bc_commission_rate").where({ role, kind }).whereNull("changed_by").update({ amount: STARTING[role] });
+        }
+      await db("bc_rate_override").insert({ id: 1, name: STARTING_OVERRIDE }).onConflict("id").ignore();
       await ensureBcEntryTable();
+      await ensurePeopleTables();
     })().catch((e) => {
       ensured = null;
       throw e;
@@ -68,14 +89,32 @@ function ensureTables(): Promise<void> {
 /** Call before a pull opens its transaction (creates the tables on its own connection). */
 export const ensureBcRateTables = ensureTables;
 
-export async function bcRates(): Promise<{ rates: BcRate[]; starting: Record<BcRole, number> }> {
+export interface BcRatesView {
+  rates: BcRate[];
+  starting: Record<BcRole, number>;
+  override: { name: string | null; changedBy: string | null; changedAt: string | null };
+  // People with "Paid Buy Center commission" unticked
+  notPaid: { id: string; name: string }[];
+  // people the book's typed lines never paid on cars the CRM names them on (3 or more), still ticked on People
+  suggestNotPaid: { id: string; name: string; cars: number }[];
+}
+
+export async function bcRates(): Promise<BcRatesView> {
   await ensureTables();
   const rows: { role: BcRole; kind: BcKind; amount: string; changed_by: string | null; changed_at: Date | null }[] = await db("bc_commission_rate").select("*");
   const rates = rows
     .filter((r) => (BC_ROLES as readonly string[]).includes(r.role) && (BC_KINDS as readonly string[]).includes(r.kind))
     .map((r) => ({ role: r.role, kind: r.kind, amount: Number(r.amount), changedBy: r.changed_by, changedAt: r.changed_at ? new Date(r.changed_at).toISOString() : null }))
     .sort((a, b) => BC_ROLES.indexOf(a.role) - BC_ROLES.indexOf(b.role) || BC_KINDS.indexOf(a.kind) - BC_KINDS.indexOf(b.kind));
-  return { rates, starting: STARTING };
+  const o = await db("bc_rate_override").where({ id: 1 }).first();
+  const notPaid: { id: string; name: string }[] = await db("person").where({ bc_commission: false }).select("id", "name").orderBy("name");
+  return {
+    rates,
+    starting: STARTING,
+    override: { name: o?.name ?? null, changedBy: o?.changed_by ?? null, changedAt: o?.changed_at ? new Date(o.changed_at).toISOString() : null },
+    notPaid,
+    suggestNotPaid: await neverPaid(),
+  };
 }
 
 /** Saves the amounts given; each changed one is in Settings > Change log. Cars already given lines keep them. */
@@ -96,6 +135,17 @@ export async function setBcRates(input: { role: BcRole; kind: BcKind; amount: nu
   return changed;
 }
 
+/** The override: one person paid on every Buy Center car the rate table gives lines (empty = nobody). */
+export async function setBcOverride(name: string | null, by: string): Promise<boolean> {
+  await ensureTables();
+  const clean = name && name.trim() ? foldSpelling(name) : null;
+  const before = await db("bc_rate_override").where({ id: 1 }).first();
+  if ((before?.name ?? null) === clean) return false;
+  await db("bc_rate_override").where({ id: 1 }).update({ name: clean, changed_by: by, changed_at: db.fn.now() });
+  await logSettingChange("bc_commission_override", before?.name ?? null, clean, by);
+  return true;
+}
+
 // The day "Buy Center commission lines from the CRM" was last turned on: only cars bought from then get lines, so
 // turning it on never adds lines to older cars the sheet already paid.
 async function onSince(q: Knex | Knex.Transaction): Promise<string | null> {
@@ -110,28 +160,102 @@ const realName = (n: string | null | undefined): string | null => {
   return f;
 };
 
+// Every person by each name they are known by (as foldName gives it), with their "Paid Buy Center commission" tick
+async function personByName(q: Knex | Knex.Transaction = db): Promise<Map<string, { id: string; name: string; paid: boolean }>> {
+  const rows: { id: string; name: string; bc_commission: boolean | null; alias: string | null }[] = await q("person as p")
+    .leftJoin("person_alias as a", "a.person_id", "p.id")
+    .select("p.id", "p.name", "p.bc_commission", "a.alias");
+  const out = new Map<string, { id: string; name: string; paid: boolean }>();
+  for (const r of rows) {
+    const p = { id: r.id, name: r.name, paid: r.bc_commission !== false };
+    for (const n of [r.name, r.alias]) {
+      if (!n) continue;
+      out.set(foldSpelling(n), p);
+      out.set(foldName(n), p);
+    }
+  }
+  return out;
+}
+
+// Who the book's Buy Center lines never paid although the CRM names them as buyer or booker on the car: on cars that
+// have typed lines, a person named on 3 or more of them and paid on none.
+async function neverPaid(): Promise<{ id: string; name: string; cars: number }[]> {
+  if (!(await db.raw("select to_regclass('public.crm_vehicle') as t")).rows[0]?.t) return [];
+  const rows: { buyer: string | null; booker: string | null; staff: string[] | null }[] = (
+    await db.raw(`
+      select cv.buyer, cv.booker, array_agg(c.staff_id) as staff
+      from vehicle v
+      join crm_vehicle cv on cv.base_vin = regexp_replace(upper(trim(v.vin)), '(BB)+$', '')
+      join vehicle_commission c on c.vehicle_id = v.id and c.commission_type = 'bc_buyer'
+      group by v.id, cv.buyer, cv.booker`)
+  ).rows;
+  const tally = new Map<string, { cars: number; paid: number }>();
+  for (const r of rows) {
+    const paid = new Set((r.staff || []).map((s) => foldName(s)));
+    for (const who of new Set([realName(r.buyer), realName(r.booker)].filter((x): x is string => !!x))) {
+      const t = tally.get(who) ?? { cars: 0, paid: 0 };
+      t.cars += 1;
+      if (paid.has(who)) t.paid += 1;
+      tally.set(who, t);
+    }
+  }
+  const people = await personByName();
+  const out = new Map<string, { id: string; name: string; cars: number }>();
+  for (const [who, t] of tally) {
+    if (t.cars < 3 || t.paid > 0) continue;
+    const p = people.get(who);
+    if (p && p.paid) out.set(p.id, { id: p.id, name: p.name, cars: (out.get(p.id)?.cars ?? 0) + t.cars });
+  }
+  return Array.from(out.values()).sort((a, b) => b.cars - a.cars || a.name.localeCompare(b.name));
+}
+
 export interface RateLinePlan {
   person: string;
-  roles: BcRole[];
+  // what the line is for, in plain words ("Buyer", "Booker's share (… is not paid Buy Center commission)")
+  parts: string[];
   amount: number;
 }
 
-/** The lines the rate table gives one car, from the CRM's people on it. */
-export function planLines(people: Partial<Record<BcRole, string | null>>, rateFor: (role: BcRole) => number, samePerson: number): RateLinePlan[] {
-  const byPerson = new Map<string, BcRole[]>();
-  for (const role of BC_ROLES) {
+/**
+ * The lines the rate table gives one car, from the CRM's people on it.
+ * - one person in two roles: samePerson 1 adds the amounts up, 2 pays only the larger;
+ * - someone not paid Buy Center commission (People) gets no line; their amount goes to the buyer when the buyer is paid;
+ *   a buyer who is not paid gets nothing, and nobody gets their share;
+ * - the override gets their amount on every car, as a line of its own.
+ */
+export function planLines(
+  people: Partial<Record<CrmRole, string | null>>,
+  rateFor: (role: BcRole) => number,
+  samePerson: number,
+  isPaid: (name: string) => boolean = () => true,
+  override: string | null = null,
+): RateLinePlan[] {
+  const buyer = realName(people.buyer);
+  const buyerPaid = !!buyer && isPaid(buyer);
+  const byPerson = new Map<string, { roles: CrmRole[]; passed: { role: CrmRole; from: string; amount: number }[] }>();
+  const entry = (who: string) => {
+    if (!byPerson.has(who)) byPerson.set(who, { roles: [], passed: [] });
+    return byPerson.get(who)!;
+  };
+  for (const role of CRM_ROLES) {
     const who = realName(people[role]);
     if (!who) continue;
-    byPerson.set(who, [...(byPerson.get(who) ?? []), role]);
+    if (isPaid(who)) entry(who).roles.push(role);
+    else if (role !== "buyer" && buyerPaid && who !== buyer) entry(buyer!).passed.push({ role, from: who, amount: rateFor(role) });
   }
-  return Array.from(byPerson.entries())
-    .map(([person, roles]) => {
-      const amounts = roles.map(rateFor);
-      // samePerson 1: one person in two roles is paid for both (added up); 2: only the larger of the two
-      const amount = samePerson === 2 ? Math.max(...amounts) : amounts.reduce((a, b) => a + b, 0);
-      return { person, roles, amount };
-    })
-    .filter((l) => l.amount > 0);
+  const lines: RateLinePlan[] = Array.from(byPerson.entries()).map(([person, e]) => {
+    const amounts = e.roles.map(rateFor);
+    const own = !amounts.length ? 0 : samePerson === 2 ? Math.max(...amounts) : amounts.reduce((a, b) => a + b, 0);
+    const passed = e.passed.filter((p) => p.amount > 0);
+    return {
+      person,
+      parts: [...e.roles.map((r) => ROLE_LABEL[r]), ...passed.map((p) => `${ROLE_LABEL[p.role]}'s share (${p.from} is not paid Buy Center commission)`)],
+      amount: own + passed.reduce((a, p) => a + p.amount, 0),
+    };
+  });
+  const o = realName(override);
+  if (o && rateFor("override") > 0) lines.push({ person: o, parts: [ROLE_LABEL.override], amount: rateFor("override") });
+  return lines.filter((l) => l.amount > 0);
 }
 
 /** CRM pull: lines for CRM-added Buy Center cars that have none yet (once per car). Returns how many cars got lines. */
@@ -143,6 +267,9 @@ export async function addRateCommissions(trx: Knex.Transaction): Promise<number>
   if (!kindOf.size) return 0;
   const rates = new Map((await trx("bc_commission_rate").select("role", "kind", "amount")).map((r: { role: string; kind: string; amount: string }) => [`${r.role}:${r.kind}`, Number(r.amount)]));
   const samePerson = Number(await getSetting("bcSamePerson")) || 1;
+  const directory = await personByName(trx);
+  const isPaid = (name: string) => directory.get(name)?.paid ?? true;
+  const override: string | null = (await trx("bc_rate_override").where({ id: 1 }).first())?.name ?? null;
 
   const cars: { id: string; base: string; channel: string }[] = await trx("vehicle as v")
     .where("v.created_by", "crm feed")
@@ -159,10 +286,10 @@ export async function addRateCommissions(trx: Knex.Transaction): Promise<number>
 
   let carsWithLines = 0;
   for (const car of cars) {
-    const people = crmBy.get(car.base);
-    if (!people) continue;
+    const onCar = crmBy.get(car.base);
+    if (!onCar) continue;
     const kind = kindOf.get(car.channel) as BcKind;
-    const plan = planLines(people, (role) => rates.get(`${role}:${kind}`) ?? STARTING[role], samePerson);
+    const plan = planLines(onCar, (role) => rates.get(`${role}:${kind}`) ?? STARTING[role], samePerson, isPaid, override);
     for (const l of plan) {
       const [line] = await trx("vehicle_commission")
         .insert({ vehicle_id: car.id, payment_id: null, commission_type: "bc_buyer", staff_id: l.person, amount: l.amount, eligible_at: null, paid_at: null })
@@ -171,7 +298,7 @@ export async function addRateCommissions(trx: Knex.Transaction): Promise<number>
         commission_id: line.id,
         added_by: RATE_ADDED_BY,
         added_by_email: null,
-        note: `${l.roles.map((r) => ROLE_LABEL[r]).join(" + ")} on a ${car.channel} car, from the CRM (Settings > Book setup > Buy Center commission)`,
+        note: `${l.parts.join(" + ")} on a ${car.channel} car, from the CRM (Settings > Book setup > Buy Center commission)`,
       });
     }
     await trx("bc_rate_applied").insert({ vehicle_id: car.id, lines: plan.length }).onConflict("vehicle_id").ignore();

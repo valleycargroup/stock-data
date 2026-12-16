@@ -56,7 +56,7 @@ export const DECISIONS: Decision[] = [
     name: "bcAutoCommission",
     group: "Payroll",
     label: "Buy Center commission lines from the CRM",
-    help: "On: a Buy Center car the CRM adds to the book (bought from the day this is turned on) gets one commission line per person the CRM names on the purchase (buyer, booker, searcher, agent), at the amounts in Settings > Book setup > Buy Center commission. They are counted in Payroll once the car is paid for, can be removed on Buy Center like a typed line, and a BUY_CENTER_COMM upload with lines for the car replaces them. Off: every line is typed in or uploaded, as now.",
+    help: "On: a Buy Center car the CRM adds to the book (bought from the day this is turned on) gets its commission lines from the people the CRM names on the purchase (buyer, booker, searcher, agent) and the override, at the amounts in Settings > Book setup > Buy Center commission; someone unticked on People (Paid Buy Center commission) gets none, and a booker's amount then goes to the buyer. They are counted in Payroll once the car is paid for, can be removed on Buy Center like a typed line, and a BUY_CENTER_COMM upload with lines for the car replaces them. Off: every line is typed in or uploaded, as now.",
     choices: [
       { value: false, label: "Off: typed in or uploaded" },
       { value: true, label: "On: made from the rate table" },
