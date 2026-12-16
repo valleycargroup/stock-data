@@ -343,6 +343,20 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
   {
+    id: "vehicles-summary",
+    tab: "Vehicles",
+    title: "A car page opens with a summary and an Edit title button",
+    scenarios: [],
+    steps: [
+      s(
+        "Click Vehicles in the sidebar and click any sold car's VIN.",
+        'At the top, a box with Purchase price, Costs (e.g. "$425 recon and transport (2 lines) + $350 pack"), Sale price (buyer and date under it) and Gross (red when below zero, with "company keeps ..." under it). Under them the steps Bought, Paid for, Sold, Delivered, Dealer paid us: green with a tick and the date once done, grey with a circle while not.',
+      ),
+      s("Check the box against the cards below it.", "Purchase price, sale price and dates match the Purchase and Sale cards; Costs equals the Cost lines added up plus the pack."),
+      s("Press Edit title on the Location & channel card.", "The car's title page opens (title status, number, state, dates and notes)."),
+    ],
+  },
+  {
     id: "vehicles-car-page",
     tab: "Vehicles",
     title: "The car's page: cards and missing fields in red",

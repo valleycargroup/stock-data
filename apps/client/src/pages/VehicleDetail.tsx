@@ -11,6 +11,7 @@ import { vehiclesApi, type VehicleDetail as VehicleDetailType } from "@/lib/api"
 import { packMismatch } from "@/utils/packRule";
 import VehicleStory from "@/components/vehicles/VehicleStory";
 import VehicleMoney from "@/components/vehicles/VehicleMoney";
+import VehicleSummary from "@/components/vehicles/VehicleSummary";
 import VehicleAdjustments from "@/components/vehicles/VehicleAdjustments";
 import BcEntryDialog from "@/components/buyCenter/BcEntryDialog";
 import { HelpTerm } from "@/components/HelpTerm";
@@ -109,6 +110,8 @@ const VehicleDetail = () => {
         )}
       </div>
 
+      <VehicleSummary car={more} showPack={!isRep} showMoney={can(user, "vehicles.money")} />
+
       {mismatch && (
         <div className="rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           Pack amount doesn't match the location/channel rule ({packRuleForm(book)}).
@@ -135,8 +138,13 @@ const VehicleDetail = () => {
       </Card>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle className="text-sm font-semibold text-muted-foreground">Location &amp; channel</CardTitle>
+          {can(user, "titles.edit") && (
+            <Button size="sm" variant="outline" asChild>
+              <Link to={`/titles/${vehicle.id}`}>Edit title</Link>
+            </Button>
+          )}
         </CardHeader>
         <CardContent className="grid grid-cols-3 gap-4">
           <Field label="Location" value={vehicle.location ? locationLabel(book, vehicle.location) : "—"} missing={blank(vehicle.location)} />
