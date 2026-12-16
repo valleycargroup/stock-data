@@ -21,7 +21,9 @@ const pill = (on: boolean) => `rounded-full border px-3 py-1 text-sm ${on ? "bor
 // Darren's pay run (17 Sept face, Payroll tab): lane, pay date, everything outstanding or this
 // period only, one pay sheet per person, buyback chargebacks, the waiting list, close the run,
 // and runs already paid.
-const PayRun = () => {
+// onPaid: something on the run changed what is paid (a run closed, the payroll packet uploaded): the page's
+// Earned / Paid / Due / Waiting tiles and By person table load again
+const PayRun = ({ onPaid }: { onPaid?: () => void } = {}) => {
   const { toast } = useToast();
   const [lane, setLane] = useState<Lane>("wholesale");
   const [sweep, setSweep] = useState<Sweep>("all");
@@ -84,6 +86,7 @@ const PayRun = () => {
       toast({ title: "Run closed", description: `${r.sheets} pay sheets, ${cents(r.total)}. ${r.stamped} commission lines stamped paid ${fmtDate(run.pay_date)}.` });
       setConfirmClose(false);
       setRefreshKey((k) => k + 1);
+      onPaid?.();
       await load();
     } catch (e) {
       setProblems(e instanceof PayrollError ? e.problems : []);
@@ -467,7 +470,12 @@ const PayRun = () => {
 
       <PastRuns refreshKey={refreshKey} />
 
-      <PayPacket onUploaded={() => load(true)} />
+      <PayPacket
+        onUploaded={() => {
+          onPaid?.();
+          load(true);
+        }}
+      />
 
       <Dialog open={confirmClose} onOpenChange={setConfirmClose}>
         <DialogContent>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,7 +20,7 @@ const Payroll = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [access, setAccess] = useState<{ can_run_payroll: boolean; role: string } | null>(null);
 
-  useEffect(() => {
+  const loadSummary = useCallback(() => {
     payrollApi
       .summary()
       .then(setRows)
@@ -32,11 +32,15 @@ const Payroll = () => {
         });
       })
       .finally(() => setIsLoading(false));
+  }, [toast]);
+
+  useEffect(() => {
+    loadSummary();
     payrollRunsApi
       .access()
       .then(setAccess)
       .catch(() => setAccess({ can_run_payroll: false, role: "" }));
-  }, [toast]);
+  }, [toast, loadSummary]);
 
   const totals = rows.reduce(
     (acc, r) => ({
@@ -121,7 +125,7 @@ const Payroll = () => {
         </CardContent>
       </Card>
 
-      {access?.can_run_payroll && <PayRun />}
+      {access?.can_run_payroll && <PayRun onPaid={loadSummary} />}
       {/* someone who sees everyone's payroll but cannot run it is told how to get it */}
       {access && !access.can_run_payroll && can(user, "payroll.view") && !can(user, "payroll.own_row_only") && (
         <Card>
