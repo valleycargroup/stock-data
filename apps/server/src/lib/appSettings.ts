@@ -58,6 +58,9 @@ export const SETTINGS = {
   dealerNameAutoMerge: { key: "dealer_name_auto_merge", default: true },
   // cars the CRM feed adds get a channel worked out (BC driveway when the driveway register has the VIN)
   crmAutoChannel: { key: "crm_auto_channel", default: true },
+  // a car the CRM adds goes on the CRM page's "check channel" list for a person to confirm (off = it keeps the channel
+  // the settings give it and is not listed; the list is hidden while off). Michael 2026-12-15: set it once, not per car.
+  crmChannelCheck: { key: "crm_channel_check", default: false },
   // the auction fee paid is counted in a car's total cost
   auctionFeeInCost: { key: "auction_fee_in_cost", default: true },
   // RETAIL PDI lines with no paid date count as unpaid (off = "paid date not on the sheet", not counted)

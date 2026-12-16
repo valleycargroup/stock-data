@@ -148,10 +148,20 @@ export const DECISIONS: Decision[] = [
     name: "crmAutoChannel",
     group: "Cars and costs",
     label: "The channel of a car the CRM adds",
-    help: "Worked out: BC driveway when the DRIVEWAY register has its VIN (otherwise as the next setting says). Either way every car the CRM adds is marked \"check channel\" on the CRM page until a person confirms it.",
+    help: "Worked out: BC driveway when the DRIVEWAY register has its VIN (otherwise as \"What BC fleet means\" says). Whether a person is asked to check it is the next setting.",
     choices: [
       { value: true, label: "Worked out" },
       { value: false, label: "Always the channel the apps add cars on (Book setup)" },
+    ],
+  },
+  {
+    name: "crmChannelCheck",
+    group: "Cars and costs",
+    label: "Check the channel of each car the CRM adds",
+    help: "The car always counts on the channel the settings above give it, from the moment it is added; checking it never holds up pay or reports. Listed: each new car goes on the \"check channel\" list on the CRM page until a person confirms or changes it. Not listed: no list; a car with the wrong channel is changed on its Edit page.",
+    choices: [
+      { value: false, label: "Not listed: use the channel the settings give it" },
+      { value: true, label: "Listed on the CRM page for a person to confirm" },
     ],
   },
   {

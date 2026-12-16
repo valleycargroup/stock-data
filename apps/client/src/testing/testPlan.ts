@@ -2215,6 +2215,18 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
   {
+    id: "settings-crm-channel-check-once",
+    tab: "Settings",
+    title: "The channel of CRM cars is set once, not confirmed per car",
+    scenarios: [],
+    steps: [
+      s('Signed in as Tech Support, open Settings > Decisions and find "Check the channel of each car the CRM adds" in "Cars and costs".', 'Two answers: "Not listed: use the channel the settings give it" (Starting choice, ticked) and "Listed on the CRM page for a person to confirm".'),
+      s('Open the CRM tab.', 'No "Check the channel" card, even for cars the CRM added earlier.'),
+      s('Buy a new car in the CRM (status Purchased) and press Pull now.', 'It joins the book with the channel the settings give it (e.g. BC regular) and goes on no list.'),
+      s('Back in Decisions pick "Listed on the CRM page for a person to confirm", buy another car in the CRM and press Pull now.', 'The CRM tab shows "Check the channel" with that car. Confirm it: it leaves the list. Put the setting back to "Not listed".'),
+    ],
+  },
+  {
     id: "dealers-from-auction",
     tab: "Dealers",
     title: "Dealers copied from the Auction, and matching the sheet's dealer names",

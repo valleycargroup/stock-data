@@ -184,6 +184,7 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
   // person confirms it on the CRM page (vehicle.channel_check).
   await ensureBookExtras();
   const workOut = !!(await getSetting("crmAutoChannel"));
+  const askToCheck = !!(await getSetting("crmChannelCheck")); // Settings > Decisions: list each new car for a person to confirm
   const drivewayChannel = cfg.channels.find((c) => c.active && c.counts_as === "buy_center" && c.bc_kind === "driveway")?.name ?? null;
   // Settings > Decisions "What \"BC fleet\" means" (asked Darren 2026-12-09): standard inventory = a car the CRM adds
   // (not on the DRIVEWAY register) comes in as BC fleet instead of the apps' channel
@@ -237,7 +238,7 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
         location,
         pack_amount: pack,
         channel,
-        channel_check: check,
+        channel_check: askToCheck ? check : null,
         origin: where,
         from_raw: r.buy_center ? bookFrom.get(r.buy_center) ?? defaultBookFrom(r.buy_center) : "CRM",
         created_by: "crm feed",
@@ -271,6 +272,9 @@ export async function recentlyAddedFromCrm(limit = 100) {
 // titles-dealers-reps package (2026-12-04): cars an app added whose channel a person has not confirmed yet
 export async function channelsToCheck(limit = 200) {
   await ensureBookExtras();
+  // Settings > Decisions "Check the channel of each car the CRM adds" off: no list (cars already marked stay marked,
+  // and come back on the list if the setting is turned on again)
+  if (!(await getSetting("crmChannelCheck"))) return [];
   return db("vehicle")
     .whereNotNull("channel_check")
     .orderBy("created_at", "desc")
