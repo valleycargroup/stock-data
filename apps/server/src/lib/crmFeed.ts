@@ -81,6 +81,9 @@ interface CrmFeedVehicle {
   sellerPaidAt?: string | null;
   sellerPaidBy?: string | null;
   sellerPaidMethod?: string | null;
+  // the buyer's answer to "Driveway purchase?" (a CRM from 2026-12-15 on, while its Driveway Purchase setting is on)
+  drivewayPurchase?: boolean | null;
+  drivewayPurchaseBy?: string | null;
   status: string | null;
   buyCenter: string | null;
   source: string | null;
@@ -155,6 +158,8 @@ export async function pullCrm(triggeredBy: string): Promise<CrmPullResult> {
         seller_paid_at: v.sellerPaidAt && /^\d{4}-\d{2}-\d{2}$/.test(v.sellerPaidAt) ? v.sellerPaidAt : null,
         seller_paid_by: v.sellerPaidBy || null,
         seller_paid_method: v.sellerPaidMethod || null,
+        driveway_purchase: v.drivewayPurchase === true ? true : v.drivewayPurchase === false ? false : null,
+        driveway_purchase_by: v.drivewayPurchaseBy || null,
         purchase_price: Number.isFinite(Number(v.purchasePrice)) && v.purchasePrice !== null ? Number(v.purchasePrice) : null,
         status: v.status,
         buy_center: v.buyCenter,

@@ -408,6 +408,9 @@ export async function ensureCrmFeedTables() {
     ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS seller_paid_at date;
     ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS seller_paid_by text;
     ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS seller_paid_method text;
+    -- the buyer's answer to "Driveway purchase?" in the CRM's Check the Purchase (null = not answered), and who
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS driveway_purchase boolean;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS driveway_purchase_by text;
     -- every CRM login (GET /external/db-access/stock-data/users there), for People: replaced on each pull; a login no
     -- longer in the CRM's list is kept with gone_at set, so a person's link still shows who it was
     CREATE TABLE IF NOT EXISTS crm_user (

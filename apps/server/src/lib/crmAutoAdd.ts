@@ -168,6 +168,7 @@ interface CrmCopyRow {
   make: string | null;
   model: string | null;
   year: string | null;
+  driveway_purchase: boolean | null; // the buyer's "Driveway purchase?" answer in the CRM; null = not answered
 }
 
 const dateOnly = (d: string | Date | null): string | null => (d ? new Date(d).toISOString().slice(0, 10) : null);
@@ -198,6 +199,7 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
   );
   const crm: CrmCopyRow[] = await trx("crm_vehicle").select(
     "vin", "base_vin", "stock_number", "purchase_date", "purchase_price", "buy_center", "city", "state", "make", "model", "year",
+    "driveway_purchase",
   );
   const times = new Map<string, number>();
   for (const r of crm) times.set(r.base_vin, (times.get(r.base_vin) ?? 0) + 1);
@@ -214,9 +216,14 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
     if (inBook.has(r.base_vin)) continue;
     const price = r.purchase_price === null || r.purchase_price === "" ? null : Number(r.purchase_price);
     const where = [r.city, r.state].filter(Boolean).join(", ").toUpperCase() || null;
-    const driveway = onRegister.has(r.base_vin);
+    // Worked out: the buyer's answer to the CRM's "Driveway purchase?" decides when there is one (Yes = driveway, No =
+    // not, whatever the register says); with no answer, the DRIVEWAY register does
+    const answered = workOut && drivewayChannel && (r.driveway_purchase === true || r.driveway_purchase === false);
+    const driveway = answered ? r.driveway_purchase === true : onRegister.has(r.base_vin);
     const channel = driveway ? (drivewayChannel as string) : baseChannel;
-    const check = driveway
+    const check = answered
+      ? `${channel}: the buyer answered ${driveway ? "Yes" : "No"} to "Driveway purchase?" in the CRM`
+      : driveway
       ? `${channel}: the VIN is on the DRIVEWAY register`
       : fleetIsStandard
         ? `${channel}: standard inventory (Settings > Decisions, what BC fleet means); check it is not driveway`

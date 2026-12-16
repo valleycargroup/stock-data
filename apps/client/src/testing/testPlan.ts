@@ -2227,6 +2227,18 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
   {
+    id: "crm-driveway-answer-sets-channel",
+    tab: "CRM",
+    title: "The CRM buyer's \"Driveway purchase?\" answer sets the channel",
+    scenarios: [],
+    steps: [
+      s('In the CRM, as tech support, turn on Settings > Driveway Purchase. In Stock Data, Settings > Decisions "The channel of a car the CRM adds" is "Worked out".', 'Both saved.'),
+      s('In the CRM, set a new car to Purchased and press Confirm in Check the Purchase without answering "Driveway Purchase?".', 'It stops with "Answer whether this is a driveway purchase." and the status is not changed.'),
+      s('Answer Yes and confirm. On Stock Data\'s CRM page press Pull now and open the car.', 'The car is in the book on BC driveway. Its page in the CRM shows a "Driveway: Yes" chip beside Purchased.'),
+      s('Buy another car in the CRM, answer No, Pull now.', 'It comes in on BC regular even if its VIN is on the DRIVEWAY register.'),
+    ],
+  },
+  {
     id: "dealers-from-auction",
     tab: "Dealers",
     title: "Dealers copied from the Auction, and matching the sheet's dealer names",

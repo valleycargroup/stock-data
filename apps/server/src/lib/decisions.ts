@@ -148,7 +148,7 @@ export const DECISIONS: Decision[] = [
     name: "crmAutoChannel",
     group: "Cars and costs",
     label: "The channel of a car the CRM adds",
-    help: "Worked out: BC driveway when the DRIVEWAY register has its VIN (otherwise as \"What BC fleet means\" says). Whether a person is asked to check it is the next setting.",
+    help: "Worked out: the buyer's answer to \"Driveway purchase?\" when they bought it in the CRM decides (Yes = BC driveway); with no answer, BC driveway when the DRIVEWAY register has its VIN. Otherwise as \"What BC fleet means\" says. Whether a person is asked to check it is the next setting.",
     choices: [
       { value: true, label: "Worked out" },
       { value: false, label: "Always the channel the apps add cars on (Book setup)" },
