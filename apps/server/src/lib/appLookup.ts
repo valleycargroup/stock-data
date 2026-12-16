@@ -1,7 +1,7 @@
 import db from "./db";
 import { baseVin } from "./vin";
 import { channelName, expectedPack, loadBookConfig, marketContaining } from "./bookConfig";
-import { defaultBookFrom, savedBookFrom } from "./crmAutoAdd";
+import { decideDriveway, defaultBookFrom, drivewayRule, savedBookFrom } from "./crmAutoAdd";
 import { getSetting } from "./appSettings";
 import { ensureFleetCommandTables } from "./schema";
 
@@ -55,10 +55,20 @@ export async function lookupInApps(vinIn: string): Promise<AppLookup> {
     if (crm.buy_center) put("from_raw", (await savedBookFrom()).get(crm.buy_center) ?? defaultBookFrom(crm.buy_center), "CRM");
     put("origin", [crm.city, crm.state].filter(Boolean).join(", ").toUpperCase() || null, "CRM");
     put("location", marketContaining(cfg, crm.buy_center)?.name ?? null, "CRM");
-    // the channel the CRM feed would give it: the buyer's driveway answer, else the apps' channel (Book setup)
+    // the channel the CRM feed would give it: Book Rules' driveway rule (the buyer's answer and / or the Auction's
+    // Driveway Vehicles location, then the DRIVEWAY register), else the apps' channel (Book setup)
     const driveway = cfg.channels.find((c) => c.active && c.counts_as === "buy_center" && c.bc_kind === "driveway")?.name;
     const worked = !!(await getSetting("crmAutoChannel"));
-    put("channel", worked && crm.driveway_purchase === true && driveway ? driveway : channelName(cfg, cfg.crmChannelId, "BC regular"), "CRM");
+    const onRegister = await db("driveway_register").whereRaw("regexp_replace(upper(trim(vin)), '(BB)+$', '') = ?", [base]).first().catch(() => undefined);
+    const atAuction = await db("auction_sale").where({ base_vin: base }).whereNotNull("driveway").orderByRaw("po_date desc nulls last").first("driveway").catch(() => undefined);
+    const isDriveway =
+      worked &&
+      !!driveway &&
+      decideDriveway(
+        { crm: typeof crm.driveway_purchase === "boolean" ? crm.driveway_purchase : null, auction: atAuction ? !!atAuction.driveway : null, fcInbound: false, register: !!onRegister },
+        await drivewayRule(),
+      ).driveway;
+    put("channel", isDriveway && driveway ? driveway : channelName(cfg, cfg.crmChannelId, "BC regular"), "CRM");
   }
   // 2. The Auction: the sale
   if (sale) {

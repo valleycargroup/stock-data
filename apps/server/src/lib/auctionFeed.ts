@@ -1,3 +1,4 @@
+import { ensureCrmRecheckReady, recheckCrmChannels } from "./crmAutoAdd";
 import { pullMinutesFor, startFeedSchedule } from "./pullMinutes";
 import { pullD2dFromAuctionCopy, type D2dWriteResult } from "./auctionD2d";
 import type { Knex } from "knex";
@@ -80,6 +81,8 @@ interface AuctionFeedSale {
   saleType: string | null;
   vehicleStatus: string | null;
   saleStands: boolean;
+  location?: string | null; // as the Auction shows it (2026-12-15); missing from an older Auction
+  driveway?: boolean | null; // the Auction lists it at Driveway Vehicles
   ownStock: boolean;
   sellerDealership: string | null;
   buyerDealershipId: string | null;
@@ -243,6 +246,8 @@ export async function pullAuction(triggeredBy: string): Promise<AuctionPullResul
         vehicle_status: s.vehicleStatus,
         sale_stands: !!s.saleStands,
         own_stock: !!s.ownStock,
+        location: s.location ?? null,
+        driveway: typeof s.driveway === "boolean" ? s.driveway : null,
         seller_dealership: s.sellerDealership,
         buyer_dealership_id: s.buyerDealershipId,
         buyer_dealership: s.buyerDealership,
@@ -259,10 +264,14 @@ export async function pullAuction(triggeredBy: string): Promise<AuctionPullResul
 
     // The copy and the book change in one step, so a pull that fails half way leaves both as
     // they were.
+    await ensureCrmRecheckReady();
     const written = await db.transaction(async (trx) => {
       await trx("auction_sale").del();
       for (let i = 0; i < rows.length; i += 200) await trx("auction_sale").insert(rows.slice(i, i + 200));
-      return writeSalesToBook(trx, runId, triggeredBy);
+      const result = await writeSalesToBook(trx, runId, triggeredBy);
+      // the Auction's Driveway Vehicles location can move a CRM-added car's channel (Book Rules; nothing by default)
+      await recheckCrmChannels(trx, runId, `auction pull, ${triggeredBy}`);
+      return result;
     });
 
     // the Auction's staff logins for People (lib/appLogins.ts); not fatal, and skipped by an older Auction

@@ -1,6 +1,6 @@
 import type { Knex } from "knex";
 import db from "./db";
-import { recordChanges, type Change } from "./vehicleChanges";
+import { recordChanges, type Change, type ChangeSource } from "./vehicleChanges";
 import { channelName, expectedPack, loadBookConfig, marketContaining } from "./bookConfig";
 import { getSetting, logSettingChange } from "./appSettings";
 import { ensureBookExtras } from "./bookExtras";
@@ -173,6 +173,54 @@ interface CrmCopyRow {
 
 const dateOnly = (d: string | Date | null): string | null => (d ? new Date(d).toISOString().slice(0, 10) : null);
 
+// ---- Is a CRM car a driveway car? (Settings > Book Rules, Michael 2026-12-15)
+// "Where a CRM car's driveway answer comes from": 1 the CRM buyer's answer (as it always was), 2 the Auction's Driveway
+// Vehicles location, 3 either (CRM first). Neither says: the DRIVEWAY register. "A car Fleet Command transported in":
+// on = an inbound transport from Fleet Command makes it not driveway, over everything else.
+export interface DrivewaySignals {
+  crm: boolean | null; // the buyer's "Driveway purchase?" answer
+  auction: boolean | null; // the Auction lists it at Driveway Vehicles (null: no sale there, or an older Auction)
+  fcInbound: boolean; // Fleet Command sent an inbound transport for it
+  register: boolean; // on the DRIVEWAY register
+}
+export interface DrivewayRule {
+  source: number;
+  fcInbound: boolean;
+}
+export async function drivewayRule(): Promise<DrivewayRule> {
+  return { source: Number(await getSetting("drivewaySource")) || 1, fcInbound: !!(await getSetting("drivewayFcInbound")) };
+}
+export function decideDriveway(s: DrivewaySignals, rule: DrivewayRule): { driveway: boolean; why: string } {
+  if (rule.fcInbound && s.fcInbound) return { driveway: false, why: "Fleet Command transported it in" };
+  const useCrm = rule.source === 1 || rule.source === 3;
+  const useAuction = rule.source === 2 || rule.source === 3;
+  if (useCrm && s.crm !== null) return { driveway: s.crm, why: `the buyer answered ${s.crm ? "Yes" : "No"} to "Driveway purchase?" in the CRM` };
+  if (useAuction && s.auction !== null)
+    return { driveway: s.auction, why: s.auction ? "the Auction lists it at Driveway Vehicles" : "the Auction does not list it at Driveway Vehicles" };
+  return { driveway: s.register, why: s.register ? "the VIN is on the DRIVEWAY register" : "not on the DRIVEWAY register" };
+}
+
+async function auctionDriveway(q: Knex | Knex.Transaction): Promise<Map<string, boolean>> {
+  // the newest sale per car that says (the copy keeps one current PO per Auction vehicle)
+  const rows: { base_vin: string; driveway: boolean }[] = await q("auction_sale")
+    .whereNotNull("driveway")
+    .whereNotNull("base_vin")
+    .orderBy("po_date", "asc")
+    .select("base_vin", "driveway")
+    .catch(() => []);
+  return new Map(rows.map((r) => [r.base_vin, r.driveway]));
+}
+
+async function fcInboundCars(q: Knex | Knex.Transaction): Promise<Set<string>> {
+  const rows: { base: string }[] = await q("vehicle_cost_line as l")
+    .join("vehicle as v", "v.id", "l.vehicle_id")
+    .where("l.cost_type", "transport_in")
+    .where("l.source_event_id", "like", "fc:%")
+    .distinct(q.raw("regexp_replace(upper(trim(v.vin)), '(BB)+$', '') as base"))
+    .catch(() => []);
+  return new Set(rows.map((r) => r.base));
+}
+
 /** Adds the CRM's new purchases (since the switch was turned on) that the book has no row for. */
 export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, by: string): Promise<{ carsAdded: number; added: string[] }> {
   const state = await crmAutoAddState(trx);
@@ -206,6 +254,9 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
   const inBook = new Set<string>(
     (await trx("vehicle").select(trx.raw("regexp_replace(upper(trim(vin)), '(BB)+$', '') as base"))).map((r: { base: string }) => r.base),
   );
+  const rule = await drivewayRule();
+  const atAuction = rule.source === 1 ? new Map<string, boolean>() : await auctionDriveway(trx);
+  const transportedIn = rule.fcInbound ? await fcInboundCars(trx) : new Set<string>();
   const bookFrom = await savedBookFrom(trx); // Settings: CRM buy center -> the book's "Bought from"
   const added: string[] = [];
   const changes: Change[] = [];
@@ -216,13 +267,25 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
     if (inBook.has(r.base_vin)) continue;
     const price = r.purchase_price === null || r.purchase_price === "" ? null : Number(r.purchase_price);
     const where = [r.city, r.state].filter(Boolean).join(", ").toUpperCase() || null;
-    // Worked out: the buyer's answer to the CRM's "Driveway purchase?" decides when there is one (Yes = driveway, No =
-    // not, whatever the register says); with no answer, the DRIVEWAY register does
-    const answered = workOut && drivewayChannel && (r.driveway_purchase === true || r.driveway_purchase === false);
-    const driveway = answered ? r.driveway_purchase === true : onRegister.has(r.base_vin);
+    // Worked out: decideDriveway (the CRM buyer's answer and / or the Auction's location, per Book Rules; Fleet
+    // Command's inbound transport when that setting is on); with no answer, the DRIVEWAY register
+    const decided =
+      workOut && drivewayChannel
+        ? decideDriveway(
+            {
+              crm: r.driveway_purchase === true || r.driveway_purchase === false ? r.driveway_purchase : null,
+              auction: atAuction.get(r.base_vin) ?? null,
+              fcInbound: transportedIn.has(r.base_vin),
+              register: onRegister.has(r.base_vin),
+            },
+            rule,
+          )
+        : null;
+    const answered = !!decided && !/DRIVEWAY register/.test(decided.why);
+    const driveway = decided ? decided.driveway : false;
     const channel = driveway ? (drivewayChannel as string) : baseChannel;
     const check = answered
-      ? `${channel}: the buyer answered ${driveway ? "Yes" : "No"} to "Driveway purchase?" in the CRM`
+      ? `${channel}: ${decided!.why}`
       : driveway
       ? `${channel}: the VIN is on the DRIVEWAY register`
       : fleetIsStandard
@@ -265,6 +328,74 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
   }
   await recordChanges(trx, changes);
   return { carsAdded: added.length, added };
+}
+
+/**
+ * The Auction and Fleet Command often learn about a car after the CRM added it, so while the driveway rule uses either
+ * (Book Rules, not "the CRM buyer's answer" alone, or "A car Fleet Command transported in" on), every CRM, Auction and
+ * Fleet Command pull checks the CRM-added cars again and moves one between BC driveway and the channel it came in on.
+ * Only while nobody has set its channel (confirmed on the CRM page or changed by hand) and its buyer is not paid
+ * (no pay run line or Buy Center cheque); its pack follows when it was still the old channel's pack. Each move is in
+ * the car's history. With the starting settings it does nothing, as before.
+ */
+export async function recheckCrmChannels(trx: Knex.Transaction, runId: string | null, by: string): Promise<number> {
+  const rule = await drivewayRule();
+  if (rule.source === 1 && !rule.fcInbound) return 0;
+  if (!(await getSetting("crmAutoChannel"))) return 0;
+  // no ensureBookExtras() here: it alters "vehicle" on its own connection, which would wait forever on this
+  // transaction's writes; each pull calls ensureCrmRecheckReady() before opening its transaction
+  const cfg = await loadBookConfig();
+  const drivewayChannel = cfg.channels.find((c) => c.active && c.counts_as === "buy_center" && c.bc_kind === "driveway")?.name ?? null;
+  if (!drivewayChannel) return 0;
+  const fleetChannel = cfg.channels.find((c) => c.active && c.counts_as === "buy_center" && c.bc_kind === "fleet")?.name ?? null;
+  const fleetIsStandard = Number(await getSetting("fleetMeaning")) === 2 && !!fleetChannel;
+  const baseChannel = fleetIsStandard ? (fleetChannel as string) : channelName(cfg, cfg.crmChannelId, "BC regular");
+
+  const cars: { id: string; base: string; channel: string | null; location: string | null; pack_amount: string | null; channel_check: string | null }[] = await trx("vehicle as v")
+    .where("v.created_by", "crm feed")
+    .whereNull("v.channel_checked_by")
+    .whereIn("v.channel", [drivewayChannel, baseChannel])
+    .whereNotExists(trx("vehicle_field_source as s").whereRaw("s.vehicle_id = v.id").where("s.field", "channel").whereIn("s.source", ["hand", "csv"])) // a person or the sheet set it
+    .whereNotExists(trx("pay_run_line as p").whereRaw("p.vehicle_id = v.id"))
+    .whereNotExists(trx("bc_paid_row as b").whereRaw("b.vehicle_id = v.id"))
+    .select("v.id", "v.channel", "v.location", "v.pack_amount", "v.channel_check", trx.raw("regexp_replace(upper(trim(v.vin)), '(BB)+$', '') as base"));
+  if (!cars.length) return 0;
+
+  const crmRows: { base_vin: string; driveway_purchase: boolean | null }[] = await trx("crm_vehicle").select("base_vin", "driveway_purchase");
+  const crmAnswer = new Map(crmRows.map((r) => [r.base_vin, r.driveway_purchase]));
+  const onRegister = new Set<string>(
+    (await trx("driveway_register").select(trx.raw("regexp_replace(upper(trim(vin)), '(BB)+$', '') as base")).catch(() => [])).map((r: { base: string }) => r.base),
+  );
+  const atAuction = rule.source === 1 ? new Map<string, boolean>() : await auctionDriveway(trx);
+  const transportedIn = rule.fcInbound ? await fcInboundCars(trx) : new Set<string>();
+
+  const changes: Change[] = [];
+  for (const car of cars) {
+    const answer = crmAnswer.get(car.base);
+    const decided = decideDriveway(
+      { crm: answer === true || answer === false ? answer : null, auction: atAuction.get(car.base) ?? null, fcInbound: transportedIn.has(car.base), register: onRegister.has(car.base) },
+      rule,
+    );
+    const channel = decided.driveway ? drivewayChannel : baseChannel;
+    if (channel === car.channel) continue;
+    const update: Record<string, unknown> = { channel, updated_at: trx.fn.now() };
+    const oldPack = expectedPack(cfg, car.location, car.channel ?? "");
+    const newPack = expectedPack(cfg, car.location, channel);
+    const packFollows = car.pack_amount !== null && oldPack !== null && Number(car.pack_amount) === Number(oldPack) && newPack !== oldPack;
+    if (packFollows) update.pack_amount = newPack;
+    if (car.channel_check) update.channel_check = `${channel}: ${decided.why}`;
+    const source: ChangeSource = /Fleet Command/.test(decided.why) ? "fleet_command" : /Auction/.test(decided.why) ? "auction" : "crm";
+    await trx("vehicle").where({ id: car.id }).update(update);
+    changes.push({ vehicleId: car.id, field: "channel", oldValue: car.channel, newValue: channel, source, by: `driveway rule: ${decided.why} (${by})`, runId: runId ?? undefined });
+    if (packFollows) changes.push({ vehicleId: car.id, field: "pack_amount", oldValue: car.pack_amount, newValue: newPack, source, by: `driveway rule: pack for ${channel} (${by})`, runId: runId ?? undefined });
+  }
+  await recordChanges(trx, changes);
+  return changes.filter((c) => c.field === "channel").length;
+}
+
+/** Call before a pull opens the transaction it will run recheckCrmChannels in (the columns it reads). */
+export async function ensureCrmRecheckReady(): Promise<void> {
+  await ensureBookExtras();
 }
 
 /** Cars the CRM feed added, newest first, for the review list on the CRM page. */

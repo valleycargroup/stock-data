@@ -206,6 +206,17 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
     await db("vehicle").insert(chunk).onConflict("vin").merge(mergeColumns);
   }
   await recordChanges(db, csvChanges);
+  // The sheet sets the channel of every car on it, so the sheet owns it from now on: the driveway rule's later checks
+  // of CRM-added cars (lib/crmAutoAdd.ts recheckCrmChannels) leave these alone instead of moving them back (2026-12-15)
+  const sheetVins = values.map((v) => v.vin);
+  for (let i = 0; i < sheetVins.length; i += 500) {
+    await db.raw(
+      `INSERT INTO vehicle_field_source (vehicle_id, field, source, set_by, set_at)
+       SELECT id, 'channel', 'csv', 'sheet upload', now() FROM vehicle WHERE vin = ANY(?) AND channel IS NOT NULL
+       ON CONFLICT (vehicle_id, field) DO UPDATE SET source = 'csv', set_by = 'sheet upload', set_at = now()`,
+      [sheetVins.slice(i, i + 500)],
+    );
+  }
   const retail = await applyRetailColumns(Array.from(byVin.values()).map((x) => x.row));
 
   // keptFromApps: values in the sheet that differ from what an app (or a person) set, left as the book has them

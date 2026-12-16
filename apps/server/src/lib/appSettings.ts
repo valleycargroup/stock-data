@@ -61,6 +61,11 @@ export const SETTINGS = {
   // a car the CRM adds goes on the CRM page's "check channel" list for a person to confirm (off = it keeps the channel
   // the settings give it and is not listed; the list is hidden while off). Michael 2026-12-15: set it once, not per car.
   crmChannelCheck: { key: "crm_channel_check", default: false },
+  // where a CRM-added car's driveway answer comes from: 1 the CRM buyer's answer, 2 the Auction's Driveway Vehicles location,
+  // 3 either (CRM first); the DRIVEWAY register when neither says (Michael 2026-12-15, default as it was)
+  drivewaySource: { key: "driveway_source", default: 1 },
+  // an inbound transport from Fleet Command means the car was brought in, so it is not a driveway car
+  drivewayFcInbound: { key: "driveway_fc_inbound", default: false },
   // the auction fee paid is counted in a car's total cost
   auctionFeeInCost: { key: "auction_fee_in_cost", default: true },
   // RETAIL PDI lines with no paid date count as unpaid (off = "paid date not on the sheet", not counted)

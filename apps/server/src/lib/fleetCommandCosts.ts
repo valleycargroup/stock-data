@@ -1,3 +1,4 @@
+import { ensureCrmRecheckReady, recheckCrmChannels } from "./crmAutoAdd";
 import type { Knex } from "knex";
 import db from "./db";
 import { baseVin, cleanStock } from "./vin";
@@ -281,7 +282,13 @@ export async function pullFleetCommandCosts(baseUrl: string, apiKey: string): Pr
   const cars = await fetchCostLines(baseUrl, apiKey);
   if (!cars) return { skipped: "this Fleet Command does not send costs yet", ...empty };
   const appsWin = await getSetting("appsBeatSheet");
-  const written = await db.transaction((trx) => writeCostLines(trx, cars, appsWin));
+  await ensureCrmRecheckReady();
+  const written = await db.transaction(async (trx) => {
+    const w = await writeCostLines(trx, cars, appsWin);
+    // an inbound transport can move a CRM-added car off driveway (Book Rules; nothing by default)
+    await recheckCrmChannels(trx, null, "fleet command pull");
+    return w;
+  });
   return { skipped: null, ...written };
 }
 

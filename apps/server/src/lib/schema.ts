@@ -497,6 +497,8 @@ export async function ensureAuctionFeedTables() {
       pulled_at timestamptz NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS idx_auction_sale_base_vin ON auction_sale(base_vin);
+    -- where the Auction shows the car and whether that is Driveway Vehicles (2026-12-15; null from an older Auction)
+    ALTER TABLE auction_sale ADD COLUMN IF NOT EXISTS location text, ADD COLUMN IF NOT EXISTS driveway boolean;
     ALTER TABLE vehicle
       ADD COLUMN IF NOT EXISTS buy_fee numeric(12,2),
       ADD COLUMN IF NOT EXISTS auction_buyer text;

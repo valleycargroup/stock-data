@@ -1,5 +1,5 @@
 import { pullMinutesFor, startFeedSchedule } from "./pullMinutes";
-import { addNewCrmPurchases } from "./crmAutoAdd";
+import { addNewCrmPurchases, ensureCrmRecheckReady, recheckCrmChannels } from "./crmAutoAdd";
 import type { Knex } from "knex";
 import { getSetting } from "./appSettings";
 import db from "./db";
@@ -200,7 +200,8 @@ export async function pullCrm(triggeredBy: string): Promise<CrmPullResult> {
     }
 
     // The copy and the book change in one step, so a pull that fails half way leaves both as
-    // they were.
+    // they were. (The book's extra columns first, outside it: see ensureCrmRecheckReady.)
+    await ensureCrmRecheckReady();
     const written = await db.transaction(async (trx) => {
       await trx("crm_vehicle").del();
       for (let i = 0; i < rows.length; i += 200) await trx("crm_vehicle").insert(rows.slice(i, i + 200));
@@ -217,6 +218,8 @@ export async function pullCrm(triggeredBy: string): Promise<CrmPullResult> {
       const added = await addNewCrmPurchases(trx, runId, triggeredBy);
       // the buyer paid the seller on the spot (Settings > Book Rules; off = nothing written)
       const paidSet = await applyCrmSellerPaid(trx, runId, triggeredBy);
+      // the driveway rule again for CRM-added cars (Book Rules; nothing with the starting settings)
+      await recheckCrmChannels(trx, runId, `crm pull, ${triggeredBy}`);
       return { ...updated, carsAdded: added.carsAdded, fieldsWritten: updated.fieldsWritten + added.carsAdded + paidSet };
     });
 

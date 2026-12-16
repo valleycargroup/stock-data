@@ -155,6 +155,27 @@ export const DECISIONS: Decision[] = [
     ],
   },
   {
+    name: "drivewaySource",
+    group: "Cars and costs",
+    label: "Where a CRM car's driveway answer comes from",
+    help: "Used while the channel above is Worked out. The CRM: the buyer's answer to \"Driveway purchase?\". The Auction: BC driveway when the Auction lists the car at Driveway Vehicles (known once it has a sale there). Either: the buyer's answer, and the Auction's location when the buyer didn't answer. With no answer from either, the DRIVEWAY register decides. Not the CRM alone: a car added before the Auction knows is checked again on every pull until its buyer is paid or a person sets its channel; each change is in the car's history.",
+    choices: [
+      { value: 1, label: "The CRM buyer's answer" },
+      { value: 2, label: "The Auction's Driveway Vehicles location" },
+      { value: 3, label: "Either: the CRM buyer's answer, then the Auction's location" },
+    ],
+  },
+  {
+    name: "drivewayFcInbound",
+    group: "Cars and costs",
+    label: "A car Fleet Command transported in",
+    help: "Used while the channel above is Worked out. An inbound transport in Fleet Command means the car was brought to our lot. Not driveway: such a car is never BC driveway, whatever the CRM, the Auction or the register say, and a car already added is moved off driveway until its buyer is paid or a person sets its channel. No effect: the transport changes nothing.",
+    choices: [
+      { value: false, label: "No effect on the channel" },
+      { value: true, label: "Not a driveway car" },
+    ],
+  },
+  {
     name: "crmChannelCheck",
     group: "Cars and costs",
     label: "Check the channel of each car the CRM adds",
