@@ -343,6 +343,18 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
   {
+    id: "vehicles-ws-hand-entry",
+    tab: "Vehicles",
+    title: "Type in a wholesale commission on a car, and remove it",
+    scenarios: [],
+    steps: [
+      s("Open any sold car's page (Vehicles, click its VIN) and press Add wholesale commission on the Commissions card.", 'A window "Add wholesale commission" with two buttons, Seller (sold it to the dealer) and Buyer (bought it for us), and boxes Person, Amount ($) and Note. If the car already has a line on that side, a grey line says "This car already has ... Saving replaces it." with its person and amount filled in.'),
+      s("Pick Seller, type TEST HAND SELLER, amount 125, note \"test\", and press Save.", 'Toast "Wholesale seller commission saved". The Commissions card has a wholesale_seller line TEST HAND SELLER $125 marked "typed in" with a Remove button, in place of any seller line the car had.'),
+      s("Open Fleet Command or Auction and press Pull now, then open the car again.", "The typed line is still TEST HAND SELLER $125: a pull never changes a typed line."),
+      s("Press Remove on that line and confirm.", 'Toast "Wholesale commission removed". The line is gone; if "Wholesale commission lines from the apps" is on and the car has a seller rep in the Auction, the rule\'s seller line is back. Activity > Change log shows both the typed-in and the removed entry.'),
+    ],
+  },
+  {
     id: "vehicles-summary",
     tab: "Vehicles",
     title: "A car page opens with a summary and an Edit title button",

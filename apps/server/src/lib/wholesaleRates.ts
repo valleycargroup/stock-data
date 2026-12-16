@@ -90,6 +90,9 @@ export async function markSheetCars(vehicleIds: string[]): Promise<void> {
   }
   // a line the rule made on such a car becomes the spreadsheet's (the upload has just written over it)
   await db("ws_rate_line").whereIn("commission_id", db("vehicle_commission").whereIn("vehicle_id", vehicleIds).select("id")).del();
+  // and a line typed in by hand (lib/wsEntry.ts) the upload wrote over is the spreadsheet's now too
+  const typedTable = (await db.raw("select to_regclass('public.ws_commission_entry') as t")).rows[0]?.t;
+  if (typedTable) await db("ws_commission_entry").whereIn("commission_id", db("vehicle_commission").whereIn("vehicle_id", vehicleIds).select("id")).del();
 }
 
 async function onSince(): Promise<string | null> {

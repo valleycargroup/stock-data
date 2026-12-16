@@ -122,6 +122,7 @@ export const PERMISSIONS: PermissionDef[] = [
   p("crm_feed.no_longer_purchased", "App feeds", "Keep or remove cars no longer Purchased in the CRM", "On the CRM page, keep a car the CRM added but no longer has as Purchased, or remove it from the book (only while it has no sale, costs, commissions or pay lines)."),
   p("paid_for.view", "Seller Payments", "Open the Seller Payments tab", "Cars bought that have no date we paid for them yet, oldest first, and the ones paid in the last 30 days."),
   p("vehicles.paid_for", "Vehicles", "Set the date we paid for a car", "On a car's Edit page, type the day the seller was paid (or use the purchase date). Buy Center commission goes on a pay run only once it is set."),
+  p("vehicles.ws_hand_entry", "Vehicles", "Type in wholesale commission", "On a car's page, type in the seller's or the buyer's wholesale commission (one line each, never changed by the rule from the apps; a commission sheet upload that has the car still replaces it), and remove one typed in that is not paid yet."),
   p("vehicles.auction_fee", "Vehicles", "Edit the auction fee paid", "Type the fee paid to an auction when we bought a car (counted in total cost while Settings says so)."),
 ];
 

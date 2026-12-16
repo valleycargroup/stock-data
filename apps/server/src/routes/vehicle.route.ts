@@ -5,6 +5,8 @@ import { foldName } from "../lib/nameFold";
 import { ensureVehicleChangeTables } from "../lib/schema";
 import { ensureRetailColumns } from "../lib/payroll/sheetTables";
 import { loadBookLines, payStatus } from "../lib/payroll/bookLines";
+import { addWsEntry, removeWsEntry, typedWsLineIds, type WsSide } from "../lib/wsEntry";
+import { z } from "zod";
 import { carLabel, diffFields, fieldLabel, noteChange, valueText } from "../lib/activityLog";
 import { can, requirePermission } from "../middleware/requireAuth";
 import { ensureBookExtras } from "../lib/bookExtras";
@@ -244,16 +246,17 @@ router.get("/:id", async (req, res) => {
       }
     }
 
-    const [costLines, rawCommissions, bookLines] = await Promise.all([
+    const [costLines, rawCommissions, bookLines, typedWs] = await Promise.all([
       db("vehicle_cost_line").where({ vehicle_id: vehicle.id }).orderBy("line_date", "desc"),
       db("vehicle_commission").where({ vehicle_id: vehicle.id }).orderBy("created_at", "desc"),
       loadBookLines(vehicle.id),
+      typedWsLineIds(vehicle.id),
     ]);
     // each line's standing with Payroll (paid / ready to pay / waiting on ...), by the pay run's own lanes and gates
     const statusOf = new Map(bookLines.map((l) => [l.id, payStatus(l)]));
     const commissions = rawCommissions.map((c: { id: string; staff_id: string }) => {
       const s = statusOf.get(c.id);
-      return { ...c, pay_status: s?.status ?? null, pay_status_date: s?.date ?? null, pay_status_note: s?.note ?? null };
+      return { ...c, pay_status: s?.status ?? null, pay_status_date: s?.date ?? null, pay_status_note: s?.note ?? null, typed_wholesale: typedWs.has(c.id) };
     });
 
     if (can(req, "vehicles.own_only")) {
@@ -266,6 +269,66 @@ router.get("/:id", async (req, res) => {
   } catch (error) {
     console.error("Failed to load vehicle", error);
     return res.status(500).json({ success: false, message: "Failed to load vehicle" });
+  }
+});
+
+// Wholesale commission typed in by hand on the car's page (lib/wsEntry.ts): one line per side, never touched by the rule
+const wsEntrySchema = z.object({
+  side: z.enum(["seller", "buyer"]),
+  person: z.string().trim().min(2).max(80),
+  amount: z.coerce.number().refine((n) => Number.isFinite(n) && n !== 0 && Math.abs(n) < 100000, "Enter an amount other than zero"),
+  note: z.string().trim().max(500).nullable().optional(),
+});
+
+router.post("/:id/wholesale-commission", requirePermission("vehicles.ws_hand_entry"), async (req, res) => {
+  const parsed = wsEntrySchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ success: false, message: parsed.error.issues[0]?.message || "Check the entry" });
+  try {
+    const car = await db("vehicle").where({ id: req.params.id }).first("id", "vin", "stock_number");
+    if (!car) return res.status(404).json({ success: false, message: "That car is not in the book" });
+    const me = await db("app_user").where({ id: req.user!.sub }).first("full_name", "email");
+    const side = parsed.data.side as WsSide;
+    const { id, replaced } = await addWsEntry(
+      { vehicleId: car.id, side, person: parsed.data.person, amount: parsed.data.amount, note: parsed.data.note || null },
+      { name: me?.full_name || me?.email || req.user!.email, email: me?.email || req.user!.email },
+    );
+    const person = foldName(parsed.data.person);
+    noteChange(req, {
+      recordType: "vehicle",
+      recordId: car.id,
+      recordLabel: carLabel(car),
+      summary: replaced
+        ? `Wholesale ${side} commission typed in: ${person} ${parsed.data.amount} (was ${replaced.person} ${replaced.amount})`
+        : `Wholesale ${side} commission typed in: ${person} ${parsed.data.amount}`,
+      changes: diffFields(replaced ? { person: replaced.person, amount: replaced.amount } : null, { person, amount: parsed.data.amount, note: parsed.data.note || null }),
+    });
+    return res.json({ success: true, data: { id, replaced } });
+  } catch (error) {
+    console.error("Failed to type in a wholesale commission", error);
+    return res.status(500).json({ success: false, message: "Failed to save the commission" });
+  }
+});
+
+router.delete("/:id/wholesale-commission/:lineId", requirePermission("vehicles.ws_hand_entry"), async (req, res) => {
+  try {
+    const line = await db("vehicle_commission as c")
+      .join("vehicle as v", "v.id", "c.vehicle_id")
+      .where({ "c.id": req.params.lineId, "c.vehicle_id": req.params.id })
+      .first("c.staff_id as person", "c.amount", "c.commission_type", "v.id as vehicle_id", "v.vin", "v.stock_number");
+    if (!line) return res.status(404).json({ success: false, message: "That line is not on this car" });
+    const ok = await removeWsEntry(req.params.lineId);
+    if (!ok) return res.status(400).json({ success: false, message: "Only a wholesale line typed in by hand, not yet paid, can be removed here" });
+    noteChange(req, {
+      recordType: "vehicle",
+      recordId: line.vehicle_id,
+      recordLabel: carLabel(line),
+      summary: `Wholesale ${line.commission_type === "wholesale_seller" ? "seller" : "buyer"} commission removed: ${line.person} ${line.amount}`,
+      changes: diffFields({ person: line.person, amount: line.amount }, null),
+    });
+    return res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to remove a wholesale commission", error);
+    return res.status(500).json({ success: false, message: "Failed to remove the commission" });
   }
 });
 

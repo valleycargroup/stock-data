@@ -166,6 +166,7 @@ export interface VehicleCommission {
   pay_status?: "paid" | "ready" | "waiting" | "no_lane" | null;
   pay_status_date?: string | null;
   pay_status_note?: string | null;
+  typed_wholesale?: boolean; // a wholesale line typed in by hand on the car page (can be removed while unpaid)
 }
 
 export interface VehicleDetail extends Vehicle {

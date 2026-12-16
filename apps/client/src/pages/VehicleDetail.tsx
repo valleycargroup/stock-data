@@ -14,6 +14,8 @@ import VehicleMoney from "@/components/vehicles/VehicleMoney";
 import VehicleSummary from "@/components/vehicles/VehicleSummary";
 import VehicleAdjustments from "@/components/vehicles/VehicleAdjustments";
 import BcEntryDialog from "@/components/buyCenter/BcEntryDialog";
+import WsEntryDialog from "@/components/vehicles/WsEntryDialog";
+import { api } from "@/lib/api";
 import { HelpTerm } from "@/components/HelpTerm";
 import { locationLabel, packRuleForm, useBookConfig } from "@/lib/bookConfig";
 
@@ -48,6 +50,15 @@ interface MoreFields {
   dealer_paid_at?: string | null;
 }
 
+// the car's unpaid wholesale line on each side (what the Add wholesale commission dialog would replace)
+function wsCurrent(lines: VehicleDetailType["commissions"]) {
+  const pick = (type: string) => {
+    const l = lines.find((c) => c.commission_type === type && !c.paid_at && !c.payment_id);
+    return l ? { person: l.staff_id, amount: Number(l.amount), typed: !!l.typed_wholesale } : null;
+  };
+  return { seller: pick("wholesale_seller"), buyer: pick("wholesale_buyer") };
+}
+
 const VehicleDetail = () => {
   const book = useBookConfig(); // the pack rule in words (Settings > Book setup)
   const { id } = useParams<{ id: string }>();
@@ -56,6 +67,21 @@ const VehicleDetail = () => {
   const [vehicle, setVehicle] = useState<VehicleDetailType | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [bcOpen, setBcOpen] = useState(false);
+  const [wsOpen, setWsOpen] = useState(false);
+  const reload = () => {
+    if (id) vehiclesApi.get(id).then(setVehicle).catch(() => undefined);
+  };
+  const removeWs = async (lineId: string) => {
+    if (!vehicle || !window.confirm("Remove this typed-in wholesale commission? The rule from the apps fills that side again if it can.")) return;
+    try {
+      await api.delete(`/api/vehicles/${vehicle.id}/wholesale-commission/${lineId}`);
+      toast({ title: "Wholesale commission removed" });
+      reload();
+    } catch (e: unknown) {
+      const msg = (e as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast({ variant: "destructive", title: "Not removed", description: msg });
+    }
+  };
 
   useEffect(() => {
     if (!id) return;
@@ -207,11 +233,18 @@ const VehicleDetail = () => {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle className="text-sm font-semibold text-muted-foreground">Commissions</CardTitle>
-          {can(user, "buy_center.hand_entry") && (
-            <Button size="sm" variant="outline" onClick={() => setBcOpen(true)}>
-              Add Buy Center commission
-            </Button>
-          )}
+          <div className="flex gap-2">
+            {can(user, "vehicles.ws_hand_entry") && (
+              <Button size="sm" variant="outline" onClick={() => setWsOpen(true)}>
+                Add wholesale commission
+              </Button>
+            )}
+            {can(user, "buy_center.hand_entry") && (
+              <Button size="sm" variant="outline" onClick={() => setBcOpen(true)}>
+                Add Buy Center commission
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           {vehicle.commissions.length === 0 ? (
@@ -226,6 +259,7 @@ const VehicleDetail = () => {
                   <TableHead>Eligible</TableHead>
                   <TableHead>Paid</TableHead>
                   <TableHead>Payment</TableHead>
+                  <TableHead />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -247,6 +281,18 @@ const VehicleDetail = () => {
                     </TableCell>
                     <TableCell>{shortDate(commission.paid_at)}</TableCell>
                     <TableCell>{commission.payment_id ?? "—"}</TableCell>
+                    <TableCell className="text-right">
+                      {commission.typed_wholesale && (
+                        <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                          typed in
+                          {can(user, "vehicles.ws_hand_entry") && !commission.paid_at && !commission.payment_id && (
+                            <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => removeWs(commission.id)}>
+                              Remove
+                            </Button>
+                          )}
+                        </span>
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -261,6 +307,18 @@ const VehicleDetail = () => {
       {/* dashboard-d2d package (2026-12-04): standing adjustments and goodwill / assistance on this car */}
       {can(user, "vehicles.money") && <VehicleAdjustments id={vehicle.id} />}
 
+      {can(user, "vehicles.ws_hand_entry") && (
+        <WsEntryDialog
+          open={wsOpen}
+          vehicleId={vehicle.id}
+          current={wsCurrent(vehicle.commissions)}
+          onClose={() => setWsOpen(false)}
+          onSaved={() => {
+            setWsOpen(false);
+            reload();
+          }}
+        />
+      )}
       {can(user, "buy_center.hand_entry") && (
         <BcEntryDialog
           open={bcOpen}
