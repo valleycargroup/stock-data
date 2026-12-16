@@ -1,6 +1,6 @@
 import { getSetting, setSetting, SETTINGS, type SettingName } from "./appSettings";
 
-// Settings > Decisions: every choice about HOW THE BOOK COUNTS, in one place, grouped by area (Michael 2026-12-09:
+// Settings > Book Rules: every choice about HOW THE BOOK COUNTS, in one place, grouped by area (Michael 2026-12-09:
 // "make it a setting wherever we can, and all the settings grouped and clear"). Each one is a choice made where
 // Darren's code or notes didn't settle a question, or where he has been asked. Each is a setting in appSettings.ts,
 // read at the moment it is used (cached 15 s), so changing one takes effect without a release; every change is kept

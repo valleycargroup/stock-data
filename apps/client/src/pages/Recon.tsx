@@ -270,7 +270,7 @@ const Recon = () => {
       <p className="text-xs text-muted-foreground">
         From the PDI and RETAIL PDI uploads ({count(report.sources.sheet)} lines) and Fleet Command ({count(report.sources.fleetCommand)} lines). Where both have a car's recon, Fleet Command's
         lines are used and the sheet's are set aside, not counted (Settings &gt; Connections). Lines whose stock number matches no car in the book are not counted here; they are listed under "Lines that match no car". The
-        retail sheet has no payment-run column, so its lines show "paid date not on the sheet" and are not counted as unpaid (Settings &gt; Decisions). The vehicle description comes from Fleet Command or the CRM where they have the car.
+        retail sheet has no payment-run column, so its lines show "paid date not on the sheet" and are not counted as unpaid (Settings &gt; Book Rules). The vehicle description comes from Fleet Command or the CRM where they have the car.
       </p>
 
       <CarsTouchedDialog market={market} open={carsOpen} onClose={() => setCarsOpen(false)} />

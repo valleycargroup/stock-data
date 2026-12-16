@@ -10,7 +10,7 @@ import { getSetting } from "./appSettings";
 //                                        delivered_at always beats it.
 //   vehicle.auction_fee                the fee we paid a third-party auction when we bought the car (typed on the car
 //                                        by someone with "Edit the auction fee paid"); counted in total cost while
-//                                        Settings > Decisions says so.
+//                                        Settings > Book Rules says so.
 //   vehicle.channel_check              why a car an app added needs a person to check its channel (null = checked or
 //   vehicle.channel_checked_by/_at       never needed); who confirmed it and when.
 //   title_note                         TITLE_NOTES: every dated title update, kept as its own entry (never overwritten).
@@ -102,7 +102,7 @@ export function ensureBookExtras(): Promise<void> {
   return ensured;
 }
 
-// The auction fee paid when we bought a car, as it counts in total cost: 0 while Settings > Decisions "Count the
+// The auction fee paid when we bought a car, as it counts in total cost: 0 while Settings > Book Rules "Count the
 // auction fee paid in total cost" is off. Read once per book load (pass the result of auctionFeeCounts()).
 export async function auctionFeeCounts(): Promise<boolean> {
   return !!(await getSetting("auctionFeeInCost"));

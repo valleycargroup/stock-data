@@ -20,7 +20,7 @@ import { isPaid, loadBookLines } from "./payroll/bookLines";
 //   - GPU greyed under 5 cars on a side (MIN_GPU_CARS).
 //   - GPU belongs to the buyer. GPU is the rep's number, pack charged against the car; "with pack" adds
 //     the pack back (what the company kept). Reps never see pack or "with pack" (Darren, 7 Sep).
-//   - Open car = not (sold and delivered) and the dealer has not paid (Settings > Decisions can pick one of the
+//   - Open car = not (sold and delivered) and the dealer has not paid (Settings > Book Rules can pick one of the
 //     other two definitions, lib/openCars.ts; delivered includes the DELIVERED sheet's "delivered, no date").
 //   - Phoenix against Dallas (the first two markets in Settings > Book setup): wholesale channels only, cars sold that year, bought by someone on the
 //     board; the same-buyer cut needs 25+ cars in each market.
@@ -105,7 +105,7 @@ export interface Car {
 
 export async function loadCars(): Promise<Car[]> {
   await Promise.all([ensureRepColumns(), ensureBookExtras()]);
-  // titles-dealers-reps package (2026-12-04): Settings > Decisions "Which cars count as open"
+  // titles-dealers-reps package (2026-12-04): Settings > Book Rules "Which cars count as open"
   const openWhich = await openCarDefinition();
   const [rows, costs, comms, fc, cfg] = await Promise.all([
     db("vehicle").select(
@@ -399,7 +399,7 @@ export async function repPage(name: string, year: number, forRep: boolean) {
   const open = mine.filter((v) => v.open);
   const ab = agg(bought);
   const as = agg(sold);
-  // A rep's own "at cost" is without pack (Darren, 7 Sep: pack never appears on a rep's numbers); Settings > Decisions
+  // A rep's own "at cost" is without pack (Darren, 7 Sep: pack never appears on a rep's numbers); Settings > Book Rules
   // "A rep's own at cost includes pack" switches it to with pack, as on Darren's 17 Sept face (which was the admin's view).
   const repWithPack = forRep && (await repAtCostWithPack());
   const atCost = (l: Car[]) => l.reduce((s, v) => s + (forRep && !repWithPack ? v.costNoPack : v.cost), 0);
@@ -548,7 +548,7 @@ export async function repCars(who: string, set: string, year: number): Promise<C
 
 // What a list row shows. A rep gets no pack: cost is what we are in the car without pack (as the single-car
 // lookup), and on a sold car the cost is left out so the pack can't be worked out from sale - cost - gross.
-// repWithPack (Settings > Decisions "A rep's own at cost includes pack"): an unsold car's cost is with pack, the same
+// repWithPack (Settings > Book Rules "A rep's own at cost includes pack"): an unsold car's cost is with pack, the same
 // as the open-cars tile, so the rep's page adds up; a sold car still shows no cost.
 export function carRow(c: Car, forRep: boolean, repWithPack = false) {
   const base = {

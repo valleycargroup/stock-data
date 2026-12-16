@@ -10,7 +10,7 @@ import { requirePermission } from "../middleware/requireAuth";
 // ones paid in the last 30 days. Setting the date here is the same as on the car's Edit page (a hand edit, in the
 // car's history and the Activity log); for a Buy Center car it is what lets the buyer's commission go on a pay run.
 // A car the lender (CFAS) funded is marked: the lender paid for it. A car whose buyer recorded in the CRM that they
-// paid the seller on the spot (company card, check, wire…) shows that day, how and who, to confirm with one click (Settings > Decisions
+// paid the seller on the spot (company card, check, wire…) shows that day, how and who, to confirm with one click (Settings > Book Rules
 // can let the CRM set the date itself).
 const router = Router();
 

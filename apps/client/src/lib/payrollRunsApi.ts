@@ -112,7 +112,7 @@ export interface BuybackSuggestion {
   collected_note?: string | null; // the CHG_COLLECTED row (or Michelle's blanket) that says it was already taken
 }
 
-// a negative buyer commission Settings > Decisions (Payroll) says is not taken off pay
+// a negative buyer commission Settings > Book Rules (Payroll) says is not taken off pay
 export interface NotTakenLine {
   vehicle_id: string;
   vin: string;
@@ -215,7 +215,7 @@ export const payrollRunsApi = {
 };
 
 // ---------------------------------------------------------------------------------------------
-// payroll package (2026-12-04): the payroll packet (server lib/payroll/packet.ts) and Settings > Decisions (Payroll)
+// payroll package (2026-12-04): the payroll packet (server lib/payroll/packet.ts) and Settings > Book Rules (Payroll)
 
 export type PacketSheet = "payroll" | "bc-paid" | "chg-collected";
 

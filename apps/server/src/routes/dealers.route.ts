@@ -132,7 +132,7 @@ const nameSchema = z.object({ name: z.string().trim().min(1).max(300) });
 const skipSchema = z.object({ name: z.string().trim().min(1).max(300), skipped: z.boolean() });
 
 // titles-dealers-reps package (2026-12-04): spellings that differ only by spaces / punctuation / capitals count as one
-// dealer (Settings > Decisions, lib/dealerNameMerge.ts). A person can keep a spelling apart, with a reason, and undo it.
+// dealer (Settings > Book Rules, lib/dealerNameMerge.ts). A person can keep a spelling apart, with a reason, and undo it.
 router.get("/names/kept-apart", async (_req, res) => {
   try {
     return res.json({ success: true, data: await keptApartList() });

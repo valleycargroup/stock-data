@@ -1,5 +1,5 @@
 // US bank holidays, as the Federal Reserve observes them, worked out for any year (no list of dates to keep
-// up to date). Used by the pay calendar when Settings > Decisions (Payroll) has "Move paydays off bank holidays" on.
+// up to date). Used by the pay calendar when Settings > Book Rules (Payroll) has "Move paydays off bank holidays" on.
 //
 // The Federal Reserve's rule for a fixed-date holiday: on a Sunday it is observed the Monday after; on a
 // Saturday it is NOT moved (banks are open the Friday before), so there is no weekday holiday that year.

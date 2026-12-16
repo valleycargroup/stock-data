@@ -190,7 +190,7 @@ router.get("/commission", async (_req, res) => {
   try {
     const [book, cfg] = await Promise.all([loadBook(), loadBookConfig()]);
     const rules = moneyRules(book).map(({ missIds, ...r }) => ({ ...r, misses: missIds.length }));
-    // RETAIL PDI sheet lines with no paid date are not counted as unpaid unless Settings > Decisions says so
+    // RETAIL PDI sheet lines with no paid date are not counted as unpaid unless Settings > Book Rules says so
     const retailNoDateUnpaid = !!(await getSetting("retailPdiNoPaidDateUnpaid"));
     const vendorOpen: { n?: string | number; amt?: string | number } | undefined = await db("vehicle_cost_line")
       .whereIn("cost_type", ["pdi", "retail_pdi", "recon", "transport_in", "transport_out", "other"])
@@ -223,7 +223,7 @@ router.get("/commission", async (_req, res) => {
     ];
     const open = [
       "Does a kick charge the seller or the buyer?",
-      "Which cars count as open is chosen in Settings > Decisions (see \"How many cars are open\" in the data check for all three answers).",
+      "Which cars count as open is chosen in Settings > Book Rules (see \"How many cars are open\" in the data check for all three answers).",
       "Is there a bonus rung above 21 cars?",
       "How much of the last fortnight of buying CFAS funded — no payment is keyed on those yet, so the book cannot say.",
       `${n.toLocaleString("en-US")} vendor lines worth $${amt.toLocaleString("en-US")} show no payment run — billed and unpaid, or just unkeyed?`,

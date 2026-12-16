@@ -36,13 +36,13 @@ export interface LineFilters {
   source?: string; // sheet | fc
   vehicleId?: string;
   q?: string;
-  // titles-dealers-reps package (2026-12-04): Settings > Decisions "RETAIL PDI lines with no paid date" (filled in by
+  // titles-dealers-reps package (2026-12-04): Settings > Book Rules "RETAIL PDI lines with no paid date" (filled in by
   // the exported functions below from the setting; not a query parameter)
   retailNoDateUnpaid?: boolean;
 }
 
 // Darren's RETAIL PDI sheet often carries no paid date. Such a line (from the sheet, not Fleet Command, which has its
-// own paid flag) shows "paid date not on the sheet" and is not counted as unpaid, unless Settings > Decisions says so.
+// own paid flag) shows "paid date not on the sheet" and is not counted as unpaid, unless Settings > Book Rules says so.
 const RETAIL_NO_DATE_SQL = `(l.paid_date is null and l.cost_type = 'retail_pdi' and l.source_event_id is null)`;
 const unpaidSql = (retailNoDateUnpaid: boolean) => (retailNoDateUnpaid ? "l.paid_date is null" : `(l.paid_date is null and not ${RETAIL_NO_DATE_SQL})`);
 async function withDecisions(f: LineFilters): Promise<LineFilters> {
@@ -190,7 +190,7 @@ export async function costLines(area: CostArea, f0: LineFilters, limit: number, 
     paid_date: iso(r.paid_date),
     approved: r.approved,
     source: String(r.source_event_id || "").startsWith("fc:") ? "fc" : "sheet",
-    // a RETAIL PDI sheet line with no paid date: "paid date not on the sheet", not "not paid" (Settings > Decisions)
+    // a RETAIL PDI sheet line with no paid date: "paid date not on the sheet", not "not paid" (Settings > Book Rules)
     paid_note: !r.paid_date && r.cost_type === "retail_pdi" && !r.source_event_id && !f.retailNoDateUnpaid ? "not_on_sheet" : null,
   }));
   return { total: { lines: agg.lines, amount: agg.amount, cars: agg.cars }, lines };

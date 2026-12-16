@@ -10,7 +10,7 @@ import { money } from "@/lib/d2dBookApi";
 import { d2dCostsApi, type D2dCostKind, type D2dCostsView } from "@/lib/dashboardD2dApi";
 
 // The D2D deals' own transport and PDI: the four AUCTION_ sheets, each line matched to its deal by VIN or stock #.
-// Whether they count is a setting (Settings > Decisions (Dealer to Dealer)).
+// Whether they count is a setting (Settings > Book Rules (Dealer to Dealer)).
 
 const KIND_LABEL: Record<D2dCostKind, string> = {
   in_trans: "Inbound transport",
@@ -122,8 +122,8 @@ export default function D2dCostsCard({ onChange }: { onChange?: () => void }) {
             )}
             <p className="text-xs text-muted-foreground">
               {data.counted
-                ? "Counted (Settings > Decisions (Dealer to Dealer)): an inbound or outbound line stands in for the deal's IN TRANS or OUT TRANS only where the AUCTION sheet left it blank, so the same bill is never counted twice; PDI and kicked-transport lines come off the deal's gross."
-                : "Not counted (turned off in Settings > Decisions (Dealer to Dealer)): the lines are listed here and on each deal only."}{" "}
+                ? "Counted (Settings > Book Rules (Dealer to Dealer)): an inbound or outbound line stands in for the deal's IN TRANS or OUT TRANS only where the AUCTION sheet left it blank, so the same bill is never counted twice; PDI and kicked-transport lines come off the deal's gross."
+                : "Not counted (turned off in Settings > Book Rules (Dealer to Dealer)): the lines are listed here and on each deal only."}{" "}
               Each upload replaces that sheet's lines.
             </p>
           </>

@@ -194,7 +194,7 @@ export async function loadDealerCars(): Promise<{ asOf: string; cars: DealerCar[
   const asOfMs = Date.parse(asOf);
   const extraBy = new Map(extra.map((e) => [e.id, e]));
   // titles-dealers-reps package (2026-12-04): spellings that differ only by spaces / punctuation / capitals are
-  // counted under the most used one (Settings > Decisions; lib/dealerNameMerge.ts). The stored SOLD TO is unchanged.
+  // counted under the most used one (Settings > Book Rules; lib/dealerNameMerge.ts). The stored SOLD TO is unchanged.
   const merger = await nameMerger(book.map((c) => c.sold_to));
   const cars = book.map((c) => {
     const e = extraBy.get(c.id) || {};

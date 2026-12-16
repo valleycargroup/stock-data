@@ -131,7 +131,7 @@ router.get("/cars", async (req, res) => {
     const years = await salesYears();
     const year = pickYear(years, req.query.year);
     const cars = findCars(await repCars(who || "", set, year), req.query.q, (c) => [c.vin, c.stock_number, c.sold_to]);
-    // titles-dealers-reps package (2026-12-04): Settings > Decisions "A rep's own at cost includes pack"
+    // titles-dealers-reps package (2026-12-04): Settings > Book Rules "A rep's own at cost includes pack"
     const repWithPack = isRep && (await repAtCostWithPack());
     return res.json({ success: true, data: { total: cars.length, cars: cars.slice(0, 1000).map((c) => carRow(c, isRep, repWithPack)) } });
   } catch (error) {

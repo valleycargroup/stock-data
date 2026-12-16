@@ -3,7 +3,7 @@ import { getSetting } from "./appSettings";
 import { ensureBookExtras } from "./bookExtras";
 
 // Dealer names that differ only by spaces, punctuation or capitals ("ABC MOTORS, LLC" / "abc motors llc") count as
-// one dealer while Settings > Decisions "Merge dealer names that differ only by spaces, punctuation or capitals" is
+// one dealer while Settings > Book Rules "Merge dealer names that differ only by spaces, punctuation or capitals" is
 // on (titles-dealers-reps package, 2026-12-04). A mapping only: no stored SOLD TO is ever rewritten.
 //
 //   - Dealers > a name with no link of its own takes the link of a linked spelling with the same letters and digits

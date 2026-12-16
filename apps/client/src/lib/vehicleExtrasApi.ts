@@ -14,7 +14,7 @@ export interface CarMoney {
   waterfall: {
     sale: number | null;
     totalCost: number;
-    auctionFee?: number; // part of totalCost while Settings > Decisions counts it
+    auctionFee?: number; // part of totalCost while Settings > Book Rules counts it
     buyFee: number;
     gross: number;
     sheetGross: number | null;

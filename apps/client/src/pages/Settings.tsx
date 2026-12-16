@@ -27,7 +27,7 @@ const TABS = [
   { id: "book", label: "Book setup" },
   // every choice about how the book counts, grouped by area (lib/decisions.ts on the server); since 2026-12-09 it also
   // holds the payroll choices (was a Payroll tab) and the D2D ones (was "How the book decides" on Connections)
-  { id: "decisions", label: "Decisions" },
+  { id: "decisions", label: "Book Rules" },
   // who may see and do what (Manage access); it took over the old Payroll access tab
   { id: "access", label: "Access" },
   // Stock Data's own logins: add a person, edit, reset a password, turn off / on (Manage access, like Access)
@@ -66,26 +66,26 @@ const NAMES: Record<string, string> = {
   access_user_active: "Users: turned off / on",
   access_user_password: "Users: password reset",
   access_user_own_password: "Users: changed their own password",
-  // Settings > Decisions, by group (server lib/decisions.ts)
-  pay_weekend_rule: "Decisions, Payroll: a weekend payday is paid (0 = the Monday after, 1 = the Friday before)",
-  pay_holidays_move: "Decisions, Payroll: a payday on a bank holiday moves off it",
-  pay_negative_buyer_comm: "Decisions, Payroll: a losing car's negative buyer commission is taken off pay",
-  pay_retail_lane: "Decisions, Payroll: cars with a RETAIL GROSS are paid on the Retail run",
-  pay_retail_sale_paid_funded: "Decisions, Payroll: the sale paid date counts as funded when none is typed",
-  crm_seller_paid_sets_paid: "Decisions, Payroll: a buyer's \"paid the seller\" in the CRM sets the date we paid for the car",
-  dateless_delivery_pays: "Decisions, Payroll: a car delivered with no date can be paid",
-  d2d_auction_costs_against_gross: "Decisions, Dealer to Dealer: the AUCTION_ sheets are counted in the deal's figures",
-  d2d_fill_blanks: "Decisions, Dealer to Dealer: a blank margin or commission is worked out",
-  d2d_unwind_both_halves: "Decisions, Dealer to Dealer: an unwound deal's original is left out too",
-  crm_auto_channel: "Decisions, Cars and costs: the channel of a car the CRM adds is worked out",
-  fleet_meaning: "Decisions, Cars and costs: what BC fleet means (1 = cars bought from a fleet account, 2 = our standard car inventory)",
-  auction_fee_in_cost: "Decisions, Cars and costs: the auction fee paid counts in total cost",
-  retail_pdi_no_paid_date_unpaid: "Decisions, Cars and costs: RETAIL PDI lines with no paid date count as unpaid",
-  open_car_definition: "Decisions, Reps and people: which cars count as open (1 = not sold-and-delivered and unpaid, 2 = not sold-and-delivered, 3 = unpaid)",
-  rep_at_cost_with_pack: "Decisions, Reps and people: a rep's own at cost includes pack",
-  people_directory_counts: "Decisions, Reps and people: count by person (People), not by spelling",
-  title_role_sees_money: "Decisions, Titles: title staff see money",
-  dealer_name_auto_merge: "Decisions, Dealers: names that differ only by spaces, punctuation or capitals are one dealer",
+  // Settings > Book Rules, by group (server lib/decisions.ts)
+  pay_weekend_rule: "Book Rules, Payroll: a weekend payday is paid (0 = the Monday after, 1 = the Friday before)",
+  pay_holidays_move: "Book Rules, Payroll: a payday on a bank holiday moves off it",
+  pay_negative_buyer_comm: "Book Rules, Payroll: a losing car's negative buyer commission is taken off pay",
+  pay_retail_lane: "Book Rules, Payroll: cars with a RETAIL GROSS are paid on the Retail run",
+  pay_retail_sale_paid_funded: "Book Rules, Payroll: the sale paid date counts as funded when none is typed",
+  crm_seller_paid_sets_paid: "Book Rules, Payroll: a buyer's \"paid the seller\" in the CRM sets the date we paid for the car",
+  dateless_delivery_pays: "Book Rules, Payroll: a car delivered with no date can be paid",
+  d2d_auction_costs_against_gross: "Book Rules, Dealer to Dealer: the AUCTION_ sheets are counted in the deal's figures",
+  d2d_fill_blanks: "Book Rules, Dealer to Dealer: a blank margin or commission is worked out",
+  d2d_unwind_both_halves: "Book Rules, Dealer to Dealer: an unwound deal's original is left out too",
+  crm_auto_channel: "Book Rules, Cars and costs: the channel of a car the CRM adds is worked out",
+  fleet_meaning: "Book Rules, Cars and costs: what BC fleet means (1 = cars bought from a fleet account, 2 = our standard car inventory)",
+  auction_fee_in_cost: "Book Rules, Cars and costs: the auction fee paid counts in total cost",
+  retail_pdi_no_paid_date_unpaid: "Book Rules, Cars and costs: RETAIL PDI lines with no paid date count as unpaid",
+  open_car_definition: "Book Rules, Reps and people: which cars count as open (1 = not sold-and-delivered and unpaid, 2 = not sold-and-delivered, 3 = unpaid)",
+  rep_at_cost_with_pack: "Book Rules, Reps and people: a rep's own at cost includes pack",
+  people_directory_counts: "Book Rules, Reps and people: count by person (People), not by spelling",
+  title_role_sees_money: "Book Rules, Titles: title staff see money",
+  dealer_name_auto_merge: "Book Rules, Dealers: names that differ only by spaces, punctuation or capitals are one dealer",
 };
 const shown = (v: unknown) => (v === null || v === undefined ? "server default" : v === true ? "on" : v === false ? "off" : v === 0 ? "off" : `${v}`);
 
@@ -191,7 +191,7 @@ const Settings = () => {
   const decisionByKey = new Map((data?.decisions ?? []).filter((d) => d.key).map((d) => [d.key as string, d]));
   const settingName = (key: string) => {
     const d = decisionByKey.get(key);
-    return d ? `Decisions, ${d.group}: ${d.label}` : NAMES[key] || key;
+    return d ? `Book Rules, ${d.group}: ${d.label}` : NAMES[key] || key;
   };
   const logValue = (key: string, v: unknown) => {
     if (key.startsWith("access_")) return String(v ?? "—");
@@ -364,7 +364,7 @@ const Settings = () => {
         />
       </Section>
 
-      <p className="text-sm text-muted-foreground">How the book counts what these feeds bring in (D2D costs, blanks, unwinds and the rest) is on the Decisions tab.</p>
+      <p className="text-sm text-muted-foreground">How the book counts what these feeds bring in (D2D costs, blanks, unwinds and the rest) is on the Book Rules tab.</p>
       </>
       )}
 

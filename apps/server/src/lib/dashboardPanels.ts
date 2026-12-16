@@ -13,7 +13,7 @@ const sum2 = <T>(xs: T[], f: (x: T) => number) => Math.round(xs.reduce((s, x) =>
 // behind any number (clicking a tile). Everything is worked out from the book in one pass.
 //
 // Rules (Darren's, as on the rest of the app):
-//   total cost = purchase + pack + recon + transport lines (+ the auction fee paid, Settings > Decisions);  gross = sale - total cost - buy fee
+//   total cost = purchase + pack + recon + transport lines (+ the auction fee paid, Settings > Book Rules);  gross = sale - total cost - buy fee
 //   owed       = sold, the dealer has not paid (no sale paid date)
 //   fully exposed = owed, delivered, and the title gone (shipped, or status Clear)
 //   age / days owed count to Darren's as-of date: the newest date in the book, never after today.

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { payrollRunsApi, fmtDate, weekday, type PayrollSettings } from "@/lib/payrollRunsApi";
 
-// The next paydays with today's payroll settings, under Payroll on Settings > Decisions. `version` changes after a
+// The next paydays with today's payroll settings, under Payroll on Settings > Book Rules. `version` changes after a
 // save, so it shows the effect of a change at once.
 export default function PaydayPreview({ version }: { version: number }) {
   const [data, setData] = useState<PayrollSettings | null>(null);

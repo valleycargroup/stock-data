@@ -9,7 +9,7 @@ import { can } from "@/lib/api";
 import { dealerKeepApartApi, type KeptApartName } from "@/lib/bookExtrasApi";
 
 // titles-dealers-reps package (2026-12-04): spellings of a dealer's name that differ only by spaces, punctuation or
-// capitals count as one dealer (Settings > Decisions). Here a person keeps one apart, with a reason, and can undo it.
+// capitals count as one dealer (Settings > Book Rules). Here a person keeps one apart, with a reason, and can undo it.
 
 const day = (s: string | null) => (s ? new Date(s).toLocaleDateString() : "—");
 

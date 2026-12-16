@@ -20,7 +20,7 @@ export interface TitleCar {
   sale_date: string | null;
   sold_to: string | null;
   status: "owed" | "settled" | "unsold";
-  at_stake: number | null; // null when money is hidden (Settings > Decisions "Title staff see money on Titles")
+  at_stake: number | null; // null when money is hidden (Settings > Book Rules "Title staff see money on Titles")
   cost: number | null;
   title_status: string | null;
   title_number: string | null;

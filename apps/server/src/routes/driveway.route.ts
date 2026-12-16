@@ -76,7 +76,7 @@ router.get("/summary", async (_req, res) => {
 router.get("/register", async (req, res) => {
   try {
     const reg = await buildDrivewayRegister(can(req, "titles.driveway_gross"));
-    // titles-dealers-reps package (2026-12-04): sale prices blanked for title staff unless Settings > Decisions says so
+    // titles-dealers-reps package (2026-12-04): sale prices blanked for title staff unless Settings > Book Rules says so
     const data = (await titleMoneyShown(can(req, "vehicles.money"))) ? { ...reg, showMoney: true } : drivewayNoMoney(reg);
     return res.json({ success: true, data });
   } catch (error) {

@@ -25,7 +25,7 @@ import type { ReportLine } from "./importReport";
 //   - delivered for: open cars, "paid, not delivered", "delivered and still unpaid", dealer exposure and statements,
 //     a rep's "sold, not delivered" (his v.delivered);
 //   - NOT delivered for: the pay-run gate (his gateMet needs the date: the line waits, "key the delivered date"),
-//     unless Settings > Decisions "A car delivered with no date can be paid" is on; the driveway register's
+//     unless Settings > Book Rules "A car delivered with no date can be paid" is on; the driveway register's
 //     still-standing and ticked-not-delivered checks (his bookDelv = !!v.dDelv);
 //   - the data check "Delivered on somebody's word, not the book" lists them, with "(no date)".
 

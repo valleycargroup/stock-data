@@ -10,7 +10,7 @@ import { paydayRuleText, payrollRules, type PayrollRules } from "./settings";
 // Building a pay run (his buildRun): every side of every car that has cleared its gate and has NOT
 // been paid, one pay sheet per person, plus the bonuses / chargebacks keyed for the next run.
 
-// payroll package (2026-12-04): a negative buyer commission (a car that lost money) that Settings > Decisions (Payroll) says
+// payroll package (2026-12-04): a negative buyer commission (a car that lost money) that Settings > Book Rules (Payroll) says
 // is not taken off pay. Shown as zero: off the sheets and the totals, listed on the run so nobody wonders.
 export const notTaken = (l: BookLine, rules: PayrollRules) => !rules.negativeBuyerCounts && l.commission_type === "wholesale_buyer" && l.amount < 0 && !isPaid(l);
 
@@ -37,7 +37,7 @@ export async function buildSummary(): Promise<PersonPaySummary[]> {
   const rules = await payrollRules();
   const byStaff = new Map<string, PersonPaySummary>();
   for (const l of lines) {
-    if (notTaken(l, rules)) continue; // shown as zero (Settings > Decisions (Payroll))
+    if (notTaken(l, rules)) continue; // shown as zero (Settings > Book Rules (Payroll))
     const e = byStaff.get(l.staff) || { staff_id: l.staff, earned: 0, paid: 0, due: 0, waiting: 0, paidSides: 0, dueSides: 0, waitingSides: 0 };
     e.earned += l.amount;
     const lane = laneOf(l);
@@ -112,7 +112,7 @@ export interface WaitingLine {
   why: string;
 }
 
-// a negative buyer commission not taken off pay (Settings > Decisions (Payroll))
+// a negative buyer commission not taken off pay (Settings > Book Rules (Payroll))
 export interface NotTakenLine {
   vehicle_id: string;
   vin: string;
@@ -313,7 +313,7 @@ export async function buildRun(lane: Lane, payDateIn: string | null, sweep: Swee
   // Retail: say plainly when the book has no retail cars at all, or when the lane is switched off.
   let note: string | null = null;
   if (lane === "retail") {
-    if (!rules.retailLane) note = "The Retail lane is switched off in Settings > Decisions (Payroll), so cars with a retail gross pay in the wholesale lane.";
+    if (!rules.retailLane) note = "The Retail lane is switched off in Settings > Book Rules (Payroll), so cars with a retail gross pay in the wholesale lane.";
     else if (!lines.some((l) => l.retail)) note = "The book has no retail data yet: no car has a RETAIL GROSS from the Stock Data upload, so there is nothing to pay in this lane.";
   }
 

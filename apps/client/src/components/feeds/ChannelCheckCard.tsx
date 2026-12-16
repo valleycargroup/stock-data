@@ -10,7 +10,7 @@ import { activeChannels, useBookConfig } from "@/lib/bookConfig";
 import { channelCheckApi, type ChannelToCheck } from "@/lib/bookExtrasApi";
 
 // titles-dealers-reps package (2026-12-04): the cars the CRM added whose channel nobody has checked yet. The CRM
-// only says a buy center bought it; whether it was fleet or driveway is known here. Settings > Decisions "Work out
+// only says a buy center bought it; whether it was fleet or driveway is known here. Settings > Book Rules "Work out
 // the channel of cars the CRM adds" sets BC driveway when the DRIVEWAY register has the VIN.
 
 const selectClass = "h-8 rounded-md border border-input bg-background px-2 text-sm";

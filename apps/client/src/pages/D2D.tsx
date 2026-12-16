@@ -420,8 +420,8 @@ const D2D = () => {
               An arbitration unwind is a <b>reversal, not a loss</b>. The car goes back the way it came (the two dealers swap sides) and the fees are given back. The old book marks the return leg with a stock number ending
               in <b>BB</b>. It is held out of every figure above; counting it as a losing deal would show a loss that never happened. The deal it reverses is tagged UNWOUND.
               {book.unwindBothHalves
-                ? " The deal it reverses is held out too (Settings > Decisions (Dealer to Dealer)), so it is listed here and counts nowhere."
-                : " The deal it reverses still counts, as in the old book (a setting in Settings > Decisions (Dealer to Dealer) can hold it out too)."}
+                ? " The deal it reverses is held out too (Settings > Book Rules (Dealer to Dealer)), so it is listed here and counts nowhere."
+                : " The deal it reverses still counts, as in the old book (a setting in Settings > Book Rules (Dealer to Dealer) can hold it out too)."}
             </p>
             <D2dDealsTable deals={unwinds} />
             {unwinds.map((u) =>
@@ -478,7 +478,7 @@ const D2D = () => {
             <CheckLine ok badge={String((c.marginWorked ?? 0) + (c.commWorked ?? 0))} title="Blank values worked out">
               {c.marginWorked ?? 0} deal{c.marginWorked === 1 ? "" : "s"} with a blank transport margin worked out as charged − in − out; {c.commWorked ?? 0} with one side's
               blank commission worked out as 10% of its fee. Typed values are never replaced; each is marked "worked out" on the deal (Settings &gt;
-              Decisions, Dealer to Dealer).
+              Book Rules, Dealer to Dealer).
             </CheckLine>
           )}
           {!!c.withCostLines && (

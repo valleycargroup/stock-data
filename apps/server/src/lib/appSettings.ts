@@ -24,7 +24,7 @@ export const SETTINGS = {
   auctionPullMinutes: { key: "auction_pull_minutes", default: -1 },
   fleetCommandPullMinutes: { key: "fleet_command_pull_minutes", default: -1 },
   // payroll package (2026-12-04): Darren's open questions on Payroll, each answered the practical way for now and
-  // switchable here (Settings > Decisions (Payroll); lib/payroll/settings.ts reads them at the time a run is built).
+  // switchable here (Settings > Book Rules (Payroll); lib/payroll/settings.ts reads them at the time a run is built).
   // a payday on a Saturday or Sunday: 0 = paid the Monday after (default), 1 = paid the Friday before
   payWeekendRule: { key: "pay_weekend_rule", default: 0 },
   // a payday on a US bank holiday moves the same way as a weekend one (off by default: holidays are not moved)
@@ -46,7 +46,7 @@ export const SETTINGS = {
   d2dFillBlanks: { key: "d2d_fill_blanks", default: true },
   // a D2D unwind: off = Darren's 17 Sept rule, only the BB leg is held out of the figures; on = the original too
   d2dUnwindBothHalves: { key: "d2d_unwind_both_halves", default: false },
-  // titles-dealers-reps package (2026-12-04). Labels and help for each are in lib/decisions.ts (Settings > Decisions).
+  // titles-dealers-reps package (2026-12-04). Labels and help for each are in lib/decisions.ts (Settings > Book Rules).
   // which cars count as "open": 1 = not sold-and-delivered AND the dealer hasn't paid; 2 = not sold-and-delivered;
   // 3 = the dealer hasn't paid
   openCarDefinition: { key: "open_car_definition", default: 1 },

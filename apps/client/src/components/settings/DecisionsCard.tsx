@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { DecisionSetting } from "@/lib/api";
 import PaydayPreview from "./PaydayPreview";
 
-// Settings > Decisions: every choice about how the book counts, grouped by area (server lib/decisions.ts). Each shows
+// Settings > Book Rules: every choice about how the book counts, grouped by area (server lib/decisions.ts). Each shows
 // the choice in use; picking another takes effect within a few seconds (no release) and is kept in the Change log.
 // The starting choice is marked; picking it again undoes a change. Which choices are with Darren, or come from his
 // code or notes, is kept in lib/decisions.ts (`darren`) and the handoff only, never on screen (Michael 2026-12-11).

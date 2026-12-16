@@ -4,7 +4,7 @@ import { upcomingPaydays } from "../lib/payroll/calendar";
 import { bankHolidays } from "../lib/payroll/holidays";
 import { businessToday } from "../lib/businessDay";
 
-// The next paydays with today's payroll settings, shown under Payroll on Settings > Decisions (mounted under
+// The next paydays with today's payroll settings, shown under Payroll on Settings > Book Rules (mounted under
 // /api/settings: Tech Support). The payroll settings themselves are changed with the other decisions
 // (lib/decisions.ts, PUT /api/settings { setting: "decision" }) since 2026-12-09.
 

@@ -5,7 +5,7 @@ import { DEFAULT_PAYDAY_RULE, type PayDayRule } from "./settings";
 // THE PAY CALENDAR: wholesale on the 1st and the 15th; Buy Center and retail biweekly,
 // Wednesday to Tuesday, paid the Friday (anchor: Friday 2 Jan 2026, his BW_ANCHOR).
 // His semiOnOrAfter() never moved a payday off a weekend and nobody has decided the rule
-// (CLAUDE.md "Still open"). WORKING ASSUMPTION, switchable in Settings > Decisions (Payroll) (lib/payroll/settings.ts):
+// (CLAUDE.md "Still open"). WORKING ASSUMPTION, switchable in Settings > Book Rules (Payroll) (lib/payroll/settings.ts):
 // a payday on a Saturday or Sunday is paid the Monday after (or the Friday before); a payday on a US bank
 // holiday is not moved unless "Move paydays off bank holidays" is on, then it moves the same way.
 // Every function takes the rule; left out, it is the rule the calendar had before the settings existed.

@@ -107,7 +107,7 @@ export interface CostLine {
   paid_date: string | null;
   approved: boolean | null;
   source: "sheet" | "fc";
-  paid_note: "not_on_sheet" | null; // a RETAIL PDI sheet line with no paid date (Settings > Decisions)
+  paid_note: "not_on_sheet" | null; // a RETAIL PDI sheet line with no paid date (Settings > Book Rules)
 }
 
 export interface CostLinePage {

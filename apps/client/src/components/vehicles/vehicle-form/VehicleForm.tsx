@@ -216,7 +216,7 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="auction_fee">Auction fee paid</Label>
             <Input id="auction_fee" type="number" step="0.01" min="0" {...register("auction_fee")} />
-            <span className="text-xs text-muted-foreground">The fee we paid the auction when we bought this car. Counted in total cost while Settings &gt; Decisions says so.</span>
+            <span className="text-xs text-muted-foreground">The fee we paid the auction when we bought this car. Counted in total cost while Settings &gt; Book Rules says so.</span>
           </div>
         )}
       </div>

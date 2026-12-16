@@ -133,7 +133,7 @@ export function PayRunTable({ pay, onRun, onUnpaid, onNoDate }: { pay: PayRuns; 
           <span>
             <b>RETAIL PDI lines: paid date not on the sheet</b>
             <span className="block text-xs text-muted-foreground">
-              {money(pay.noPaidDateOnSheet.amount)}. The RETAIL PDI sheet does not carry a paid date, so these are not counted as unpaid (Tech Support can change this in Settings &gt; Decisions). Click to see them.
+              {money(pay.noPaidDateOnSheet.amount)}. The RETAIL PDI sheet does not carry a paid date, so these are not counted as unpaid (Tech Support can change this in Settings &gt; Book Rules). Click to see them.
             </span>
           </span>
         </button>

@@ -164,7 +164,7 @@ const PayRun = () => {
             )}
             {run && (
               <span>
-                {run.calendar_note} <b>Working assumption</b> until it is decided; Tech Support can change it in Settings &gt; Decisions (Payroll).
+                {run.calendar_note} <b>Working assumption</b> until it is decided; Tech Support can change it in Settings &gt; Book Rules (Payroll).
               </span>
             )}
           </div>
@@ -316,7 +316,7 @@ const PayRun = () => {
               </CardHeader>
               <CardContent className="flex flex-col gap-2">
                 <p className="text-xs text-muted-foreground">
-                  These cars lost money, so the buyer's commission is negative. Settings &gt; Decisions (Payroll) says not to take it off pay, so each shows as $0 on the run and is not in any total. They stay unpaid, so turning the setting back on puts them on the next run.
+                  These cars lost money, so the buyer's commission is negative. Settings &gt; Book Rules (Payroll) says not to take it off pay, so each shows as $0 on the run and is not in any total. They stay unpaid, so turning the setting back on puts them on the next run.
                 </p>
                 <Table>
                   <TableHeader>

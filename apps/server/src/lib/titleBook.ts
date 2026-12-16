@@ -378,7 +378,7 @@ export async function buildDrivewayRegister(showGross: boolean, asOf?: string) {
 
 // ---------------------------------------------------------------- money on Titles (titles-dealers-reps package, 2026-12-04)
 // Someone who can open Titles but cannot see a car's money ("See a car's money", vehicles.money) gets the cars, stages,
-// dates and counts with every money figure blanked (null), unless Settings > Decisions "Title staff see money on
+// dates and counts with every money figure blanked (null), unless Settings > Book Rules "Title staff see money on
 // Titles" is on. Blanked here on the server, so the figures never reach the browser.
 export async function titleMoneyShown(hasCarMoney: boolean): Promise<boolean> {
   return hasCarMoney || !!(await getSetting("titleRoleSeesMoney"));

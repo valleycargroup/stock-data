@@ -203,7 +203,7 @@ export interface BookCar {
   kickedTrans: number;
   kickedLines: number;
   retailRecon: number;
-  totalCost: number; // purchase + pack + costs (+ the auction fee paid, while Settings > Decisions counts it)
+  totalCost: number; // purchase + pack + costs (+ the auction fee paid, while Settings > Book Rules counts it)
   auctionFee: number; // the auction fee paid as it counts in totalCost (0 when the setting is off)
   gross: number | null; // the book's own: sale − total cost − buy fee
   sold: boolean;
@@ -482,7 +482,7 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
       `${N(unsold.length)} unsold + ${N(owed.length)} sold-not-paid + ${N(paid.length)} paid = ${N(unsold.length + owed.length + paid.length)} against ${N(real.length)} vehicles.` +
         (sums ? "" : " A car can be paid with no sale date: " + N(paid.filter((v) => !v.sold).length) + " are."));
 
-    // titles-dealers-reps package (2026-12-04): which definition wins is Settings > Decisions "Which cars count as open"
+    // titles-dealers-reps package (2026-12-04): which definition wins is Settings > Book Rules "Which cars count as open"
     const defA = real.filter((v) => !(v.sold && isDelivered(v)) && !v.dealerPaid);
     const defB = real.filter((v) => !(v.sold && isDelivered(v)));
     const defC = real.filter((v) => !v.dealerPaid);
@@ -490,7 +490,7 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
     const inUse = which === 2 ? defB : which === 3 ? defC : defA;
     const words = ["", "not sold-and-delivered, and the dealer hasn't paid", "not sold-and-delivered", "the dealer hasn't paid"];
     add("Money", "openCars", "ok", inUse.length, "How many cars are open",
-      `Counted as ${words[which]} (Settings > Decisions): ${N(inUse.length)}. ` +
+      `Counted as ${words[which]} (Settings > Book Rules): ${N(inUse.length)}. ` +
         `The other answers: not sold-and-delivered and unpaid ${N(defA.length)}; not sold-and-delivered ${N(defB.length)}; the dealer hasn't paid ${N(defC.length)}.`, inUse);
 
     const blind = real.filter((v) => v.sold && isDelivered(v) && !v.dealerPaid);
@@ -687,7 +687,7 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
   // ---- costs and vendors
   {
     // titles-dealers-reps package (2026-12-04): RETAIL PDI sheet lines with no paid date are "paid date not on the
-    // sheet", not unpaid, unless Settings > Decisions says otherwise
+    // sheet", not unpaid, unless Settings > Book Rules says otherwise
     const retailNoDateUnpaid = !!(await getSetting("retailPdiNoPaidDateUnpaid"));
     const vendorLines: Record<string, string>[] = await db("vehicle_cost_line")
       .whereIn("cost_type", ["pdi", "retail_pdi", "recon", "transport_in", "transport_out", "other"])
@@ -704,7 +704,7 @@ export async function dataChecks(book: BookCar[]): Promise<CheckLine[]> {
     const ids = new Set(vendorLines.map((r) => r.vehicle_id as string));
     add("Costs and vendors", "vendorUnpaid", unpaidN ? "warn" : "ok", unpaidN, "Vendor lines with no payment run date",
       `${money(unpaidAmt)} billed and not shown as paid, across ${N(ids.size)} cars. The run date comes from an unnamed column in the spend sheets (read by position) or from Fleet Command's paid date.` +
-        (retailNoDateUnpaid ? "" : " RETAIL PDI lines from the sheet with no paid date are left out: the sheet does not carry their paid date (Settings > Decisions)."),
+        (retailNoDateUnpaid ? "" : " RETAIL PDI lines from the sheet with no paid date are left out: the sheet does not carry their paid date (Settings > Book Rules)."),
       real.filter((v) => ids.has(v.id)));
 
     const refLines = await db("vehicle_cost_line")
@@ -1019,7 +1019,7 @@ export async function carMoney(id: string) {
     ? {
         sale: v.sale,
         totalCost: v.totalCost,
-        auctionFee: v.auctionFee, // part of totalCost (Settings > Decisions)
+        auctionFee: v.auctionFee, // part of totalCost (Settings > Book Rules)
         buyFee: v.buyFee,
         gross: v.gross,
         sheetGross: v.sheetGross,

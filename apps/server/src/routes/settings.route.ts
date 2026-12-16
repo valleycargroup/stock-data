@@ -22,7 +22,7 @@ const router = Router();
 
 // Settings > Book setup: channels, markets, pack, the upload's channel rules, fleet accounts (lib/bookConfig.ts)
 router.use("/book", bookConfigRouter);
-// the next paydays, shown under Payroll on Settings > Decisions (routes/payroll-settings.route.ts)
+// the next paydays, shown under Payroll on Settings > Book Rules (routes/payroll-settings.route.ts)
 router.use("/payroll", payrollSettingsRouter);
 
 const FEEDS: { feed: FeedName; label: string; page: string; configured: () => boolean; minutesSetting: SettingName }[] = [
@@ -59,7 +59,7 @@ router.get("/", async (_req, res) => {
     ]);
     // a Book setup row's snapshot (what was there before) stays on the server; the page only needs to know Restore is possible
     const log = changes.map(({ snapshot, ...c }: { snapshot?: unknown }) => ({ ...c, can_restore: !!snapshot }));
-    // titles-dealers-reps package (2026-12-04): Settings > Decisions
+    // titles-dealers-reps package (2026-12-04): Settings > Book Rules
     const decisions = await decisionsNow();
     return res.json({ success: true, data: { feeds, fcCostLines, auctionD2d, helpTipsEveryone, appsBeatSheet, setAside, crmAutoAdd, buyCenterFrom, costs, d2d, changes: log, decisions, decisionGroups: DECISION_GROUPS } });
   } catch (error) {
@@ -78,7 +78,7 @@ const body = z.discriminatedUnion("setting", [
   z.object({ setting: z.literal("crmAutoAdd"), enabled: z.boolean(), fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish() }),
   // the book's "Bought from" name for one CRM buy center (lib/crmAutoAdd.ts)
   z.object({ setting: z.literal("buyCenterFrom"), crmName: z.string().min(1).max(200), bookName: z.string().trim().min(1).max(100) }),
-  // titles-dealers-reps package (2026-12-04): one of Settings > Decisions (lib/decisions.ts)
+  // titles-dealers-reps package (2026-12-04): one of Settings > Book Rules (lib/decisions.ts)
   z.object({ setting: z.literal("decision"), name: z.string(), value: z.union([z.boolean(), z.number().int()]) }),
 ]);
 

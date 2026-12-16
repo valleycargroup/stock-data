@@ -180,14 +180,14 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
   // Settings > Book setup > "Channel the apps add cars on" (set up as BC regular)
   const cfg = await loadBookConfig();
   const crmChannel = channelName(cfg, cfg.crmChannelId, "BC regular");
-  // titles-dealers-reps package (2026-12-04): Settings > Decisions "Work out the channel of cars the CRM adds" (on):
+  // titles-dealers-reps package (2026-12-04): Settings > Book Rules "Work out the channel of cars the CRM adds" (on):
   // a VIN on the DRIVEWAY register is BC driveway. Either way every added car is marked "check channel" until a
   // person confirms it on the CRM page (vehicle.channel_check).
   await ensureBookExtras();
   const workOut = !!(await getSetting("crmAutoChannel"));
-  const askToCheck = !!(await getSetting("crmChannelCheck")); // Settings > Decisions: list each new car for a person to confirm
+  const askToCheck = !!(await getSetting("crmChannelCheck")); // Settings > Book Rules: list each new car for a person to confirm
   const drivewayChannel = cfg.channels.find((c) => c.active && c.counts_as === "buy_center" && c.bc_kind === "driveway")?.name ?? null;
-  // Settings > Decisions "What \"BC fleet\" means" (asked Darren 2026-12-09): standard inventory = a car the CRM adds
+  // Settings > Book Rules "What \"BC fleet\" means" (asked Darren 2026-12-09): standard inventory = a car the CRM adds
   // (not on the DRIVEWAY register) comes in as BC fleet instead of the apps' channel
   const fleetChannel = cfg.channels.find((c) => c.active && c.counts_as === "buy_center" && c.bc_kind === "fleet")?.name ?? null;
   const fleetIsStandard = Number(await getSetting("fleetMeaning")) === 2 && !!fleetChannel;
@@ -226,7 +226,7 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
       : driveway
       ? `${channel}: the VIN is on the DRIVEWAY register`
       : fleetIsStandard
-        ? `${channel}: standard inventory (Settings > Decisions, what BC fleet means); check it is not driveway`
+        ? `${channel}: standard inventory (Settings > Book Rules, what BC fleet means); check it is not driveway`
         : workOut
         ? `${channel}: not on the DRIVEWAY register; check it is not fleet or driveway`
         : `${channel}: the channel the apps add cars on`;
@@ -279,7 +279,7 @@ export async function recentlyAddedFromCrm(limit = 100) {
 // titles-dealers-reps package (2026-12-04): cars an app added whose channel a person has not confirmed yet
 export async function channelsToCheck(limit = 200) {
   await ensureBookExtras();
-  // Settings > Decisions "Check the channel of each car the CRM adds" off: no list (cars already marked stay marked,
+  // Settings > Book Rules "Check the channel of each car the CRM adds" off: no list (cars already marked stay marked,
   // and come back on the list if the setting is turned on again)
   if (!(await getSetting("crmChannelCheck"))) return [];
   return db("vehicle")

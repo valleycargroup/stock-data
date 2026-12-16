@@ -138,7 +138,7 @@ const FAQ: [string, ReactNode][] = [
     <>
       It changes which row the money is in, never the totals. Payroll, Buyers &amp; Sellers, Buy Center and a rep's own cars count by person: every
       spelling linked here is that person. Before this was switched on, every total was checked to be the same counted by spelling and by person. Tech
-      Support can switch back to counting by spelling in Settings &gt; Decisions.
+      Support can switch back to counting by spelling in Settings &gt; Book Rules.
     </>,
   ],
 ];

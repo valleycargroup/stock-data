@@ -215,7 +215,7 @@ export async function pullCrm(triggeredBy: string): Promise<CrmPullResult> {
       const updated = await writePurchasesToBook(trx, runId, triggeredBy);
       // new purchases since the "add new purchases" switch was turned on (lib/crmAutoAdd.ts)
       const added = await addNewCrmPurchases(trx, runId, triggeredBy);
-      // the buyer paid the seller on the spot (Settings > Decisions; off = nothing written)
+      // the buyer paid the seller on the spot (Settings > Book Rules; off = nothing written)
       const paidSet = await applyCrmSellerPaid(trx, runId, triggeredBy);
       return { ...updated, carsAdded: added.carsAdded, fieldsWritten: updated.fieldsWritten + added.carsAdded + paidSet };
     });
@@ -388,7 +388,7 @@ async function writePurchasesToBook(trx: Knex.Transaction, runId: string, by: st
   return { carsUpdated, fieldsWritten: changes.length };
 }
 
-// The CRM's "Paid the seller now" (a buyer paid the seller on the spot: company card, check, wire…). With Settings > Decisions
+// The CRM's "Paid the seller now" (a buyer paid the seller on the spot: company card, check, wire…). With Settings > Book Rules
 // "When a buyer paid the seller in the CRM" on, it sets the book's date we paid for the car: a blank is filled and a
 // date the CRM set before is kept up to date (or cleared when the buyer takes it off). A date anyone set or cleared
 // here by hand (To Pay, Edit), or the sheet set, is never touched. Off = nothing is written; To Pay shows the CRM's day to confirm.

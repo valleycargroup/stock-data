@@ -397,7 +397,7 @@ async function doRelink(): Promise<RelinkResult> {
   const byAuctionId = new Map<string, string>(dealers.filter((d) => d.auction_dealership_id).map((d) => [String(d.auction_dealership_id), d.id]));
   const byAlias = new Map<string, string>(aliases.map((a) => [a.alias, a.dealer_id]));
   // titles-dealers-reps package (2026-12-04): a spelling that differs only by spaces / punctuation / capitals takes the
-  // link of the linked spelling (Settings > Decisions; lib/dealerNameMerge.ts)
+  // link of the linked spelling (Settings > Book Rules; lib/dealerNameMerge.ts)
   const autoAlias = autoAliasLookup(aliases, await nameMerger(cars.map((c) => c.sold_to)));
 
   // the Auction's buyer for each car it sold, onto the book's current row for that VIN

@@ -29,7 +29,7 @@ router.get("/summary", async (req, res) => {
       });
     }
 
-    // titles-dealers-reps package (2026-12-04): the auction fee paid counts in cost while Settings > Decisions says so
+    // titles-dealers-reps package (2026-12-04): the auction fee paid counts in cost while Settings > Book Rules says so
     await ensureBookExtras();
     const feeCounts = await auctionFeeCounts();
     const yearRows = await db("vehicle")

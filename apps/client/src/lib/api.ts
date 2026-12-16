@@ -120,7 +120,7 @@ export interface Vehicle {
   title_status: string | null;
   // the sheet's BUY FEE or the Auction's; taken off gross
   buy_fee?: string | null;
-  // the fee paid to an auction when we bought the car; counted in total cost while Settings > Decisions says so
+  // the fee paid to an auction when we bought the car; counted in total cost while Settings > Book Rules says so
   auction_fee?: string | null;
   created_at: string;
   updated_at: string;
@@ -1522,7 +1522,7 @@ export interface StockDataSettings {
   costs: { lines: number; cars: number; total: number; paid: number; approved_unpaid: number };
   d2d: { from_auction: number; missing_fee: number };
   changes: SettingChange[];
-  // titles-dealers-reps package (2026-12-04): Settings > Decisions
+  // titles-dealers-reps package (2026-12-04): Settings > Book Rules
   decisions?: DecisionSetting[];
   decisionGroups?: { group: string; about: string }[];
 }

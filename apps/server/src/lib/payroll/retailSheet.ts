@@ -7,7 +7,7 @@ import { dateOf, ensureRetailColumns, money, normalizeRow } from "./sheetTables"
 //   RETAIL GROSS   Darren's retail pool (his buildRun: v.retailGross !== 0). Read when the sheet has the column;
 //                  a blank cell leaves the book's value alone.
 //   FUNDED DATE    (or FUNDED) the retail gate, when the sheet has such a column. Darren's sample sheet has none,
-//                  so today the gate falls back to SALE PAID DATE (Settings > Decisions (Payroll)). Same rule as the other sheet
+//                  so today the gate falls back to SALE PAID DATE (Settings > Book Rules (Payroll)). Same rule as the other sheet
 //                  fields: a blank cell never wipes a date, and a date a full admin typed on the car stays.
 
 export const FUNDED_HEADINGS = ["FUNDED DATE", "FUNDED"];
