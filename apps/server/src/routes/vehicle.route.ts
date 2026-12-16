@@ -8,6 +8,7 @@ import { recordChanges, sameValue, type Change } from "../lib/vehicleChanges";
 import { carLabel, diffFields, fieldLabel, noteChange, valueText } from "../lib/activityLog";
 import { can, requirePermission } from "../middleware/requireAuth";
 import { ensureBookExtras } from "../lib/bookExtras";
+import { lookupInApps } from "../lib/appLookup";
 import { carMoney } from "../lib/rulesBook";
 import { activeMarkets, foldLocation, loadBookConfig, marketLocations } from "../lib/bookConfig";
 import {
@@ -80,6 +81,19 @@ router.get("/lookup/:query", requirePermission("vehicles.lookup_any"), async (re
 });
 
 // The values in the book for the Vehicles filters (picked from a list, not typed).
+// GET /in-apps?vin=: Add Vehicle fills its blank boxes from what the CRM, the Auction and Fleet Command (in that
+// order) already know about the VIN, from Stock Data's own copies of them (lib/appLookup.ts)
+router.get("/in-apps", requirePermission("vehicles.add"), async (req, res) => {
+  const vin = typeof req.query.vin === "string" ? req.query.vin.trim() : "";
+  if (vin.length < 8) return res.status(400).json({ success: false, message: "Type the VIN first" });
+  try {
+    return res.json({ success: true, data: await lookupInApps(vin) });
+  } catch (error) {
+    console.error("Failed to look the VIN up in the apps", error);
+    return res.status(500).json({ success: false, message: "Failed to look the VIN up in the apps" });
+  }
+});
+
 router.get("/filter-options", async (_req, res) => {
   try {
     const distinct = async (col: string) =>

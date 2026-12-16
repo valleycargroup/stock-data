@@ -14,7 +14,11 @@ const CrmAutoAddCard = ({ autoAdd, added, onChanged }: { autoAdd?: CrmAutoAdd; a
   const { toast } = useToast();
   const [fromDate, setFromDate] = useState("");
   const [saving, setSaving] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   if (!autoAdd) return null;
+  // the newest few only, so the card stays short; "Show all" opens the rest (the server sends the last 100)
+  const SHORT = 5;
+  const shown = added ? (showAll ? added : added.slice(0, SHORT)) : [];
 
   async function save(enabled: boolean) {
     setSaving(true);
@@ -45,11 +49,25 @@ const CrmAutoAddCard = ({ autoAdd, added, onChanged }: { autoAdd?: CrmAutoAdd; a
       <CardContent className="space-y-3">
         <p className="text-sm text-muted-foreground">
           {autoAdd.enabled
-            ? `On since ${autoAdd.fromDate}: a car the CRM marks Purchased on or after that day is added to the book by itself (VIN, stock number, price, date; channel ${bookConfigNow().crmChannel}, change it on the car if it is fleet or driveway).`
+            ? `On since ${autoAdd.fromDate}: a car the CRM marks Purchased on or after that day is added to the book by itself (VIN, stock number, price, date; channel ${bookConfigNow().crmChannel}, or the driveway channel when the buyer says so, as Book Rules sets it; change it on the car if it is wrong).`
             : "Off: cars the CRM buys are only updated in the book, not added. Turn on to add new ones from a day (blank: today); older CRM purchases are never added in bulk."}{" "}
           Auction and trade purchases are added on the Vehicles page (Fleet Command lists the ones waiting), and the STOCK_DATA CSV upload still works.
         </p>
         {added && added.length > 0 && (
+          <>
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>
+              {showAll || added.length <= SHORT
+                ? `The ${added.length === 1 ? "car" : `${added.length.toLocaleString()} cars`} added most recently${added.length >= 100 ? " (the last 100)" : ""}.`
+                : `The ${SHORT} added most recently, of ${added.length >= 100 ? "the last 100" : added.length.toLocaleString()}.`}{" "}
+              Every car is on Vehicles.
+            </span>
+            {added.length > SHORT && (
+              <Button variant="ghost" size="sm" onClick={() => setShowAll(!showAll)}>
+                {showAll ? "Show fewer" : `Show all ${added.length.toLocaleString()}`}
+              </Button>
+            )}
+          </div>
           <Table>
             <TableHeader>
               <TableRow>
@@ -63,7 +81,7 @@ const CrmAutoAddCard = ({ autoAdd, added, onChanged }: { autoAdd?: CrmAutoAdd; a
               </TableRow>
             </TableHeader>
             <TableBody>
-              {added.map((c) => (
+              {shown.map((c) => (
                 <TableRow key={c.id}>
                   <TableCell>{new Date(c.created_at).toLocaleDateString()}</TableCell>
                   <TableCell className="font-mono text-xs">
@@ -80,6 +98,7 @@ const CrmAutoAddCard = ({ autoAdd, added, onChanged }: { autoAdd?: CrmAutoAdd; a
               ))}
             </TableBody>
           </Table>
+          </>
         )}
       </CardContent>
     </Card>

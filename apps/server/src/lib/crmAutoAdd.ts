@@ -103,7 +103,7 @@ export function defaultBookFrom(crmName: string): string {
   return `${crmName.trim().toUpperCase()} BUY CENTER`;
 }
 
-async function savedBookFrom(q: Knex | Knex.Transaction = db): Promise<Map<string, string>> {
+export async function savedBookFrom(q: Knex | Knex.Transaction = db): Promise<Map<string, string>> {
   await ensureBuyCenterFromTable();
   const rows: { crm_name: string; book_name: string }[] = await q("crm_buy_center_from").select("crm_name", "book_name");
   return new Map(rows.map((r) => [r.crm_name, r.book_name]));

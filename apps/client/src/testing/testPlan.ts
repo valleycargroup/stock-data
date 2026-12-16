@@ -2250,6 +2250,18 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
   {
+    id: "add-vehicle-fills-from-apps",
+    tab: "Vehicles",
+    title: "Add Vehicle fills itself from the CRM, the Auction and Fleet Command",
+    scenarios: [],
+    steps: [
+      s('Open Vehicles > Add Vehicle. Type the VIN of a car the CRM bought that is not in the book yet, then click into another box.', 'Under the VIN: "Found in CRM. Filled in: Purchase price (CRM), Purchase date (CRM), Bought from (CRM)…". Those boxes now hold the CRM\'s values.'),
+      s('Clear the form, type a price in Purchase price first, then the same VIN.', 'Purchase price keeps what you typed; only the empty boxes are filled.'),
+      s('Type the VIN of a car sold on the Auction.', 'Sale price and Sale date are filled from the Auction.'),
+      s('Type the VIN of a car already in the book.', 'A red line says it is already in the book, with a link to open it.'),
+    ],
+  },
+  {
     id: "dealers-from-auction",
     tab: "Dealers",
     title: "Dealers copied from the Auction, and matching the sheet's dealer names",

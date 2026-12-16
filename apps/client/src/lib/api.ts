@@ -1582,7 +1582,20 @@ export interface VehicleFilterOptions {
   titleStatuses: string[];
   fromNames?: string[]; // "Bought from" names in the book, most used first
 }
+// Add Vehicle: what the CRM, the Auction and Fleet Command already know about a VIN (Stock Data's copies of them)
+export type AppName = "CRM" | "Auction" | "Fleet Command";
+export interface AppLookup {
+  inBook: { id: string; vin: string } | null;
+  apps: AppName[];
+  fields: Record<string, { value: string | number; from: AppName }>;
+}
+
 export const vehicleLookupApi = {
+  async inApps(vin: string): Promise<AppLookup> {
+    const response = await api.get<ApiResponse<AppLookup>>("/api/vehicles/in-apps", { params: { vin } });
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to look the VIN up");
+    return response.data.data;
+  },
   async find(query: string): Promise<VehicleLookup[]> {
     try {
       const response = await api.get<ApiResponse<VehicleLookup[]>>(`/api/vehicles/lookup/${encodeURIComponent(query)}`);

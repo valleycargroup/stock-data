@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect, useState } from "react";
-import { can, vehicleLookupApi, vehiclesApi, type Vehicle } from "@/lib/api";
+import { can, vehicleLookupApi, vehiclesApi, type AppLookup, type Vehicle } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { scrollToFirstError, getFirstErrorMessage } from "@/utils/formErrors";
 import { expectedPack, packMismatch } from "@/utils/packRule";
@@ -56,11 +56,45 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
     handleSubmit,
     watch,
     setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<VehicleFormSchema>({
     resolver: zodResolver(vehicleFormSchema),
     defaultValues: vehicle ? mapVehicleToFormValues(vehicle) : { pack_override: false, ...prefillFromLink() },
   });
+
+  // Add Vehicle: once the VIN is typed, fill the blank boxes from what the CRM (purchase), the Auction (sale) and
+  // Fleet Command (recon) already know, in that order. A box already filled in is never changed.
+  const [appNote, setAppNote] = useState<{ inBook: AppLookup["inBook"]; filled: { label: string; from: string }[]; apps: string[] } | null>(null);
+  const LABELS: Record<string, string> = {
+    stock_number: "Stock #", location: "Location", channel: "Channel", origin: "Origin", from_raw: "Bought from",
+    purchase_price: "Purchase price", purchase_date: "Purchase date", pack_amount: "Pack", sale_price: "Sale price", sale_date: "Sale date",
+  };
+  async function fillFromApps(vinRaw: string) {
+    const vin = vinRaw.trim();
+    if (mode !== "create" || vin.length < 8) return setAppNote(null);
+    try {
+      const found = await vehicleLookupApi.inApps(vin);
+      const filled: { label: string; from: string }[] = [];
+      const now = getValues();
+      for (const [field, s] of Object.entries(found.fields)) {
+        const current = (now as Record<string, unknown>)[field];
+        if (current !== undefined && current !== null && current !== "") continue;
+        setValue(field as keyof VehicleFormSchema, s.value as never, { shouldDirty: true });
+        filled.push({ label: LABELS[field] ?? field, from: s.from });
+      }
+      setAppNote(found.inBook || found.apps.length ? { inBook: found.inBook, filled, apps: found.apps } : null);
+    } catch {
+      setAppNote(null);
+    }
+  }
+
+  // a new car opened with its VIN already in the link (Fleet Command's waiting list): look it up straight away
+  useEffect(() => {
+    const vin = getValues("vin");
+    if (mode === "create" && vin) fillFromApps(vin);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const watched = watch();
   const showPackWarning =
@@ -110,7 +144,23 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
       <div className="grid grid-cols-2 gap-4">
         <div className="col-span-2 flex flex-col gap-1.5">
           <Label htmlFor="vin">VIN</Label>
-          <Input id="vin" {...register("vin")} disabled={mode === "edit"} />
+          <Input id="vin" {...register("vin", { onBlur: (e) => fillFromApps(e.target.value) })} disabled={mode === "edit"} />
+          {mode === "create" && appNote?.inBook && (
+            <p className="text-sm text-destructive">
+              This car is already in the book.{" "}
+              <a className="underline" href={`/vehicles/${appNote.inBook.id}`}>
+                Open {appNote.inBook.vin}
+              </a>
+            </p>
+          )}
+          {mode === "create" && appNote && !appNote.inBook && appNote.apps.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Found in {appNote.apps.join(", ")}.{" "}
+              {appNote.filled.length
+                ? `Filled in: ${appNote.filled.map((f) => `${f.label} (${f.from})`).join(", ")}. Check them before saving.`
+                : "Every box it knows is already filled in."}
+            </p>
+          )}
         </div>
 
         <div className="flex flex-col gap-1.5">
