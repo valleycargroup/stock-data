@@ -520,8 +520,9 @@ const BookSetupCard = () => {
           note={
             <>
               The company&apos;s fixed charge per car, by channel and market. A blank market box uses the channel&apos;s own amount; a channel with
-              no amount uses &quot;any other channel&quot;. Only the check on the car (the red &quot;doesn&apos;t match&quot; box) and the explanations
-              use these: the pack on each car is what the sheet or the person typing it put there.
+              no amount uses &quot;any other channel&quot;. A car the CRM adds starts with this amount; the check on the car (the red
+              &quot;doesn&apos;t match&quot; box) and the explanations use it too. Changing it here never changes cars already in the book: their pack
+              is what the sheet, the CRM or the person typing it put there, and is changed on the car&apos;s Edit page.
             </>
           }
         >

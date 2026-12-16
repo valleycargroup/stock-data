@@ -2239,6 +2239,17 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
   {
+    id: "fleet-command-waiting-add-selected",
+    tab: "Vehicles",
+    title: "Add several Fleet Command cars at once",
+    scenarios: [],
+    steps: [
+      s('Open Vehicles and press Show on "cars in Fleet Command waiting for purchase details". Tick two cars.', 'The button "Add selected (2)" is enabled. The box in the heading ticks or unticks every car in the list.'),
+      s('Press Add selected (2), read the window, press Add 2.', 'A toast says 2 cars added and that each still needs its purchase price. Both leave the waiting list and are on Vehicles with VIN, stock #, Bought from, date, the wholesale channel and the pack; Purchase is blank.'),
+      s('Open the Change log in Settings.', 'One "added" row per car, under your name.'),
+    ],
+  },
+  {
     id: "dealers-from-auction",
     tab: "Dealers",
     title: "Dealers copied from the Auction, and matching the sheet's dealer names",

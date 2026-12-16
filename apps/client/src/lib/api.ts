@@ -1413,6 +1413,12 @@ export const waitingCarsApi = {
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the cars waiting for purchase details");
     return response.data.data;
   },
+  // add the ticked cars to the book in one go (no purchase price: Fleet Command has none)
+  async addMany(vins: string[]): Promise<{ added: number; skipped: number }> {
+    const response = await api.post<ApiResponse<{ added: number; skipped: number }>>("/api/fleet-command/waiting/add", { vins });
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to add the cars");
+    return response.data.data;
+  },
 };
 
 // Adding the CRM's new purchases to the book by themselves (POST /api/crm-feed/auto-add)

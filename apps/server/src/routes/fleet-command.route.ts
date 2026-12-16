@@ -5,6 +5,8 @@ import { feedPauseState } from "../lib/feedPause";
 import { addPauseRoute } from "./feedPauseRoute";
 import db from "../lib/db";
 import { ensureFleetCommandTables } from "../lib/schema";
+import { expectedPack, loadBookConfig, marketContaining } from "../lib/bookConfig";
+import { carLabel, diffFields, noteChange } from "../lib/activityLog";
 
 // The Fleet Command feed, for a full admin (the mount gate in app.ts): what
 // the last pull brought in, how it compares with the book, and which cars
@@ -63,6 +65,57 @@ router.get("/waiting", async (_req, res) => {
   } catch (error) {
     console.error("Failed to list the cars waiting for purchase details", error);
     return res.status(500).json({ success: false, message: "Failed to list the cars waiting for purchase details" });
+  }
+});
+
+// POST /waiting/add { vins }: add the ticked waiting cars to the book in one go, each filled in the way its own
+// "Add" button fills the Add Vehicle form (VIN, stock #, Bought from, origin, date, the wholesale channel), plus
+// the market from Fleet Command's location and the pack Book setup gives it. Fleet Command has no purchase price,
+// so the price is left blank for the sheet or a person to fill. A car that is no longer waiting is skipped.
+router.post("/waiting/add", requirePermission("vehicles.add"), async (req, res) => {
+  const vins: string[] = Array.isArray(req.body?.vins) ? req.body.vins.filter((v: unknown) => typeof v === "string" && v.trim()).map((v: string) => v.trim().toUpperCase()) : [];
+  if (!vins.length) return res.status(400).json({ success: false, message: "No cars picked" });
+  if (vins.length > 1000) return res.status(400).json({ success: false, message: "At most 1,000 cars at a time" });
+  try {
+    await ensureFleetCommandTables();
+    const cfg = await loadBookConfig();
+    const channel = cfg.channels.find((c) => c.active && c.counts_as === "wholesale")?.name ?? "Wholesale";
+    const by = req.user?.email ?? "hand";
+    const added = await db.transaction(async (trx) => {
+      const rows = await trx("fleet_command_vehicle as f")
+        .whereRaw("upper(trim(f.vin)) = any(?)", [vins])
+        .whereNotNull("f.base_vin")
+        .whereNotExists(trx("vehicle as v").whereRaw("regexp_replace(upper(trim(v.vin)), '(BB)+$', '') = f.base_vin").select(1))
+        .select("f.vin", "f.base_vin", "f.stock_number", "f.source", "f.origin", "f.location",
+          trx.raw("to_char(coalesce(f.purchase_date, f.enter_date), 'YYYY-MM-DD') as day"));
+      const seen = new Set<string>();
+      const made: { id: string; vin: string; stock_number: string | null }[] = [];
+      for (const f of rows) {
+        if (seen.has(f.base_vin)) continue; // the same car twice in Fleet Command: added once
+        seen.add(f.base_vin);
+        const location = marketContaining(cfg, f.location)?.name ?? null;
+        const [car] = await trx("vehicle")
+          .insert({
+            vin: String(f.vin).trim().toUpperCase(),
+            stock_number: f.stock_number?.trim() || null,
+            from_raw: f.source ? String(f.source).toUpperCase() : null,
+            origin: f.origin || null,
+            purchase_date: f.day || null,
+            channel,
+            location,
+            pack_amount: expectedPack(cfg, location, channel),
+            created_by: by,
+          })
+          .returning(["id", "vin", "stock_number", "from_raw", "origin", "purchase_date", "channel", "location", "pack_amount"]);
+        made.push(car);
+        noteChange(req, { recordType: "vehicle", recordId: car.id, recordLabel: carLabel(car), changes: diffFields(null, car, ["vin", "stock_number", "from_raw", "origin", "purchase_date", "channel", "location", "pack_amount"]) });
+      }
+      return made;
+    });
+    return res.json({ success: true, data: { added: added.length, skipped: vins.length - added.length } });
+  } catch (error) {
+    console.error("Failed to add the waiting cars", error);
+    return res.status(500).json({ success: false, message: "Failed to add the cars" });
   }
 });
 
