@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Paged } from "@/components/layout/usePaged";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -207,37 +208,41 @@ const Titles = () => {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>VIN</TableHead>
-                <TableHead>Stock #</TableHead>
-                <TableHead>Sale date</TableHead>
-                <TableHead>Title status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {titles.owed.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={4} className="text-center text-muted-foreground">
-                    Nothing owed.
-                  </TableCell>
-                </TableRow>
-              )}
-              {titles.owed.map((v) => (
-                <TableRow key={v.id}>
-                  <TableCell>
-                    <Link to={`/titles/${v.id}`} className="hover:underline">
-                      {v.vin}
-                    </Link>
-                  </TableCell>
-                  <TableCell>{v.stock_number ?? "â€”"}</TableCell>
-                  <TableCell>{shortDate(v.sale_date)}</TableCell>
-                  <TableCell>{v.title_status ?? "â€”"}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <Paged rows={titles.owed} size={50} resetKey={null}>
+            {(page) => (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>VIN</TableHead>
+                    <TableHead>Stock #</TableHead>
+                    <TableHead>Sale date</TableHead>
+                    <TableHead>Title status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {titles.owed.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center text-muted-foreground">
+                        Nothing owed.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {page.map((v) => (
+                    <TableRow key={v.id}>
+                      <TableCell>
+                        <Link to={`/titles/${v.id}`} className="hover:underline">
+                          {v.vin}
+                        </Link>
+                      </TableCell>
+                      <TableCell>{v.stock_number ?? "â€”"}</TableCell>
+                      <TableCell>{shortDate(v.sale_date)}</TableCell>
+                      <TableCell>{v.title_status ?? "â€”"}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </Paged>
         </CardContent>
       </Card>
 

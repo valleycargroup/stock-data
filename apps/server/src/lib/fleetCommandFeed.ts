@@ -75,7 +75,7 @@ import { feedMayWrite, fieldSources, lastWrittenBy, ownerLabel, recentFeedChange
 
 export const FEED_SOURCE = "fleet_command";
 const BUYBACK_MARK = "fleet_command_feed";
-const LIST_CAP = 200;
+const LIST_CAP = 5000; // every row up to this, for the page's search and pages (was 200 until 2026-12-15)
 
 export function fleetCommandConfig(): { baseUrl: string; apiKey: string } | null {
   const baseUrl = (process.env.FLEET_COMMAND_BASE_URL || "").trim().replace(/\/+$/, "");

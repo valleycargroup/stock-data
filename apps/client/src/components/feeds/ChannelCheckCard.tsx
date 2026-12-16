@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Paged } from "@/components/layout/usePaged";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -47,50 +48,54 @@ export default function ChannelCheckCard({ cars, onChanged }: { cars: ChannelToC
         </p>
       </CardHeader>
       <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Stock</TableHead>
-              <TableHead>Bought from</TableHead>
-              <TableHead>Why this channel</TableHead>
-              <TableHead>Channel</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {cars.map((c) => (
-              <TableRow key={c.id}>
-                <TableCell className="font-mono text-xs">
-                  <Link to={`/vehicles/${c.id}`} className="hover:underline">
-                    {c.stock_number || c.vin}
-                  </Link>
-                </TableCell>
-                <TableCell>{c.from_raw || "—"}</TableCell>
-                <TableCell className="text-xs text-muted-foreground">{c.channel_check}</TableCell>
-                <TableCell>
-                  {canConfirm ? (
-                    <select aria-label="Channel" className={selectClass} value={picked[c.id] ?? c.channel ?? ""} onChange={(e) => setPicked({ ...picked, [c.id]: e.target.value })}>
-                      {activeChannels(book).map((x) => (
-                        <option key={x.name} value={x.name}>
-                          {x.name}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    c.channel || "—"
-                  )}
-                </TableCell>
-                <TableCell>
-                  {canConfirm && (
-                    <Button size="sm" variant="outline" disabled={busy === c.id} onClick={() => confirm(c)}>
-                      Confirm
-                    </Button>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <Paged rows={cars} size={50} resetKey={null}>
+          {(page) => (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Stock</TableHead>
+                  <TableHead>Bought from</TableHead>
+                  <TableHead>Why this channel</TableHead>
+                  <TableHead>Channel</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {page.map((c) => (
+                  <TableRow key={c.id}>
+                    <TableCell className="font-mono text-xs">
+                      <Link to={`/vehicles/${c.id}`} className="hover:underline">
+                        {c.stock_number || c.vin}
+                      </Link>
+                    </TableCell>
+                    <TableCell>{c.from_raw || "—"}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{c.channel_check}</TableCell>
+                    <TableCell>
+                      {canConfirm ? (
+                        <select aria-label="Channel" className={selectClass} value={picked[c.id] ?? c.channel ?? ""} onChange={(e) => setPicked({ ...picked, [c.id]: e.target.value })}>
+                          {activeChannels(book).map((x) => (
+                            <option key={x.name} value={x.name}>
+                              {x.name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        c.channel || "—"
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {canConfirm && (
+                        <Button size="sm" variant="outline" disabled={busy === c.id} onClick={() => confirm(c)}>
+                          Confirm
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Paged>
       </CardContent>
     </Card>
   );

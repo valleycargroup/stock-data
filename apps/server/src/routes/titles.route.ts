@@ -76,7 +76,7 @@ router.get("/summary", async (_req, res) => {
       data: {
         counts,
         totalSold: sold.length,
-        owed: owed.slice(0, 200).map((v) => ({
+        owed: owed.slice(0, 5000).map((v) => ({ // every one, paged on the page (was the first 200 until 2026-12-15)
           id: v.id,
           vin: v.vin,
           stock_number: v.stock_number,

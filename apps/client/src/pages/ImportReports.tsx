@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Paged } from "@/components/layout/usePaged";
 import { Link, useParams } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -64,43 +65,47 @@ function ReportList() {
           ) : shownReports.length === 0 ? (
             <p className="text-sm text-muted-foreground">No uploads have been reported yet. A report is kept for every upload from now on.</p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Uploaded</TableHead>
-                  <TableHead>Sheet</TableHead>
-                  <TableHead>By</TableHead>
-                  <TableHead>File</TableHead>
-                  <TableHead>Rows</TableHead>
-                  {KINDS.map((k) => (
-                    <TableHead key={k.kind}>{k.label}</TableHead>
-                  ))}
-                  <TableHead>Still to fix</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {shownReports.map((r) => (
-                  <TableRow key={r.id}>
-                    <TableCell>
-                      <Link to={`/import-reports/${r.id}`} className="underline">
-                        {when(r.uploaded_at)}
-                      </Link>
-                    </TableCell>
-                    <TableCell>
-                      {r.sheet}
-                      {r.page && <div className="text-xs text-muted-foreground">{r.page}</div>}
-                    </TableCell>
-                    <TableCell>{r.uploaded_by || "—"}</TableCell>
-                    <TableCell>{r.file_name || "—"}</TableCell>
-                    <TableCell>{r.raw_rows ?? "—"}</TableCell>
-                    {KINDS.map((k) => (
-                      <TableCell key={k.kind}>{r.counts?.[k.kind] ?? 0}</TableCell>
+            <Paged rows={shownReports} size={50} resetKey={sheet}>
+              {(page) => (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Uploaded</TableHead>
+                      <TableHead>Sheet</TableHead>
+                      <TableHead>By</TableHead>
+                      <TableHead>File</TableHead>
+                      <TableHead>Rows</TableHead>
+                      {KINDS.map((k) => (
+                        <TableHead key={k.kind}>{k.label}</TableHead>
+                      ))}
+                      <TableHead>Still to fix</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {page.map((r) => (
+                      <TableRow key={r.id}>
+                        <TableCell>
+                          <Link to={`/import-reports/${r.id}`} className="underline">
+                            {when(r.uploaded_at)}
+                          </Link>
+                        </TableCell>
+                        <TableCell>
+                          {r.sheet}
+                          {r.page && <div className="text-xs text-muted-foreground">{r.page}</div>}
+                        </TableCell>
+                        <TableCell>{r.uploaded_by || "—"}</TableCell>
+                        <TableCell>{r.file_name || "—"}</TableCell>
+                        <TableCell>{r.raw_rows ?? "—"}</TableCell>
+                        {KINDS.map((k) => (
+                          <TableCell key={k.kind}>{r.counts?.[k.kind] ?? 0}</TableCell>
+                        ))}
+                        <TableCell className={r.open_lines ? "font-medium text-destructive" : undefined}>{r.open_lines}</TableCell>
+                      </TableRow>
                     ))}
-                    <TableCell className={r.open_lines ? "font-medium text-destructive" : undefined}>{r.open_lines}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                  </TableBody>
+                </Table>
+              )}
+            </Paged>
           )}
         </CardContent>
       </Card>
@@ -217,39 +222,43 @@ function ReportDetail({ id }: { id: string }) {
           {shown.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nothing here.</p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Row</TableHead>
-                  <TableHead>VIN</TableHead>
-                  <TableHead>Stock #</TableHead>
-                  <TableHead>Column</TableHead>
-                  <TableHead>In the sheet</TableHead>
-                  <TableHead>In Stock Data</TableHead>
-                  <TableHead>Why</TableHead>
-                  <TableHead>Fixed</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {shown.map((l) => (
-                  <TableRow key={l.id} className={l.fixed_at ? "opacity-60" : undefined}>
-                    <TableCell>{l.row_number ?? "—"}</TableCell>
-                    <TableCell className="font-mono text-xs">{l.vin || "—"}</TableCell>
-                    <TableCell>{l.stock || "—"}</TableCell>
-                    <TableCell>{l.sheet_column || "—"}</TableCell>
-                    <TableCell>{l.sheet_value ?? <span className="text-muted-foreground">blank</span>}</TableCell>
-                    <TableCell>{l.book_value ?? "—"}</TableCell>
-                    <TableCell className="max-w-md text-sm">{l.reason}</TableCell>
-                    <TableCell>
-                      <label className="flex items-center gap-1 text-xs" title={l.fixed_at ? `Marked fixed ${when(l.fixed_at)}${l.fixed_by ? ` by ${l.fixed_by}` : ""}` : undefined}>
-                        <input type="checkbox" checked={!!l.fixed_at} disabled={busy === l.id} onChange={(e) => mark(l, e.target.checked)} />
-                        {l.fixed_at ? `${l.fixed_by || ""}` : ""}
-                      </label>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <Paged rows={shown} size={100} resetKey={null}>
+              {(page) => (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Row</TableHead>
+                      <TableHead>VIN</TableHead>
+                      <TableHead>Stock #</TableHead>
+                      <TableHead>Column</TableHead>
+                      <TableHead>In the sheet</TableHead>
+                      <TableHead>In Stock Data</TableHead>
+                      <TableHead>Why</TableHead>
+                      <TableHead>Fixed</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {page.map((l) => (
+                      <TableRow key={l.id} className={l.fixed_at ? "opacity-60" : undefined}>
+                        <TableCell>{l.row_number ?? "—"}</TableCell>
+                        <TableCell className="font-mono text-xs">{l.vin || "—"}</TableCell>
+                        <TableCell>{l.stock || "—"}</TableCell>
+                        <TableCell>{l.sheet_column || "—"}</TableCell>
+                        <TableCell>{l.sheet_value ?? <span className="text-muted-foreground">blank</span>}</TableCell>
+                        <TableCell>{l.book_value ?? "—"}</TableCell>
+                        <TableCell className="max-w-md text-sm">{l.reason}</TableCell>
+                        <TableCell>
+                          <label className="flex items-center gap-1 text-xs" title={l.fixed_at ? `Marked fixed ${when(l.fixed_at)}${l.fixed_by ? ` by ${l.fixed_by}` : ""}` : undefined}>
+                            <input type="checkbox" checked={!!l.fixed_at} disabled={busy === l.id} onChange={(e) => mark(l, e.target.checked)} />
+                            {l.fixed_at ? `${l.fixed_by || ""}` : ""}
+                          </label>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </Paged>
           )}
         </CardContent>
       </Card>

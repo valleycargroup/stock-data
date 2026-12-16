@@ -41,7 +41,7 @@ const DifferenceTable = ({
   rows: FeedDifference[];
   showOwner?: boolean;
 }) => {
-  const { box, shown, note: matchNote } = useFeedRows(rows, total, `feed-filter-${title.toLowerCase().replace(/[^a-z]+/g, "-")}`);
+  const { box, shown, note: matchNote, pager } = useFeedRows(rows, total, `feed-filter-${title.toLowerCase().replace(/[^a-z]+/g, "-")}`);
   return (
     <Card>
       <CardHeader>
@@ -80,6 +80,7 @@ const DifferenceTable = ({
             </TableBody>
           </Table>
         )}
+        {pager}
         {matchNote && <p className="mt-3 text-xs text-muted-foreground">{matchNote}</p>}
       </CardContent>
     </Card>

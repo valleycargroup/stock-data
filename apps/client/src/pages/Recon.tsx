@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { usePaged } from "@/components/layout/usePaged";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -30,6 +31,8 @@ function CarsTouchedDialog({ market, open, onClose }: { market: Market; open: bo
   const [data, setData] = useState<{ total: number; cars: ReconCar[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { q, setQ, find } = useFind(open);
+  // a list of up to 1,000 cars, 100 to a page
+  const { pageRows, pager } = usePaged(data?.cars ?? [], 100, find);
   useEffect(() => {
     if (!open) return;
     let live = true;
@@ -71,7 +74,7 @@ function CarsTouchedDialog({ market, open, onClose }: { market: Market; open: bo
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.cars.map((c) => (
+              {pageRows.map((c) => (
                 <TableRow key={c.id}>
                   <TableCell className="font-medium">
                     <Link to={`/vehicles/${c.id}`} className="hover:underline" onClick={onClose}>
@@ -91,6 +94,7 @@ function CarsTouchedDialog({ market, open, onClose }: { market: Market; open: bo
             </TableBody>
           </Table>
         )}
+      {data && pager}
       </DialogContent>
     </Dialog>
   );

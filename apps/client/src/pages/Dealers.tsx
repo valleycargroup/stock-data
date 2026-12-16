@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Paged } from "@/components/layout/usePaged";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -128,56 +129,60 @@ const Dealers = () => {
           />
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Dealer</TableHead>
-                <TableHead className="text-right">Bought</TableHead>
-                <TableHead className="text-right">Owes on</TableHead>
-                <TableHead className="text-right">Owed</TableHead>
-                <TableHead className="w-32" />
-                <TableHead className="text-right">Exposed</TableHead>
-                <TableHead className="text-right">Oldest</TableHead>
-                <TableHead className="text-right">Chase notes</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={8} className="text-center text-muted-foreground">
-                    {q ? "No dealer in the book matches that." : "No outstanding receivables."}
-                  </TableCell>
-                </TableRow>
-              )}
-              {rows.map((d) => (
-                <TableRow key={dealerLinkKey(d)}>
-                  <TableCell className="font-medium">
-                    <Link to={`/dealers/${encodeURIComponent(dealerLinkKey(d))}`} className="text-primary hover:underline">
-                      {d.dealer}
-                    </Link>
-                    {d.aka && d.aka.length > 0 && (
-                      <div className="text-xs font-normal text-muted-foreground">also known as {d.aka.join(", ")}</div>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{d.bought.toLocaleString()}</TableCell>
-                  <TableCell className="text-right tabular-nums">{d.owedN ? d.owedN : "—"}</TableCell>
-                  <TableCell className="text-right tabular-nums">{d.owedAmt ? money(d.owedAmt) : "—"}</TableCell>
-                  <TableCell>
-                    {d.owedAmt > 0 && maxOwed > 0 && (
-                      <div className="h-2 rounded bg-primary/70" style={{ width: `${Math.max(4, (d.owedAmt / maxOwed) * 100)}%` }} />
-                    )}
-                  </TableCell>
-                  <TableCell className={`text-right tabular-nums ${d.expAmt > 0 ? "text-destructive" : "text-muted-foreground"}`}>
-                    {d.expAmt ? money(d.expAmt) : "—"}
-                  </TableCell>
-                  <TableCell className={`text-right tabular-nums ${d.oldest > 30 ? "text-destructive" : ""}`}>
-                    {d.owedN ? `${d.oldest}d` : "—"}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums text-muted-foreground">{d.notes || "—"}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <Paged rows={rows} size={50} resetKey={q}>
+            {(page) => (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Dealer</TableHead>
+                    <TableHead className="text-right">Bought</TableHead>
+                    <TableHead className="text-right">Owes on</TableHead>
+                    <TableHead className="text-right">Owed</TableHead>
+                    <TableHead className="w-32" />
+                    <TableHead className="text-right">Exposed</TableHead>
+                    <TableHead className="text-right">Oldest</TableHead>
+                    <TableHead className="text-right">Chase notes</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={8} className="text-center text-muted-foreground">
+                        {q ? "No dealer in the book matches that." : "No outstanding receivables."}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {page.map((d) => (
+                    <TableRow key={dealerLinkKey(d)}>
+                      <TableCell className="font-medium">
+                        <Link to={`/dealers/${encodeURIComponent(dealerLinkKey(d))}`} className="text-primary hover:underline">
+                          {d.dealer}
+                        </Link>
+                        {d.aka && d.aka.length > 0 && (
+                          <div className="text-xs font-normal text-muted-foreground">also known as {d.aka.join(", ")}</div>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">{d.bought.toLocaleString()}</TableCell>
+                      <TableCell className="text-right tabular-nums">{d.owedN ? d.owedN : "—"}</TableCell>
+                      <TableCell className="text-right tabular-nums">{d.owedAmt ? money(d.owedAmt) : "—"}</TableCell>
+                      <TableCell>
+                        {d.owedAmt > 0 && maxOwed > 0 && (
+                          <div className="h-2 rounded bg-primary/70" style={{ width: `${Math.max(4, (d.owedAmt / maxOwed) * 100)}%` }} />
+                        )}
+                      </TableCell>
+                      <TableCell className={`text-right tabular-nums ${d.expAmt > 0 ? "text-destructive" : "text-muted-foreground"}`}>
+                        {d.expAmt ? money(d.expAmt) : "—"}
+                      </TableCell>
+                      <TableCell className={`text-right tabular-nums ${d.oldest > 30 ? "text-destructive" : ""}`}>
+                        {d.owedN ? `${d.oldest}d` : "—"}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums text-muted-foreground">{d.notes || "—"}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </Paged>
           {!q && (
             <p className="mt-3 text-xs text-muted-foreground">
               Showing the {summary.owing.dealers.toLocaleString()} dealers who owe. Search to reach any of the{" "}

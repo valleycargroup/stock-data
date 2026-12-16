@@ -48,6 +48,8 @@ export default function BcRatesCard() {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [overrideName, setOverrideName] = useState("");
   const [busy, setBusy] = useState(false);
+  // roles paid $0 on every kind of car are hidden until asked for (Michael 2026-12-15)
+  const [showZero, setShowZero] = useState(false);
 
   const show = useCallback((v: View) => {
     setView(v);
@@ -69,6 +71,8 @@ export default function BcRatesCard() {
   const overrideChanged = overrideName.trim().toUpperCase() !== (view.override.name ?? "");
   const count = changes.length + (overrideChanged ? 1 : 0);
   const bad = Object.values(draft).some((v) => v.trim() === "" || !Number.isFinite(Number(v)) || Number(v) < 0);
+  const zeroRoles = ROLES.filter((r) => KINDS.every((k) => saved.get(key(r.role, k.kind)) === 0)).map((r) => r.role);
+  const shownRoles = ROLES.filter((r) => showZero || !zeroRoles.includes(r.role));
   const last = [...rates, { changedBy: view.override.changedBy, changedAt: view.override.changedAt }]
     .filter((r) => r.changedAt)
     .sort((a, b) => (b.changedAt ?? "").localeCompare(a.changedAt ?? ""))[0];
@@ -142,7 +146,7 @@ export default function BcRatesCard() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {ROLES.map((r) => (
+            {shownRoles.map((r) => (
               <TableRow key={r.role}>
                 <TableCell>
                   <div className="font-medium">{r.label}</div>
@@ -170,6 +174,15 @@ export default function BcRatesCard() {
             ))}
           </TableBody>
         </Table>
+        {zeroRoles.length > 0 && (
+          <div>
+            <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setShowZero((v) => !v)}>
+              {showZero
+                ? `Hide the roles paid $0 (${ROLES.filter((r) => zeroRoles.includes(r.role)).map((r) => r.label).join(", ")})`
+                : `Show the ${zeroRoles.length} role${zeroRoles.length === 1 ? "" : "s"} paid $0 (${ROLES.filter((r) => zeroRoles.includes(r.role)).map((r) => r.label).join(", ")})`}
+            </Button>
+          </div>
+        )}
         <label className="flex flex-wrap items-center gap-2 text-sm">
           <span className="font-medium">Override paid to</span>
           <Input

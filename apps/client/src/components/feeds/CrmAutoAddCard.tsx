@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Paged } from "@/components/layout/usePaged";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -68,36 +69,40 @@ const CrmAutoAddCard = ({ autoAdd, added, onChanged }: { autoAdd?: CrmAutoAdd; a
               </Button>
             )}
           </div>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Added</TableHead>
-                <TableHead>VIN</TableHead>
-                <TableHead>Stock #</TableHead>
-                <TableHead>Price</TableHead>
-                <TableHead>Bought</TableHead>
-                <TableHead>Channel</TableHead>
-                <TableHead>Buy center</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {shown.map((c) => (
-                <TableRow key={c.id}>
-                  <TableCell>{new Date(c.created_at).toLocaleDateString()}</TableCell>
-                  <TableCell className="font-mono text-xs">
-                    <Link to={`/vehicles/${c.id}`} className="underline">
-                      {c.vin}
-                    </Link>
-                  </TableCell>
-                  <TableCell>{c.stock_number || "—"}</TableCell>
-                  <TableCell>{c.purchase_price ? `$${Math.round(Number(c.purchase_price)).toLocaleString()}` : "—"}</TableCell>
-                  <TableCell>{c.purchase_date ? c.purchase_date.slice(0, 10) : "—"}</TableCell>
-                  <TableCell>{c.channel || "—"}</TableCell>
-                  <TableCell>{c.from_raw || "—"}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <Paged rows={shown} size={25} resetKey={showAll}>
+            {(page) => (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Added</TableHead>
+                    <TableHead>VIN</TableHead>
+                    <TableHead>Stock #</TableHead>
+                    <TableHead>Price</TableHead>
+                    <TableHead>Bought</TableHead>
+                    <TableHead>Channel</TableHead>
+                    <TableHead>Buy center</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {page.map((c) => (
+                    <TableRow key={c.id}>
+                      <TableCell>{new Date(c.created_at).toLocaleDateString()}</TableCell>
+                      <TableCell className="font-mono text-xs">
+                        <Link to={`/vehicles/${c.id}`} className="underline">
+                          {c.vin}
+                        </Link>
+                      </TableCell>
+                      <TableCell>{c.stock_number || "—"}</TableCell>
+                      <TableCell>{c.purchase_price ? `$${Math.round(Number(c.purchase_price)).toLocaleString()}` : "—"}</TableCell>
+                      <TableCell>{c.purchase_date ? c.purchase_date.slice(0, 10) : "—"}</TableCell>
+                      <TableCell>{c.channel || "—"}</TableCell>
+                      <TableCell>{c.from_raw || "—"}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </Paged>
           </>
         )}
       </CardContent>

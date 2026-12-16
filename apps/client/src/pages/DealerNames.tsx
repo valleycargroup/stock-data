@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Paged } from "@/components/layout/usePaged";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -27,7 +28,6 @@ import {
 // linked by a suggestion alone. Server: lib/dealerBook.ts. Full admin and Tech Support (the Dealers tab's access).
 
 const money = (n: number) => `$${Math.round(n).toLocaleString()}`;
-const SHOW = 200;
 
 const HOW: Record<DealerAlias["source"], string> = {
   auction: "the dealer's own name on the Auction",
@@ -214,101 +214,102 @@ const DealerNames = () => {
             cars to comes first. Nothing is linked until you press Link. A name two or more Auction dealers share lists every one of
             them first, with their purchases and cars, so you can see which one is really used.
           </p>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Sheet name</TableHead>
-                <TableHead className="text-right">Cars</TableHead>
-                <TableHead className="text-right">Owed</TableHead>
-                <TableHead>Suggestions</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {unmatched.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center text-muted-foreground">
-                    {names.find ? "No name matches that." : "Every sheet name is linked to a dealer."}
-                  </TableCell>
-                </TableRow>
-              )}
-              {unmatched.slice(0, SHOW).map((u) => (
-                <TableRow key={u.name}>
-                  {nameCell(u)}
-                  <TableCell className="text-right align-top tabular-nums">{u.cars.toLocaleString()}</TableCell>
-                  <TableCell className="text-right align-top tabular-nums">
-                    {u.owedN ? `${money(u.owedAmt)} on ${u.owedN}` : "—"}
-                  </TableCell>
-                  <TableCell className="align-top">
-                    {u.suggestions.length === 0 && <span className="text-xs text-muted-foreground">no close name on the Auction</span>}
-                    <div className="flex flex-col gap-1">
-                      {u.suggestions.map((s) => (
-                        <div key={s.dealerId} className="flex items-center justify-between gap-2 text-xs">
-                          <span>
-                            {s.name}
-                            <span className="text-muted-foreground">
-                              {place(s) ? ` · ${place(s)}` : ""}
-                              {s.auctionCars
-                                ? ` · the Auction sold ${s.auctionCars} of these cars to this dealer`
-                                : s.sameName
-                                  ? " · exactly this name"
-                                  : ` · ${Math.round(s.score * 100)}% alike`}
-                            </span>
-                            <DealerNumbers s={s} />
-                          </span>
+          <Paged rows={unmatched} size={50} resetKey={names.find}>
+            {(page) => (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Sheet name</TableHead>
+                    <TableHead className="text-right">Cars</TableHead>
+                    <TableHead className="text-right">Owed</TableHead>
+                    <TableHead>Suggestions</TableHead>
+                    <TableHead />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {unmatched.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={5} className="text-center text-muted-foreground">
+                        {names.find ? "No name matches that." : "Every sheet name is linked to a dealer."}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {page.map((u) => (
+                    <TableRow key={u.name}>
+                      {nameCell(u)}
+                      <TableCell className="text-right align-top tabular-nums">{u.cars.toLocaleString()}</TableCell>
+                      <TableCell className="text-right align-top tabular-nums">
+                        {u.owedN ? `${money(u.owedAmt)} on ${u.owedN}` : "—"}
+                      </TableCell>
+                      <TableCell className="align-top">
+                        {u.suggestions.length === 0 && <span className="text-xs text-muted-foreground">no close name on the Auction</span>}
+                        <div className="flex flex-col gap-1">
+                          {u.suggestions.map((s) => (
+                            <div key={s.dealerId} className="flex items-center justify-between gap-2 text-xs">
+                              <span>
+                                {s.name}
+                                <span className="text-muted-foreground">
+                                  {place(s) ? ` · ${place(s)}` : ""}
+                                  {s.auctionCars
+                                    ? ` · the Auction sold ${s.auctionCars} of these cars to this dealer`
+                                    : s.sameName
+                                      ? " · exactly this name"
+                                      : ` · ${Math.round(s.score * 100)}% alike`}
+                                </span>
+                                <DealerNumbers s={s} />
+                              </span>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-6 px-2 text-xs"
+                                disabled={busy}
+                                onClick={() => act(() => dealerBookApi.link(u.name, s.dealerId), `${u.name} linked to ${s.name}`)}
+                              >
+                                Link
+                              </Button>
+                            </div>
+                          ))}
+                          {picking === u.name ? (
+                            <LinkPicker
+                              choices={choices}
+                              busy={busy}
+                              onPick={(d) => act(() => dealerBookApi.link(u.name, d.id), `${u.name} linked to ${d.name}`)}
+                            />
+                          ) : (
+                            <button type="button" className="self-start text-xs text-primary hover:underline" onClick={() => setPicking(u.name)}>
+                              Link to another dealer…
+                            </button>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="align-top">
+                        <div className="flex flex-col items-end gap-1">
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-6 px-2 text-xs"
                             disabled={busy}
-                            onClick={() => act(() => dealerBookApi.link(u.name, s.dealerId), `${u.name} linked to ${s.name}`)}
+                            onClick={() => act(() => dealerBookApi.keepLocal(u.name), `${u.name} kept as a local dealer`)}
                           >
-                            Link
+                            Keep as local dealer
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={busy}
+                            onClick={() =>
+                              act(() => dealerBookApi.skip(u.name, !u.skipped), u.skipped ? `${u.name} is back on the list` : `${u.name} skipped`)
+                            }
+                          >
+                            {u.skipped ? "Bring back" : "Skip"}
                           </Button>
                         </div>
-                      ))}
-                      {picking === u.name ? (
-                        <LinkPicker
-                          choices={choices}
-                          busy={busy}
-                          onPick={(d) => act(() => dealerBookApi.link(u.name, d.id), `${u.name} linked to ${d.name}`)}
-                        />
-                      ) : (
-                        <button type="button" className="self-start text-xs text-primary hover:underline" onClick={() => setPicking(u.name)}>
-                          Link to another dealer…
-                        </button>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="align-top">
-                    <div className="flex flex-col items-end gap-1">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => act(() => dealerBookApi.keepLocal(u.name), `${u.name} kept as a local dealer`)}
-                      >
-                        Keep as local dealer
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={busy}
-                        onClick={() =>
-                          act(() => dealerBookApi.skip(u.name, !u.skipped), u.skipped ? `${u.name} is back on the list` : `${u.name} skipped`)
-                        }
-                      >
-                        {u.skipped ? "Bring back" : "Skip"}
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {unmatched.length > SHOW && (
-            <p className="mt-3 text-xs text-muted-foreground">Showing the first {SHOW}. Use Find a name to reach the rest.</p>
-          )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </Paged>
         </CardContent>
       </Card>
 
@@ -323,80 +324,81 @@ const DealerNames = () => {
             pull, so it cannot be unlinked here; change the name on the Auction instead. Unlinking asks you to type the name and give a
             reason; nothing is deleted, and an unlinked name stays here (archived) with a Restore button.
           </p>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Dealer</TableHead>
-                <TableHead>How</TableHead>
-                <TableHead className="text-right">Cars</TableHead>
-                <TableHead className="text-right">Owed</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {aliases.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={6} className="text-center text-muted-foreground">
-                    {aliasFind.find ? "No name matches that." : "No names are linked yet."}
-                  </TableCell>
-                </TableRow>
-              )}
-              {aliases.slice(0, SHOW).map((a) => (
-                <TableRow key={a.id} className={a.archived ? "opacity-60" : undefined}>
-                  <TableCell className="font-medium">
-                    {a.alias}
-                    {a.sharedBy > 1 && (
-                      <div className="mt-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800">
-                        <HelpTerm text="Needs a check" />: two Auction dealers share this name
-                      </div>
-                    )}
-                    {a.archived && (
-                      <div className="text-xs font-normal text-muted-foreground">
-                        <HelpTerm text="Archived" /> {new Date(a.archived.at).toLocaleDateString()}
-                        {a.archived.by ? ` by ${a.archived.by}` : ""}
-                        {a.archived.reason ? `: “${a.archived.reason}”` : ""}
-                        {a.archived.carsWaiting ? ` · ${a.archived.carsWaiting} cars would link again` : ""}
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Link to={`/dealers/${encodeURIComponent(`dealer:${a.dealerId}`)}`} className="text-primary hover:underline">
-                      {a.dealerName}
-                    </Link>
-                    {a.dealerSource === "local" && <span className="text-xs text-muted-foreground"> · local dealer</span>}
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
-                    {HOW[a.source]}
-                    {a.source !== "auction" && a.createdBy ? ` (${a.createdBy}, ${new Date(a.createdAt).toLocaleDateString()})` : ""}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{a.cars ? a.cars.toLocaleString() : "—"}</TableCell>
-                  <TableCell className="text-right tabular-nums">{a.owedN ? `${money(a.owedAmt)} on ${a.owedN}` : "—"}</TableCell>
-                  <TableCell className="text-right">
-                    {a.archived ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => act(() => dealerBookApi.restore(a.id), `${a.alias} restored to ${a.dealerName}`)}
-                      >
-                        Restore
-                      </Button>
-                    ) : (
-                      a.source !== "auction" && (
-                        <Button size="sm" variant="ghost" className="text-destructive" disabled={busy} onClick={() => askUnlink(a)}>
-                          Unlink…
-                        </Button>
-                      )
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {aliases.length > SHOW && (
-            <p className="mt-3 text-xs text-muted-foreground">Showing the first {SHOW}. Use Find a name or dealer to reach the rest.</p>
-          )}
+          <Paged rows={aliases} size={50} resetKey={aliasFind.find}>
+            {(page) => (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Dealer</TableHead>
+                    <TableHead>How</TableHead>
+                    <TableHead className="text-right">Cars</TableHead>
+                    <TableHead className="text-right">Owed</TableHead>
+                    <TableHead />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {aliases.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center text-muted-foreground">
+                        {aliasFind.find ? "No name matches that." : "No names are linked yet."}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {page.map((a) => (
+                    <TableRow key={a.id} className={a.archived ? "opacity-60" : undefined}>
+                      <TableCell className="font-medium">
+                        {a.alias}
+                        {a.sharedBy > 1 && (
+                          <div className="mt-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800">
+                            <HelpTerm text="Needs a check" />: two Auction dealers share this name
+                          </div>
+                        )}
+                        {a.archived && (
+                          <div className="text-xs font-normal text-muted-foreground">
+                            <HelpTerm text="Archived" /> {new Date(a.archived.at).toLocaleDateString()}
+                            {a.archived.by ? ` by ${a.archived.by}` : ""}
+                            {a.archived.reason ? `: “${a.archived.reason}”` : ""}
+                            {a.archived.carsWaiting ? ` · ${a.archived.carsWaiting} cars would link again` : ""}
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Link to={`/dealers/${encodeURIComponent(`dealer:${a.dealerId}`)}`} className="text-primary hover:underline">
+                          {a.dealerName}
+                        </Link>
+                        {a.dealerSource === "local" && <span className="text-xs text-muted-foreground"> · local dealer</span>}
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {HOW[a.source]}
+                        {a.source !== "auction" && a.createdBy ? ` (${a.createdBy}, ${new Date(a.createdAt).toLocaleDateString()})` : ""}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">{a.cars ? a.cars.toLocaleString() : "—"}</TableCell>
+                      <TableCell className="text-right tabular-nums">{a.owedN ? `${money(a.owedAmt)} on ${a.owedN}` : "—"}</TableCell>
+                      <TableCell className="text-right">
+                        {a.archived ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => act(() => dealerBookApi.restore(a.id), `${a.alias} restored to ${a.dealerName}`)}
+                          >
+                            Restore
+                          </Button>
+                        ) : (
+                          a.source !== "auction" && (
+                            <Button size="sm" variant="ghost" className="text-destructive" disabled={busy} onClick={() => askUnlink(a)}>
+                              Unlink…
+                            </Button>
+                          )
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </Paged>
         </CardContent>
       </Card>
 

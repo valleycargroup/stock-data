@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { usePaged } from "@/components/layout/usePaged";
 import { Link } from "react-router-dom";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -19,6 +20,8 @@ const RulesCarsDialog = ({ target, onClose }: { target: RulesCarsTarget | null; 
   const [data, setData] = useState<{ total: number; cars: RulesCar[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { q, setQ, find } = useFind(target);
+  // a list of up to 1,000 cars, 100 to a page
+  const { pageRows, pager } = usePaged(data?.cars ?? [], 100, find);
 
   useEffect(() => {
     if (!target) return;
@@ -64,7 +67,7 @@ const RulesCarsDialog = ({ target, onClose }: { target: RulesCarsTarget | null; 
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.cars.map((c) => (
+              {pageRows.map((c) => (
                 <TableRow key={c.id}>
                   <TableCell className="font-medium">
                     <Link to={`/vehicles/${c.id}`} className="hover:underline" onClick={onClose}>
@@ -87,6 +90,7 @@ const RulesCarsDialog = ({ target, onClose }: { target: RulesCarsTarget | null; 
           </Table>
         )}
         {data && data.cars.length === 0 && <p className="text-sm text-muted-foreground">{find ? "No car matches that." : "No cars."}</p>}
+      {data && pager}
       </DialogContent>
     </Dialog>
   );

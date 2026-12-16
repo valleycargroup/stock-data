@@ -63,7 +63,7 @@ import {
 //   - Cars the Auction sold that the book does not have: listed (the purchase comes from the CRM).
 
 export const AUCTION_FEED_SOURCE = "auction";
-const LIST_CAP = 200;
+const LIST_CAP = 5000; // every row up to this, for the page's search and pages (was 200 until 2026-12-15)
 const WRITTEN_FIELDS = ["sale_price", "sale_date", "buy_fee", "sold_to"] as const;
 type WrittenField = (typeof WRITTEN_FIELDS)[number];
 

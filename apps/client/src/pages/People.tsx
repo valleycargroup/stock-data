@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Paged } from "@/components/layout/usePaged";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -1168,89 +1169,93 @@ export default function People() {
             </select>
             <span className="text-sm text-muted-foreground">{n(list.length)} shown</span>
           </div>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Person</TableHead>
-                <TableHead>Names in the book</TableHead>
-                <TableHead>Stock Data login</TableHead>
-                <TableHead>CRM login</TableHead>
-                <TableHead>Auction login</TableHead>
-                <TableHead>Fleet Command login</TableHead>
-                <TableHead className="text-right">Used on</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.map((p) => {
-                const isOpen = open === p.id;
-                // one cell per system: the login's name or email, or a dash
-                const appCell = (system: string) => {
-                  const mine = p.apps.filter((a) => a.system === system);
-                  return mine.length ? (
-                    <span className="text-sm">
-                      {mine.map((a) => (
-                        <div key={a.id}>
-                          <span className={a.deleted || a.gone ? "text-red-600" : "text-green-700"}>{a.deleted || a.gone ? "✕" : "✓"}</span> {a.email || a.name || a.externalId}
-                          {(a.deleted || a.gone) && <span className="text-xs text-red-700"> ({a.gone ? "no longer in the app" : "deleted"})</span>}
-                        </div>
-                      ))}
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground">—</span>
-                  );
-                };
-                return (
-                  <Fragment key={p.id}>
-                    <TableRow className={`cursor-pointer align-top ${isOpen ? "bg-muted/40" : ""}`} onClick={() => setOpen(isOpen ? null : p.id)} aria-expanded={isOpen}>
-                      <TableCell>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="w-3 text-muted-foreground" aria-hidden>
-                            {isOpen ? "▾" : "▸"}
-                          </span>
-                          <span className="font-medium">{p.name}</span>
-                          {p.status === "left" && <Chip tone="bg-slate-100 text-slate-700">Archived</Chip>}
-                        </div>
-                        {p.status === "left" && p.statusReason && <div className="ml-5 text-xs text-muted-foreground">{p.statusReason}</div>}
-                      </TableCell>
-                      <TableCell className="text-sm">{p.aliases.map((a) => a.alias).join(" / ") || "—"}</TableCell>
-                      <TableCell className="text-sm">
-                        {p.logins.length ? (
-                          p.logins.map((l) => (
-                            <div key={l.id}>
-                              <span className="text-green-700">✓</span> {l.email}
+          <Paged rows={list} size={50} resetKey={`${q}|${status}`}>
+            {(page) => (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Person</TableHead>
+                    <TableHead>Names in the book</TableHead>
+                    <TableHead>Stock Data login</TableHead>
+                    <TableHead>CRM login</TableHead>
+                    <TableHead>Auction login</TableHead>
+                    <TableHead>Fleet Command login</TableHead>
+                    <TableHead className="text-right">Used on</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {page.map((p) => {
+                    const isOpen = open === p.id;
+                    // one cell per system: the login's name or email, or a dash
+                    const appCell = (system: string) => {
+                      const mine = p.apps.filter((a) => a.system === system);
+                      return mine.length ? (
+                        <span className="text-sm">
+                          {mine.map((a) => (
+                            <div key={a.id}>
+                              <span className={a.deleted || a.gone ? "text-red-600" : "text-green-700"}>{a.deleted || a.gone ? "✕" : "✓"}</span> {a.email || a.name || a.externalId}
+                              {(a.deleted || a.gone) && <span className="text-xs text-red-700"> ({a.gone ? "no longer in the app" : "deleted"})</span>}
                             </div>
-                          ))
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
+                          ))}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      );
+                    };
+                    return (
+                      <Fragment key={p.id}>
+                        <TableRow className={`cursor-pointer align-top ${isOpen ? "bg-muted/40" : ""}`} onClick={() => setOpen(isOpen ? null : p.id)} aria-expanded={isOpen}>
+                          <TableCell>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="w-3 text-muted-foreground" aria-hidden>
+                                {isOpen ? "▾" : "▸"}
+                              </span>
+                              <span className="font-medium">{p.name}</span>
+                              {p.status === "left" && <Chip tone="bg-slate-100 text-slate-700">Archived</Chip>}
+                            </div>
+                            {p.status === "left" && p.statusReason && <div className="ml-5 text-xs text-muted-foreground">{p.statusReason}</div>}
+                          </TableCell>
+                          <TableCell className="text-sm">{p.aliases.map((a) => a.alias).join(" / ") || "—"}</TableCell>
+                          <TableCell className="text-sm">
+                            {p.logins.length ? (
+                              p.logins.map((l) => (
+                                <div key={l.id}>
+                                  <span className="text-green-700">✓</span> {l.email}
+                                </div>
+                              ))
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                          </TableCell>
+                          <TableCell>{appCell("crm")}</TableCell>
+                          <TableCell>{appCell("auction")}</TableCell>
+                          <TableCell>{appCell("fleet_command")}</TableCell>
+                          <TableCell className="text-right tabular-nums" title={usedWhere(p.uses)}>
+                            {n(p.total)}
+                          </TableCell>
+                        </TableRow>
+                        {isOpen && (
+                          <TableRow>
+                            <TableCell colSpan={7} className="bg-muted/40">
+                              <div className="mb-2 flex items-center justify-between">
+                                <span className="text-sm text-muted-foreground">
+                                  {p.name} appears in the book {usedWhere(p.uses) || "nowhere at the moment"}.
+                                </span>
+                                <Button size="sm" variant="outline" className="h-7" onClick={() => setOpen(null)}>
+                                  Close ✕
+                                </Button>
+                              </div>
+                              <PersonDetail key={`${p.id}|${p.name}|${p.status}`} p={p} manage={manage} run={run} logins={data.unlinkedLogins} />
+                            </TableCell>
+                          </TableRow>
                         )}
-                      </TableCell>
-                      <TableCell>{appCell("crm")}</TableCell>
-                      <TableCell>{appCell("auction")}</TableCell>
-                      <TableCell>{appCell("fleet_command")}</TableCell>
-                      <TableCell className="text-right tabular-nums" title={usedWhere(p.uses)}>
-                        {n(p.total)}
-                      </TableCell>
-                    </TableRow>
-                    {isOpen && (
-                      <TableRow>
-                        <TableCell colSpan={7} className="bg-muted/40">
-                          <div className="mb-2 flex items-center justify-between">
-                            <span className="text-sm text-muted-foreground">
-                              {p.name} appears in the book {usedWhere(p.uses) || "nowhere at the moment"}.
-                            </span>
-                            <Button size="sm" variant="outline" className="h-7" onClick={() => setOpen(null)}>
-                              Close ✕
-                            </Button>
-                          </div>
-                          <PersonDetail key={`${p.id}|${p.name}|${p.status}`} p={p} manage={manage} run={run} logins={data.unlinkedLogins} />
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </TableBody>
-          </Table>
+                      </Fragment>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </Paged>
         </CardContent>
       </Card>
 

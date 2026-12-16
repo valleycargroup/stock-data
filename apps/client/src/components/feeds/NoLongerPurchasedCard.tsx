@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Paged } from "@/components/layout/usePaged";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -64,53 +65,57 @@ export default function NoLongerPurchasedCard({ cars, onChanged }: { cars: CrmGo
         </p>
       </CardHeader>
       <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>VIN</TableHead>
-              <TableHead>Stock</TableHead>
-              <TableHead>Bought from</TableHead>
-              <TableHead>Bought</TableHead>
-              <TableHead>Price</TableHead>
-              <TableHead>Added</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {cars.map((c) => (
-              <TableRow key={c.id}>
-                <TableCell className="font-mono text-xs">
-                  <Link to={`/vehicles/${c.id}`} className="underline">
-                    {c.vin}
-                  </Link>
-                </TableCell>
-                <TableCell>{c.stock_number || "—"}</TableCell>
-                <TableCell>{c.from_raw || "—"}</TableCell>
-                <TableCell>{c.purchase_date || "—"}</TableCell>
-                <TableCell>{money(c.purchase_price)}</TableCell>
-                <TableCell>{new Date(c.created_at).toLocaleDateString()}</TableCell>
-                <TableCell className="text-right">
-                  {canAct && (
-                    <div className="flex items-center justify-end gap-2">
-                      <Button size="sm" variant="outline" disabled={busy === c.id} onClick={() => keep(c)}>
-                        Keep
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        disabled={busy === c.id || c.blockers.length > 0}
-                        title={c.blockers.length ? `Has ${c.blockers.join(", ")}` : undefined}
-                        onClick={() => setRemoving(c)}>
-                        Remove from the book
-                      </Button>
-                    </div>
-                  )}
-                  {c.blockers.length > 0 && <div className="mt-1 text-xs text-muted-foreground">Has {c.blockers.join(", ")}: keep it, or fix the CRM.</div>}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <Paged rows={cars} size={50} resetKey={null}>
+          {(page) => (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>VIN</TableHead>
+                  <TableHead>Stock</TableHead>
+                  <TableHead>Bought from</TableHead>
+                  <TableHead>Bought</TableHead>
+                  <TableHead>Price</TableHead>
+                  <TableHead>Added</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {page.map((c) => (
+                  <TableRow key={c.id}>
+                    <TableCell className="font-mono text-xs">
+                      <Link to={`/vehicles/${c.id}`} className="underline">
+                        {c.vin}
+                      </Link>
+                    </TableCell>
+                    <TableCell>{c.stock_number || "—"}</TableCell>
+                    <TableCell>{c.from_raw || "—"}</TableCell>
+                    <TableCell>{c.purchase_date || "—"}</TableCell>
+                    <TableCell>{money(c.purchase_price)}</TableCell>
+                    <TableCell>{new Date(c.created_at).toLocaleDateString()}</TableCell>
+                    <TableCell className="text-right">
+                      {canAct && (
+                        <div className="flex items-center justify-end gap-2">
+                          <Button size="sm" variant="outline" disabled={busy === c.id} onClick={() => keep(c)}>
+                            Keep
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            disabled={busy === c.id || c.blockers.length > 0}
+                            title={c.blockers.length ? `Has ${c.blockers.join(", ")}` : undefined}
+                            onClick={() => setRemoving(c)}>
+                            Remove from the book
+                          </Button>
+                        </div>
+                      )}
+                      {c.blockers.length > 0 && <div className="mt-1 text-xs text-muted-foreground">Has {c.blockers.join(", ")}: keep it, or fix the CRM.</div>}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Paged>
       </CardContent>
 
       <Dialog open={removing !== null} onOpenChange={(open) => !open && busy === null && setRemoving(null)}>

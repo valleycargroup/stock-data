@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { usePaged } from "@/components/layout/usePaged";
 import { Link } from "react-router-dom";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -19,6 +20,8 @@ const TitleCarsDialog = ({ target, onClose }: { target: TitleCarsTarget | null; 
   const [data, setData] = useState<{ total: number; showMoney: boolean; cars: TitleCar[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { q, setQ, find } = useFind(target);
+  // a list of up to 1,000 cars, 100 to a page
+  const { pageRows, pager } = usePaged(data?.cars ?? [], 100, find);
 
   useEffect(() => {
     if (!target) return;
@@ -60,7 +63,7 @@ const TitleCarsDialog = ({ target, onClose }: { target: TitleCarsTarget | null; 
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.cars.map((c) => (
+                {pageRows.map((c) => (
                   <TableRow key={c.id}>
                     <TableCell className="font-medium">
                       <Link to={`/titles/${c.id}`} className="hover:underline" onClick={onClose}>
@@ -85,6 +88,7 @@ const TitleCarsDialog = ({ target, onClose }: { target: TitleCarsTarget | null; 
             </Table>
           </div>
         )}
+      {data && pager}
       </DialogContent>
     </Dialog>
   );

@@ -21,7 +21,7 @@ function when(iso: string | null): string {
 }
 
 const DifferenceTable = ({ title, note, total, rows }: { title: string; note: string; total: number; rows: AuctionDifference[] }) => {
-  const { box, shown, note: matchNote } = useFeedRows(rows, total, `feed-filter-${title.toLowerCase().replace(/[^a-z]+/g, "-")}`);
+  const { box, shown, note: matchNote, pager } = useFeedRows(rows, total, `feed-filter-${title.toLowerCase().replace(/[^a-z]+/g, "-")}`);
   return (
     <Card>
       <CardHeader>
@@ -60,6 +60,7 @@ const DifferenceTable = ({ title, note, total, rows }: { title: string; note: st
             </TableBody>
           </Table>
         )}
+        {pager}
         {matchNote && <p className="mt-3 text-xs text-muted-foreground">{matchNote}</p>}
       </CardContent>
     </Card>
@@ -67,7 +68,7 @@ const DifferenceTable = ({ title, note, total, rows }: { title: string; note: st
 };
 
 const NotInBookCard = ({ rows, total }: { rows: AuctionOnly[]; total: number }) => {
-  const { box, shown, note: matchNote } = useFeedRows(rows, total, "feed-filter-not-in-book", 50);
+  const { box, shown, note: matchNote, pager } = useFeedRows(rows, total, "feed-filter-not-in-book", 50);
   return (
     <Card>
       <CardHeader>
@@ -112,6 +113,7 @@ const NotInBookCard = ({ rows, total }: { rows: AuctionOnly[]; total: number }) 
             </TableBody>
           </Table>
         )}
+        {pager}
         {matchNote && <p className="mt-3 text-xs text-muted-foreground">{matchNote}</p>}
       </CardContent>
     </Card>

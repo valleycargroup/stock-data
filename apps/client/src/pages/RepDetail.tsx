@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Paged } from "@/components/layout/usePaged";
 import { Link, useParams } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -249,34 +250,38 @@ const RepDetail = () => {
             {lines.length === 0 ? (
               <p className="text-sm text-muted-foreground">None.</p>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>VIN</TableHead>
-                    <TableHead>Stock #</TableHead>
-                    <TableHead className="text-right">Sale price</TableHead>
-                    <TableHead>Sale date</TableHead>
-                    <TableHead className="text-right">Commission</TableHead>
-                    <TableHead>Paid</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {lines.map((line) => (
-                    <TableRow key={line.id}>
-                      <TableCell>
-                        <Link to={`/vehicles/${line.vehicle_id}`} className="hover:underline">
-                          {line.vin}
-                        </Link>
-                      </TableCell>
-                      <TableCell>{line.stock_number ?? "—"}</TableCell>
-                      <TableCell className="text-right tabular-nums">{line.sale_price ? money(Number(line.sale_price)) : "—"}</TableCell>
-                      <TableCell>{shortDate(line.sale_date)}</TableCell>
-                      <TableCell className={`text-right tabular-nums ${Number(line.amount) < 0 ? "text-destructive" : ""}`}>{money(Number(line.amount))}</TableCell>
-                      <TableCell>{shortDate(line.paid_at)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <Paged rows={lines} size={50} resetKey={title}>
+                {(page) => (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>VIN</TableHead>
+                        <TableHead>Stock #</TableHead>
+                        <TableHead className="text-right">Sale price</TableHead>
+                        <TableHead>Sale date</TableHead>
+                        <TableHead className="text-right">Commission</TableHead>
+                        <TableHead>Paid</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {page.map((line) => (
+                        <TableRow key={line.id}>
+                          <TableCell>
+                            <Link to={`/vehicles/${line.vehicle_id}`} className="hover:underline">
+                              {line.vin}
+                            </Link>
+                          </TableCell>
+                          <TableCell>{line.stock_number ?? "—"}</TableCell>
+                          <TableCell className="text-right tabular-nums">{line.sale_price ? money(Number(line.sale_price)) : "—"}</TableCell>
+                          <TableCell>{shortDate(line.sale_date)}</TableCell>
+                          <TableCell className={`text-right tabular-nums ${Number(line.amount) < 0 ? "text-destructive" : ""}`}>{money(Number(line.amount))}</TableCell>
+                          <TableCell>{shortDate(line.paid_at)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </Paged>
             )}
           </CardContent>
         </Card>

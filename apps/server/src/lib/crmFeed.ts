@@ -59,7 +59,7 @@ import {
 // row that is not a buyback).
 
 export const CRM_FEED_SOURCE = "crm";
-const LIST_CAP = 200;
+const LIST_CAP = 5000; // every row up to this, for the page's search and pages (was 200 until 2026-12-15)
 
 export function crmConfig(): { baseUrl: string; apiKey: string } | null {
   const baseUrl = (process.env.CRM_BASE_URL || "").trim().replace(/\/+$/, "");

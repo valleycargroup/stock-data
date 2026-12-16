@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Paged } from "@/components/layout/usePaged";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -215,46 +216,49 @@ export default function DealerReportsCard({ refreshKey }: { refreshKey: number }
                 </Button>
               </div>
             </div>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Dealer</TableHead>
-                  <TableHead>City</TableHead>
-                  <TableHead className="text-right">Owed</TableHead>
-                  <TableHead className="text-right">
-                    <HelpTerm text="In the book" />
-                  </TableHead>
-                  <TableHead>
-                    <HelpTerm text="General email" />
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {billing.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-center text-muted-foreground">
-                      Every dealer here has a billing email.
-                    </TableCell>
-                  </TableRow>
-                )}
-                {billing.slice(0, 300).map((d) => (
-                  <TableRow key={d.dealerId}>
-                    <TableCell className="font-medium">
-                      <Link to={`/dealers/${encodeURIComponent(`dealer:${d.dealerId}`)}`} className="text-primary hover:underline">
-                        {d.name}
-                      </Link>
-                      {d.source === "local" && <span className="text-xs text-muted-foreground"> · local dealer</span>}
-                      {d.source === "auction" && !d.active && <span className="text-xs text-muted-foreground"> · no longer on the Auction</span>}
-                    </TableCell>
-                    <TableCell className="text-xs">{place(d) || "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums">{d.book.owedN ? `${money(d.book.owedAmt)} on ${d.book.owedN}` : "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums">{d.book.cars ? d.book.cars.toLocaleString() : "—"}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{d.email || "—"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            {billing.length > 300 && <p className="text-xs text-muted-foreground">Showing the first 300. Copy as CSV has all {billing.length.toLocaleString()}.</p>}
+            <Paged rows={billing} size={50} resetKey={null}>
+              {(page) => (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Dealer</TableHead>
+                      <TableHead>City</TableHead>
+                      <TableHead className="text-right">Owed</TableHead>
+                      <TableHead className="text-right">
+                        <HelpTerm text="In the book" />
+                      </TableHead>
+                      <TableHead>
+                        <HelpTerm text="General email" />
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {billing.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={5} className="text-center text-muted-foreground">
+                          Every dealer here has a billing email.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {page.map((d) => (
+                      <TableRow key={d.dealerId}>
+                        <TableCell className="font-medium">
+                          <Link to={`/dealers/${encodeURIComponent(`dealer:${d.dealerId}`)}`} className="text-primary hover:underline">
+                            {d.name}
+                          </Link>
+                          {d.source === "local" && <span className="text-xs text-muted-foreground"> · local dealer</span>}
+                          {d.source === "auction" && !d.active && <span className="text-xs text-muted-foreground"> · no longer on the Auction</span>}
+                        </TableCell>
+                        <TableCell className="text-xs">{place(d) || "—"}</TableCell>
+                        <TableCell className="text-right tabular-nums">{d.book.owedN ? `${money(d.book.owedAmt)} on ${d.book.owedN}` : "—"}</TableCell>
+                        <TableCell className="text-right tabular-nums">{d.book.cars ? d.book.cars.toLocaleString() : "—"}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{d.email || "—"}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </Paged>
           </>
         )}
       </CardContent>

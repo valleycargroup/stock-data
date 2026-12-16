@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Paged } from "@/components/layout/usePaged";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -13,7 +14,6 @@ import PastRuns from "./PastRuns";
 import PayPacket from "./PayPacket";
 import BonusForSomeoneElse from "./BonusForSomeoneElse";
 
-const WAITING_PAGE = 250;
 import { printRun, runCsv, runText } from "./payrollText";
 
 const pill = (on: boolean) => `rounded-full border px-3 py-1 text-sm ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-muted"}`;
@@ -31,7 +31,6 @@ const PayRun = () => {
   const [loading, setLoading] = useState(true);
   const [showWaiting, setShowWaiting] = useState(false);
   const [waitingFind, setWaitingFind] = useState("");
-  const [waitingAll, setWaitingAll] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const [closing, setClosing] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
@@ -406,12 +405,11 @@ const PayRun = () => {
               </Button>
             </CardHeader>
             {showWaiting && (() => {
-              // biggest first; a find box searches every line, so a car past the first 250 can still be found
+              // biggest first; the find box searches every line, 100 to a page
               const q = waitingFind.trim().toUpperCase();
               const found = q
                 ? run.waiting.filter((w) => [w.stock_number, w.vin, w.staff_id].some((x) => String(x || "").toUpperCase().includes(q)))
                 : run.waiting;
-              const shown = waitingAll ? found : found.slice(0, WAITING_PAGE);
               return (
               <CardContent>
                 <div className="mb-3 flex items-center gap-3">
@@ -426,44 +424,40 @@ const PayRun = () => {
                   />
                   {q && <span className="text-xs text-muted-foreground">{found.length} of {run.waiting.length} match</span>}
                 </div>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Stock</TableHead>
-                      <TableHead>VIN</TableHead>
-                      <TableHead>Person</TableHead>
-                      <TableHead>Role</TableHead>
-                      <TableHead>Waiting on</TableHead>
-                      <TableHead className="text-right">Commission</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {shown.map((w, i) => (
-                      <TableRow key={i}>
-                        <TableCell className="font-medium">{w.stock_number || "—"}</TableCell>
-                        <TableCell>
-                          <Link to={`/vehicles/${w.vehicle_id}`} className="hover:underline">
-                            {w.vin}
-                          </Link>
-                        </TableCell>
-                        <TableCell>{w.staff_id}</TableCell>
-                        <TableCell>{w.role}</TableCell>
-                        <TableCell>
-                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">{w.why}</span>
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">{cents(w.amount)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-                {found.length > WAITING_PAGE && (
-                  <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-                    {waitingAll ? `Showing all ${found.length}.` : `Showing ${WAITING_PAGE} of ${found.length}.`}
-                    <Button size="sm" variant="link" className="h-auto p-0 text-xs" onClick={() => setWaitingAll((v) => !v)}>
-                      {waitingAll ? `Show the first ${WAITING_PAGE}` : `Show all ${found.length}`}
-                    </Button>
-                  </p>
-                )}
+                <Paged rows={found} size={100} resetKey={q}>
+                  {(page) => (
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Stock</TableHead>
+                          <TableHead>VIN</TableHead>
+                          <TableHead>Person</TableHead>
+                          <TableHead>Role</TableHead>
+                          <TableHead>Waiting on</TableHead>
+                          <TableHead className="text-right">Commission</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {page.map((w, i) => (
+                          <TableRow key={i}>
+                            <TableCell className="font-medium">{w.stock_number || "—"}</TableCell>
+                            <TableCell>
+                              <Link to={`/vehicles/${w.vehicle_id}`} className="hover:underline">
+                                {w.vin}
+                              </Link>
+                            </TableCell>
+                            <TableCell>{w.staff_id}</TableCell>
+                            <TableCell>{w.role}</TableCell>
+                            <TableCell>
+                              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">{w.why}</span>
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">{cents(w.amount)}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+                </Paged>
               </CardContent>
               );
             })()}

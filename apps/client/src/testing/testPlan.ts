@@ -2283,6 +2283,18 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
   {
+    id: "long-lists-page",
+    tab: "Settings",
+    title: "Long lists show a page at a time",
+    scenarios: [],
+    steps: [
+      s('CRM page: the card "Bought in the CRM, not in the book".', "Under the table: Showing 1-50 of the whole count, Rows per page, and page buttons. Page 2 shows the next 50; the filter box searches every row, not only the first 200, and goes back to page 1."),
+      s("Open a number that lists cars (Buyers & Sellers, Dashboard, Rules, Titles, Recon).", "The dialog shows 100 cars to a page with the same pager."),
+      s("People, Dealers, Dealer Names, Payables, Titles owed, Import Reports, Payroll's waiting lines, Recon / Transport lines not matched to a car.", "Each list longer than a page has the pager under it; a shorter list shows none."),
+      s("Settings > Book setup > Buy Center commission.", "Roles paid $0 everywhere (searcher, agent) are hidden; the button shows them again."),
+    ],
+  },
+  {
     id: "who-wins-order",
     tab: "Settings",
     title: "Who wins when a person, an app and the spreadsheet disagree",
