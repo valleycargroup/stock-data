@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -208,7 +209,15 @@ const BcEntryDialog = ({ open, onClose, onSaved, person: presetPerson, carQuery 
           {already.length > 0 && (
             <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
               This car already has {already.length === 1 ? "a Buy Center line" : `${already.length} Buy Center lines`} for {person.trim()}:{" "}
-              {already.map((l) => `$${l.amount.toLocaleString()}${l.paid ? " (paid)" : ""}`).join(", ")}. Saving adds another line on top.
+              {already.map((l) => `$${l.amount.toLocaleString()}${l.paid ? " (paid)" : ""}`).join(", ")}. Saving adds another line on top. They are on{" "}
+              <Link to={`/vehicles/${car!.id}`} onClick={onClose} className="underline">
+                the car's page
+              </Link>{" "}
+              and on{" "}
+              <Link to={`/buy-center/${encodeURIComponent(person.trim())}`} onClick={onClose} className="underline">
+                {person.trim()}'s Buy Center page
+              </Link>
+              , where a line typed in by mistake can be removed.
             </p>
           )}
           {car && rateLines.length > 0 && (
