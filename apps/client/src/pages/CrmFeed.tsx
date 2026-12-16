@@ -13,7 +13,8 @@ import CrmAutoAddCard from "@/components/feeds/CrmAutoAddCard";
 import ChannelCheckCard from "@/components/feeds/ChannelCheckCard";
 import NoLongerPurchasedCard from "@/components/feeds/NoLongerPurchasedCard";
 import { PauseButton, PausedBanner } from "@/components/feeds/PauseControl";
-import { crmFeedApi, type CrmDifference, type CrmFeedSummary, type CrmOnly } from "@/lib/api";
+import { crmFeedApi, isTechSupport, type CrmDifference, type CrmFeedSummary, type CrmOnly } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 
 function money(v: number | null): string {
   return v === null ? "—" : `$${Math.round(v).toLocaleString()}`;
@@ -126,6 +127,7 @@ const OnlyInCrmCard = ({ rows, total }: { rows: CrmOnly[]; total: number }) => {
 // The cars the CRM bought, written onto their rows in the book. The rules (what is written, and
 // what is only listed) are in the server's lib/crmFeed.ts.
 const CrmFeed = () => {
+  const { user } = useAuth();
   const { toast } = useToast();
   const [summary, setSummary] = useState<CrmFeedSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -199,9 +201,9 @@ const CrmFeed = () => {
         {status.pullMinutes ? `Pulled automatically every ${status.pullMinutes} minutes.` : "Pulled only when you press Pull now."}
       </p>
       <PingLine app="The CRM" ping={summary.ping} />
-      <NoLongerPurchasedCard cars={summary.noLongerPurchased ?? []} onChanged={refresh} />
+      {isTechSupport(user) && <NoLongerPurchasedCard cars={summary.noLongerPurchased ?? []} onChanged={refresh} />}
       <CrmAutoAddCard autoAdd={summary.autoAdd} added={summary.recentlyAdded} onChanged={refresh} />
-      <ChannelCheckCard cars={summary.channelsToCheck ?? []} onChanged={refresh} />
+      {isTechSupport(user) && <ChannelCheckCard cars={summary.channelsToCheck ?? []} onChanged={refresh} />}
 
       {!status.configured && (
         <Card>

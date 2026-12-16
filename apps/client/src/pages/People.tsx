@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
-import { can, peopleApi, usersApi, type UnlinkedLogin, type AppUserToCheck, type NameToCheck, type PeopleDirectory, type Person, type PersonUse } from "@/lib/api";
+import { can, isTechSupport, peopleApi, usersApi, type UnlinkedLogin, type AppUserToCheck, type NameToCheck, type PeopleDirectory, type Person, type PersonUse } from "@/lib/api";
 
 // People (Michael 2026-11-18): one record per person who buys, sells, books or is paid a commission, with a permanent
 // id. Their names are every spelling the book uses ("also known as"); a person needs no login in any app. Step 1: the
@@ -995,6 +995,7 @@ export default function People() {
   const { toast } = useToast();
   const { user } = useAuth();
   const manage = can(user, "people.manage");
+  const tech = isTechSupport(user); // the questions (names / logins to check) are Tech Support's only
   const [data, setData] = useState<PeopleDirectory | null>(null);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"current" | "left" | "all">("current");
@@ -1038,6 +1039,8 @@ export default function People() {
             one person's name is typed two ways ("STEPHEN RUSSO" and "STEPEHN RUSSO"), Stock Data treats them as two people, and their cars and pay
             are split. This page gives each real person one record, and lists every way their name is typed.
           </p>
+          {tech && (
+          <>
           <p>
             <b>What you do here.</b> Answer the questions in the two yellow-edged boxes below:
           </p>
@@ -1051,20 +1054,26 @@ export default function People() {
               working if their name is changed in the CRM, and once the spreadsheet is no longer used.
             </li>
           </ul>
+          </>
+          )}
           <p className="text-muted-foreground">
             Nothing here changes any car, commission or payment: it only records who is who. Nobody needs a login, nobody is deleted (someone no longer with the company is
             archived, and can be restored), and every answer can be undone. Payroll, the boards and a rep's own cars count by person, so a name linked here moves its
             cars and pay into that person's row (every total stays the same).
           </p>
-          <Faq />
+          {tech && <Faq />}
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
           ["People", n(current), "current"],
           ["Archived", n(left), "no longer with the company, all history kept"],
-          ["Names to check", n(data.toCheck.length), "typed names that may be someone already here"],
-          ["Logins to check", n(data.appsToCheck.length), "CRM logins not matched to a person yet"],
+          ...(tech
+            ? [
+                ["Names to check", n(data.toCheck.length), "typed names that may be someone already here"],
+                ["Logins to check", n(data.appsToCheck.length), "CRM logins not matched to a person yet"],
+              ]
+            : []),
         ].map(([label, value, note]) => (
           <Card key={label}>
             <CardContent className="flex flex-col gap-1 p-4">
@@ -1076,7 +1085,7 @@ export default function People() {
         ))}
       </div>
 
-      {data.toCheck.length > 0 && (
+      {tech && data.toCheck.length > 0 && (
         <Card className="border-amber-300">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold">Names to check ({data.toCheck.length})</CardTitle>
@@ -1095,7 +1104,7 @@ export default function People() {
         </Card>
       )}
 
-      {(data.appsToCheck.length > 0 || data.appsSkipped.length > 0) && (
+      {tech && (data.appsToCheck.length > 0 || data.appsSkipped.length > 0) && (
         <Card className="border-amber-300">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold">Logins to check ({data.appsToCheck.length})</CardTitle>

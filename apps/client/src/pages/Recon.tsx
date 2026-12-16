@@ -5,7 +5,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { reconApi, type CostLineResult, matchNote } from "@/lib/api";
+import { reconApi, isTechSupport, type CostLineResult, matchNote } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 import { UnmatchedLines } from "@/components/costs/UnmatchedLines";
 import { reconReportApi, type LineFilters, type Market, type ReconCar, type ReconReport } from "@/lib/costReportsApi";
 import StatTile from "@/components/dashboard/StatTile";
@@ -96,6 +97,7 @@ function CarsTouchedDialog({ market, open, onClose }: { market: Market; open: bo
 }
 
 const Recon = () => {
+  const { user } = useAuth();
   const { toast } = useToast();
   const [market, setMarket] = useState<Market>("");
   const [report, setReport] = useState<ReconReport | null>(null);
@@ -254,7 +256,7 @@ const Recon = () => {
         </p>
       </Fold>
 
-      <UnmatchedLines area="recon" version={version} />
+      {isTechSupport(user) && <UnmatchedLines area="recon" version={version} />}
 
       <div ref={lines.ref}>
         <Card>

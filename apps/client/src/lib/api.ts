@@ -80,6 +80,9 @@ export interface AuthUser {
 
 // Whether the signed-in person has a permission (the server checks it too; this only decides what is shown)
 export const can = (user: AuthUser | null | undefined, key: string): boolean => !!user?.permissions?.includes(key);
+// Question and troubleshooting boxes (names / logins to check, unmatched lines, cars to confirm) are for Tech Support
+// only, whatever other permissions a person has (Michael 2026-12-15)
+export const isTechSupport = (user: AuthUser | null | undefined): boolean => user?.role === "tech_support";
 
 export const authApi = {
   tokenStorageKey: TOKEN_STORAGE_KEY,
