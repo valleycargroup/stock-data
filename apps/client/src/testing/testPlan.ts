@@ -2239,6 +2239,31 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
   {
+    id: "driveway-from-auction-or-fleet-command",
+    tab: "Settings",
+    title: "A CRM car's driveway channel from the Auction's location, or off driveway after a Fleet Command inbound transport",
+    scenarios: [],
+    steps: [
+      s('Settings > Book Rules > Cars and costs: "Where a CRM car\'s driveway answer comes from" shows The CRM buyer\'s answer, and "A car Fleet Command transported in" shows No effect (both starting choices).', 'Nothing changes on any car while they stay so.'),
+      s('Pick "The Auction\'s Driveway Vehicles location". Add a car from the CRM with no driveway answer, list it on the Auction at Driveway Vehicles, sell it, and Pull now on the Auction page.', 'The car moves from BC regular to BC driveway; its History says "driveway rule: the Auction lists it at Driveway Vehicles". Its pack follows if it was still the old channel\'s pack.'),
+      s('Pick "Not a driveway car" for Fleet Command, give the car an inbound transport in Fleet Command and Pull now there.', 'It moves back to BC regular; History says "Fleet Command transported it in".'),
+      s('Pay the car\'s buyer (a pay run), then change its Auction location.', 'The channel no longer moves.'),
+    ],
+  },
+  {
+    id: "who-wins-order",
+    tab: "Settings",
+    title: "Who wins when a person, an app and the spreadsheet disagree",
+    scenarios: [],
+    steps: [
+      s('Settings > Book Rules > Who wins: the starting choice is "A person, then the app, then the spreadsheet". Connections shows the order instead of the old switch.', 'Shown.'),
+      s('On a sold car, type a different Sale price by hand, then Pull now on the Auction page and upload a STOCK_DATA sheet with another price for it.', 'The typed price stays; the upload\'s Import Report lists it as kept. The same for a typed channel or location (before, the sheet replaced those).'),
+      s('Pick "The spreadsheet, then a person, then the app" and upload the sheet again.', 'The sheet\'s price replaces the typed one; History shows it.'),
+      s('Pick "Whichever changed last". Type a new price, then upload the same sheet again.', 'The typed price stays (the sheet sent nothing new). Change that car\'s price in the sheet and upload: the sheet\'s new price replaces it.'),
+      s('Put it back to the starting choice.', 'The Change log lists each change.'),
+    ],
+  },
+  {
     id: "fleet-command-waiting-add-selected",
     tab: "Vehicles",
     title: "Add several Fleet Command cars at once",

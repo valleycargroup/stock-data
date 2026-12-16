@@ -312,28 +312,13 @@ const Settings = () => {
       </Section>
 
       <Section title="Money from the other apps">
-        <Toggle
-          label="The apps win over the spreadsheet"
-          busy={busy}
-          on={data.appsBeatSheet}
-          onChange={(on) =>
-            save(
-              { setting: "appsBeatSheet", enabled: on },
-              on ? "The apps win: the next pull of each app puts its values in place of the spreadsheet's" : "The spreadsheet wins again (the old rule) from the next pull and upload",
-            )
-          }
-          help={
-            <>
-              Who wins when an app and the spreadsheet upload disagree. On (recommended): the app where it happens wins, the Auction for the sale
-              (price, date, buy fee, sold to), the CRM for the purchase price, Fleet Command for the delivered date and the recon
-              and transport costs. The spreadsheet only fills what the apps do not have (older cars, costs outside Fleet Command). A change typed
-              by a person in Stock Data always wins over both. Every value replaced is in the car's History and in Activity &gt; Change log, and the
-              spreadsheet's cost lines are set aside, never deleted (they come back if Fleet Command stops sending that cost). Off: the old rule,
-              where the spreadsheet won. Set aside now: {data.setAside.lines.toLocaleString()} spreadsheet cost {data.setAside.lines === 1 ? "line" : "lines"} on{" "}
-              {data.setAside.cars.toLocaleString()} {data.setAside.cars === 1 ? "car" : "cars"}, ${Math.round(data.setAside.total).toLocaleString()}.
-            </>
-          }
-        />
+        <p className="rounded-md border p-4 text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">When an app and the spreadsheet disagree</span>, the order in{" "}
+          <Link to="/settings?tab=decisions" className="underline">Book Rules &gt; Who wins</Link> decides, the same for every field. Now:{" "}
+          {data.appsBeatSheet ? "the apps come before the spreadsheet" : "the spreadsheet comes before the apps"}. Set aside now:{" "}
+          {data.setAside.lines.toLocaleString()} spreadsheet cost {data.setAside.lines === 1 ? "line" : "lines"} on {data.setAside.cars.toLocaleString()}{" "}
+          {data.setAside.cars === 1 ? "car" : "cars"}, ${Math.round(data.setAside.total).toLocaleString()} (never deleted; they come back if Fleet Command stops sending that cost).
+        </p>
         <Toggle
           label="Recon and transport costs from Fleet Command"
           busy={busy}

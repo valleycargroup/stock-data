@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
 import db from "../lib/db";
-import { clearSetting, getSetting, setSetting, settingChanges, type SettingName } from "../lib/appSettings";
+import { clearSetting, getSetting, setSetting, settingChanges, whoWinsOrder, type SettingName } from "../lib/appSettings";
+import { appsBeatSheet as appsAboveSheet } from "../lib/vehicleChanges";
 import { envPullMinutes, pullMinutesFor, type FeedName } from "../lib/pullMinutes";
 import { feedPauseState, setFeedPaused } from "../lib/feedPause";
 import { buyCenterFromList, crmAutoAddState, setBuyCenterFrom, setCrmAutoAdd } from "../lib/crmAutoAdd";
@@ -46,7 +47,7 @@ router.get("/", async (_req, res) => {
       getSetting("fcCostLines"),
       getSetting("auctionD2d"),
       getSetting("helpTipsEveryone"),
-      getSetting("appsBeatSheet"),
+      whoWinsOrder().then(appsAboveSheet), // Book Rules "Who wins" (2026-12-15); the old switch is no longer shown
       db("vehicle_cost_line_set_aside").first(db.raw("count(*)::int as lines"), db.raw("count(distinct vehicle_id)::int as cars"), db.raw("coalesce(sum(amount),0)::float as total")),
       crmAutoAddState(),
       costLineSummary(),

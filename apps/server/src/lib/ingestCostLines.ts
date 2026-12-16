@@ -1,7 +1,8 @@
 import { parseSheet } from "./csvSheet";
 import db from "./db";
 import { claimCsvImportKey, hashRow } from "./idempotency";
-import { getSetting } from "./appSettings";
+import { getSetting, whoWinsOrder } from "./appSettings";
+import { appsBeatSheet } from "./vehicleChanges";
 import { ensureCostSetAsideTable, setAsideReason, sheetGroup } from "./fleetCommandCosts";
 import { carMatcher } from "./vin";
 import { ensureBookExtras } from "./bookExtras";
@@ -148,7 +149,7 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
   // source_event_id came from another system, not from this file.
   let replaced = 0;
   await ensureCostSetAsideTable();
-  const appsWin = await getSetting("appsBeatSheet");
+  const appsWin = appsBeatSheet(await whoWinsOrder()); // Book Rules "Who wins": the apps above the sheet (or last change)
   if (validRows.length) {
     const existing = db("vehicle_cost_line").where({ cost_type: costType }).whereNull("source_event_id");
     if (feed === "kicked_trans") existing.where("description", "like", "[KICKED]%");

@@ -3,8 +3,8 @@ import type { Knex } from "knex";
 import db from "./db";
 import { carMatcher } from "./vin";
 import { ensureBookExtras } from "./bookExtras";
-import { getSetting } from "./appSettings";
-import { fieldSources, ownerLabel, recordChanges, sheetMayWrite, type Change } from "./vehicleChanges";
+import { getSetting, whoWinsOrder } from "./appSettings";
+import { fieldSources, lastWrittenBy, ownerLabel, recordChanges, sheetMayWrite, type Change } from "./vehicleChanges";
 import type { ReportLine } from "./importReport";
 
 // DELIVERED (STOCK, VIN, DELIVERED, SOURCE): cars somebody says were delivered that the book has no delivered date
@@ -60,7 +60,8 @@ export async function ingestDeliveredCsv(csvText: string, opts: { by?: string | 
   const run = async (trx: Knex.Transaction) => {
     const raw: Record<string, string>[] = parseSheet(csvText, { columns: (h: string[]) => h.map((x) => x.trim().toUpperCase()), shortRows: "blank" });
     const matcher = await carMatcher(trx);
-    const appsWin = await getSetting("appsBeatSheet");
+    const order = await whoWinsOrder(); // Settings > Book Rules "Who wins when they disagree"
+    const sheetLast = order.last ? await lastWrittenBy(trx, "csv", ["delivered_at"]) : new Map<string, string | null>();
     const report: ReportLine[] = [];
     const res: DeliveredResult = { rawRows: raw.length, rows: 0, dated: 0, dateless: 0, datesWritten: 0, flagged: 0, flagsCleared: 0, bookHasDate: 0, keptByOwner: 0, notFound: 0, ambiguous: 0, report };
 
@@ -125,7 +126,7 @@ export async function ingestDeliveredCsv(csvText: string, opts: { by?: string | 
         }
       } else if (m.date) {
         const owner = owners.get(id)?.get("delivered_at");
-        if (sheetMayWrite(car.delivered_at, m.date, owner, "delivered_at", appsWin)) {
+        if (sheetMayWrite(car.delivered_at, m.date, owner, "delivered_at", order, sheetLast.has(`${car.id}:delivered_at`) ? sheetLast.get(`${car.id}:delivered_at`) : undefined)) {
           await trx("vehicle").where({ id }).update({ delivered_at: m.date, delivered_no_date: false, delivered_no_date_note: null, updated_at: trx.fn.now() });
           changes.push({ vehicleId: id, field: "delivered_at", oldValue: null, newValue: m.date, source: "csv", by: opts.by ?? null });
           car.delivered_at = m.date;

@@ -1,8 +1,8 @@
 import { parseSheet } from "./csvSheet";
 import db from "./db";
 import { classifyStockDataRow, loadBookConfig } from "./bookConfig";
-import { fieldSources, recordChanges, sameValue, sheetMayWrite, type Change } from "./vehicleChanges";
-import { getSetting } from "./appSettings";
+import { fieldSources, lastWrittenBy, recordChanges, sameValue, sheetMayWrite, type Change } from "./vehicleChanges";
+import { getSetting, whoWinsOrder } from "./appSettings";
 import { applyRetailColumns, type RetailSheetResult } from "./payroll/retailSheet";
 import {
   ensureAuctionFeedTables,
@@ -206,17 +206,6 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
     await db("vehicle").insert(chunk).onConflict("vin").merge(mergeColumns);
   }
   await recordChanges(db, csvChanges);
-  // The sheet sets the channel of every car on it, so the sheet owns it from now on: the driveway rule's later checks
-  // of CRM-added cars (lib/crmAutoAdd.ts recheckCrmChannels) leave these alone instead of moving them back (2026-12-15)
-  const sheetVins = values.map((v) => v.vin);
-  for (let i = 0; i < sheetVins.length; i += 500) {
-    await db.raw(
-      `INSERT INTO vehicle_field_source (vehicle_id, field, source, set_by, set_at)
-       SELECT id, 'channel', 'csv', 'sheet upload', now() FROM vehicle WHERE vin = ANY(?) AND channel IS NOT NULL
-       ON CONFLICT (vehicle_id, field) DO UPDATE SET source = 'csv', set_by = 'sheet upload', set_at = now()`,
-      [sheetVins.slice(i, i + 500)],
-    );
-  }
   const retail = await applyRetailColumns(Array.from(byVin.values()).map((x) => x.row));
 
   // keptFromApps: values in the sheet that differ from what an app (or a person) set, left as the book has them
@@ -233,7 +222,13 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
 //   - any other value the sheet changes is logged, and is the sheet's until an app sends its own.
 // The two paid dates too (2026-12-11): a date accounts payable sets on To Pay or Edit, or the CRM sets from a
 // buyer's "Paid the seller now", stays; the sheet still fills a blank.
-const APP_FIELDS = ["sale_price", "sale_date", "sold_to", "buy_fee", "purchase_price", "purchase_date", "stock_number", "delivered_at", "paid_for_at", "dealer_paid_at"] as const;
+// 2026-12-15 (Michael: "the hierarchy rule should be consistent across the site"): every other field the sheet writes
+// that a person or an app can also set follows the same order: channel, location, origin, pack, FROM, the CFAS columns
+// and FLEET BC. Before, the sheet overwrote these whatever had set them, a person's edit included.
+const APP_FIELDS = [
+  "sale_price", "sale_date", "sold_to", "buy_fee", "purchase_price", "purchase_date", "stock_number", "delivered_at", "paid_for_at", "dealer_paid_at",
+  "channel", "location", "origin", "pack_amount", "from_raw", "cfas_flag", "cfas_funded_at", "cfas_how", "fleet_bc_raw",
+] as const;
 
 // each field's column on the sheet, for the import report
 const SHEET_COLUMN: Record<(typeof APP_FIELDS)[number], string> = {
@@ -247,6 +242,15 @@ const SHEET_COLUMN: Record<(typeof APP_FIELDS)[number], string> = {
   delivered_at: "D-DELV",
   paid_for_at: "PAID FOR DATE",
   dealer_paid_at: "SALE PAID DATE",
+  channel: "CHANNEL (from the channel rules)",
+  location: "LOCATION",
+  origin: "ORIGIN",
+  pack_amount: "PACK",
+  from_raw: "FROM",
+  cfas_flag: "CFAS",
+  cfas_funded_at: "CFAS PMT",
+  cfas_how: "CHECK/WIRE",
+  fleet_bc_raw: "FLEET BC",
 };
 const WHO_OWNS: Record<string, string> = {
   auction: "the Auction",
@@ -270,6 +274,15 @@ async function keepSaleFieldsFromApps(
     "buy_fee",
     "purchase_price",
     "stock_number",
+    "channel",
+    "location",
+    "origin",
+    "pack_amount",
+    "from_raw",
+    "cfas_flag",
+    "cfas_how",
+    "fleet_bc_raw",
+    db.raw("to_char(cfas_funded_at, 'YYYY-MM-DD') as cfas_funded_at"),
     db.raw("to_char(sale_date, 'YYYY-MM-DD') as sale_date"),
     db.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"),
     db.raw("to_char(delivered_at, 'YYYY-MM-DD') as delivered_at"),
@@ -283,7 +296,8 @@ async function keepSaleFieldsFromApps(
   }
   const byVin = new Map(existing.map((row) => [row.vin, row]));
   const sources = await fieldSources(db, [...APP_FIELDS]);
-  const appsWin = await getSetting("appsBeatSheet");
+  const order = await whoWinsOrder(); // Settings > Book Rules "Who wins when they disagree"
+  const sheetLast = order.last ? await lastWrittenBy(db, "csv", APP_FIELDS) : new Map<string, string | null>();
 
   const changes: Change[] = [];
   let keptFromApps = 0;
@@ -292,7 +306,8 @@ async function keepSaleFieldsFromApps(
     if (!row) continue;
     for (const field of APP_FIELDS) {
       const owner = sources.get(row.id)?.get(field);
-      if (!sheetMayWrite(row[field], value[field], owner, field, appsWin)) {
+      const k = `${row.id}:${field}`;
+      if (!sheetMayWrite(row[field], value[field], owner, field, order, sheetLast.has(k) ? sheetLast.get(k) : undefined)) {
         // what the book has stays: a hand edit, an app's value (lib/vehicleChanges.ts), or a blank cell
         if (value[field] !== null && !sameValue(row[field], value[field]) && owner && owner !== "hand") keptFromApps += 1;
         const sheetValue = asCell(value[field]);
@@ -303,9 +318,21 @@ async function keepSaleFieldsFromApps(
             report.push({ ...base, kind: "blank", reason: "Blank in the sheet: a blank cell never wipes a value Stock Data has." });
           } else if (owner === "hand") {
             const who = handBy.get(`${row.id}:${field}`);
-            report.push({ ...base, kind: "kept", reason: `Changed by hand in Stock Data${who ? ` by ${who}` : ""}; a hand change is never replaced by the sheet.` });
+            report.push({
+              ...base,
+              kind: "kept",
+              reason: order.last
+                ? `Changed by hand in Stock Data${who ? ` by ${who}` : ""} after the sheet last changed it; the newer change stays.`
+                : `Changed by hand in Stock Data${who ? ` by ${who}` : ""}; a person's change comes before the sheet (Settings > Book Rules, Who wins).`,
+            });
           } else {
-            report.push({ ...base, kind: "kept", reason: `Comes from ${WHO_OWNS[owner ?? ""] ?? owner}, which owns this field; the sheet doesn't replace it.` });
+            report.push({
+              ...base,
+              kind: "kept",
+              reason: order.last
+                ? `Comes from ${WHO_OWNS[owner ?? ""] ?? owner}, changed after the sheet last changed it; the newer change stays.`
+                : `Comes from ${WHO_OWNS[owner ?? ""] ?? owner}, which owns this field and comes before the sheet (Settings > Book Rules, Who wins).`,
+            });
           }
         }
         value[field] = row[field] ?? null;

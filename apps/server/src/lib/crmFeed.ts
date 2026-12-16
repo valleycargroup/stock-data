@@ -1,7 +1,7 @@
 import { pullMinutesFor, startFeedSchedule } from "./pullMinutes";
 import { addNewCrmPurchases, ensureCrmRecheckReady, recheckCrmChannels } from "./crmAutoAdd";
 import type { Knex } from "knex";
-import { getSetting } from "./appSettings";
+import { getSetting, whoWinsOrder } from "./appSettings";
 import db from "./db";
 import {
   ensureCrmFeedTables,
@@ -15,6 +15,7 @@ import { assertFeedNotPaused } from "./feedPause";
 import {
   feedMayWrite,
   fieldSources,
+  lastWrittenBy,
   ownerLabel,
   recentFeedChanges,
   recordChanges,
@@ -365,7 +366,8 @@ async function writePurchasesToBook(trx: Knex.Transaction, runId: string, by: st
   const book = await loadOriginals(trx);
   const sources = await fieldSources(trx, [...WRITTEN_FIELDS]);
   const counts = purchaseCounts(crmRows);
-  const appsWin = await getSetting("appsBeatSheet");
+  const order = await whoWinsOrder(); // Settings > Book Rules "Who wins when they disagree"
+  const lastSent = order.last ? await lastWrittenBy(trx, "crm", WRITTEN_FIELDS) : new Map<string, string | null>();
 
   const changes: Change[] = [];
   let carsUpdated = 0;
@@ -378,7 +380,7 @@ async function writePurchasesToBook(trx: Knex.Transaction, runId: string, by: st
     const update: Record<string, unknown> = {};
     for (const field of WRITTEN_FIELDS) {
       const current = row[field];
-      if (!feedMayWrite(current, want[field], owners?.get(field), "crm", { blankOnly: BLANK_ONLY.has(field), appsWin })) continue;
+      if (!feedMayWrite(current, want[field], owners?.get(field), "crm", { blankOnly: BLANK_ONLY.has(field), order, lastSent: lastSent.has(`${row.id}:${field}`) ? lastSent.get(`${row.id}:${field}`) : undefined })) continue;
       update[field] = want[field];
       changes.push({ vehicleId: row.id, field, oldValue: current, newValue: want[field], source: "crm", by: `crm feed (${by})`, runId });
     }

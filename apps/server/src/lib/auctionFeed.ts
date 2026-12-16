@@ -2,7 +2,7 @@ import { ensureCrmRecheckReady, recheckCrmChannels } from "./crmAutoAdd";
 import { pullMinutesFor, startFeedSchedule } from "./pullMinutes";
 import { pullD2dFromAuctionCopy, type D2dWriteResult } from "./auctionD2d";
 import type { Knex } from "knex";
-import { getSetting } from "./appSettings";
+import { getSetting, whoWinsOrder } from "./appSettings";
 import { fetchAppLogins, saveAppLogins } from "./appLogins";
 import db from "./db";
 import { ensureAuctionFeedTables } from "./schema";
@@ -12,6 +12,7 @@ import { ensureDealerTables, pullDealersFromAuction, type DealerPullResult } fro
 import {
   feedMayWrite,
   fieldSources,
+  lastWrittenBy,
   ownerLabel,
   recentFeedChanges,
   recordChanges,
@@ -330,7 +331,8 @@ async function writeSalesToBook(trx: Knex.Transaction, runId: string, by: string
   const sales = await loadSales(trx);
   const book = await loadBook(trx);
   const sources = await fieldSources(trx, [...WRITTEN_FIELDS]);
-  const appsWin = await getSetting("appsBeatSheet");
+  const order = await whoWinsOrder(); // Settings > Book Rules "Who wins when they disagree"
+  const lastSent = order.last ? await lastWrittenBy(trx, "auction", WRITTEN_FIELDS) : new Map<string, string | null>();
 
   const changes: Change[] = [];
   let carsUpdated = 0;
@@ -346,7 +348,7 @@ async function writeSalesToBook(trx: Knex.Transaction, runId: string, by: string
       const next = want[field];
       const current = row[field];
       // the Auction owns the sale: it replaces the sheet's value; a person's edit is listed, never overwritten
-      if (!feedMayWrite(current, next, owners?.get(field), "auction", { appsWin })) continue;
+      if (!feedMayWrite(current, next, owners?.get(field), "auction", { order, lastSent: lastSent.has(`${row.id}:${field}`) ? lastSent.get(`${row.id}:${field}`) : undefined })) continue;
       update[field] = next;
       changes.push({ vehicleId: row.id, field, oldValue: current, newValue: next, source: "auction", by: `auction feed (${by})`, runId });
     }

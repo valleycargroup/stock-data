@@ -63,21 +63,50 @@ export async function recordChanges(trx: Knex | Knex.Transaction, changes: Chang
 // WHO WINS (Michael, 2026-11-18: Stock Data replaces the spreadsheet; the data "should come from this app or
 // Fleet Command"). Each field has one app that owns it, the system where it happens: the Auction the sale (price,
 // date, buy fee, sold to), the CRM the purchase (price, stock number), Fleet Command the delivery and the recon /
-// transport costs. Highest first:
-//   1. a person's edit in Stock Data (recorded with their name): never overwritten; a feed lists its own value
-//      beside it instead, for someone to look at;
+// transport costs. The starting order, highest first:
+//   1. a person's edit in Stock Data (recorded with their name); a feed lists its own value beside it instead;
 //   2. the app that owns the field;
 //   3. the spreadsheet upload: only fills what the app has not, and keeps up to date what the sheet itself set.
 // Every change any of them makes is in vehicle_change (old value, new value, who), so nothing is lost.
-// Settings > Connections "When an app and the sheet disagree" (appsBeatSheet, on by default) is the switch back to
-// the old order, where the sheet beat the apps.
 //
+// WHO WINS ORDER (Michael 2026-12-15: "the hierarchy rule should be consistent across the site", one setting for
+// "sheet, human edit, app"): Settings > Book Rules "Who wins when they disagree" ranks a person's edit, the app that owns
+// the field, and the spreadsheet upload; 1 = highest. It decides only what a feed or the upload may write over: a
+// person typing on a car always changes it. A blank is always filled. Before it existed the order was fixed: a person,
+// then the app, then the sheet ("The apps win over the spreadsheet" on) or a person, the sheet, the app (off).
+export interface WhoWins {
+  hand: number;
+  app: number;
+  sheet: number;
+  // "Whichever changed last" (Michael 2026-12-15): no ranking; a feed or the upload writes over anything when its value
+  // is new, i.e. not what that same source last wrote on this car (feeds and the sheet send everything every time, so
+  // an unchanged value is not a change). A person's edit is newest until the app or the sheet changes its value.
+  last?: boolean;
+}
+export const WHO_WINS_ORDERS: Record<number, WhoWins> = {
+  1: { hand: 1, app: 2, sheet: 3 },
+  2: { hand: 1, sheet: 2, app: 3 },
+  3: { app: 1, hand: 2, sheet: 3 },
+  4: { sheet: 1, hand: 2, app: 3 },
+  5: { app: 1, sheet: 2, hand: 3 },
+  6: { sheet: 1, app: 2, hand: 3 },
+  7: { hand: 1, app: 1, sheet: 1, last: true },
+};
+/** The old on / off switch as an order (true = the apps beat the sheet). */
+export const orderFrom = (o: WhoWins | boolean): WhoWins => (typeof o === "boolean" ? WHO_WINS_ORDERS[o ? 1 : 2] : o);
+/** The apps beat the sheet under this order (Fleet Command's cost lines setting the sheet's aside, and the like). */
+export const appsBeatSheet = (o: WhoWins | boolean): boolean => {
+  const r = orderFrom(o);
+  return r.last ? true : r.app < r.sheet; // last: Fleet Command's cost lines are newer than an old sheet's
+};
+
 // The rule a feed follows when it wants a field to hold `next` and the book has `current`:
 //   - a blank is filled;
 //   - a value this same feed set before is kept up to date;
-//   - a value that came from the sheet (or nobody claimed: the first load came from the sheet) is replaced, when
-//     appsWin (the setting above);
-//   - a hand edit, or a value another feed set, is left alone and the feed's page lists the difference.
+//   - a person's edit is replaced only when the order puts the apps above a person;
+//   - a value that came from the sheet (or nobody claimed: the first load came from the sheet) is replaced when the
+//     order puts the apps above the sheet;
+//   - a value another feed set is left alone and the feed's page lists the difference.
 // blankOnly: fill a blank and nothing more, not even a correction (for a field the feed is not trusted to keep
 // current, e.g. the CRM's purchase date, which is the last time the car was set to Purchased).
 export function feedMayWrite(
@@ -85,14 +114,33 @@ export function feedMayWrite(
   next: unknown,
   owner: string | undefined,
   source: ChangeSource,
-  opts: { blankOnly?: boolean; appsWin?: boolean } = {},
+  opts: { blankOnly?: boolean; appsWin?: boolean; order?: WhoWins; lastSent?: string | null } = {},
 ): boolean {
   if (next === null || next === undefined || sameValue(current, next)) return false;
   const blank = current === null || current === undefined || current === "";
   if (blank) return true;
   if (opts.blankOnly) return false;
   if (owner === source) return true;
-  return !!opts.appsWin && (owner === undefined || owner === "csv");
+  const r = opts.order ?? orderFrom(!!opts.appsWin);
+  if (r.last) return isNewFromSource(next, opts.lastSent);
+  if (owner === "hand") return r.app < r.hand;
+  if (owner === undefined || owner === "csv") return r.app < r.sheet;
+  return false;
+}
+
+// "Whichever changed last": the source's value is new when it is not what that source last wrote on the car (lastSent
+// undefined = it never wrote this field: its value is new to the book).
+const isNewFromSource = (next: unknown, lastSent: string | null | undefined): boolean => lastSent === undefined || !sameValue(lastSent, next);
+
+/** What `source` last wrote into each car's field, "vehicleId:field" -> value (only needed for "Whichever changed last"). */
+export async function lastWrittenBy(q: Knex | Knex.Transaction, source: ChangeSource, fields: readonly string[]): Promise<Map<string, string | null>> {
+  const rows: { vehicle_id: string; field: string; new_value: string | null }[] = await q
+    .select(q.raw("DISTINCT ON (vehicle_id, field) vehicle_id, field, new_value"))
+    .from("vehicle_change")
+    .where("source", source)
+    .whereIn("field", [...fields])
+    .orderByRaw("vehicle_id, field, changed_at DESC");
+  return new Map(rows.map((r) => [`${r.vehicle_id}:${r.field}`, r.new_value]));
 }
 
 // Fields the sheet upload may still overwrite even when an app set them: the CRM's purchase date is only a
@@ -101,16 +149,18 @@ export const SHEET_BEATS_APP: Partial<Record<string, ChangeSource>> = { purchase
 const APP_SOURCES = new Set<string>(["auction", "crm", "fleet_command"]);
 
 // The sheet upload's side of the same rule: may the sheet put `next` over `current`, owned by `owner`?
-export function sheetMayWrite(current: unknown, next: unknown, owner: string | undefined, field: string, appsWin: boolean): boolean {
+// `order` may still be the old true / false (the apps beat the sheet).
+export function sheetMayWrite(current: unknown, next: unknown, owner: string | undefined, field: string, order: WhoWins | boolean, lastSent?: string | null): boolean {
   if (next === null || next === undefined) return false; // a blank cell never wipes a value
   if (sameValue(current, next)) return false;
-  if (owner === "hand") return false; // a person's edit stays
   const blank = current === null || current === undefined || current === "";
   if (blank) return true; // nothing there yet: the sheet fills it
-  if (appsWin && owner && APP_SOURCES.has(owner) && SHEET_BEATS_APP[field] !== owner) return false; // the app owns it
+  const r = orderFrom(order);
+  if (r.last) return owner === "csv" || owner === undefined || isNewFromSource(next, lastSent);
+  if (owner === "hand") return r.sheet < r.hand; // a person's edit, unless the order puts the sheet above people
+  if (owner && APP_SOURCES.has(owner) && SHEET_BEATS_APP[field] !== owner) return r.sheet < r.app; // the app owns it
   return true;
 }
-
 export const OWNER_LABEL: Record<string, string> = {
   hand: "edited by hand",
   csv: "from the sheet upload",

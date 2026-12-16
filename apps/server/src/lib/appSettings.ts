@@ -1,4 +1,5 @@
 import db from "./db";
+import { WHO_WINS_ORDERS, type WhoWins } from "./vehicleChanges";
 
 // Stock Data's own settings (the Settings page, full admin only). One row per setting; a setting
 // nobody has changed has no row and uses its default here. Changes are kept in app_setting_change.
@@ -17,6 +18,9 @@ export const SETTINGS = {
   // Off = the old rule, where the sheet won: kept as a switch for the move off the spreadsheet, so it can be put
   // back at once without a release if something surprising shows up.
   appsBeatSheet: { key: "apps_beat_sheet", default: true },
+  // 2026-12-15: replaced by whoWins (Book Rules "Who wins when they disagree"); kept only so a site that had it off
+  // starts on the matching order (see ensureAppSettingTables)
+  whoWins: { key: "who_wins", default: 1 },
   // hover explanations on labels (GPU, pack …) for everyone; Tech Support always sees them
   helpTipsEveryone: { key: "help_tips_everyone", default: false },
   // minutes between automatic pulls per feed; 0 = off. No row = the server's .env / 15 minutes.
@@ -104,7 +108,19 @@ export async function ensureAppSettingTables() {
       changed_at timestamptz NOT NULL DEFAULT now()
     );
   `);
+  // a site that had "The apps win over the spreadsheet" off starts on the matching order (a person, the sheet, the app)
+  await db.raw(`
+    INSERT INTO app_setting (key, value, changed_by)
+    SELECT 'who_wins', '2'::jsonb, 'from "The apps win over the spreadsheet" (off)'
+     WHERE EXISTS (SELECT 1 FROM app_setting WHERE key = 'apps_beat_sheet' AND value = 'false'::jsonb)
+    ON CONFLICT (key) DO NOTHING
+  `);
   ensured = true;
+}
+
+/** Settings > Book Rules "Who wins when they disagree" (lib/vehicleChanges.ts WHO_WINS_ORDERS). */
+export async function whoWinsOrder(): Promise<WhoWins> {
+  return WHO_WINS_ORDERS[Number(await getSetting("whoWins"))] ?? WHO_WINS_ORDERS[1];
 }
 
 // Cached for a short while: the pull timers read these every minute.

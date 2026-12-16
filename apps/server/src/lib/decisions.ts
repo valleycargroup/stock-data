@@ -12,8 +12,9 @@ export interface DecisionChoice {
   label: string;
 }
 
-export type DecisionGroup = "Payroll" | "Dealer to Dealer" | "Cars and costs" | "Reps and people" | "Titles" | "Dealers";
+export type DecisionGroup = "Who wins" | "Payroll" | "Dealer to Dealer" | "Cars and costs" | "Reps and people" | "Titles" | "Dealers";
 export const DECISION_GROUPS: { group: DecisionGroup; about: string }[] = [
+  { group: "Who wins", about: "When a person, an app and the spreadsheet give a car different values." },
   { group: "Payroll", about: "When people are paid, and what comes off their pay." },
   { group: "Dealer to Dealer", about: "How the D2D book counts a deal." },
   { group: "Cars and costs", about: "A car's channel and what counts in its cost." },
@@ -33,6 +34,23 @@ export interface Decision {
 }
 
 export const DECISIONS: Decision[] = [
+  // ------------------------------------------------------------------------------------------------ Who wins
+  // Michael 2026-12-15: one order for the whole site ("sheet, human edit, app etc"), plus "last change wins"
+  {
+    name: "whoWins",
+    group: "Who wins",
+    label: "Who wins when they disagree",
+    help: "For every field of a car that more than one of them can set: the sale (Auction), the purchase (CRM), the delivered date and recon / transport costs (Fleet Command), the paid dates, and the channel, location, origin, pack, FROM, CFAS and FLEET BC from the sheet. A higher one is never overwritten by a lower one; a lower one only fills a blank. Typing on a car always changes it. Whichever changed last: no ranking, the newest change stays (a feed or the sheet sending the same value again is not a change). Every value replaced is in the car's History.",
+    choices: [
+      { value: 1, label: "A person, then the app, then the spreadsheet" },
+      { value: 2, label: "A person, then the spreadsheet, then the app" },
+      { value: 3, label: "The app, then a person, then the spreadsheet" },
+      { value: 4, label: "The spreadsheet, then a person, then the app" },
+      { value: 5, label: "The app, then the spreadsheet, then a person" },
+      { value: 6, label: "The spreadsheet, then the app, then a person" },
+      { value: 7, label: "Whichever changed last" },
+    ],
+  },
   // ------------------------------------------------------------------------------------------------- Payroll
   {
     name: "payWeekendRule",

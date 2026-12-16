@@ -2,7 +2,8 @@ import { ensureCrmRecheckReady, recheckCrmChannels } from "./crmAutoAdd";
 import type { Knex } from "knex";
 import db from "./db";
 import { baseVin, cleanStock } from "./vin";
-import { getSetting } from "./appSettings";
+import { getSetting, whoWinsOrder } from "./appSettings";
+import { appsBeatSheet } from "./vehicleChanges";
 
 // Recon and transport costs from Fleet Command into the book (VB-811). Runs as the second half of every
 // Fleet Command pull. Fleet Command sends each car with ALL its current cost lines, each with an id that
@@ -281,7 +282,7 @@ export async function pullFleetCommandCosts(baseUrl: string, apiKey: string): Pr
   if (!(await getSetting("fcCostLines"))) return { skipped: "turned off in Settings", ...empty };
   const cars = await fetchCostLines(baseUrl, apiKey);
   if (!cars) return { skipped: "this Fleet Command does not send costs yet", ...empty };
-  const appsWin = await getSetting("appsBeatSheet");
+  const appsWin = appsBeatSheet(await whoWinsOrder()); // Book Rules "Who wins": the apps above the sheet (or last change)
   await ensureCrmRecheckReady();
   const written = await db.transaction(async (trx) => {
     const w = await writeCostLines(trx, cars, appsWin);

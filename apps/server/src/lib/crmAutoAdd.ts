@@ -1,8 +1,8 @@
 import type { Knex } from "knex";
 import db from "./db";
-import { recordChanges, type Change, type ChangeSource } from "./vehicleChanges";
+import { feedMayWrite, recordChanges, type Change, type ChangeSource } from "./vehicleChanges";
 import { channelName, expectedPack, loadBookConfig, marketContaining } from "./bookConfig";
-import { getSetting, logSettingChange } from "./appSettings";
+import { getSetting, logSettingChange, whoWinsOrder } from "./appSettings";
 import { ensureBookExtras } from "./bookExtras";
 
 // New CRM purchases into the book by themselves (VB-811, Michael 2026-11-10: "a setting to auto pull new
@@ -334,9 +334,10 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
  * The Auction and Fleet Command often learn about a car after the CRM added it, so while the driveway rule uses either
  * (Book Rules, not "the CRM buyer's answer" alone, or "A car Fleet Command transported in" on), every CRM, Auction and
  * Fleet Command pull checks the CRM-added cars again and moves one between BC driveway and the channel it came in on.
- * Only while nobody has set its channel (confirmed on the CRM page or changed by hand) and its buyer is not paid
- * (no pay run line or Buy Center cheque); its pack follows when it was still the old channel's pack. Each move is in
- * the car's history. With the starting settings it does nothing, as before.
+ * Only while its buyer is not paid (no pay run line or Buy Center cheque), and a channel a person set (on the car, or
+ * confirmed on the CRM page) or the sheet set is replaced only as Book Rules "Who wins when they disagree" says, the
+ * same as every other field. Its pack follows when it was still the old channel's pack. Each move is in the car's
+ * history. With the starting settings it does nothing, as before.
  */
 export async function recheckCrmChannels(trx: Knex.Transaction, runId: string | null, by: string): Promise<number> {
   const rule = await drivewayRule();
@@ -351,14 +352,15 @@ export async function recheckCrmChannels(trx: Knex.Transaction, runId: string | 
   const fleetIsStandard = Number(await getSetting("fleetMeaning")) === 2 && !!fleetChannel;
   const baseChannel = fleetIsStandard ? (fleetChannel as string) : channelName(cfg, cfg.crmChannelId, "BC regular");
 
-  const cars: { id: string; base: string; channel: string | null; location: string | null; pack_amount: string | null; channel_check: string | null }[] = await trx("vehicle as v")
+  const cars: { id: string; base: string; channel: string | null; location: string | null; pack_amount: string | null; channel_check: string | null; checked_by: string | null; owner: string | null }[] = await trx("vehicle as v")
+    .leftJoin("vehicle_field_source as s", function () {
+      this.on("s.vehicle_id", "=", "v.id").andOn("s.field", "=", trx.raw("?", ["channel"]));
+    })
     .where("v.created_by", "crm feed")
-    .whereNull("v.channel_checked_by")
     .whereIn("v.channel", [drivewayChannel, baseChannel])
-    .whereNotExists(trx("vehicle_field_source as s").whereRaw("s.vehicle_id = v.id").where("s.field", "channel").whereIn("s.source", ["hand", "csv"])) // a person or the sheet set it
     .whereNotExists(trx("pay_run_line as p").whereRaw("p.vehicle_id = v.id"))
     .whereNotExists(trx("bc_paid_row as b").whereRaw("b.vehicle_id = v.id"))
-    .select("v.id", "v.channel", "v.location", "v.pack_amount", "v.channel_check", trx.raw("regexp_replace(upper(trim(v.vin)), '(BB)+$', '') as base"));
+    .select("v.id", "v.channel", "v.location", "v.pack_amount", "v.channel_check", "v.channel_checked_by as checked_by", "s.source as owner", trx.raw("regexp_replace(upper(trim(v.vin)), '(BB)+$', '') as base"));
   if (!cars.length) return 0;
 
   const crmRows: { base_vin: string; driveway_purchase: boolean | null }[] = await trx("crm_vehicle").select("base_vin", "driveway_purchase");
@@ -368,6 +370,18 @@ export async function recheckCrmChannels(trx: Knex.Transaction, runId: string | 
   );
   const atAuction = rule.source === 1 ? new Map<string, boolean>() : await auctionDriveway(trx);
   const transportedIn = rule.fcInbound ? await fcInboundCars(trx) : new Set<string>();
+  const order = await whoWinsOrder(); // Settings > Book Rules "Who wins when they disagree"
+  // "Whichever changed last": the channel the apps last gave each car (any app; the rule speaks for all three)
+  const lastByApps = new Map<string, string | null>();
+  if (order.last) {
+    const rows: { vehicle_id: string; new_value: string | null }[] = await trx
+      .select(trx.raw("DISTINCT ON (vehicle_id) vehicle_id, new_value"))
+      .from("vehicle_change")
+      .where("field", "channel")
+      .whereIn("source", ["crm", "auction", "fleet_command"])
+      .orderByRaw("vehicle_id, changed_at DESC");
+    for (const r of rows) lastByApps.set(r.vehicle_id, r.new_value);
+  }
 
   const changes: Change[] = [];
   for (const car of cars) {
@@ -378,6 +392,12 @@ export async function recheckCrmChannels(trx: Knex.Transaction, runId: string | 
     );
     const channel = decided.driveway ? drivewayChannel : baseChannel;
     if (channel === car.channel) continue;
+    // a person's channel (typed, or confirmed on the CRM page) or the sheet's: only as the order says
+    const owner = car.checked_by && car.owner !== "csv" ? "hand" : car.owner ?? undefined;
+    if (owner === "hand" || owner === "csv") {
+      const ok = feedMayWrite(car.channel, channel, owner, "crm", { order, lastSent: lastByApps.has(car.id) ? lastByApps.get(car.id) : undefined });
+      if (!ok) continue;
+    }
     const update: Record<string, unknown> = { channel, updated_at: trx.fn.now() };
     const oldPack = expectedPack(cfg, car.location, car.channel ?? "");
     const newPack = expectedPack(cfg, car.location, channel);
