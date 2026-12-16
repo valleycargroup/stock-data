@@ -216,8 +216,8 @@ const Recon = () => {
         <GroupTable label="Work" countLabel="Lines" groups={report.work.rows} total={report.work.count} onPick={(k) => show({ what: k })} />
       </Fold>
 
-      <Fold title="Who was paid" hint={`${count(report.vendors.count)} vendors`}>
-        <GroupTable label="Vendor" countLabel="Lines" groups={report.vendors.rows} total={report.vendors.count} onPick={(k) => show({ vendor: k })} />
+      <Fold title="Vendors" hint={`${count(report.vendors.count)} vendors`}>
+        <GroupTable label="Vendor" countLabel="Lines" groups={report.vendors.rows} total={report.vendors.count} onPick={(k) => show({ vendor: k })} showPaid />
       </Fold>
 
       <Fold title="Heaviest cars" hint={`top ${report.heaviest.length}`}>

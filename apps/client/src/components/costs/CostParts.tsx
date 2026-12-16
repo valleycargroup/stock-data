@@ -71,7 +71,22 @@ export function Bar({ value, max }: { value: number; max: number }) {
 const num = "text-right tabular-nums";
 
 // Darren's reconGroup / grp: label, lines, bar, spent, average. Clicking a row shows its lines.
-export function GroupTable({ label, countLabel, groups, total, onPick }: { label: string; countLabel: string; groups: Group[]; total: number; onPick: (key: string) => void }) {
+// showPaid adds Paid / Not paid columns (the Recon page's Vendors card).
+export function GroupTable({
+  label,
+  countLabel,
+  groups,
+  total,
+  onPick,
+  showPaid = false,
+}: {
+  label: string;
+  countLabel: string;
+  groups: Group[];
+  total: number;
+  onPick: (key: string) => void;
+  showPaid?: boolean;
+}) {
   const max = groups.length ? groups[0].amount : 0;
   return (
     <>
@@ -82,6 +97,8 @@ export function GroupTable({ label, countLabel, groups, total, onPick }: { label
             <TableHead className="text-right">{countLabel}</TableHead>
             <TableHead className="w-32" />
             <TableHead className="text-right">Spent</TableHead>
+            {showPaid && <TableHead className="text-right">Paid</TableHead>}
+            {showPaid && <TableHead className="text-right">Not paid</TableHead>}
             <TableHead className="text-right">Average {countLabel === "Loads" ? "load" : "line"}</TableHead>
           </TableRow>
         </TableHeader>
@@ -94,6 +111,8 @@ export function GroupTable({ label, countLabel, groups, total, onPick }: { label
                 <Bar value={g.amount} max={max} />
               </TableCell>
               <TableCell className={num}>{money(g.amount)}</TableCell>
+              {showPaid && <TableCell className={num}>{g.paid ? money(g.paid) : "—"}</TableCell>}
+              {showPaid && <TableCell className={`${num} ${g.unpaid ? "text-destructive" : ""}`}>{g.unpaid ? money(g.unpaid) : "—"}</TableCell>}
               <TableCell className={num}>{money(g.average)}</TableCell>
             </TableRow>
           ))}

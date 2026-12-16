@@ -833,7 +833,7 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s(
         "Click Recon in the sidebar (recon = reconditioning work on a car before it is sold).",
-        'Tiles SPENT, WHOLESALE, RETAIL, CARS TOUCHED (e.g. "$410 a car"). Then sections: "When the vendors were paid", "Recon by month" (both open), "What the money went on", "Who was paid", "Heaviest cars" (closed: click a heading to open it), and "Every recon line".',
+        'Tiles SPENT, WHOLESALE, RETAIL, CARS TOUCHED (e.g. "$410 a car"). Then sections: "When the vendors were paid", "Recon by month" (both open), "What the money went on", "Vendors" (Spent, Paid, Not paid), "Heaviest cars" (closed: click a heading to open it), and "Every recon line".',
       ),
       s('Click the market buttons at the top right one by one: Phoenix, Dallas, Other, then "All markets".', "The picked button turns dark and every number changes with the market; SPENT for All markets equals Phoenix + Dallas + Other."),
       s(
@@ -850,7 +850,7 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s('In "Recon by month", click a month\'s row (e.g. 2026-09).', 'The page scrolls to "Every recon line", which now shows only that month, with a grey chip "Month: 2026-09" above the table.'),
       s(
-        'Scroll up, click the heading "Who was paid" to open it and click a vendor\'s row.',
+        'Scroll up, click the heading "Vendors" to open it and click a vendor\'s row.',
         'The chip now reads e.g. "Vendor: ABC DETAIL": a click elsewhere on the page replaces the earlier filter (it does not add to it). The small x on a chip clears it; "Clear filters" clears everything.',
       ),
       s(
@@ -867,7 +867,7 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s('Create Fleet Command costs. Open Fleet Command and press "Pull now".', 'Toast "Pulled from Fleet Command".'),
       s(
-        `Open Recon. In "Every recon line" type TEST VENDOR DETAIL in the search box (grey hint "Stock #, VIN, vendor, check, invoice…"). ("Who was paid" only lists the top vendors by spend, so use the search.) Dates count back from ${TD}.`,
+        `Open Recon. In "Every recon line" type TEST VENDOR DETAIL in the search box (grey hint "Stock #, VIN, vendor, check, invoice…"). ("Vendors" only lists the top vendors by spend, so use the search.) Dates count back from ${TD}.`,
         'Two lines:\n• Stock TFCCO001 tagged FC, Amount $300, Check TEST1001, Vendor paid 2026-09-24 (6 days before)\n• Stock TFCCO002 tagged FC, Amount $250, Vendor paid "not paid" in red (Fleet Command wins over the sheet for this car\'s recon)',
       ),
       s("Replace the search with TEST VENDOR MECH.", 'Two lines on TFCCO001:\n• Amount $400, Vendor paid "not paid" in red\n• Amount $100, tagged RETAIL, Vendor paid "not paid" in red'),
