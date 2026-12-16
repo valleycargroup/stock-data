@@ -7,6 +7,7 @@ import { transportApi, type CostLineResult, matchNote } from "@/lib/api";
 import { transportReportApi, type Leg, type LineFilters, type Market, type TransportReport } from "@/lib/costReportsApi";
 import ExportButton from "@/components/ExportButton";
 import CsvUploadButton from "@/components/CsvUploadButton";
+import SheetButtons from "@/components/SheetButtons";
 import { UnmatchedLines } from "@/components/costs/UnmatchedLines";
 import { Bar, Fold, GroupTable, LineTable, MarketPicker, PayRunTable, count, money, useScrollTo } from "@/components/costs/CostParts";
 
@@ -28,7 +29,7 @@ function LegCard({ title, leg, negative, onClick }: { title: string; leg: Leg; n
           <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</div>
           <div className={`mt-1 text-2xl font-semibold ${negative && leg.amount ? "text-destructive" : ""}`}>{money(leg.amount)}</div>
           <div className="mt-1 text-xs text-muted-foreground">
-            {count(leg.loads)} loads{leg.loads ? ` · ${money(leg.perLoad)} each` : ""}
+            {count(leg.loads)} loads{leg.loads ? ` Â· ${money(leg.perLoad)} each` : ""}
           </div>
           {leg.byMarket.length > 0 && (
             <table className="mt-3 w-full text-xs">
@@ -82,16 +83,26 @@ const Transport = () => {
   };
 
   const header = (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-wrap items-start justify-between gap-3">
       <h1 className="text-2xl font-semibold">Transport</h1>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         <MarketPicker value={market} onChange={setMarket} />
-        <CsvUploadButton permission="transport.upload" label="Import IN_TRANS" onUpload={transportApi.importIn} describeResult={describeCostLineImport} onSuccess={afterUpload} />
-        <CsvUploadButton permission="transport.upload" label="Import OUT_TRANS" onUpload={transportApi.importOut} describeResult={describeCostLineImport} onSuccess={afterUpload} />
-        <CsvUploadButton permission="transport.upload" label="Import KICKED_TRANS" onUpload={transportApi.importKicked} describeResult={describeCostLineImport} onSuccess={afterUpload} />
-        <ExportButton sheet="in_trans" tab="IN_TRANS" permission="transport.export" />
-        <ExportButton sheet="out_trans" tab="OUT_TRANS" permission="transport.export" />
-        <ExportButton sheet="kicked_trans" tab="KICKED_TRANS" permission="transport.export" />
+        <SheetButtons
+          rows={[
+            {
+              upload: <CsvUploadButton permission="transport.upload" label="Import IN_TRANS" onUpload={transportApi.importIn} describeResult={describeCostLineImport} onSuccess={afterUpload} />,
+              export: <ExportButton sheet="in_trans" tab="IN_TRANS" permission="transport.export" />,
+            },
+            {
+              upload: <CsvUploadButton permission="transport.upload" label="Import OUT_TRANS" onUpload={transportApi.importOut} describeResult={describeCostLineImport} onSuccess={afterUpload} />,
+              export: <ExportButton sheet="out_trans" tab="OUT_TRANS" permission="transport.export" />,
+            },
+            {
+              upload: <CsvUploadButton permission="transport.upload" label="Import KICKED_TRANS" onUpload={transportApi.importKicked} describeResult={describeCostLineImport} onSuccess={afterUpload} />,
+              export: <ExportButton sheet="kicked_trans" tab="KICKED_TRANS" permission="transport.export" />,
+            },
+          ]}
+        />
       </div>
     </div>
   );
@@ -143,7 +154,7 @@ const Transport = () => {
                 <TableCell className="font-medium tabular-nums">{m.month}</TableCell>
                 <TableCell className={num}>{money(m.in)}</TableCell>
                 <TableCell className={num}>{money(m.out)}</TableCell>
-                <TableCell className={`${num} ${m.kick ? "text-destructive" : ""}`}>{m.kick ? money(m.kick) : "—"}</TableCell>
+                <TableCell className={`${num} ${m.kick ? "text-destructive" : ""}`}>{m.kick ? money(m.kick) : "â€”"}</TableCell>
                 <TableCell>
                   <Bar value={m.all} max={monthMax} />
                 </TableCell>

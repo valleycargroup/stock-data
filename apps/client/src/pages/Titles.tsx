@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { titlesApi, drivewayApi, type TitlesSummary, type VehicleTitleInfo, type TitleFeedResult, type DrivewayImportResult } from "@/lib/api";
 import ExportButton from "@/components/ExportButton";
 import CsvUploadButton from "@/components/CsvUploadButton";
+import SheetButtons from "@/components/SheetButtons";
 import { titleBookApi, type TitleBook, type DrivewayRegister } from "@/lib/titleBookApi";
 import TitleCarsDialog, { type TitleCarsTarget } from "@/components/titles/TitleCarsDialog";
 import DrivewaySection from "@/components/titles/DrivewaySection";
@@ -28,7 +29,7 @@ function describeDrivewayImport(result: DrivewayImportResult): string {
 const money = (n: number) => `$${Math.round(n).toLocaleString()}`;
 
 function shortDate(v: string | null): string {
-  return v ? v.slice(0, 10) : "—";
+  return v ? v.slice(0, 10) : "â€”";
 }
 
 const Titles = () => {
@@ -90,55 +91,50 @@ const Titles = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <h1 className="text-2xl font-semibold">Titles</h1>
-        <div className="flex flex-wrap justify-end gap-2">
-          <CsvUploadButton permission="titles.upload"
-            label="Import TITLES_SHIPPED"
-            onUpload={titlesApi.importShipped}
-            describeResult={describeTitleFeed}
-            onSuccess={refresh}
-          />
-          <CsvUploadButton permission="titles.upload"
-            label="Import TITLE_PRESENT"
-            onUpload={titlesApi.importPresent}
-            describeResult={describeTitleFeed}
-            onSuccess={refresh}
-          />
-          <CsvUploadButton permission="titles.upload"
-            label="Import TITLES_IN_HOUSE"
-            onUpload={titlesApi.importInHouse}
-            describeResult={describeTitleFeed}
-            onSuccess={refresh}
-          />
-          <CsvUploadButton permission="titles.upload_driveway"
-            label="Import DRIVEWAY"
-            onUpload={drivewayApi.import}
-            describeResult={describeDrivewayImport}
-            onSuccess={refresh}
-          />
-          <ExportButton sheet="titles_shipped" tab="TITLES_SHIPPED" permission="titles.export" />
-          <ExportButton sheet="title_present" tab="TITLE_PRESENT" permission="titles.export" />
-          <ExportButton sheet="titles_in_house" tab="TITLES_IN_HOUSE" permission="titles.export" />
-          <ExportButton sheet="driveway" tab="DRIVEWAY" permission="titles.export_driveway" />
-          {/* titles-dealers-reps package (2026-12-04): title notes are added to each car's history, never overwritten */}
-          <CsvUploadButton permission="titles.upload"
-            label="Import TITLE_NOTES"
-            onUpload={titleNotesApi.import}
-            describeResult={(r: TitleNotesResult) =>
-              `${r.added} new notes kept, ${r.alreadyHad} already there (${r.withVin} rows with a VIN). ${r.matched} cars in the book, ${r.notInBook} not in the book yet (kept for when they arrive).`
-            }
-            onSuccess={refresh}
-          />
-          <ExportButton sheet="title_notes" tab="TITLE_NOTES" permission="titles.export_notes" />
-        </div>
+        <SheetButtons
+          rows={[
+            {
+              upload: <CsvUploadButton permission="titles.upload" label="Import TITLES_SHIPPED" onUpload={titlesApi.importShipped} describeResult={describeTitleFeed} onSuccess={refresh} />,
+              export: <ExportButton sheet="titles_shipped" tab="TITLES_SHIPPED" permission="titles.export" />,
+            },
+            {
+              upload: <CsvUploadButton permission="titles.upload" label="Import TITLE_PRESENT" onUpload={titlesApi.importPresent} describeResult={describeTitleFeed} onSuccess={refresh} />,
+              export: <ExportButton sheet="title_present" tab="TITLE_PRESENT" permission="titles.export" />,
+            },
+            {
+              upload: <CsvUploadButton permission="titles.upload" label="Import TITLES_IN_HOUSE" onUpload={titlesApi.importInHouse} describeResult={describeTitleFeed} onSuccess={refresh} />,
+              export: <ExportButton sheet="titles_in_house" tab="TITLES_IN_HOUSE" permission="titles.export" />,
+            },
+            {
+              upload: <CsvUploadButton permission="titles.upload_driveway" label="Import DRIVEWAY" onUpload={drivewayApi.import} describeResult={describeDrivewayImport} onSuccess={refresh} />,
+              export: <ExportButton sheet="driveway" tab="DRIVEWAY" permission="titles.export_driveway" />,
+            },
+            {
+              // titles-dealers-reps package (2026-12-04): title notes are added to each car's history, never overwritten
+              upload: (
+                <CsvUploadButton
+                  permission="titles.upload"
+                  label="Import TITLE_NOTES"
+                  onUpload={titleNotesApi.import}
+                  describeResult={(r: TitleNotesResult) =>
+                    `${r.added} new notes kept, ${r.alreadyHad} already there (${r.withVin} rows with a VIN). ${r.matched} cars in the book, ${r.notInBook} not in the book yet (kept for when they arrive).`
+                  }
+                  onSuccess={refresh}
+                />
+              ),
+              export: <ExportButton sheet="title_notes" tab="TITLE_NOTES" permission="titles.export_notes" />,
+            },
+          ]}
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <Tile label="Paid for, no title" value={book.tiles.paidNoTitle.cars.toLocaleString()} sub={book.tiles.paidNoTitle.atCost !== null ? `${money(book.tiles.paidNoTitle.atCost)} at cost` : undefined} negative={book.tiles.paidNoTitle.cars > 0} onClick={() => open("Paid for and no title in house", book.tiles.paidNoTitle.ids)} />
         <Tile label="Sold and still owed" value={book.tiles.soldOwed.cars.toLocaleString()} sub={book.tiles.soldOwed.owed !== null ? `${money(book.tiles.soldOwed.owed)} owed to us` : undefined} negative={book.tiles.soldOwed.cars > 0} onClick={() => open("Sold, owed, no title in house", book.tiles.soldOwed.ids)} />
         <Tile label="Unsold" value={book.tiles.unsold.cars.toLocaleString()} sub={book.tiles.unsold.atCost !== null ? `${money(book.tiles.unsold.atCost)} at cost` : undefined} onClick={() => open("Unsold, paid for, no title in house", book.tiles.unsold.ids)} />
-        <Tile label="Inbound" value={book.tiles.inbound.cars.toLocaleString()} sub={book.feedsLoaded.shipped || book.feedsLoaded.present ? `${book.tiles.inbound.atAuction} at the auction · ${book.tiles.inbound.inPost} in the post` : "no feed loaded"} onClick={() => open("Title inbound: somebody has told us it is coming", book.tiles.inbound.ids)} />
+        <Tile label="Inbound" value={book.tiles.inbound.cars.toLocaleString()} sub={book.feedsLoaded.shipped || book.feedsLoaded.present ? `${book.tiles.inbound.atAuction} at the auction Â· ${book.tiles.inbound.inPost} in the post` : "no feed loaded"} onClick={() => open("Title inbound: somebody has told us it is coming", book.tiles.inbound.ids)} />
       </div>
       <p className="text-xs text-muted-foreground">
         Of {titles.totalSold.toLocaleString()} sold: {titles.counts.shipped.toLocaleString()} shipped, {titles.counts.inHouse.toLocaleString()} with a title number, {titles.counts.owed.toLocaleString()} titles owed to the buyer (below).
@@ -165,7 +161,7 @@ const Titles = () => {
               className="max-w-xs"
             />
             <Button onClick={handleSearch} disabled={isSearching}>
-              {isSearching ? "Searching…" : "Search"}
+              {isSearching ? "Searchingâ€¦" : "Search"}
             </Button>
           </div>
           {results && (
@@ -193,9 +189,9 @@ const Titles = () => {
                         {v.vin}
                       </Link>
                     </TableCell>
-                    <TableCell>{v.stock_number ?? "—"}</TableCell>
+                    <TableCell>{v.stock_number ?? "â€”"}</TableCell>
                     <TableCell>{shortDate(v.sale_date)}</TableCell>
-                    <TableCell>{v.title_status ?? "—"}</TableCell>
+                    <TableCell>{v.title_status ?? "â€”"}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -235,9 +231,9 @@ const Titles = () => {
                       {v.vin}
                     </Link>
                   </TableCell>
-                  <TableCell>{v.stock_number ?? "—"}</TableCell>
+                  <TableCell>{v.stock_number ?? "â€”"}</TableCell>
                   <TableCell>{shortDate(v.sale_date)}</TableCell>
-                  <TableCell>{v.title_status ?? "—"}</TableCell>
+                  <TableCell>{v.title_status ?? "â€”"}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
