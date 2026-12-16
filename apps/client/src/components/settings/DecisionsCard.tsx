@@ -7,6 +7,7 @@ import PaydayPreview from "./PaydayPreview";
 // the choice in use; picking another takes effect within a few seconds (no release) and is kept in the Change log.
 // The starting choice is marked; picking it again undoes a change. Which choices are with Darren, or come from his
 // code or notes, is kept in lib/decisions.ts (`darren`) and the handoff only, never on screen (Michael 2026-12-11).
+const groupId = (group: string) => `rules-${group.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 export default function DecisionsCard({
   decisions,
   groups,
@@ -32,11 +33,30 @@ export default function DecisionsCard({
           {changed ? `${changed} setting${changed === 1 ? " is" : "s are"} changed from the starting choice.` : "Everything is on its starting choice."}
         </p>
       </div>
+      {/* section buttons, the same as Book setup's: each jumps to its group (Michael 2026-12-15) */}
+      <nav aria-label="Book Rules sections" className="flex flex-wrap gap-2 text-sm">
+        {groups
+          .filter((g) => decisions.some((d) => d.group === g.group))
+          .map((g) => {
+            const moved = decisions.filter((d) => d.group === g.group && d.value !== d.starting).length;
+            return (
+              <button
+                key={g.group}
+                type="button"
+                className="rounded-md border px-2 py-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                onClick={() => document.getElementById(groupId(g.group))?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              >
+                {g.group}
+                {moved > 0 && <span className="ml-1.5 rounded bg-orange-100 px-1 text-xs font-medium text-orange-900" title={`${moved} changed`}>{moved}</span>}
+              </button>
+            );
+          })}
+      </nav>
       {groups.map((g) => {
         const list = decisions.filter((d) => d.group === g.group);
         if (!list.length) return null;
         return (
-          <Card key={g.group}>
+          <Card key={g.group} id={groupId(g.group)} className="scroll-mt-4">
             <CardHeader className="pb-2">
               <CardTitle className="text-base font-semibold">{g.group}</CardTitle>
               <p className="text-sm text-muted-foreground">{g.about}</p>
