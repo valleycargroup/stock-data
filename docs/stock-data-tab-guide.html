@@ -473,7 +473,7 @@ footer { font-size: 13px; color: var(--muted); }
         <thead><tr><th>The old version had</th><th>Status</th><th>Note</th></tr></thead>
         <tbody>
           <tr><td>Deals table and fee tiles</td><td><span class="st kept">Kept</span></td><td></td></tr>
-          <tr><td>Gross (fees + transport âˆ’ goodwill) and net, worked out</td><td><span class="st kept">Kept</span></td><td>Shown beside the typed figure when they differ.</td></tr>
+          <tr><td>Gross (fees + transport − goodwill) and net, worked out</td><td><span class="st kept">Kept</span></td><td>Shown beside the typed figure when they differ.</td></tr>
           <tr><td>Value moved, not collected</td><td><span class="st kept">Kept</span></td><td></td></tr>
           <tr><td>10% of each fee to its side, with a match check</td><td><span class="st kept">Kept</span></td><td></td></tr>
           <tr><td>Commission % picker</td><td><span class="st kept">Kept</span></td><td></td></tr>
@@ -530,7 +530,7 @@ footer { font-size: 13px; color: var(--muted); }
           <tr><td>Where the money is; the register</td><td><span class="st kept">Kept</span></td><td></td></tr>
           <tr><td>CFAS interest ledger (was on Main)</td><td><span class="st changed">Changed</span></td><td>Moved here; $6,114.23 for September, to the cent.</td></tr>
           <tr><td>CFAS registers and the cash-moved check</td><td><span class="st kept">Kept</span></td><td></td></tr>
-          <tr><td>Daily balances grid (day Ã— account)</td><td><span class="st kept">Kept</span></td><td>Last 14 days, Show all.</td></tr>
+          <tr><td>Daily balances grid (day × account)</td><td><span class="st kept">Kept</span></td><td>Last 14 days, Show all.</td></tr>
           <tr><td>Overdrawn and days-of-balances tiles</td><td><span class="st kept">Kept</span></td><td></td></tr>
         </tbody>
       </table></div>
@@ -584,7 +584,7 @@ footer { font-size: 13px; color: var(--muted); }
         <thead><tr><th>The old version had</th><th>Status</th><th>Note</th></tr></thead>
         <tbody>
           <tr><td>Total cost, gross (with buy fee), net rules</td><td><span class="st kept">Kept</span></td><td></td></tr>
-          <tr><td>Buyer commission = (gross âˆ’ seller comm) Ã· 2; $100 seller flat and exceptions</td><td><span class="st kept">Kept</span></td><td>All pass on local data and on the 17 Sept file.</td></tr>
+          <tr><td>Buyer commission = (gross − seller comm) ÷ 2; $100 seller flat and exceptions</td><td><span class="st kept">Kept</span></td><td>All pass on local data and on the 17 Sept file.</td></tr>
           <tr><td>"What the build applies" and "Open — not ruled"</td><td><span class="st kept">Kept</span></td><td></td></tr>
           <tr><td>Data check (~40 checks)</td><td><span class="st changed">Changed</span></td><td>51 checks in 11 groups, including the payroll packet checks (PAYROLL, BC_PAID), chargebacks already collected (CHG_COLLECTED), standing and per-car adjustments (ADJ_RULES) and TOTAL GROSS against its retail parts; each runs once its sheet is loaded. Left out: the transport per-car columns and Buy Center lines with no car.</td></tr>
           <tr><td>"Every input, and when it was pulled"</td><td><span class="st changed">Changed</span></td><td>The Connections strip covers the feeds; there's no panel for upload times yet.</td></tr>
@@ -778,7 +778,7 @@ footer { font-size: 13px; color: var(--muted); }
           <tr><td>18 Nov 2026</td><td>People (new)</td><td><b>People</b> directory: one record per person with a permanent id, every spelling in the book as one of their names, Names to check with suggestions (Link, New person, Skip), Unlink with a reason, Rename, Archive; nobody needs a login and nobody is deleted. Open People: Tech Support and Full admin; Manage People: Tech Support. Four test cases. The board, commissions and payroll still count by name until the next step.</td></tr>
           <tr><td>18 Nov 2026</td><td>Recon, Transport, Buy Center, CRM</td><td><b>VIN first, stock number as the backup.</b> The recon, transport and Buy Center commission uploads use a VIN column when the sheet has one; otherwise the stock number, now with spaces, case and a Dallas "D" ignored, then the last 8 of the car's VIN. A stock number that could be two cars is left unmatched, never guessed. Each upload's message says how the rows matched. The CRM's stock number only fills a blank (stock numbers are typed by hand and differ between the apps).</td></tr>
           <tr><td>18 Nov 2026</td><td>All feeds, Recon, Transport, Settings</td><td><b>The apps now win over the spreadsheet.</b> The Auction's sale, the CRM's purchase price and Fleet Command's delivered date replace a value from the spreadsheet; Fleet Command's recon and transport costs are used and the spreadsheet's lines for those cars are set aside (kept, not counted). A person's edit in Stock Data still beats everything. New switch in Settings &gt; Connections, "The apps win over the spreadsheet" (on), to go back to the old rule at once if needed, with how many spreadsheet lines are set aside. Before, the spreadsheet won.</td></tr>
-          <tr><td>18 Nov 2026</td><td>Dashboard</td><td>The car lists behind every Dashboard number have a <b>Buy fee</b> column between Sale and Gross, so Sale âˆ’ Cost âˆ’ Buy fee = Gross reads across the row; "1 car" instead of "1 cars".</td></tr>
+          <tr><td>18 Nov 2026</td><td>Dashboard</td><td>The car lists behind every Dashboard number have a <b>Buy fee</b> column between Sale and Gross, so Sale − Cost − Buy fee = Gross reads across the row; "1 car" instead of "1 cars".</td></tr>
           <tr><td>18 Nov 2026</td><td>Activity (new)</td><td><b>Activity</b> page (Tech Support; "Open Activity" in Settings &gt; Access for anyone else): On now, People with each visit, Sign-ins (failed ones with the reason, sign-outs, password changes; IP address, browser, rough place) and a detailed Change log of every save, upload, Pull now and setting with each field before and after, plus what the feeds wrote onto cars. Six new test cases on the Testing tab.</td></tr>
           <tr><td>18 Nov 2026</td><td>Testing</td><td><b>About this test</b> in every walkthrough (what is tested, what it should do, why). Create and Pull steps show Created âœ“ / Pulled âœ“ with the time, and a warning when a feed was pulled after the test data was made. Steps and "You should see" split one action per line, button names in bold, side notes in grey; steps say where the "Before and now" Refresh button is. The "Auction sale of our car" test data no longer types the buy fee on the purchase order: the Auction works it out as for a real sale, from the buying dealership's own fee ($325, TAOWN001) or the car's own fee ($400, TAOWN002), and the expected figures in its cases were updated.</td></tr>
           <tr><td>18 Nov 2026</td><td>Rules &amp; Data Check</td><td>Guide corrected: there are 42 data checks, not 43.</td></tr>

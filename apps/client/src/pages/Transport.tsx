@@ -30,7 +30,7 @@ function LegCard({ title, leg, negative, onClick }: { title: string; leg: Leg; n
           <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</div>
           <div className={`mt-1 text-2xl font-semibold ${negative && leg.amount ? "text-destructive" : ""}`}>{money(leg.amount)}</div>
           <div className="mt-1 text-xs text-muted-foreground">
-            {count(leg.loads)} loads{leg.loads ? ` Â· ${money(leg.perLoad)} each` : ""}
+            {count(leg.loads)} loads{leg.loads ? ` · ${money(leg.perLoad)} each` : ""}
           </div>
           {leg.byMarket.length > 0 && (
             <table className="mt-3 w-full text-xs">
@@ -156,7 +156,7 @@ const Transport = () => {
                 <TableCell className="font-medium tabular-nums">{m.month}</TableCell>
                 <TableCell className={num}>{money(m.in)}</TableCell>
                 <TableCell className={num}>{money(m.out)}</TableCell>
-                <TableCell className={`${num} ${m.kick ? "text-destructive" : ""}`}>{m.kick ? money(m.kick) : "â€”"}</TableCell>
+                <TableCell className={`${num} ${m.kick ? "text-destructive" : ""}`}>{m.kick ? money(m.kick) : "—"}</TableCell>
                 <TableCell>
                   <Bar value={m.all} max={monthMax} />
                 </TableCell>

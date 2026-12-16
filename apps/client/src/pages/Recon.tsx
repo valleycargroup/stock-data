@@ -52,7 +52,7 @@ function CarsTouchedDialog({ market, open, onClose }: { market: Market; open: bo
         <DialogHeader>
           <DialogTitle>Cars with a recon line</DialogTitle>
           <DialogDescription>
-            {data ? `${carsCount(data.total, find)}, most recon first${data.total > data.cars.length ? `, first ${data.cars.length} shown` : ""}. Click a VIN to open the car.` : "Loadingâ€¦"}
+            {data ? `${carsCount(data.total, find)}, most recon first${data.total > data.cars.length ? `, first ${data.cars.length} shown` : ""}. Click a VIN to open the car.` : "Loading…"}
           </DialogDescription>
         </DialogHeader>
         <FindCarBox id="recon-cars-search" value={q} onChange={setQ} placeholder="Find a car: VIN, stock # or dealer" />
@@ -81,11 +81,11 @@ function CarsTouchedDialog({ market, open, onClose }: { market: Market; open: bo
                       {c.vin}
                     </Link>
                   </TableCell>
-                  <TableCell>{c.stock_number || "â€”"}</TableCell>
+                  <TableCell>{c.stock_number || "—"}</TableCell>
                   <TableCell>{locationLabel(bookConfigNow(), c.location)}</TableCell>
-                  <TableCell>{c.purchase_date || "â€”"}</TableCell>
-                  <TableCell>{c.sale_date || "â€”"}</TableCell>
-                  <TableCell>{c.sold_to || "â€”"}</TableCell>
+                  <TableCell>{c.purchase_date || "—"}</TableCell>
+                  <TableCell>{c.sale_date || "—"}</TableCell>
+                  <TableCell>{c.sold_to || "—"}</TableCell>
                   <TableCell className={num}>{money(c.recon)}</TableCell>
                   <TableCell className={num}>{money(c.cost)}</TableCell>
                   <TableCell className={`${num} ${c.gross !== null && c.gross < 0 ? "text-destructive" : ""}`}>{money(c.gross)}</TableCell>
@@ -204,7 +204,7 @@ const Recon = () => {
                 </TableCell>
                 <TableCell className={num}>{money(m.amount)}</TableCell>
                 <TableCell className={num}>{money(m.average)}</TableCell>
-                <TableCell className={`${num} ${m.unpaid ? "text-destructive" : ""}`}>{m.unpaid ? money(m.unpaid) : "â€”"}</TableCell>
+                <TableCell className={`${num} ${m.unpaid ? "text-destructive" : ""}`}>{m.unpaid ? money(m.unpaid) : "—"}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -250,13 +250,13 @@ const Recon = () => {
                 </TableCell>
                 <TableCell className={num}>{money(h.recon)}</TableCell>
                 <TableCell className={num}>{money(h.total_cost)}</TableCell>
-                <TableCell className={`${num} ${h.gross !== null && h.gross < 0 ? "text-destructive" : ""}`}>{h.sold ? money(h.gross) : "â€”"}</TableCell>
+                <TableCell className={`${num} ${h.gross !== null && h.gross < 0 ? "text-destructive" : ""}`}>{h.sold ? money(h.gross) : "—"}</TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
         <p className="mt-2 text-xs text-muted-foreground">
-          Total cost is purchase + pack + recon + transport; gross is sale âˆ’ total cost âˆ’ buy fee (unsold cars show â€”). Click a row for the car's lines, the stock number to open the car.
+          Total cost is purchase + pack + recon + transport; gross is sale − total cost − buy fee (unsold cars show —). Click a row for the car's lines, the stock number to open the car.
         </p>
       </Fold>
 
