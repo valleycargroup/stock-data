@@ -12,6 +12,7 @@ import UsersCard from "@/components/settings/UsersCard";
 import { useAccessChange } from "@/components/settings/useAccessChange";
 import { useAuth } from "@/contexts/AuthContext";
 import BookSetupCard from "@/components/settings/BookSetupCard";
+import BcRatesCard from "@/components/settings/BcRatesCard";
 import DecisionsCard from "@/components/settings/DecisionsCard";
 import BuyCenterFromCard from "@/components/settings/BuyCenterFromCard";
 import { useBookGuard } from "@/components/settings/useBookGuard";
@@ -365,7 +366,12 @@ const Settings = () => {
       </Section>
       )}
 
-      {tab === "book" && <BookSetupCard />}
+      {tab === "book" && (
+        <div className="flex flex-col gap-4">
+          <BookSetupCard />
+          <BcRatesCard />
+        </div>
+      )}
 
       {tab === "access" && <AccessCard />}
 

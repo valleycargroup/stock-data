@@ -15,6 +15,7 @@ import { ensureFleetCommandTables } from "../lib/schema";
 import bookConfigRouter from "./book-config.route";
 import payrollSettingsRouter from "./payroll-settings.route";
 import { diffFields, noteChange } from "../lib/activityLog";
+import { BC_KINDS, BC_ROLES, bcRates, setBcRates } from "../lib/bcRates";
 import { DECISION_GROUPS, decisionsNow, findDecision, setDecision } from "../lib/decisions";
 
 // Settings (full admin, the mount gate in app.ts): everything about how Stock Data gets its data, in one
@@ -25,6 +26,26 @@ const router = Router();
 router.use("/book", bookConfigRouter);
 // the next paydays, shown under Payroll on Settings > Book Rules (routes/payroll-settings.route.ts)
 router.use("/payroll", payrollSettingsRouter);
+
+// Settings > Book setup > Buy Center commission: the rate table (lib/bcRates.ts)
+router.get("/bc-rates", async (_req, res) => {
+  try {
+    return res.json({ success: true, data: await bcRates() });
+  } catch (error) {
+    console.error("Failed to load the Buy Center rates", error);
+    return res.status(500).json({ success: false, message: "Failed to load the Buy Center commission amounts" });
+  }
+});
+router.put("/bc-rates", async (req, res) => {
+  const body = z.object({ rates: z.array(z.object({ role: z.enum(BC_ROLES), kind: z.enum(BC_KINDS), amount: z.number() })).max(50) }).safeParse(req.body);
+  if (!body.success) return res.status(400).json({ success: false, message: "Send each role, kind and amount" });
+  try {
+    const changed = await setBcRates(body.data.rates, req.user?.email ?? "tech support");
+    return res.json({ success: true, data: { changed, ...(await bcRates()) } });
+  } catch (error) {
+    return res.status(400).json({ success: false, message: error instanceof Error ? error.message : "Could not save" });
+  }
+});
 
 const FEEDS: { feed: FeedName; label: string; page: string; configured: () => boolean; minutesSetting: SettingName }[] = [
   { feed: "crm", label: "CRM", page: "/crm-feed", configured: () => !!crmConfig(), minutesSetting: "crmPullMinutes" },

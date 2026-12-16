@@ -21,6 +21,10 @@ export const SETTINGS = {
   // 2026-12-15: replaced by whoWins (Book Rules "Who wins when they disagree"); kept only so a site that had it off
   // starts on the matching order (see ensureAppSettingTables)
   whoWins: { key: "who_wins", default: 1 },
+  // Buy Center commission lines from the CRM at the rate table's amounts (lib/bcRates.ts); off at first
+  bcAutoCommission: { key: "bc_auto_commission", default: false },
+  // one person in two roles on a car: 1 paid for both (added up), 2 only the larger amount
+  bcSamePerson: { key: "bc_same_person", default: 1 },
   // hover explanations on labels (GPU, pack …) for everyone; Tech Support always sees them
   helpTipsEveryone: { key: "help_tips_everyone", default: false },
   // minutes between automatic pulls per feed; 0 = off. No row = the server's .env / 15 minutes.

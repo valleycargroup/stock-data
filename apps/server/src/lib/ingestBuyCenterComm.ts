@@ -1,3 +1,4 @@
+import { dropRateLinesFor } from "./bcRates";
 import { parseSheet } from "./csvSheet";
 import { carMatcher } from "./vin";
 import { fromAppRow } from "./sheetExports";
@@ -110,6 +111,7 @@ export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenter
   let unmatchedVehicle = 0;
   let inserted = 0;
   let skippedDuplicate = 0;
+  const sheetCars = new Set<string>(); // cars the upload has lines for: their unpaid rate-table lines give way
 
   for (const row of validRows) {
     const m = matcher.match({ vin: row["VIN"], stock: row["STOCK"] });
@@ -136,6 +138,7 @@ export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenter
       report.push({ ...line, kind: "unreadable", column: "DATE PAID", sheetValue: cell(row, "DATE PAID"), reason: "Not a date the upload can read, so the line was loaded as not paid." });
     }
     const vehicleId = m.id;
+    sheetCars.add(vehicleId);
     if (m.by === "vin") matchedBy.vin += 1;
     else if (m.by === "stock") matchedBy.stock += 1;
     else matchedBy.stockFromVin += 1;
@@ -171,6 +174,7 @@ export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenter
     inserted += 1;
   }
 
+  await dropRateLinesFor([...sheetCars]); // lib/bcRates.ts: a typed amount wins over the rate table
   const bcPaid = validRows.length ? await applyBcPaid() : undefined;
   return { rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, ambiguousStock, matchedBy, inserted, skippedDuplicate, replaced, bcPaid, report };
 }

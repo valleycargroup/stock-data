@@ -2251,6 +2251,20 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
   {
+    id: "bc-commission-rate-table",
+    tab: "Settings",
+    title: "Buy Center commission lines made from the rate table",
+    scenarios: [],
+    steps: [
+      s("Settings > Book setup > Buy Center commission.", "Buyer $200, booker $100, searcher $50, agent $50 for BC regular, fleet and driveway. Change one, Save: the Change log lists it; Undo puts the boxes back before saving."),
+      s('Settings > Book Rules > Payroll: turn on "Buy Center commission lines from the CRM" ("One person in two roles" on Paid for both).', "Saved; nothing happens to cars already in the book."),
+      s("In the CRM buy a car where one person is buyer and booker and another the searcher; Pull now on the CRM page.", "On Buy Center the car has two lines: the first person at buyer + booker ($300), the second at $50, each added by Rate table with the roles in the note."),
+      s("Pull the CRM again.", "No more lines (each car gets them once)."),
+      s("Upload a BUY_CENTER_COMM sheet with a line for that car.", "The two rate-table lines are replaced by the sheet's line."),
+      s("Turn the setting off again.", "Back to typed and uploaded lines only."),
+    ],
+  },
+  {
     id: "who-wins-order",
     tab: "Settings",
     title: "Who wins when a person, an app and the spreadsheet disagree",
