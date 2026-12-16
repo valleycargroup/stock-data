@@ -11,6 +11,7 @@ import ExportButton from "@/components/ExportButton";
 import CsvUploadButton from "@/components/CsvUploadButton";
 import CarListDialog, { CarsButton, money, type CarListTarget } from "@/components/reps/CarListDialog";
 import BcEntryDialog from "@/components/buyCenter/BcEntryDialog";
+import UnsoldBcLinesCard from "@/components/buyCenter/UnsoldBcLinesCard";
 import { kindLabel, useBookConfig } from "@/lib/bookConfig";
 
 function describeBcImport(result: BuyCenterCommResult): string {
@@ -25,6 +26,7 @@ const BuyCenter = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [target, setTarget] = useState<CarListTarget | null>(null);
   const [entryOpen, setEntryOpen] = useState(false);
+  const [saved, setSaved] = useState(0); // a line typed in or removed: the not-sold-yet card loads again
 
   function refresh() {
     return bcBoardApi
@@ -181,8 +183,17 @@ const BuyCenter = () => {
         </CardContent>
       </Card>
 
+      <UnsoldBcLinesCard reloadKey={saved} onChanged={refresh} />
+
       <CarListDialog target={target} onClose={() => setTarget(null)} />
-      <BcEntryDialog open={entryOpen} onClose={() => setEntryOpen(false)} onSaved={refresh} />
+      <BcEntryDialog
+        open={entryOpen}
+        onClose={() => setEntryOpen(false)}
+        onSaved={() => {
+          setSaved((n) => n + 1);
+          refresh();
+        }}
+      />
     </div>
   );
 };

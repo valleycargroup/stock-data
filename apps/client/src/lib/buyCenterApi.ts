@@ -93,7 +93,24 @@ export interface EntryCar {
   rate_lines?: { person: string; parts: string[]; amount: number }[];
 }
 
+export interface UnsoldBcLine {
+  id: string;
+  person: string;
+  amount: number;
+  paid_at: string | null;
+  vehicle_id: string;
+  vin: string;
+  stock_number: string | null;
+  channel: string | null;
+  purchase_date: string | null;
+  paid_for: boolean;
+  added_by: string | null;
+  note: string | null;
+  added_at: string | null;
+}
+
 export const bcBoardApi = {
+  unsoldLines: () => get<UnsoldBcLine[]>("/api/buy-center/unsold-lines"),
   board: (year?: number) => get<BcBoard>("/api/buy-center/board", { year }),
   person: (name: string, year?: number) => get<BcPerson>(`/api/buy-center/${encodeURIComponent(name)}/page`, { year }),
   cars: (who: string, set: string, year: number, q = "") => get<CarList>("/api/buy-center/cars", { who, set, year, q: q || undefined }),

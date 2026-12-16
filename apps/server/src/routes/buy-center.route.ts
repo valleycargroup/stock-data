@@ -9,7 +9,7 @@ import { z } from "zod";
 import { requirePermission } from "../middleware/requireAuth";
 import { carLabel, diffFields, noteChange } from "../lib/activityLog";
 import { carRow, pickYear, salesYears } from "../lib/reps";
-import { addBcEntry, bcBoard, bcCars, bcPerson, findCarForEntry, knownBcNames, removeBcEntry } from "../lib/buyCenter";
+import { addBcEntry, bcBoard, bcCars, bcPerson, findCarForEntry, knownBcNames, removeBcEntry, unsoldBcLines } from "../lib/buyCenter";
 import { sheetErrorMessage } from "../lib/csvSheet";
 import { ratePlanForCars } from "../lib/bcRates";
 
@@ -105,6 +105,15 @@ router.get("/entry/car", async (req, res) => {
   } catch (error) {
     console.error("Failed to find a car for a Buy Center entry", error);
     return res.status(500).json({ success: false, message: "Failed to find the car" });
+  }
+});
+
+router.get("/unsold-lines", async (_req, res) => {
+  try {
+    return res.json({ success: true, data: await unsoldBcLines() });
+  } catch (error) {
+    console.error("Failed to list Buy Center lines on unsold cars", error);
+    return res.status(500).json({ success: false, message: "Failed to load the lines" });
   }
 });
 

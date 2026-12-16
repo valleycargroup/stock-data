@@ -323,3 +323,32 @@ export async function removeBcEntry(commissionId: string): Promise<boolean> {
   const n = await db("vehicle_commission").where({ id: commissionId, commission_type: "bc_buyer" }).whereNull("payment_id").del();
   return n > 0;
 }
+
+// Buy Center lines on cars not sold yet: not on the board (it counts sold cars) but due in Payroll once the car is paid
+// for. Listed on the Buy Center page so a line typed in by mistake can be found and removed (Michael 2026-12-15).
+export async function unsoldBcLines() {
+  const rows = await db("vehicle_commission as vc")
+    .join("vehicle as v", "v.id", "vc.vehicle_id")
+    .leftJoin("bc_commission_entry as e", "e.commission_id", "vc.id")
+    .where("vc.commission_type", "bc_buyer")
+    .whereNull("v.sale_date")
+    .orderBy([{ column: "v.purchase_date", order: "desc" }, { column: "vc.created_at", order: "desc" }])
+    .limit(5000)
+    .select("vc.id", "vc.staff_id", "vc.amount", "vc.paid_at", "vc.payment_id", "v.id as vehicle_id", "v.vin", "v.stock_number", "v.channel", "v.purchase_date", "v.paid_for_at", "e.added_by", "e.note", "e.created_at as added_at");
+  const day = (d: unknown) => (d ? new Date(d as string).toISOString().slice(0, 10) : null);
+  return rows.map((r: any) => ({
+    id: r.id,
+    person: r.staff_id,
+    amount: Number(r.amount),
+    paid_at: day(r.paid_at) ?? (r.payment_id ? "paid" : null),
+    vehicle_id: r.vehicle_id,
+    vin: r.vin,
+    stock_number: r.stock_number,
+    channel: r.channel,
+    purchase_date: day(r.purchase_date),
+    paid_for: !!r.paid_for_at,
+    added_by: r.added_by ?? null,
+    note: r.note ?? null,
+    added_at: r.added_at ? new Date(r.added_at).toISOString() : null,
+  }));
+}
