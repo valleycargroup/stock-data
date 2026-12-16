@@ -44,6 +44,7 @@ import { ensureLeadSourceTable } from "./rulesBook";
 import { ensureAdjRuleTable } from "./adjustments";
 import { ensureTitleFeedColumns, ensureDrivewayRegisterColumns } from "./titleBook";
 import { ensureTestDataTables } from "./testData";
+import { ensureQuickBooksTables } from "./quickbooks/schema";
 
 const STEPS: [string, () => Promise<unknown>][] = [
   // people and access first: activity, access and many logs refer to app_user
@@ -78,6 +79,7 @@ const STEPS: [string, () => Promise<unknown>][] = [
   ["people", ensurePeopleTables],
   ["app logins", () => ensureAppLoginTable()],
   ["payroll runs", ensurePayrollRunTables],
+  ["QuickBooks", ensureQuickBooksTables],
   ["payroll sheets", ensurePayrollSheetTables],
   // the feeds
   ["Fleet Command feed", ensureFleetCommandTables],

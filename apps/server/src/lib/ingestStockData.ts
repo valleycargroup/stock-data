@@ -256,6 +256,7 @@ const WHO_OWNS: Record<string, string> = {
   auction: "the Auction",
   crm: "the CRM",
   fleet_command: "Fleet Command",
+  quickbooks: "QuickBooks",
 };
 const asCell = (v: unknown): string | null => (v === null || v === undefined || v === "" ? null : String(v));
 

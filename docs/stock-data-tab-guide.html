@@ -116,6 +116,7 @@ footer { font-size: 13px; color: var(--muted); }
     <a href="#tab-testing">Testing <span class="who">tech support</span></a>
     <a href="#tab-activity">Activity <span class="who">tech support</span></a>
     <a href="#tab-proposals">Proposed Changes <span class="who">tech support</span></a>
+    <a href="#tab-quickbooks">QuickBooks <span class="who">tech support</span></a>
     <a href="#tab-people">People <span class="who">admin · tech support</span></a>
     <span class="label">History</span>
     <a href="#open">Still open</a>
@@ -366,7 +367,7 @@ footer { font-size: 13px; color: var(--muted); }
         <tbody>
           <tr><td>Gates: wholesale = delivered and dealer paid; Buy Center = we paid for the car</td><td><span class="st kept">Kept</span></td><td>A line follows its car's channel, as in the old code.</td></tr>
           <tr><td>Retail lane (gate: funded)</td><td><span class="st kept">Kept</span></td><td>Built Dec 2026. A car with RETAIL GROSS pays its buyer and seller commission in the Retail lane once funded: the Funded date typed on the car, or (as in the old version) its SALE PAID DATE. Each choice is a Tech Support switch (see Settings); the default is the one shown here, still to be confirmed.</td></tr>
-          <tr><td>Pay date, "everything outstanding" / "this period", pay calendar</td><td><span class="st changed">Changed</span></td><td>Wholesale 1st and 15th; Buy Center biweekly Wedâ€“Tue paid Friday. A weekend payday moves to the Monday after; Settings &gt; Book Rules (Payroll) can make it the Friday before, and can move paydays off US bank holidays too (off at first). A negative buyer commission (a car that lost money) comes off pay, as in the old version; it can be switched to "listed apart, not paid".</td></tr>
+          <tr><td>Pay date, "everything outstanding" / "this period", pay calendar</td><td><span class="st changed">Changed</span></td><td>Wholesale 1st and 15th; Buy Center biweekly Wed–Tue paid Friday. A weekend payday moves to the Monday after; Settings &gt; Book Rules (Payroll) can make it the Friday before, and can move paydays off US bank holidays too (off at first). A negative buyer commission (a car that lost money) comes off pay, as in the old version; it can be switched to "listed apart, not paid".</td></tr>
           <tr><td>Pay sheet per person with car lines</td><td><span class="st kept">Kept</span></td><td></td></tr>
           <tr><td>Add bonus, charge it back</td><td><span class="st kept">Kept</span></td><td></td></tr>
           <tr><td>Payment method, reference / check number, account, who to email</td><td><span class="st kept">Kept</span></td><td>Nothing is emailed.</td></tr>
@@ -584,7 +585,7 @@ footer { font-size: 13px; color: var(--muted); }
         <tbody>
           <tr><td>Total cost, gross (with buy fee), net rules</td><td><span class="st kept">Kept</span></td><td></td></tr>
           <tr><td>Buyer commission = (gross âˆ’ seller comm) Ã· 2; $100 seller flat and exceptions</td><td><span class="st kept">Kept</span></td><td>All pass on local data and on the 17 Sept file.</td></tr>
-          <tr><td>"What the build applies" and "Open â€” not ruled"</td><td><span class="st kept">Kept</span></td><td></td></tr>
+          <tr><td>"What the build applies" and "Open — not ruled"</td><td><span class="st kept">Kept</span></td><td></td></tr>
           <tr><td>Data check (~40 checks)</td><td><span class="st changed">Changed</span></td><td>51 checks in 11 groups, including the payroll packet checks (PAYROLL, BC_PAID), chargebacks already collected (CHG_COLLECTED), standing and per-car adjustments (ADJ_RULES) and TOTAL GROSS against its retail parts; each runs once its sheet is loaded. Left out: the transport per-car columns and Buy Center lines with no car.</td></tr>
           <tr><td>"Every input, and when it was pulled"</td><td><span class="st changed">Changed</span></td><td>The Connections strip covers the feeds; there's no panel for upload times yet.</td></tr>
           <tr><td>Fleet audit (its own tab)</td><td><span class="st changed">Changed</span></td><td>Merged into this tab.</td></tr>
@@ -676,13 +677,32 @@ footer { font-size: 13px; color: var(--muted); }
       <p><span class="st new">New</span> What can be asked for so far: the car's fields (dates, prices, channel, location, title status, paid for, funded, auction fee) and Buy Center commission lines. It works only once the server has the MCP's key; without it no request can come in.</p>
     </section>
 
+    <section class="tab" id="tab-quickbooks">
+      <div class="tab-head"><h2>QuickBooks</h2><div class="roles"><span class="chip">tech support (others when given "Open the QuickBooks page")</span></div></div>
+      <p class="summary">Payments in QuickBooks Online that name a car fill in the date we paid for the car (Seller Payments) and the date the dealer paid us (Dealers). Stock Data only reads QuickBooks; it never changes anything there.</p>
+      <div class="guide"><h3>Quick guide</h3><ol>
+        <li>Tech Support connects it once in <b>Settings &gt; Connections &gt; QuickBooks</b> (Connect opens QuickBooks to sign in and pick the company). The first read starts straight away; after that every 30 minutes, or <b>Pull now</b>.</li>
+        <li>Each pull reads the payments dated in the last 90 days: checks, expenses and card payments, bill payments (with the bills they pay), received payments (with the invoices they pay), sales receipts and deposits. A payment names a car when its memo, reference or check number, line descriptions, or its bill or invoice have the car&#39;s VIN, stock number or the last 8 of its VIN.</li>
+        <li><b>Seller payment</b> (money out): it counts when it is on an account picked in Settings as "we paid a seller for a car"; with none picked, when its amount is the purchase price. A bill with money still owing waits. Money out on any other account (recon, transport) is left alone.</li>
+        <li><b>Dealer payment</b> (money in): a received payment on an invoice that names the car counts once the invoice is paid in full; any other money in that names a sold car counts when its amount is the sale price, or the sale price plus the buy fee.</li>
+        <li><b>Counted</b> lists what sets (or already agrees with) a car&#39;s date; the latest payment per car is the date. <b>To check</b> lists payments that need a person: the car already has a date set another way, the amount is not the price, more than one car is named, money still owing, paid before the car was bought or sold. <b>Use it</b> writes it for that car (typing a VIN or stock number picks another car); <b>Ignore</b> leaves the book alone; <b>Put back</b> undoes either.</li>
+        <li><b>Not matched</b> lists money in (and money out on a seller account) that names no car; <b>Other payments</b> what the rules left out; <b>Gone</b> what was deleted or voided in QuickBooks.</li>
+      </ol></div>
+      <table><thead><tr><th>Rule</th><th>Status</th><th>Notes</th></tr></thead><tbody>
+        <tr><td>Nothing is written until <b>Write payment dates from QuickBooks</b> is on (Settings)</td><td><span class="st new">New</span></td><td>Off at first; the page shows what would happen.</td></tr>
+        <tr><td>QuickBooks fills a blank date and keeps a date it set itself up to date</td><td><span class="st new">New</span></td><td>A voided or deleted payment takes its date off again. The car&#39;s History says "QuickBooks" with the payment (e.g. Check #1201 John Seller).</td></tr>
+        <tr><td>A date set by hand, by the spreadsheet or another app stays</td><td><span class="st new">New</span></td><td>Listed To check with both dates; only a person&#39;s Use it replaces it. "Not paid yet" on Seller Payments is a date set by hand too.</td></tr>
+        <tr><td>The spreadsheet upload and a QuickBooks date</td><td><span class="st new">New</span></td><td>QuickBooks counts as an app in Book Rules &gt; Who wins (with the starting order, the sheet only fills a blank).</td></tr>
+      </tbody></table>
+    </section>
+
     <section class="tab" id="tab-people">
       <div class="tab-head"><h2>People</h2><div class="roles"><span class="chip">full admin reads</span><span class="chip">tech support changes</span></div></div>
       <p class="summary">One record for each person who buys, sells, books or is paid a commission, with a permanent id, so a corrected spelling never splits someone's history. A person needs no login in any app, and nobody is ever deleted.</p>
       <div class="guide"><h3>Quick guide</h3><ol>
         <li>Every name in the book becomes a person: the buyer and seller on cars, commission lines, pay runs, bonuses and chargebacks, D2D reps, lead source bookers and the rep name on a Stock Data login. Each spelling is kept as one of the person's names.</li>
         <li>A full name close to no one becomes a person by itself. A name close to someone (a typo, a first name only, an initial, a number in brackets) waits under <b>Names to check</b> with who it could be: press <b>Link</b>, <b>New person</b>, <b>Link to someone else</b> or <b>Skip</b>. Nothing is guessed.</li>
-        <li>Click a person for their names (from the book, linked by hand, or an earlier name), where each is used, and their links. <b>Unlinkâ€¦</b> takes a name off with a reason; <b>Rename</b> keeps the old name as one of theirs; <b>Archive</b> (no longer with the company) keeps everything and <b>Restore</b> undoes it.</li>
+        <li>Click a person for their names (from the book, linked by hand, or an earlier name), where each is used, and their links. <b>Unlink…</b> takes a name off with a reason; <b>Rename</b> keeps the old name as one of theirs; <b>Archive</b> (no longer with the company) keeps everything and <b>Restore</b> undoes it.</li>
         <li>Every change is in Recent changes and in Activity &gt; Change log.</li>
       </ol></div>
       <p><span class="st new">New</span> Each person's CRM login is matched by the CRM's own id (exact name by itself, the rest under <b>Logins to check</b> or <b>Add a CRM login…</b>); the Auction's and Fleet Command's logins follow once those apps send them. Payroll, Buyers &amp; Sellers, Buy Center and a rep's own cars count by person: every spelling linked here is that person, and a login's name in an app becomes one of their spellings (9 Dec 2026; totals checked the same counted both ways; Settings &gt; Book Rules can switch back to counting by spelling).</p>
@@ -725,6 +745,7 @@ footer { font-size: 13px; color: var(--muted); }
       <div class="tablewrap"><table>
         <thead><tr><th>Date</th><th>Tab</th><th>Change</th></tr></thead>
         <tbody>
+          <tr><td>16 Dec 2026</td><td>QuickBooks (new), Settings &gt; Connections, Seller Payments, Dealers</td><td><b>QuickBooks payment dates</b> (read only). Settings &gt; Connections &gt; QuickBooks connects the company (sandbox test company until it goes live), turns on <b>Write payment dates from QuickBooks</b> (off at first), sets the timing and look-back, and picks the accounts that mean "we paid a seller for a car". The new QuickBooks page lists each payment that names a car (VIN, stock number or last 8 of the VIN): Counted, To check, Not matched, Other payments, Ignored and Gone, with Use it, Ignore and Put back. It fills the date we paid for the car and the date the dealer paid us; a date set by hand, the spreadsheet or another app stays. New permission "Open the QuickBooks page" (Tech Support only at first).</td></tr>
           <tr><td>16 Dec 2026</td><td>Seller Payments, Settings &gt; Access, Activity</td><td><b>Payables is now called Seller Payments</b>, so it isn't mixed up with Payroll (our staff's pay). Same page, same address and the same access; only the name changed, in the menu, the page, Settings &gt; Access and the change log. What dealers owe us is on Dealers.</td></tr>
           <tr><td>11 Dec 2026</td><td>Payables (new), Vehicles, Settings &gt; Access</td><td><b>Payables</b>: every car bought with no "date we paid for the car" yet, oldest first, with days waiting (red after a week) and CFAS-funded cars marked; Buy Center cars or all cars. Set the date in the row, or "Paid the day bought"; the last 30 days' payments are listed with who set each, and "Not paid yet" puts one back. The date can't be in the future or before the car was bought. The car's Edit page has the same date with "Same as purchase date". For a Buy Center car this date is what lets the buyer's commission go on a pay run. New group <b>Accounts Payable</b> (Payables, set the paid date, open Vehicles) and permissions "Open the Payables tab" and "Set the date we paid for a car".</td></tr>
           <tr><td>11 Dec 2026</td><td>Payables, Settings &gt; Book Rules (Payroll), CRM</td><td><b>Buyer paid the seller on the spot</b> (company card, check, wire transfer or another way). The CRM has a support setting, off at first, that lets buyers tick "Paid the seller now" with how and the day in its Check the Purchase window, and add or change it later from the car page; the ways to pay are a list kept in that setting (Company card, Check, Wire transfer, Other to start). The day, how and who recorded it come over with the purchase. New decision <b>When a buyer records in the CRM that they paid the seller</b>: <i>Shown on Payables for accounts payable to confirm</i> (starting choice: the row shows "Buyer paid the seller &lt;day&gt; by &lt;how&gt;" and a Confirm button) or <i>Sets the date we paid for the car</i> (the CRM fills a blank date and keeps the dates it set in step). A date set or cleared by hand on Payables or Edit, or one from the spreadsheet, is never changed by the CRM.</td></tr>
@@ -769,11 +790,11 @@ footer { font-size: 13px; color: var(--muted); }
           <tr><td>10 Nov 2026</td><td>Dealers</td><td><b>Dealers copied from the Auction</b> with an id; sheet names become "also known as"; "Match dealer names" screen; dealer page shows the Auction's city, phone and billing contact.</td></tr>
           <tr><td>10 Nov 2026</td><td>All</td><td><b>"Find a car" box</b> on every list of cars or deals that opens from a tile or count, and a filter on the feed pages' difference tables. Lists open almost full width.</td></tr>
           <tr><td>10 Nov 2026</td><td>Titles, Vehicles, Dealer to Dealer</td><td>Emptying a date box now really removes the date. The vehicle edit form shows its saved dates.</td></tr>
-          <tr><td>10 Nov 2026</td><td>All</td><td>Refusals and wrong passwords show a plain message ("Not permitted", "Invalid email or password") instead of "Request failed with status code â€¦".</td></tr>
+          <tr><td>10 Nov 2026</td><td>All</td><td>Refusals and wrong passwords show a plain message ("Not permitted", "Invalid email or password") instead of "Request failed with status code …".</td></tr>
           <tr><td>10 Nov 2026</td><td>Dashboard</td><td>The owed / over 30 days / fully exposed car lists show Delivered, Title sent and Dealer paid; "Days Waiting" explained.</td></tr>
           <tr><td>10 Nov 2026</td><td>Testing</td><td>Every step rewritten for a non-technical tester; step chips; âœ“ / âœ— ticks per step; Resolved result with history; screenshots on results; offer to clear test data after a result; Clear all also removes hand-typed TEST cars and D2D deals.</td></tr>
           <tr><td>10 Nov 2026</td><td>Testing</td><td><b>Before and now box</b>: figures saved when test data is created, with the change, so nothing needs writing down.</td></tr>
-          <tr><td>10 Nov 2026</td><td>All</td><td><b>Hover explanations on labels</b> (GPU, pack, gross, fully exposed, due â€¦): always for Tech Support; for everyone when switched on in Settings.</td></tr>
+          <tr><td>10 Nov 2026</td><td>All</td><td><b>Hover explanations on labels</b> (GPU, pack, gross, fully exposed, due …): always for Tech Support; for everyone when switched on in Settings.</td></tr>
           <tr><td>10 Nov 2026</td><td>Testing</td><td><b>Testing tab</b> (Tech Support only): 95-case test plan with walkthroughs, ten test-data scenarios across Stock Data, CRM, Fleet Command and Auction (local only), create / clear, run results.</td></tr>
           <tr><td>10 Nov 2026</td><td>Payroll</td><td><b>Pay run rebuilt</b>: lanes, pay calendar, pay sheets, bonuses and chargebacks, payment details, print / CSV / copy, Close the run, runs already paid, suggested buyback chargebacks, payroll access (switched in Settings).</td></tr>
           <tr><td>10 Nov 2026</td><td>Buyers &amp; Sellers, Buy Center</td><td><b>Boards and person pages rebuilt</b>: GPU, year, open cars, Not on the board, Phoenix against Dallas, cars by stage, commission states, bonus ladder, hand-entered BC commissions. Upload now loads negative buyer commissions.</td></tr>
@@ -783,7 +804,7 @@ footer { font-size: 13px; color: var(--muted); }
           <tr><td>10 Nov 2026</td><td>Rules, Vehicles</td><td><b>Rebuilt</b>: commission and flat rules, 43 data checks, fleet credit, LEAD_SOURCE upload; wider search, money waterfall, missing fields in red, story bands, add a BC commission from the car.</td></tr>
           <tr><td>10 Nov 2026</td><td>Dealers, Dashboard, Titles</td><td><b>Fully exposed uses the DATE TITLE SENT</b> (72 cars locally, was 164); Titles can mark "sent to the dealer"; Dashboard counts days to the as-of date like Dealers.</td></tr>
           <tr><td>10 Nov 2026</td><td>Dashboard</td><td><b>The old Main panels rebuilt</b>: money on the street, by channel and market, month by month with a breakdown, pipeline by age, buy fees, kicks and buybacks, D2D. Click a number to see its cars.</td></tr>
-          <tr><td>10 Nov 2026</td><td>â€”</td><td>Guide restyled to look like Stock Data and kept in the project.</td></tr>
+          <tr><td>10 Nov 2026</td><td>—</td><td>Guide restyled to look like Stock Data and kept in the project.</td></tr>
           <tr><td>10 Nov 2026</td><td>All</td><td>New <b>Tech Support</b> role: everything a full admin has, plus Settings. Settings is now Tech Support only.</td></tr>
           <tr><td>10 Nov 2026</td><td>Vehicles</td><td>Reps can <b>look up any car</b> by full VIN, stock # or last six (the 8 Sept carve-out).</td></tr>
           <tr><td>10 Nov 2026</td><td>Vehicles</td><td><b>Pack hidden from reps</b> everywhere; a rep sees only their own commission line on a car.</td></tr>
@@ -798,7 +819,7 @@ footer { font-size: 13px; color: var(--muted); }
           <tr><td>10 Nov 2026</td><td>Vehicles</td><td><b>Across the apps</b> on each car; <b>cars waiting in Fleet Command</b> for purchase details; Add Vehicle with Bought from and channel.</td></tr>
           <tr><td>10 Nov 2026</td><td>CRM</td><td><b>Add new purchases from the CRM</b> switch (off by default).</td></tr>
           <tr><td>10 Nov 2026</td><td>All</td><td><b>Connections strip</b> on every page; feeds pull every 15 minutes by default.</td></tr>
-          <tr><td>10 Nov 2026</td><td>â€”</td><td>Guide written.</td></tr>
+          <tr><td>10 Nov 2026</td><td>—</td><td>Guide written.</td></tr>
         </tbody>
       </table></div>
     </section>

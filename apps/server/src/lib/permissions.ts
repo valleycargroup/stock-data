@@ -85,6 +85,7 @@ export const PERMISSIONS: PermissionDef[] = [
   p("crm_feed.auto_add", "App feeds", "Switch CRM auto-add", "Turn adding the CRM's new purchases to the book on or off, on the CRM page."),
   p("auction_feed.view", "App feeds", "Open the Auction page", "The Auction's sales beside the book, and what the Auction feed wrote."),
   p("feeds.pull", "App feeds", "Pull a feed now", "The Pull now button on the CRM, Fleet Command and Auction pages."),
+  p("quickbooks.view", "App feeds", "Open the QuickBooks page", "The payments read from QuickBooks, the car each names and what it means for the date we paid for the car and the date the dealer paid us; Use it, Ignore and (with Pull a feed now) Pull now."),
   p("feeds.pause", "App feeds", "Pause and resume a feed", "The Pause sync / Resume sync button on the CRM, Fleet Command and Auction pages."),
 
   p("settings.view", "Settings", "Open Settings", "Connections, Book setup, Help and the Change log, and every switch on them."),
@@ -148,7 +149,7 @@ export const BUILT_IN_GROUPS: { key: string; label: string; description: string;
     key: "full_admin",
     label: "Full admin",
     description: "Every tab except Settings and Testing. Pay runs only for people given Open and close pay runs.",
-    permissions: ALLOW_KEYS.filter((k) => !EXPORT_KEYS.includes(k) && !["settings.view", "settings.access", "testing.view", "help.tips_always", "payroll.run", "activity.view", "proposals.review", "people.manage"].includes(k)),
+    permissions: ALLOW_KEYS.filter((k) => !EXPORT_KEYS.includes(k) && !["settings.view", "settings.access", "testing.view", "help.tips_always", "payroll.run", "activity.view", "proposals.review", "people.manage", "quickbooks.view"].includes(k)),
   },
   {
     key: "wholesale_rep",

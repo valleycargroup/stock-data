@@ -9,7 +9,7 @@ import type { Knex } from "knex";
 //                         no feed overwrites it. A feed keeps a field up to date only while it is
 //                         the one that set it.
 //   vehicle_change        every change: old value, new value, and which feed or person.
-export type ChangeSource = "auction" | "crm" | "fleet_command" | "csv" | "hand";
+export type ChangeSource = "auction" | "crm" | "fleet_command" | "csv" | "hand" | "quickbooks";
 
 export function asText(value: unknown): string | null {
   if (value === null || value === undefined || value === "") return null;
@@ -146,7 +146,7 @@ export async function lastWrittenBy(q: Knex | Knex.Transaction, source: ChangeSo
 // Fields the sheet upload may still overwrite even when an app set them: the CRM's purchase date is only a
 // blank-fill (see blankOnly above), so a date keyed in the sheet is better than the CRM's.
 export const SHEET_BEATS_APP: Partial<Record<string, ChangeSource>> = { purchase_date: "crm" };
-const APP_SOURCES = new Set<string>(["auction", "crm", "fleet_command"]);
+const APP_SOURCES = new Set<string>(["auction", "crm", "fleet_command", "quickbooks"]);
 
 // The sheet upload's side of the same rule: may the sheet put `next` over `current`, owned by `owner`?
 // `order` may still be the old true / false (the apps beat the sheet).
@@ -167,6 +167,7 @@ export const OWNER_LABEL: Record<string, string> = {
   auction: "from the Auction",
   crm: "from the CRM",
   fleet_command: "from Fleet Command",
+  quickbooks: "from QuickBooks",
 };
 
 // A field nobody has claimed came in with the sheet before any of this was recorded.

@@ -29,6 +29,8 @@ name: Deploy Stock Data (dev)
 #   STOCKDATA_DEV_AUCTION_BASE_URL, STOCKDATA_DEV_TO_AUCTION_API_KEY,
 #   STOCKDATA_DEV_CRM_TO_STOCKDATA_API_KEY, STOCKDATA_DEV_FLEETCOMMAND_TO_STOCKDATA_API_KEY,
 #   STOCKDATA_DEV_AUCTION_TO_STOCKDATA_API_KEY, STOCKDATA_DEV_MCP_TO_STOCKDATA_API_KEY (optional: the MCP proposing changes),
+#   STOCKDATA_DEV_QBO_CLIENT_ID, STOCKDATA_DEV_QBO_CLIENT_SECRET (optional: QuickBooks payment dates, the Intuit app's
+#   development keys, sandbox companies; add <APP_URL>/api/quickbooks/callback to the Intuit app's redirect URIs),
 #   STOCKDATA_DEV_CRM_WEB_URL, STOCKDATA_DEV_FLEET_COMMAND_WEB_URL, STOCKDATA_DEV_AUCTION_WEB_URL
 
 on:
@@ -142,6 +144,11 @@ jobs:
                       FLEETCOMMAND_TO_STOCKDATA_API_KEY=${{ secrets.STOCKDATA_DEV_FLEETCOMMAND_TO_STOCKDATA_API_KEY }}
                       AUCTION_TO_STOCKDATA_API_KEY=${{ secrets.STOCKDATA_DEV_AUCTION_TO_STOCKDATA_API_KEY }}
                       MCP_TO_STOCKDATA_API_KEY=${{ secrets.STOCKDATA_DEV_MCP_TO_STOCKDATA_API_KEY }}
+                      QBO_CLIENT_ID=${{ secrets.STOCKDATA_DEV_QBO_CLIENT_ID }}
+                      QBO_CLIENT_SECRET=${{ secrets.STOCKDATA_DEV_QBO_CLIENT_SECRET }}
+                      QBO_ENVIRONMENT=sandbox
+                      QBO_REDIRECT_URI=${{ secrets.STOCKDATA_DEV_APP_URL }}/api/quickbooks/callback
+                      CLIENT_BASE_URL=${{ secrets.STOCKDATA_DEV_APP_URL }}
                       CRM_WEB_URL=${{ secrets.STOCKDATA_DEV_CRM_WEB_URL }}
                       FLEET_COMMAND_WEB_URL=${{ secrets.STOCKDATA_DEV_FLEET_COMMAND_WEB_URL }}
                       AUCTION_WEB_URL=${{ secrets.STOCKDATA_DEV_AUCTION_WEB_URL }}

@@ -34,6 +34,7 @@ import usersRouter from "./routes/users.route";
 import activityRouter from "./routes/activity.route";
 import mcpIntegrationRouter from "./routes/mcp-integration.route";
 import proposalsRouter from "./routes/proposals.route";
+import quickBooksRouter, { quickBooksCallbackRouter } from "./routes/quickbooks.route";
 import exportsRouter from "./routes/exports.route";
 import peopleRouter from "./routes/people.route";
 import { changeLogMiddleware } from "./lib/activityLog";
@@ -64,6 +65,8 @@ if (isDevLoginEnabled()) {
   app.use("/api/auth/dev", devLoginRouter);
 }
 app.use("/api/auth", authRouter);
+// QuickBooks sends the browser back here after Connect (no session; a one-time state ties it to the person who started it)
+app.use("/api/quickbooks", quickBooksCallbackRouter);
 
 // Everything below requires a valid session and one permission per feature area (Settings > Access,
 // lib/permissions.ts). The six built-in groups start with exactly the access the old fixed roles had (the
@@ -127,6 +130,8 @@ app.use("/api/people", requireAuth, requirePermission("people.view"), peopleRout
 app.use("/api/activity", requireAuth, requirePermission("activity.view"), activityRouter);
 // Proposed changes from outside Stock Data, approved or rejected here (lib/proposals.ts)
 app.use("/api/proposals", requireAuth, requirePermission("proposals.review"), proposalsRouter);
+// QuickBooks (read-only): payment dates for the book (lib/quickbooks/payments.ts); each route names its permission
+app.use("/api/quickbooks", requireAuth, quickBooksRouter);
 // Exports: each of Darren's sheets in the shape its upload reads; each sheet has its own "Export …" permission
 app.use("/api/exports", requireAuth, exportsRouter);
 // dashboard-d2d package (2026-12-04): standing adjustments, the goodwill register and the D2D deals' own transport

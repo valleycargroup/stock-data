@@ -16,6 +16,7 @@ import BcRatesCard from "@/components/settings/BcRatesCard";
 import WsRatesCard from "@/components/settings/WsRatesCard";
 import DecisionsCard from "@/components/settings/DecisionsCard";
 import BuyCenterFromCard from "@/components/settings/BuyCenterFromCard";
+import QuickBooksCard from "@/components/settings/QuickBooksCard";
 import { useBookGuard } from "@/components/settings/useBookGuard";
 import { useBookConfig, useReloadBookConfig } from "@/lib/bookConfig";
 // dashboard-d2d package (2026-12-04)
@@ -41,6 +42,11 @@ type TabId = (typeof TABS)[number]["id"];
 
 const NAMES: Record<string, string> = {
   fc_cost_lines: "Recon and transport costs from Fleet Command",
+  qb_connection: "QuickBooks connection",
+  qb_write_dates: "Write payment dates from QuickBooks",
+  qb_pull_minutes: "QuickBooks pull timing",
+  qb_lookback_days: "QuickBooks look back (days)",
+  qb_seller_accounts: "QuickBooks accounts that mean paying a seller",
   auction_d2d: "D2D sales from the Auction",
   help_tips_everyone: "Explanations on labels for everyone",
   apps_beat_sheet: "The apps win over the spreadsheet",
@@ -350,6 +356,8 @@ const Settings = () => {
           }
         />
       </Section>
+
+      <QuickBooksCard />
 
       <p className="text-sm text-muted-foreground">How the book counts what these feeds bring in (D2D costs, blanks, unwinds and the rest) is on the Book Rules tab.</p>
       </>

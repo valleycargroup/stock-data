@@ -14,7 +14,7 @@ const money = (v: unknown): string => {
   return v === null || v === undefined || v === "" || !Number.isFinite(n) ? "—" : `$${Math.round(n).toLocaleString()}`;
 };
 const day = (v: unknown): string => (v ? String(v).slice(0, 10) : "—");
-const SOURCE: Record<string, string> = { crm: "CRM", fleet_command: "Fleet Command", auction: "Auction", hand: "edited here", sheet: "sheet", csv_import: "sheet" };
+const SOURCE: Record<string, string> = { crm: "CRM", fleet_command: "Fleet Command", auction: "Auction", quickbooks: "QuickBooks", hand: "edited here", sheet: "sheet", csv_import: "sheet" };
 
 function Item({ label, value }: { label: string; value: string }) {
   return (

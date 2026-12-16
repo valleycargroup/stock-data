@@ -21,6 +21,7 @@ import {
   Banknote,
   FileWarning,
   Inbox,
+  BookCheck,
 } from "lucide-react";
 import { can, type AuthUser } from "@/lib/api";
 
@@ -53,6 +54,7 @@ export const NAV_ITEMS: { to: string; label: string; icon: typeof LayoutDashboar
   { to: "/fleet-command", label: "Fleet Command", icon: ArrowLeftRight, permission: "fleet_command.view" },
   { to: "/crm-feed", label: "CRM", icon: ShoppingCart, permission: "crm_feed.view" },
   { to: "/auction-feed", label: "Auction", icon: Gavel, permission: "auction_feed.view" },
+  { to: "/quickbooks", label: "QuickBooks", icon: BookCheck, permission: "quickbooks.view" },
   { to: "/rules", label: "Rules & Data Check", icon: ShieldCheck, permission: "rules.view" },
   { to: "/import-reports", label: "Import Reports", icon: FileWarning, permission: UPLOAD_PERMISSIONS },
   { to: "/people", label: "People", icon: Contact, permission: "people.view" },

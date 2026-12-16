@@ -25,6 +25,8 @@ name: Deploy Stock Data (prod)
 #   STOCKDATA_FLEET_COMMAND_BASE_URL, STOCKDATA_TO_FLEETCOMMAND_API_KEY,
 #   STOCKDATA_AUCTION_BASE_URL, STOCKDATA_TO_AUCTION_API_KEY,
 #   CRM_TO_STOCKDATA_API_KEY, FLEETCOMMAND_TO_STOCKDATA_API_KEY, AUCTION_TO_STOCKDATA_API_KEY, MCP_TO_STOCKDATA_API_KEY (optional: the MCP proposing changes),
+#   STOCKDATA_PROD_QBO_CLIENT_ID, STOCKDATA_PROD_QBO_CLIENT_SECRET (optional: QuickBooks payment dates, the Intuit app's
+#   production keys; add <APP_URL>/api/quickbooks/callback to the Intuit app's redirect URIs),
 #   STOCKDATA_CRM_WEB_URL, STOCKDATA_FLEET_COMMAND_WEB_URL, STOCKDATA_AUCTION_WEB_URL
 
 on:
@@ -136,6 +138,11 @@ jobs:
                       FLEETCOMMAND_TO_STOCKDATA_API_KEY=${{ secrets.FLEETCOMMAND_TO_STOCKDATA_API_KEY }}
                       AUCTION_TO_STOCKDATA_API_KEY=${{ secrets.AUCTION_TO_STOCKDATA_API_KEY }}
                       MCP_TO_STOCKDATA_API_KEY=${{ secrets.MCP_TO_STOCKDATA_API_KEY }}
+                      QBO_CLIENT_ID=${{ secrets.STOCKDATA_PROD_QBO_CLIENT_ID }}
+                      QBO_CLIENT_SECRET=${{ secrets.STOCKDATA_PROD_QBO_CLIENT_SECRET }}
+                      QBO_ENVIRONMENT=production
+                      QBO_REDIRECT_URI=${{ secrets.STOCKDATA_PROD_APP_URL }}/api/quickbooks/callback
+                      CLIENT_BASE_URL=${{ secrets.STOCKDATA_PROD_APP_URL }}
                       CRM_WEB_URL=${{ secrets.STOCKDATA_CRM_WEB_URL }}
                       FLEET_COMMAND_WEB_URL=${{ secrets.STOCKDATA_FLEET_COMMAND_WEB_URL }}
                       AUCTION_WEB_URL=${{ secrets.STOCKDATA_AUCTION_WEB_URL }}

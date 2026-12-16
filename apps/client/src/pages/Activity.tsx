@@ -72,6 +72,7 @@ const PAGE_NAMES: Record<string, string> = {
   "/fleet-command": "Fleet Command",
   "/crm-feed": "CRM",
   "/auction-feed": "Auction",
+  "/quickbooks": "QuickBooks",
   "/rules": "Rules & Data Check",
   "/settings": "Settings",
   "/testing": "Testing",

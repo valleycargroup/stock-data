@@ -91,6 +91,11 @@ export const SETTINGS = {
   // the CRM's "Paid the seller now" (a buyer paid on the spot: company card, check, wire…): off = shown on Seller Payments for accounts
   // payable to confirm; on = it sets the date we paid for the car (a hand edit still wins; lib/crmFeed.ts)
   crmSellerPaidSetsPaid: { key: "crm_seller_paid_sets_paid", default: false },
+  // QuickBooks (read-only, lib/quickbooks/payments.ts): write the payment dates it finds into the book (off at first:
+  // the QuickBooks page still shows what it would do), minutes between pulls (0 = off) and how many days back to read
+  qbWriteDates: { key: "qb_write_dates", default: false },
+  qbPullMinutes: { key: "qb_pull_minutes", default: 30 },
+  qbLookbackDays: { key: "qb_lookback_days", default: 90 },
 } satisfies Record<string, SettingDef>;
 
 export type SettingName = keyof typeof SETTINGS;

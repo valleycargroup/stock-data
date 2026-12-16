@@ -6,6 +6,7 @@ import { startCrmSchedule } from "./lib/crmFeed";
 import { startAuctionSchedule } from "./lib/auctionFeed";
 import { startActivityRetention } from "./lib/activityLog";
 import { ensureAllSchema } from "./lib/ensureAllSchema";
+import { startQuickBooksSchedule } from "./routes/quickbooks.route";
 
 assertDevLoginConfigIsSafe();
 
@@ -22,6 +23,7 @@ ensureAllSchema()
       startFleetCommandSchedule();
       startCrmSchedule();
       startAuctionSchedule();
+      startQuickBooksSchedule();
       // Activity: sign-ins and site activity older than two years removed daily
       startActivityRetention();
     });
