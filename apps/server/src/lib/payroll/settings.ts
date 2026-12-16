@@ -18,21 +18,24 @@ export interface PayrollRules {
   negativeBuyerCounts: boolean; // a losing car's negative buyer commission comes off pay
   retailLane: boolean; // a car with RETAIL GROSS pays in the Retail lane
   retailSalePaidFunded: boolean; // no funded date typed: the SALE PAID DATE counts as funded
+  bcSellerWaits: boolean; // a Buy Center car's seller commission waits for delivered + dealer paid
 }
 
 export async function payrollRules(): Promise<PayrollRules> {
-  const [weekend, holidays, negative, retailLane, salePaid] = await Promise.all([
+  const [weekend, holidays, negative, retailLane, salePaid, bcSellerWaits] = await Promise.all([
     getSetting("payWeekendRule"),
     getSetting("payHolidaysMove"),
     getSetting("payNegativeBuyerComm"),
     getSetting("payRetailLane"),
     getSetting("payRetailSalePaidFunded"),
+    getSetting("payBcSellerWaits"),
   ]);
   return {
     payday: { weekend: Number(weekend) === 1 ? "before" : "after", holidays: !!holidays },
     negativeBuyerCounts: !!negative,
     retailLane: !!retailLane,
     retailSalePaidFunded: !!salePaid,
+    bcSellerWaits: !!bcSellerWaits,
   };
 }
 

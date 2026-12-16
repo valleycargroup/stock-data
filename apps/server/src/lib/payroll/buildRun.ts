@@ -3,7 +3,7 @@ import { foldName } from "../nameFold";
 import { baseVin } from "../vin";
 import { ensurePayrollRunTables, round2, type Lane, type PayMethod, type Sweep } from "./schema";
 import { nextPayDate, notAPayday, scheduledFor, scheduledOnOrBefore, shiftOffWeekend, upcomingPaydays, windowOf } from "./calendar";
-import { gateMet, gateMissing, GATE_RULES, isPaid, laneOf, loadBookLines, NOT_A_PERSON, roleOf, type BookLine } from "./bookLines";
+import { gateMet, gateMissing, gateOf, GATE_RULES, isPaid, laneOf, loadBookLines, NOT_A_PERSON, roleOf, type BookLine } from "./bookLines";
 import { buildBuybacks, type BuybackSuggestion } from "./buybacks";
 import { paydayRuleText, payrollRules, type PayrollRules } from "./settings";
 
@@ -276,8 +276,8 @@ export async function buildRun(lane: Lane, payDateIn: string | null, sweep: Swee
       commission_type: l.commission_type,
       role: roleOf(l.commission_type),
       other_party: lane === "bc" ? l.from_raw : l.sold_to,
-      gate_date_1: lane === "bc" ? l.paid_for_at : lane === "retail" ? l.funded : l.delivered_at,
-      gate_date_2: lane === "wholesale" ? l.dealer_paid_at : null,
+      gate_date_1: gateOf(l, lane) === "bc" ? l.paid_for_at : gateOf(l, lane) === "retail" ? l.funded : l.delivered_at,
+      gate_date_2: gateOf(l, lane) === "wholesale" ? l.dealer_paid_at : null,
       delivered_at: l.delivered_at,
       dealer_paid_at: l.dealer_paid_at,
       paid_for_at: l.paid_for_at,

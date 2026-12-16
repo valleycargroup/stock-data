@@ -46,6 +46,9 @@ export const SETTINGS = {
   payRetailLane: { key: "pay_retail_lane", default: true },
   // with no funded date typed on a retail car, its SALE PAID DATE counts as funded (Darren's code does this)
   payRetailSalePaidFunded: { key: "pay_retail_sale_paid_funded", default: true },
+  // the seller's wholesale commission on a Buy Center car waits for delivered + the dealer paid (as on a wholesale car),
+  // not just for us paying for the car; off = as before (Michael 2026-12-16: "make this a setting")
+  payBcSellerWaits: { key: "pay_bc_seller_waits", default: false },
   // dashboard-d2d package (2026-12-04): how the book reads what Darren has not settled yet (shown on Settings >
   // Connections > "How the book decides", routes/decision-settings.route.ts)
   // the four AUCTION_ tabs are the D2D deals' own transport and PDI: IN / OUT lines stand in for a blank IN / OUT TRANS,

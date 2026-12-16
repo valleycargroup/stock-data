@@ -136,6 +136,16 @@ export const DECISIONS: Decision[] = [
     darren: "asked",
   },
   {
+    name: "payBcSellerWaits",
+    group: "Payroll",
+    label: "The seller's commission on a Buy Center car can be paid",
+    help: "A Buy Center car pays its commission once we have paid for the car. The seller (the rep who sold it to the dealer) can either be paid on that too, or wait, as on a wholesale car, until the car is delivered and the dealer has paid us. Either way the line stays on the Buy Center pay run.",
+    choices: [
+      { value: false, label: "Once we have paid for the car (as the Buy Center lines)" },
+      { value: true, label: "Once the car is delivered and the dealer has paid us" },
+    ],
+  },
+  {
     name: "datelessDeliveryPays",
     group: "Payroll",
     label: "A car marked delivered with no date (the DELIVERED sheet)",
