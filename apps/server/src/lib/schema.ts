@@ -413,6 +413,21 @@ export async function ensureCrmFeedTables() {
     -- the buyer's answer to "Driveway purchase?" in the CRM's Check the Purchase (null = not answered), and who
     ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS driveway_purchase boolean;
     ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS driveway_purchase_by text;
+    -- the seller from the CRM's Check the Purchase (a CRM from 2026-12-17 on; city / state / zip are above)
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS seller_first_name text;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS seller_last_name text;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS seller_email text;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS seller_phone text;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS seller_street text;
+    -- the seller's loan: paid to the lien holder, paid to the seller, money the seller brought (negative equity);
+    -- we're in the car for payoff + paid to the seller - money brought
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS payoff_lender text;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS payoff_amount numeric(12,2);
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS paid_to_customer numeric(12,2);
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS customer_paid_in numeric(12,2);
+    -- every booker / buyer on the deal, the CRM's main one first (a split; up to 4 each): [{crmUserId, name, email}]
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS bookers jsonb;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS buyers jsonb;
     -- every CRM login (GET /external/db-access/stock-data/users there), for People: replaced on each pull; a login no
     -- longer in the CRM's list is kept with gone_at set, so a person's link still shows who it was
     CREATE TABLE IF NOT EXISTS crm_user (

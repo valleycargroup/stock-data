@@ -14,6 +14,9 @@ const money = (v: unknown): string => {
   return v === null || v === undefined || v === "" || !Number.isFinite(n) ? "—" : `$${Math.round(n).toLocaleString()}`;
 };
 const day = (v: unknown): string => (v ? String(v).slice(0, 10) : "—");
+// a split's people from the CRM (crm_vehicle.buyers / bookers: [{ crmUserId, name, email }])
+const names = (list: unknown): string[] =>
+  (Array.isArray(list) ? list : []).map((p) => (p && typeof p === "object" ? String((p as { name?: string }).name || "") : "")).filter(Boolean);
 const SOURCE: Record<string, string> = { crm: "CRM", fleet_command: "Fleet Command", auction: "Auction", quickbooks: "QuickBooks", hand: "edited here", sheet: "sheet", csv_import: "sheet" };
 
 function Item({ label, value }: { label: string; value: string }) {
@@ -95,8 +98,36 @@ const VehicleStory = ({ id, purchasePrice, salePrice, pack, buyFee }: { id: stri
             <Item label="Buyer / agent" value={[crm.buyer, crm.agent].filter(Boolean).join(" / ") || "—"} />
             <Item label="Seller location" value={[crm.city, crm.state].filter(Boolean).join(", ") || "—"} />
             <Item label="CRM status" value={crm.status || "—"} />
+            {names(crm.buyers).length > 1 && <Item label="Buyers (split)" value={names(crm.buyers).join(", ")} />}
+            {(names(crm.bookers).length > 1 || crm.booker) && (
+              <Item label={names(crm.bookers).length > 1 ? "Bookers (split)" : "Booker"} value={(names(crm.bookers).length > 1 ? names(crm.bookers) : [crm.booker]).join(", ")} />
+            )}
+            {(crm.seller_first_name || crm.seller_last_name) && <Item label="Seller" value={[crm.seller_first_name, crm.seller_last_name].filter(Boolean).join(" ")} />}
+            {(crm.seller_email || crm.seller_phone) && <Item label="Seller email / phone" value={[crm.seller_email, crm.seller_phone].filter(Boolean).join(" · ")} />}
+            {crm.seller_street && <Item label="Seller address" value={[crm.seller_street, crm.city, crm.state, crm.zip].filter(Boolean).join(", ")} />}
           </div>
         )}
+        {crm && (crm.payoff_amount != null || crm.paid_to_customer != null || crm.customer_paid_in != null) && (() => {
+          const inCar = (Number(crm.payoff_amount) || 0) + (Number(crm.paid_to_customer) || 0) - (Number(crm.customer_paid_in) || 0);
+          const differs = crm.purchase_price != null && Math.abs(inCar - Number(crm.purchase_price)) >= 1;
+          return (
+            <div className="mt-4 flex flex-col gap-2 border-t pt-3">
+              <span className="text-sm font-semibold">Loan payoff (CRM)</span>
+              <div className="grid grid-cols-4 gap-4">
+                <Item label="Lien holder" value={crm.payoff_lender || "—"} />
+                <Item label="Payoff to the lien holder" value={money(crm.payoff_amount)} />
+                <Item label="Paid to the seller" value={money(crm.paid_to_customer)} />
+                <Item label="Money the seller brought" value={money(crm.customer_paid_in)} />
+                <Item label="We're in the car for" value={money(inCar)} />
+              </div>
+              {differs && (
+                <p className="text-xs text-amber-700">
+                  Payoff + paid to the seller − money the seller brought is {money(inCar)}, but the CRM's purchase price is {money(crm.purchase_price)}.
+                </p>
+              )}
+            </div>
+          );
+        })()}
       </Step>
 
       <Step title="2. Recon and transport" from="Fleet Command" link={links.fleetCommand} empty={!fc && "Not in Fleet Command (no recon or transport through it)."}>

@@ -221,10 +221,18 @@ export interface RateLinePlan {
  * - one person in two roles: samePerson 1 adds the amounts up, 2 pays only the larger;
  * - someone not paid Buy Center commission (People) gets no line; their amount goes to the buyer when the buyer is paid;
  *   a buyer who is not paid gets nothing, and nobody gets their share;
- * - the override gets their amount on every car, as a line of its own.
+ * - the override gets their amount on every car, as a line of its own;
+ * - a split (the CRM's Check the Purchase lists more than one buyer or booker): that role's amount is shared evenly
+ *   between them, each share following the rules above (Darren 2026-12-16: "two bookers will split, or two buyers").
  */
+type SplitPeople = { buyers?: unknown; bookers?: unknown };
+const splitNames = (list: unknown): string[] => {
+  const names = (Array.isArray(list) ? list : []).map((p) => realName(p && typeof p === "object" ? (p as { name?: string | null }).name : null)).filter((n): n is string => !!n);
+  return Array.from(new Set(names));
+};
+
 export function planLines(
-  people: Partial<Record<CrmRole, string | null>>,
+  people: Partial<Record<CrmRole, string | null>> & SplitPeople,
   rateFor: (role: BcRole) => number,
   samePerson: number,
   isPaid: (name: string) => boolean = () => true,
@@ -232,25 +240,36 @@ export function planLines(
 ): RateLinePlan[] {
   const buyer = realName(people.buyer);
   const buyerPaid = !!buyer && isPaid(buyer);
-  const byPerson = new Map<string, { roles: CrmRole[]; passed: { role: CrmRole; from: string; amount: number }[] }>();
+  const byPerson = new Map<string, { roles: { role: CrmRole; amount: number; of: number }[]; passed: { role: CrmRole; from: string; amount: number }[] }>();
   const entry = (who: string) => {
     if (!byPerson.has(who)) byPerson.set(who, { roles: [], passed: [] });
     return byPerson.get(who)!;
   };
+  const cents = (n: number) => Math.round(n * 100) / 100;
   for (const role of CRM_ROLES) {
-    const who = realName(people[role]);
-    if (!who) continue;
-    if (isPaid(who)) entry(who).roles.push(role);
-    else if (role !== "buyer" && buyerPaid && who !== buyer) entry(buyer!).passed.push({ role, from: who, amount: rateFor(role) });
+    const main = realName(people[role]);
+    const split = role === "buyer" ? splitNames(people.buyers) : role === "booker" ? splitNames(people.bookers) : [];
+    const everyone = split.length > 1 ? split : main ? [main] : [];
+    if (!everyone.length) continue;
+    // even shares; the first person (the CRM's main one) takes the odd cent so the shares add up to the amount
+    const each = Math.floor((rateFor(role) * 100) / everyone.length) / 100;
+    everyone.forEach((who, i) => {
+      const share = i === 0 ? cents(rateFor(role) - each * (everyone.length - 1)) : each;
+      if (isPaid(who)) entry(who).roles.push({ role, amount: share, of: everyone.length });
+      else if (role !== "buyer" && buyerPaid && who !== buyer) entry(buyer!).passed.push({ role, from: who, amount: share });
+    });
   }
   const lines: RateLinePlan[] = Array.from(byPerson.entries()).map(([person, e]) => {
-    const amounts = e.roles.map(rateFor);
+    const amounts = e.roles.map((r) => r.amount);
     const own = !amounts.length ? 0 : samePerson === 2 ? Math.max(...amounts) : amounts.reduce((a, b) => a + b, 0);
     const passed = e.passed.filter((p) => p.amount > 0);
     return {
       person,
-      parts: [...e.roles.filter((r) => rateFor(r) > 0).map((r) => ROLE_LABEL[r]), ...passed.map((p) => `${ROLE_LABEL[p.role]}'s share (${p.from} is not paid Buy Center commission)`)],
-      amount: own + passed.reduce((a, p) => a + p.amount, 0),
+      parts: [
+        ...e.roles.filter((r) => r.amount > 0).map((r) => (r.of > 1 ? `${ROLE_LABEL[r.role]} (split ${r.of} ways)` : ROLE_LABEL[r.role])),
+        ...passed.map((p) => `${ROLE_LABEL[p.role]}'s share (${p.from} is not paid Buy Center commission)`),
+      ],
+      amount: cents(own + passed.reduce((a, p) => a + p.amount, 0)),
     };
   });
   const o = realName(override);
@@ -279,9 +298,9 @@ export async function addRateCommissions(trx: Knex.Transaction): Promise<number>
     .whereNotExists(trx("vehicle_commission as c").whereRaw("c.vehicle_id = v.id").whereIn("c.commission_type", ["bc_buyer", "booker"]))
     .select("v.id", "v.channel", trx.raw("regexp_replace(upper(trim(v.vin)), '(BB)+$', '') as base"));
   if (!cars.length) return 0;
-  const crm: { base_vin: string; buyer: string | null; booker: string | null; searcher: string | null; agent: string | null }[] = await trx("crm_vehicle")
+  const crm: ({ base_vin: string; buyer: string | null; booker: string | null; searcher: string | null; agent: string | null } & SplitPeople)[] = await trx("crm_vehicle")
     .whereIn("base_vin", cars.map((c) => c.base))
-    .select("base_vin", "buyer", "booker", "searcher", "agent");
+    .select("base_vin", "buyer", "booker", "searcher", "agent", "buyers", "bookers");
   const crmBy = new Map(crm.map((r) => [r.base_vin, r]));
 
   let carsWithLines = 0;
@@ -321,9 +340,9 @@ export async function ratePlanForCars(cars: { id: string; vin: string; channel: 
   const bcCars = cars.filter((c) => c.channel && kindOf.has(c.channel));
   if (!bcCars.length) return out;
   const base = (vin: string) => String(vin).trim().toUpperCase().replace(/(BB)+$/, "");
-  const crm: { base_vin: string; buyer: string | null; booker: string | null; searcher: string | null; agent: string | null }[] = await db("crm_vehicle")
+  const crm: ({ base_vin: string; buyer: string | null; booker: string | null; searcher: string | null; agent: string | null } & SplitPeople)[] = await db("crm_vehicle")
     .whereIn("base_vin", bcCars.map((c) => base(c.vin)))
-    .select("base_vin", "buyer", "booker", "searcher", "agent")
+    .select("base_vin", "buyer", "booker", "searcher", "agent", "buyers", "bookers")
     .catch(() => []);
   if (!crm.length) return out;
   const crmBy = new Map(crm.map((r) => [r.base_vin, r]));

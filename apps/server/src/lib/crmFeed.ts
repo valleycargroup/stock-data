@@ -67,6 +67,13 @@ export function crmConfig(): { baseUrl: string; apiKey: string } | null {
   return baseUrl && apiKey ? { baseUrl, apiKey } : null;
 }
 
+type CrmPerson = { crmUserId: string; name: string | null; email: string | null };
+const amountOrNull = (v: unknown): number | null => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+const peopleList = (list: CrmPerson[] | undefined): string | null => {
+  const clean = (Array.isArray(list) ? list : []).filter((p) => p && p.crmUserId).map((p) => ({ crmUserId: String(p.crmUserId), name: p.name ?? null, email: p.email ?? null }));
+  return clean.length ? JSON.stringify(clean) : null;
+};
+
 interface CrmFeedVehicle {
   crmVehicleId: string | null;
   vin: string | null;
@@ -93,7 +100,14 @@ interface CrmFeedVehicle {
   searcher: string | null;
   booker: string | null;
   agent: string | null;
-  people?: Partial<Record<"buyer" | "searcher" | "booker" | "agent", { crmUserId: string; name: string | null; email: string | null } | null>>;
+  people?: Partial<Record<"buyer" | "searcher" | "booker" | "agent", { crmUserId: string; name: string | null; email: string | null } | null>> & {
+    // every booker / buyer on a split deal, the main one first (a CRM from 2026-12-17 on)
+    bookers?: CrmPerson[];
+    buyers?: CrmPerson[];
+  };
+  // from Check the Purchase (a CRM from 2026-12-17 on)
+  seller?: { firstName: string | null; lastName: string | null; email: string | null; phone: string | null; streetAddress: string | null; city: string | null; state: string | null; zip: string | null } | null;
+  payoff?: { lender: string | null; amount: number | string | null; paidToCustomer: number | string | null; customerPaidIn: number | string | null } | null;
   location: { city: string | null; state: string | null; zip: string | null } | null;
   updatedAt: string | null;
 }
@@ -180,9 +194,20 @@ export async function pullCrm(triggeredBy: string): Promise<CrmPullResult> {
         booker_email: v.people?.booker?.email ?? null,
         agent_crm_user_id: v.people?.agent?.crmUserId ?? null,
         agent_email: v.people?.agent?.email ?? null,
-        city: v.location?.city || null,
-        state: v.location?.state || null,
-        zip: v.location?.zip || null,
+        city: v.location?.city || v.seller?.city || null,
+        state: v.location?.state || v.seller?.state || null,
+        zip: v.location?.zip || v.seller?.zip || null,
+        seller_first_name: v.seller?.firstName || null,
+        seller_last_name: v.seller?.lastName || null,
+        seller_email: v.seller?.email || null,
+        seller_phone: v.seller?.phone || null,
+        seller_street: v.seller?.streetAddress || null,
+        payoff_lender: v.payoff?.lender || null,
+        payoff_amount: amountOrNull(v.payoff?.amount),
+        paid_to_customer: amountOrNull(v.payoff?.paidToCustomer),
+        customer_paid_in: amountOrNull(v.payoff?.customerPaidIn),
+        bookers: peopleList(v.people?.bookers),
+        buyers: peopleList(v.people?.buyers),
         crm_updated_at: v.updatedAt,
       }));
 
