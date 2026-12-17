@@ -186,6 +186,16 @@ export const DECISIONS: Decision[] = [
       { value: true, label: "Sets the date we paid for the car" },
     ],
   },
+  {
+    name: "crmPurchasedMeansPaid",
+    group: "Payroll",
+    label: "A car set to Purchased in the CRM",
+    help: "Buyers only set a car to Purchased once the seller and the lien holder have been paid, so the purchase day can be the date we paid for the car, the same day, without waiting for QuickBooks. A date set by hand (Seller Payments, Edit), by QuickBooks or by the sheet is never changed. When a buyer also recorded paying the seller on the spot and the setting above sets the date, that day is used. The Buy Center pay rule waits for the date we paid for the car.",
+    choices: [
+      { value: true, label: "Counts as paid for on the day it was set to Purchased" },
+      { value: false, label: "Waits for QuickBooks, the sheet or a person" },
+    ],
+  },
   // ---------------------------------------------------------------------------------------- Dealer to Dealer
   {
     name: "d2dAuctionCostsAgainstGross",

@@ -100,6 +100,9 @@ export const SETTINGS = {
   // the CRM's "Paid the seller now" (a buyer paid on the spot: company card, check, wire…): off = shown on Seller Payments for accounts
   // payable to confirm; on = it sets the date we paid for the car (a hand edit still wins; lib/crmFeed.ts)
   crmSellerPaidSetsPaid: { key: "crm_seller_paid_sets_paid", default: false },
+  // 16 Dec review meeting (VB-906): a car is only set to Purchased in the CRM once the money has gone out, so on = the
+  // CRM purchase date is the date we paid for the car (a hand edit, QuickBooks or the sheet still win; lib/crmFeed.ts)
+  crmPurchasedMeansPaid: { key: "crm_purchased_means_paid", default: true },
   // QuickBooks (read-only, lib/quickbooks/payments.ts): write the payment dates it finds into the book (off at first:
   // the QuickBooks page still shows what it would do), minutes between pulls (0 = off) and how many days back to read
   qbWriteDates: { key: "qb_write_dates", default: false },
