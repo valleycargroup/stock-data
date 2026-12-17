@@ -1,8 +1,8 @@
 import { parseSheet } from "./csvSheet";
 import db from "./db";
 import { classifyStockDataRow, loadBookConfig } from "./bookConfig";
-import { fieldSources, lastWrittenBy, recordChanges, sameValue, sheetMayWrite, type Change } from "./vehicleChanges";
-import { getSetting, whoWinsOrder } from "./appSettings";
+import { fieldSources, lastWrittenBy, PO_FIELDS, PO_FIRST, recordChanges, sameValue, sheetMayWrite, type Change } from "./vehicleChanges";
+import { getSetting, poWinsSince, whoWinsOrder } from "./appSettings";
 import { applyRetailColumns, type RetailSheetResult } from "./payroll/retailSheet";
 import {
   ensureAuctionFeedTables,
@@ -299,6 +299,11 @@ async function keepSaleFieldsFromApps(
   const sources = await fieldSources(db, [...APP_FIELDS]);
   const order = await whoWinsOrder(); // Settings > Book Rules "Who wins when they disagree"
   const sheetLast = order.last ? await lastWrittenBy(db, "csv", APP_FIELDS) : new Map<string, string | null>();
+  // Book Rules "The Auction's PO": for cars sold since it was turned on, the sheet never writes over what the PO set
+  // (lib/vehicleChanges.ts PO_FIRST)
+  const poSince = await poWinsSince();
+  const orderFor = (field: string, saleDate: unknown) =>
+    poSince && (PO_FIELDS as readonly string[]).includes(field) && saleDate && String(saleDate).slice(0, 10) >= poSince ? PO_FIRST : order;
 
   const changes: Change[] = [];
   let keptFromApps = 0;
@@ -308,15 +313,17 @@ async function keepSaleFieldsFromApps(
     for (const field of APP_FIELDS) {
       const owner = sources.get(row.id)?.get(field);
       const k = `${row.id}:${field}`;
-      if (!sheetMayWrite(row[field], value[field], owner, field, order, sheetLast.has(k) ? sheetLast.get(k) : undefined)) {
+      if (!sheetMayWrite(row[field], value[field], owner, field, orderFor(field, row.sale_date), sheetLast.has(k) ? sheetLast.get(k) : undefined)) {
         // what the book has stays: a hand edit, an app's value (lib/vehicleChanges.ts), or a blank cell
-        if (value[field] !== null && !sameValue(row[field], value[field]) && owner && owner !== "hand") keptFromApps += 1;
+        if (value[field] !== null && !sameValue(row[field], value[field]) && owner && owner !== "hand" && owner !== "override") keptFromApps += 1;
         const sheetValue = asCell(value[field]);
         const bookValue = asCell(row[field]);
         if (bookValue !== null && !sameValue(row[field], value[field])) {
           const base = { rowNumber: rowNumberOf.get(value.vin) ?? null, vin: value.vin, stock: asCell(value.stock_number) ?? asCell(row.stock_number), column: SHEET_COLUMN[field], sheetValue, bookValue };
           if (sheetValue === null) {
             report.push({ ...base, kind: "blank", reason: "Blank in the sheet: a blank cell never wipes a value Stock Data has." });
+          } else if (owner === "override") {
+            report.push({ ...base, kind: "kept", reason: "Overridden in Stock Data (with a reason); an override is never replaced by the sheet." });
           } else if (owner === "hand") {
             const who = handBy.get(`${row.id}:${field}`);
             report.push({
@@ -326,6 +333,8 @@ async function keepSaleFieldsFromApps(
                 ? `Changed by hand in Stock Data${who ? ` by ${who}` : ""} after the sheet last changed it; the newer change stays.`
                 : `Changed by hand in Stock Data${who ? ` by ${who}` : ""}; a person's change comes before the sheet (Settings > Book Rules, Who wins).`,
             });
+          } else if (owner === "auction" && orderFor(field, row.sale_date) === PO_FIRST) {
+            report.push({ ...base, kind: "kept", reason: "Comes from the Auction's PO, which comes first (Settings > Book Rules, The Auction's PO). A wrong price or fee is re-PO'd." });
           } else {
             report.push({
               ...base,

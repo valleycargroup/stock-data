@@ -170,9 +170,16 @@ export interface VehicleCommission {
   typed_wholesale?: boolean; // a wholesale line typed in by hand on the car page (can be removed while unpaid)
 }
 
+export interface VehicleOverride {
+  field: string;
+  set_by: string | null;
+  set_at: string;
+  reason: string | null;
+}
 export interface VehicleDetail extends Vehicle {
   costLines: VehicleCostLine[];
   commissions: VehicleCommission[];
+  overrides?: VehicleOverride[]; // fields set as an override (nothing writes over them)
 }
 
 export interface VehicleListMeta {
@@ -1371,8 +1378,9 @@ export const vehiclesApi = {
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to create vehicle");
     return response.data.data;
   },
-  async update(id: string, payload: Partial<VehicleFormValues>): Promise<Vehicle> {
-    const response = await api.put<ApiResponse<Vehicle>>(`/api/vehicles/${id}`, payload);
+  async update(id: string, payload: Partial<VehicleFormValues>, override?: { reason: string }): Promise<Vehicle> {
+    const body = override ? { ...payload, override: true, override_reason: override.reason } : payload;
+    const response = await api.put<ApiResponse<Vehicle>>(`/api/vehicles/${id}`, body);
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to update vehicle");
     return response.data.data;
   },

@@ -440,7 +440,7 @@ export async function applyCrmSellerPaid(trx: Knex.Transaction, runId: string, b
     if (want === null && !sellerPaid) continue; // only a buyer taking "paid on the spot" off clears a date
     // a date set or cleared by hand (Seller Payments "Not paid yet" too) always wins; otherwise a blank is filled and a date the
     // CRM set is kept in step; a date from the sheet stays
-    if (owner === "hand") continue;
+    if (owner === "hand" || owner === "override") continue;
     const mayWrite = current === null ? want !== null : owner === "crm";
     if (!mayWrite) continue;
     await trx("vehicle").where({ id: row.id }).update({ paid_for_at: want, updated_at: trx.fn.now() });

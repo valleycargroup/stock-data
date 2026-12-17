@@ -3,7 +3,7 @@ import { applyWholesaleCommissions } from "./wholesaleRates";
 import { pullMinutesFor, startFeedSchedule } from "./pullMinutes";
 import { pullD2dFromAuctionCopy, type D2dWriteResult } from "./auctionD2d";
 import type { Knex } from "knex";
-import { getSetting, whoWinsOrder } from "./appSettings";
+import { getSetting, poWinsSince, whoWinsOrder } from "./appSettings";
 import { fetchAppLogins, saveAppLogins } from "./appLogins";
 import db from "./db";
 import { ensureAuctionFeedTables } from "./schema";
@@ -15,6 +15,7 @@ import {
   fieldSources,
   lastWrittenBy,
   ownerLabel,
+  PO_FIRST,
   recentFeedChanges,
   recordChanges,
   sameValue,
@@ -339,7 +340,10 @@ async function writeSalesToBook(trx: Knex.Transaction, runId: string, by: string
   const sales = await loadSales(trx);
   const book = await loadBook(trx);
   const sources = await fieldSources(trx, [...WRITTEN_FIELDS]);
-  const order = await whoWinsOrder(); // Settings > Book Rules "Who wins when they disagree"
+  // Settings > Book Rules "Who wins when they disagree"; "The Auction's PO" puts the PO first for cars sold since it was turned on
+  const whoOrder = await whoWinsOrder();
+  const poSince = await poWinsSince();
+  const order = whoOrder;
   const lastSent = order.last ? await lastWrittenBy(trx, "auction", WRITTEN_FIELDS) : new Map<string, string | null>();
 
   const changes: Change[] = [];
@@ -351,12 +355,13 @@ async function writeSalesToBook(trx: Knex.Transaction, runId: string, by: string
 
     const want = bookValues(sale);
     const owners = sources.get(row.id);
+    const saleOrder = poSince && sale.po_date && String(sale.po_date).slice(0, 10) >= poSince ? PO_FIRST : order;
     const update: Record<string, unknown> = {};
     for (const field of WRITTEN_FIELDS) {
       const next = want[field];
       const current = row[field];
-      // the Auction owns the sale: it replaces the sheet's value; a person's edit is listed, never overwritten
-      if (!feedMayWrite(current, next, owners?.get(field), "auction", { order, lastSent: lastSent.has(`${row.id}:${field}`) ? lastSent.get(`${row.id}:${field}`) : undefined })) continue;
+      // the Auction owns the sale: the PO replaces a person's edit and the sheet's value (Book Rules); an override stays
+      if (!feedMayWrite(current, next, owners?.get(field), "auction", { order: saleOrder, lastSent: lastSent.has(`${row.id}:${field}`) ? lastSent.get(`${row.id}:${field}`) : undefined })) continue;
       update[field] = next;
       changes.push({ vehicleId: row.id, field, oldValue: current, newValue: next, source: "auction", by: `auction feed (${by})`, runId });
     }

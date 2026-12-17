@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect, useState } from "react";
-import { can, vehicleLookupApi, vehiclesApi, type AppLookup, type Vehicle } from "@/lib/api";
+import { can, vehicleLookupApi, vehiclesApi, type AppLookup, type Vehicle, type VehicleDetail } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { scrollToFirstError, getFirstErrorMessage } from "@/utils/formErrors";
 import { expectedPack, packMismatch } from "@/utils/packRule";
@@ -30,6 +30,14 @@ interface VehicleFormProps {
   vehicle?: Vehicle;
 }
 
+// the fields' names in the "Overridden on this car" box
+const OVERRIDE_LABELS: Record<string, string> = {
+  stock_number: "Stock #", title_status: "Title status", location: "Location", channel: "Channel", origin: "Origin", from_raw: "Bought from",
+  purchase_price: "Purchase price", purchase_date: "Purchase date", paid_for_at: "Date we paid for the car", sale_price: "Sale price",
+  sale_date: "Sale date", funded_at: "Funded date", pack_amount: "Pack amount", pack_override: "Pack override", auction_fee: "Auction fee paid",
+  sold_to: "Sold to", buy_fee: "Buy fee",
+};
+
 const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
   const book = useBookConfig(); // channel suggestions and the pack rule (Settings > Book setup)
   const navigate = useNavigate();
@@ -38,6 +46,11 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
   const canFee = mode === "edit" && can(user, "vehicles.auction_fee"); // the auction fee paid has its own permission
   // the date we paid the seller starts Buy Center pay, so it has its own permission (edit only)
   const canPaidFor = mode === "edit" && can(user, "vehicles.paid_for");
+  // an override (16 Dec review meeting): the changed fields stay as typed, with a reason; nothing writes over them
+  const canOverride = mode === "edit" && can(user, "vehicles.override");
+  const [asOverride, setAsOverride] = useState(false);
+  const [overrideReason, setOverrideReason] = useState("");
+  const overrides = (vehicle as VehicleDetail | undefined)?.overrides ?? [];
   // "Bought from": the names already in the book, most used first (a new one can still be typed)
   const [fromNames, setFromNames] = useState<string[]>([]);
   useEffect(() => {
@@ -107,6 +120,10 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
     });
 
   const onSubmit = async (values: VehicleFormSchema) => {
+    if (asOverride && overrideReason.trim().length < 3) {
+      toast({ variant: "destructive", title: "Say why it is an override", description: "An override needs a reason." });
+      return;
+    }
     try {
       const { auction_fee: fee, paid_for_at: paidFor, ...rest } = values;
       if (mode === "create") {
@@ -115,12 +132,16 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
         toast({ title: "Vehicle created" });
         navigate(`/vehicles/${created.id}`);
       } else if (vehicle) {
-        await vehiclesApi.update(vehicle.id, {
-          ...rest,
-          ...(canFee ? { auction_fee: fee ?? null } : {}),
-          ...(canPaidFor ? { paid_for_at: paidFor ?? null } : {}),
-        });
-        toast({ title: "Vehicle updated" });
+        await vehiclesApi.update(
+          vehicle.id,
+          {
+            ...rest,
+            ...(canFee ? { auction_fee: fee ?? null } : {}),
+            ...(canPaidFor ? { paid_for_at: paidFor ?? null } : {}),
+          },
+          asOverride ? { reason: overrideReason.trim() } : undefined,
+        );
+        toast({ title: asOverride ? "Saved as an override" : "Vehicle updated" });
         navigate(`/vehicles/${vehicle.id}`);
       }
     } catch (error) {
@@ -274,6 +295,41 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
       {showPackWarning && (
         <div className="rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           Pack amount doesn't match the location/channel rule ({packRuleForm(book)}). Check the value or set "Pack override" if this is intentional.
+        </div>
+      )}
+
+      {mode === "edit" && overrides.length > 0 && (
+        <div className="rounded-md border px-4 py-3 text-sm">
+          <p className="font-medium">Overridden on this car</p>
+          <p className="text-xs text-muted-foreground">
+            Nothing writes over these: not the Auction's PO, the other apps or the sheet. Saving a new value without ticking the override box hands a
+            field back to them.
+          </p>
+          <ul className="mt-2 list-disc pl-5">
+            {overrides.map((o) => (
+              <li key={o.field}>
+                {OVERRIDE_LABELS[o.field] ?? o.field.replace(/_/g, " ")}: {o.reason || "no reason given"}
+                <span className="text-muted-foreground">
+                  {" "}
+                  ({o.set_by || "someone"}, {new Date(o.set_at).toLocaleDateString()})
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {canOverride && (
+        <div className="flex flex-col gap-2 rounded-md border px-4 py-3">
+          <div className="flex items-center gap-2">
+            <input id="as_override" type="checkbox" className="h-4 w-4" checked={asOverride} onChange={(e) => setAsOverride(e.target.checked)} />
+            <Label htmlFor="as_override">Save my changes as an override</Label>
+          </div>
+          <span className="text-xs text-muted-foreground">
+            Only when it is truly needed: a price or fee that changed should be re-PO'd in the Auction instead. The values you change stay as you typed
+            them until someone edits them again, and the reason is kept in the car's History.
+          </span>
+          {asOverride && <Input id="override_reason" placeholder="Why (required)" value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} />}
         </div>
       )}
 

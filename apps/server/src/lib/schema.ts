@@ -456,6 +456,9 @@ export async function ensureVehicleChangeTables() {
     );
     CREATE INDEX IF NOT EXISTS idx_vehicle_change_vehicle_id ON vehicle_change(vehicle_id);
     CREATE INDEX IF NOT EXISTS idx_vehicle_change_changed_at ON vehicle_change(changed_at);
+    -- an override (16 Dec review meeting): why it was made, on the change and on the field it now holds
+    ALTER TABLE vehicle_change ADD COLUMN IF NOT EXISTS reason text;
+    ALTER TABLE vehicle_field_source ADD COLUMN IF NOT EXISTS reason text;
   `);
   vehicleChangeTablesEnsured = true;
 }

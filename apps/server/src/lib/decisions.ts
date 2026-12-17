@@ -51,6 +51,16 @@ export const DECISIONS: Decision[] = [
       { value: 7, label: "Whichever changed last" },
     ],
   },
+  {
+    name: "poWins",
+    group: "Who wins",
+    label: "The Auction's PO (sale price, sale date, buy fee, sold to)",
+    help: "A price or fee that changes is re-PO'd in the Auction, not changed in Stock Data. PO first: for cars sold from the day this is turned on, the PO's numbers and dealer name replace a person's edit and the sheet on every pull; older cars keep following the order above (many of them were kicked and sold again, so their last PO is not the sale that stood). Only a value set as an override (with a reason, by someone with \"Override a value\") stays. As Who wins says: the order above decides, as for every other field.",
+    choices: [
+      { value: false, label: "As Who wins says" },
+      { value: true, label: "PO first, for cars sold from the day it is turned on" },
+    ],
+  },
   // ------------------------------------------------------------------------------------------------- Payroll
   {
     name: "bcAutoCommission",

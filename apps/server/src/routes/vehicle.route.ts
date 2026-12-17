@@ -272,12 +272,15 @@ router.get("/:id", async (req, res) => {
       }
     }
 
-    const [costLines, rawCommissions, bookLines, typedWs, howOf] = await Promise.all([
+    await ensureVehicleChangeTables();
+    const [costLines, rawCommissions, bookLines, typedWs, howOf, overrides] = await Promise.all([
       db("vehicle_cost_line").where({ vehicle_id: vehicle.id }).orderBy("line_date", "desc"),
       db("vehicle_commission").where({ vehicle_id: vehicle.id }).orderBy("created_at", "desc"),
       loadBookLines(vehicle.id),
       typedWsLineIds(vehicle.id),
       commissionHow(vehicle.id),
+      // the fields overridden on this car (Edit shows them; nothing writes over them)
+      db("vehicle_field_source").where({ vehicle_id: vehicle.id, source: "override" }).select("field", "set_by", "set_at", "reason"),
     ]);
     // each line's standing with Payroll (paid / ready to pay / waiting on ...), by the pay run's own lanes and gates
     const statusOf = new Map(bookLines.map((l) => [l.id, payStatus(l)]));
@@ -292,7 +295,7 @@ router.get("/:id", async (req, res) => {
       const mine = commissions.filter((c) => foldName(c.staff_id) === me);
       return res.json({ success: true, data: { ...withoutPack(vehicle), costLines, commissions: mine } });
     }
-    return res.json({ success: true, data: { ...vehicle, costLines, commissions } });
+    return res.json({ success: true, data: { ...vehicle, costLines, commissions, overrides } });
   } catch (error) {
     console.error("Failed to load vehicle", error);
     return res.status(500).json({ success: false, message: "Failed to load vehicle" });
@@ -440,13 +443,19 @@ router.put("/:id", requirePermission("vehicles.edit"), async (req, res) => {
   if (parsed.data.paid_for_at !== undefined && !can(req, "vehicles.paid_for")) {
     return res.status(403).json({ success: false, message: "Not permitted to change the date we paid for the car" });
   }
+  // an override needs its own permission and a reason (16 Dec review meeting)
+  const overrideReason = typeof req.body?.override_reason === "string" ? req.body.override_reason.trim() : "";
+  if (req.body?.override === true) {
+    if (!can(req, "vehicles.override")) return res.status(403).json({ success: false, message: "Not permitted to override a value" });
+    if (overrideReason.length < 3) return res.status(400).json({ success: false, message: "Say why it is an override" });
+  }
 
   try {
     await ensureVehicleChangeTables();
     await ensureRetailColumns(); // payroll package (2026-12-04): funded_at
     await ensureBookExtras();
     // A field edited here is the person's from now on: no feed overwrites it (lib/vehicleEdit.ts).
-    const edited = await editVehicle(req.params.id, parsed.data, req.user?.email ?? null);
+    const edited = await editVehicle(req.params.id, parsed.data, req.user?.email ?? null, { overrideReason: req.body?.override === true ? overrideReason : null });
     const vehicle = edited?.updated ?? null;
     if (edited) {
       // Activity > Change log: the same fields, before and after
@@ -454,7 +463,7 @@ router.put("/:id", requirePermission("vehicles.edit"), async (req, res) => {
         recordType: "vehicle",
         recordId: edited.updated.id,
         recordLabel: carLabel(edited.updated),
-        changes: edited.changes.map((c) => ({ field: c.field, label: fieldLabel(c.field), from: valueText(c.oldValue), to: valueText(c.newValue) })),
+        changes: edited.changes.map((c) => ({ field: c.field, label: c.reason ? `${fieldLabel(c.field)} (override: ${c.reason})` : fieldLabel(c.field), from: valueText(c.oldValue), to: valueText(c.newValue) })),
       });
     }
 

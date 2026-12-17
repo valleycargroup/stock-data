@@ -103,6 +103,11 @@ export const SETTINGS = {
   // 16 Dec review meeting (VB-906): a car is only set to Purchased in the CRM once the money has gone out, so on = the
   // CRM purchase date is the date we paid for the car (a hand edit, QuickBooks or the sheet still win; lib/crmFeed.ts)
   crmPurchasedMeansPaid: { key: "crm_purchased_means_paid", default: true },
+  // 16 Dec review meeting (VB-906): the Auction's PO comes first for the sale price, date, buy fee and sold to, above a
+  // person's edit and the sheet (lib/vehicleChanges.ts PO_FIRST); only an override stays. Off = Who wins decides. Off at
+  // first and only for cars sold from the day it is turned on (poWinsSince): turned on for the whole book on 17 Dec it
+  // replaced 1,425 values on 935 cars, many of them cars kicked and sold again, where the PO is not the sale that stood.
+  poWins: { key: "po_wins", default: false },
   // QuickBooks (read-only, lib/quickbooks/payments.ts): write the payment dates it finds into the book (off at first:
   // the QuickBooks page still shows what it would do), minutes between pulls (0 = off) and how many days back to read
   qbWriteDates: { key: "qb_write_dates", default: false },
@@ -139,6 +144,18 @@ export async function ensureAppSettingTables() {
     ON CONFLICT (key) DO NOTHING
   `);
   ensured = true;
+}
+
+/** Book Rules "The Auction's PO": the day it was turned on (YYYY-MM-DD), or null while it is off. Only cars sold
+ *  (PO dated) on or after that day follow it. */
+export async function poWinsSince(): Promise<string | null> {
+  if (!(await getSetting("poWins"))) return null;
+  try {
+    const row = await db("app_setting").where({ key: SETTINGS.poWins.key }).first(db.raw("to_char(changed_at, 'YYYY-MM-DD') as day"));
+    return row?.day ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** Settings > Book Rules "Who wins when they disagree" (lib/vehicleChanges.ts WHO_WINS_ORDERS). */

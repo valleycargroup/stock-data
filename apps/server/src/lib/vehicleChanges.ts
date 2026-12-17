@@ -9,7 +9,12 @@ import type { Knex } from "knex";
 //                         no feed overwrites it. A feed keeps a field up to date only while it is
 //                         the one that set it.
 //   vehicle_change        every change: old value, new value, and which feed or person.
-export type ChangeSource = "auction" | "crm" | "fleet_command" | "csv" | "hand" | "quickbooks";
+//
+// OVERRIDE (16 Dec review meeting, VB-906): "if they hit the override button, it is what it is". A person with "Override
+// a value" can set a field as an override, with a reason. Nothing writes over it: no feed (not even the PO), not the
+// sheet, whatever Who wins says. Only another edit on the car changes it, and every override is in the car's History
+// with who, when and why.
+export type ChangeSource = "auction" | "crm" | "fleet_command" | "csv" | "hand" | "quickbooks" | "override";
 
 export function asText(value: unknown): string | null {
   if (value === null || value === undefined || value === "") return null;
@@ -36,6 +41,7 @@ export interface Change {
   source: ChangeSource;
   by: string | null;
   runId?: string | null;
+  reason?: string | null; // an override's reason
 }
 
 // Logs the changes and makes their source the field's owner.
@@ -51,12 +57,13 @@ export async function recordChanges(trx: Knex | Knex.Transaction, changes: Chang
         source: c.source,
         changed_by: c.by,
         feed_run_id: c.runId ?? null,
+        reason: c.reason ?? null,
       })),
     );
     await trx("vehicle_field_source")
-      .insert(chunk.map((c) => ({ vehicle_id: c.vehicleId, field: c.field, source: c.source, set_by: c.by, set_at: trx.fn.now() })))
+      .insert(chunk.map((c) => ({ vehicle_id: c.vehicleId, field: c.field, source: c.source, set_by: c.by, set_at: trx.fn.now(), reason: c.reason ?? null })))
       .onConflict(["vehicle_id", "field"])
-      .merge(["source", "set_by", "set_at"]);
+      .merge(["source", "set_by", "set_at", "reason"]);
   }
 }
 
@@ -116,6 +123,7 @@ export function feedMayWrite(
   source: ChangeSource,
   opts: { blankOnly?: boolean; appsWin?: boolean; order?: WhoWins; lastSent?: string | null } = {},
 ): boolean {
+  if (owner === "override") return false; // an override stays, even a blank one
   if (next === null || next === undefined || sameValue(current, next)) return false;
   const blank = current === null || current === undefined || current === "";
   if (blank) return true;
@@ -151,6 +159,7 @@ const APP_SOURCES = new Set<string>(["auction", "crm", "fleet_command", "quickbo
 // The sheet upload's side of the same rule: may the sheet put `next` over `current`, owned by `owner`?
 // `order` may still be the old true / false (the apps beat the sheet).
 export function sheetMayWrite(current: unknown, next: unknown, owner: string | undefined, field: string, order: WhoWins | boolean, lastSent?: string | null): boolean {
+  if (owner === "override") return false; // an override stays
   if (next === null || next === undefined) return false; // a blank cell never wipes a value
   if (sameValue(current, next)) return false;
   const blank = current === null || current === undefined || current === "";
@@ -161,7 +170,14 @@ export function sheetMayWrite(current: unknown, next: unknown, owner: string | u
   if (owner && APP_SOURCES.has(owner) && SHEET_BEATS_APP[field] !== owner) return r.sheet < r.app; // the app owns it
   return true;
 }
+// THE PO WINS (16 Dec review meeting, Book Rules "The Auction's PO", on by default): a price or fee that changes is
+// re-PO'd, never typed into Stock Data, so for the fields the PO sets the Auction comes first, above a person's edit
+// and the sheet, whatever Who wins says. Only an override stays (above).
+export const PO_FIELDS = ["sale_price", "sale_date", "buy_fee", "sold_to"] as const;
+export const PO_FIRST: WhoWins = { app: 1, hand: 2, sheet: 3 };
+
 export const OWNER_LABEL: Record<string, string> = {
+  override: "overridden",
   hand: "edited by hand",
   csv: "from the sheet upload",
   auction: "from the Auction",

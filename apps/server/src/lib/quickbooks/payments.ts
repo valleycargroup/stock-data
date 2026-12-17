@@ -430,7 +430,7 @@ export function decide(
   const owner = owners.get(car.id)?.get(field);
   if (current === date) return out("counts", `Already ${FIELD_WORDS[field]}.`, car, by);
   if (owner === "quickbooks" || pinnedVehicleId) return out("counts", `Sets ${FIELD_WORDS[field]} to ${date}.`, car, by);
-  if (owner === "hand" && current === null) return out("check", `Someone marked the car not paid yet by hand; QuickBooks says ${date}.`, car, by);
+  if ((owner === "hand" || owner === "override") && current === null) return out("check", `Someone marked the car not paid yet by hand; QuickBooks says ${date}.`, car, by);
   if (current === null) return out("counts", `Fills ${FIELD_WORDS[field]}: ${date}.`, car, by);
   return out("check", `The car already has ${current} (${OWNER_WORDS[owner ?? "csv"] ?? owner}); QuickBooks says ${date}.`, car, by);
 }
@@ -629,7 +629,7 @@ async function writeDates(runId: string | null): Promise<number> {
         const next = w ? (w.txn_date as string) : owner === "quickbooks" ? null : now;
         if (next === now) continue;
         // a person's Use it may replace anyone's date; otherwise only a blank (not cleared by hand) or QuickBooks' own
-        const mayWrite = w?.picked_by_hand || owner === "quickbooks" || (now === null && owner !== "hand");
+        const mayWrite = w?.picked_by_hand || owner === "quickbooks" || (now === null && owner !== "hand" && owner !== "override");
         if (!mayWrite) continue;
         await trx("vehicle").where({ id: vid }).update({ [field]: next, updated_at: trx.fn.now() });
         const ref = w ? [w.kind, w.doc_number ? `#${w.doc_number}` : null, w.party].filter(Boolean).join(" ") : "";
