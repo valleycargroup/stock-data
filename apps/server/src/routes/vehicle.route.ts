@@ -52,11 +52,15 @@ router.get("/lookup/:query", requirePermission("vehicles.lookup_any"), async (re
     if (!rows.length) return res.status(404).json({ success: false, message: "No car with that VIN, stock number or last six" });
 
     const ids = rows.map((r) => r.id);
-    const [costs, people, crmRows] = await Promise.all([
+    const baseVins = rows.map((r) => String(r.vin || "").toUpperCase().replace(/(BB)+$/, ""));
+    const [costs, people, crmRows, fcRows] = await Promise.all([
       db("vehicle_cost_line").whereIn("vehicle_id", ids).whereNot("cost_type", "like", "%comm").select("vehicle_id").sum("amount as total").groupBy("vehicle_id"),
       db("vehicle_commission").whereIn("vehicle_id", ids).whereIn("commission_type", WHOLESALE_COMMISSION_TYPES).select("vehicle_id", "commission_type", "staff_id"),
-      db("crm_vehicle").whereIn("base_vin", rows.map((r) => String(r.vin || "").toUpperCase().replace(/(BB)+$/, ""))).select("base_vin", "year", "make", "model").catch(() => []),
+      db("crm_vehicle").whereIn("base_vin", baseVins).select("base_vin", "year", "make", "model").catch(() => []),
+      // Darren 2026-12-16: a rep selling a teammate's car needs to see where it is and whether recon is done
+      db("fleet_command_vehicle").whereIn("base_vin", baseVins).select("base_vin", "status", "on_ground", "ready_for_delivery", "outbound_delivered", "kicked", "location").catch(() => []),
     ]);
+    const fcBy = new Map((fcRows as FcLookupRow[]).map((c) => [c.base_vin, c]));
     const costBy = new Map(costs.map((c) => [c.vehicle_id, Number(c.total) || 0]));
     const carBy = new Map((crmRows as { base_vin: string; year: string; make: string; model: string }[]).map((c) => [c.base_vin, [c.year, c.make, c.model].filter(Boolean).join(" ")]));
     const data = rows.map((r) => {
@@ -74,6 +78,8 @@ router.get("/lookup/:query", requirePermission("vehicles.lookup_any"), async (re
         sold: !!r.sale_date,
         sold_to: r.sold_to,
         title_status: r.title_status,
+        fleet_command: fleetCommandStatus(fcBy.get(String(r.vin || "").toUpperCase().replace(/(BB)+$/, ""))),
+        fleet_command_location: fcBy.get(String(r.vin || "").toUpperCase().replace(/(BB)+$/, ""))?.location || null,
       };
     });
     return res.json({ success: true, data });
@@ -82,6 +88,26 @@ router.get("/lookup/:query", requirePermission("vehicles.lookup_any"), async (re
     return res.status(500).json({ success: false, message: "Failed to look up vehicle" });
   }
 });
+
+interface FcLookupRow {
+  base_vin: string;
+  status: string | null;
+  on_ground: boolean;
+  ready_for_delivery: boolean;
+  outbound_delivered: boolean;
+  kicked: boolean;
+  location: string | null;
+}
+
+// Where the car is in Fleet Command, in plain words, for the rep look-up
+function fleetCommandStatus(fc: FcLookupRow | undefined): string {
+  if (!fc) return "Not in Fleet Command";
+  if (fc.outbound_delivered || fc.status === "delivered") return "Delivered to the buyer";
+  if (fc.kicked) return "Kicked";
+  if (!fc.on_ground) return "Not on the ground yet";
+  if (fc.ready_for_delivery) return "On the ground, recon done: ready to ship";
+  return "On the ground, recon not done yet";
+}
 
 // The values in the book for the Vehicles filters (picked from a list, not typed).
 // GET /in-apps?vin=: Add Vehicle fills its blank boxes from what the CRM, the Auction and Fleet Command (in that

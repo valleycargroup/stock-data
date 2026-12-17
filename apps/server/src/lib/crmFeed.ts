@@ -544,7 +544,7 @@ export interface CrmFeedStatus {
   lastGoodRun: string | null;
 }
 
-// every 15 minutes unless the .env says otherwise (lib/pullMinutes.ts)
+// every 10 minutes unless the .env says otherwise (lib/pullMinutes.ts)
 export const crmPullMinutes = async (): Promise<number> => (await pullMinutesFor("crm")).minutes;
 
 export async function crmFeedStatus(): Promise<CrmFeedStatus> {
@@ -569,7 +569,7 @@ export async function crmFeedStatus(): Promise<CrmFeedStatus> {
   };
 }
 
-// The scheduled pull. On by default, every 15 minutes; CRM_PULL_MINUTES=0 turns it off. A failed pull
+// The scheduled pull. On by default, every 10 minutes; CRM_PULL_MINUTES=0 turns it off. A failed pull
 // is recorded in feed_run and tried again on the next tick; it never stops the server.
 export function startCrmSchedule(): void {
   startFeedSchedule("crm", "crm-feed", () => !!crmConfig(), pullCrm);

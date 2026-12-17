@@ -499,7 +499,7 @@ export interface AuctionFeedStatus {
   lastGoodRun: string | null;
 }
 
-// every 15 minutes unless the .env says otherwise (lib/pullMinutes.ts)
+// every 10 minutes unless the .env says otherwise (lib/pullMinutes.ts)
 export const auctionPullMinutes = async (): Promise<number> => (await pullMinutesFor("auction")).minutes;
 
 export async function auctionFeedStatus(): Promise<AuctionFeedStatus> {
@@ -524,7 +524,7 @@ export async function auctionFeedStatus(): Promise<AuctionFeedStatus> {
   };
 }
 
-// The scheduled pull. On by default, every 15 minutes; AUCTION_PULL_MINUTES=0 turns it off. A failed
+// The scheduled pull. On by default, every 10 minutes; AUCTION_PULL_MINUTES=0 turns it off. A failed
 // pull is recorded in feed_run and tried again on the next tick; it never stops the server.
 export function startAuctionSchedule(): void {
   startFeedSchedule("auction", "auction-feed", () => !!auctionConfig(), pullAuction);

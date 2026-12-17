@@ -621,7 +621,7 @@ export interface FeedStatus {
   lastGoodRun: string | null;
 }
 
-// every 15 minutes unless the .env says otherwise (lib/pullMinutes.ts)
+// every 10 minutes unless the .env says otherwise (lib/pullMinutes.ts)
 export const pullMinutes = async (): Promise<number> => (await pullMinutesFor("fleet_command")).minutes;
 
 export async function feedStatus(): Promise<FeedStatus> {
@@ -648,7 +648,7 @@ export async function feedStatus(): Promise<FeedStatus> {
   };
 }
 
-// The scheduled pull. On by default, every 15 minutes; FLEET_COMMAND_PULL_MINUTES=0 turns it off.
+// The scheduled pull. On by default, every 10 minutes; FLEET_COMMAND_PULL_MINUTES=0 turns it off.
 // A failed pull is recorded in feed_run and tried again on the next tick; it never stops the server.
 export function startFleetCommandSchedule(): void {
   startFeedSchedule("fleet_command", "fleet-command-feed", () => !!fleetCommandConfig(), pullFleetCommand);

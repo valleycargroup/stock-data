@@ -1584,6 +1584,8 @@ export interface VehicleLookup {
   sold: boolean;
   sold_to: string | null;
   title_status: string | null;
+  fleet_command: string;
+  fleet_command_location: string | null;
 }
 export interface VehicleFilterOptions {
   locations: string[];

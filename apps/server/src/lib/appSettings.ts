@@ -29,7 +29,7 @@ export const SETTINGS = {
   wsAutoCommission: { key: "ws_auto_commission", default: false },
   // hover explanations on labels (GPU, pack …) for everyone; Tech Support always sees them
   helpTipsEveryone: { key: "help_tips_everyone", default: false },
-  // minutes between automatic pulls per feed; 0 = off. No row = the server's .env / 15 minutes.
+  // minutes between automatic pulls per feed; 0 = off. No row = the server's .env / 10 minutes.
   crmPullMinutes: { key: "crm_pull_minutes", default: -1 },
   auctionPullMinutes: { key: "auction_pull_minutes", default: -1 },
   fleetCommandPullMinutes: { key: "fleet_command_pull_minutes", default: -1 },
