@@ -6,6 +6,8 @@
 // Each is split into parts: one per bill or invoice a payment pays, one per expense or deposit line that names a car,
 // otherwise the whole transaction. A part is matched to a car by the text QuickBooks has on it (memo, reference /
 // check number, line descriptions, the bill's or invoice's own text): a full VIN, the stock number, or a VIN's last 8.
+// Failing those, a VIN's last 7 or last 6 (the buy centers write "D59610 JAY AZ" for ...LED59610), but only for a car
+// bought (money out) or sold (money in) within SHORT_TAIL_DAYS of the payment: a 6-digit number alone is too common.
 //
 // WHAT COUNTS
 //   Seller payment (money out) -> the date we paid for the car (vehicle.paid_for_at)
@@ -13,7 +15,9 @@
 //     car's purchase price (within $1). A bill with money still owing waits. Paid before the car was bought: to check.
 //   Dealer payment (money in) -> the date the dealer paid us (vehicle.dealer_paid_at)
 //     A received payment on an invoice that names the car, once that invoice is paid in full; any other money in that
-//     names a sold car counts when its amount is the sale price (or the sale price plus the buy fee).
+//     names a sold car counts when its amount is the sale price, the sale price plus the buy fee, or the sale price
+//     less the fee (the Auction pays out the sale price less its fee: on the real books, Sept-Dec 2026, most of its
+//     deposit lines are the sale price less $95 / $300 / $350). With no fee in the book, up to MAX_FEE less counts.
 //   The date written is the latest counting payment for the car (the day it was paid in full).
 //
 // WHO WINS (the same promise as the CRM's "Paid the seller now"): QuickBooks fills a blank date and keeps a date it set
@@ -256,8 +260,16 @@ export interface CarIndex {
   byBase: Map<string, Car[]>;
   byStock: Map<string, Car[]>;
   byLast8: Map<string, Car[]>;
+  byLast7: Map<string, Car[]>;
+  byLast6: Map<string, Car[]>;
   byId: Map<string, Car>;
 }
+
+// A VIN's last 7 / last 6 names a car only when its purchase (money out) or sale (money in) is this close to the payment.
+export const SHORT_TAIL_DAYS = 30;
+// Money in with no fee in the book: the sale price less up to this much still counts.
+export const MAX_FEE = 600;
+const SHORT_TAILS = ["last 7 of the VIN", "last 6 of the VIN"];
 
 const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => {
   const list = m.get(k);
@@ -266,22 +278,44 @@ const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => {
 };
 
 export function indexCars(cars: Car[]): CarIndex {
-  const idx: CarIndex = { byBase: new Map(), byStock: new Map(), byLast8: new Map(), byId: new Map() };
+  const idx: CarIndex = { byBase: new Map(), byStock: new Map(), byLast8: new Map(), byLast7: new Map(), byLast6: new Map(), byId: new Map() };
   for (const c of cars) {
     idx.byId.set(c.id, c);
     const b = baseVin(c.vin);
     push(idx.byBase, b, c);
-    if (b.length === 17) push(idx.byLast8, b.slice(-8), c);
+    if (b.length === 17) {
+      push(idx.byLast8, b.slice(-8), c);
+      push(idx.byLast7, b.slice(-7), c);
+      push(idx.byLast6, b.slice(-6), c);
+    }
     const s = (c.stock_number || "").trim().toUpperCase();
     if (s.length >= 4) push(idx.byStock, s, c);
   }
   return idx;
 }
 
-// The base VINs a part's text names, and how (a VIN beats a stock number beats a VIN's last 8).
-export function carsNamed(text: string, idx: CarIndex): { bases: string[]; by: string | null } {
+const dayNo = (d: string) => Math.floor(Date.parse(d + "T00:00:00Z") / 86400000);
+
+// The base VINs a part's text names, and how (a VIN beats a stock number beats a VIN's last 8 beats its last 7 / 6).
+// A last 7 / last 6 only names a car bought (money out) or sold (money in) within SHORT_TAIL_DAYS of `date`.
+export function carsNamed(
+  text: string,
+  idx: CarIndex,
+  near?: { date: string | null; direction: "out" | "in" },
+): { bases: string[]; by: string | null } {
   const tokens = text.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
-  const found: Record<string, Set<string>> = { VIN: new Set(), "stock number": new Set(), "last 8 of the VIN": new Set() };
+  const found: Record<string, Set<string>> = {
+    VIN: new Set(),
+    "stock number": new Set(),
+    "last 8 of the VIN": new Set(),
+    "last 7 of the VIN": new Set(),
+    "last 6 of the VIN": new Set(),
+  };
+  const closeEnough = (c: Car) => {
+    if (!near?.date) return false;
+    const when = near.direction === "out" ? c.purchase_date : c.sale_date;
+    return !!when && Math.abs(dayNo(near.date) - dayNo(when)) <= SHORT_TAIL_DAYS;
+  };
   for (const t of tokens) {
     if (t.length >= 17) {
       const b = baseVin(t);
@@ -290,9 +324,11 @@ export function carsNamed(text: string, idx: CarIndex): { bases: string[]; by: s
     if (/\d/.test(t)) {
       for (const c of idx.byStock.get(t) || []) found["stock number"].add(baseVin(c.vin));
       if (t.length === 8) for (const c of idx.byLast8.get(t) || []) found["last 8 of the VIN"].add(baseVin(c.vin));
+      if (t.length === 7) for (const c of idx.byLast7.get(t) || []) if (closeEnough(c)) found["last 7 of the VIN"].add(baseVin(c.vin));
+      if (t.length === 6) for (const c of idx.byLast6.get(t) || []) if (closeEnough(c)) found["last 6 of the VIN"].add(baseVin(c.vin));
     }
   }
-  for (const by of ["VIN", "stock number", "last 8 of the VIN"]) if (found[by].size) return { bases: [...found[by]], by };
+  for (const by of ["VIN", "stock number", "last 8 of the VIN", ...SHORT_TAILS]) if (found[by].size) return { bases: [...found[by]], by };
   return { bases: [], by: null };
 }
 
@@ -349,11 +385,11 @@ export function decide(
     by = "picked by hand";
     if (!car) return out("not_matched", "The car picked for it is no longer in the book.");
   } else {
-    const named = carsNamed(part.memo, idx);
+    const named = carsNamed(part.memo, idx, { date: part.txnDate, direction: part.direction });
     if (!named.bases.length) {
       // money out that is not on a seller account is somebody else's bill: not listed
       if (part.direction === "out" && !onChosenAccount) return out("skipped", "Names no car and is not on a seller-payment account.");
-      return out("not_matched", "Names no car in the book (no VIN, stock number or last 8 of a VIN).");
+      return out("not_matched", "Names no car in the book (no VIN, stock number or last 8 of a VIN; no last 6 or 7 of a car bought or sold within 30 days).");
     }
     if (named.bases.length > 1) return out("check", `Names ${named.bases.length} cars (${named.bases.join(", ")}). Pick the one it paid for.`);
     car = pickRow(idx.byBase.get(named.bases[0])!, field, part.txnDate);
@@ -377,9 +413,14 @@ export function decide(
       if (part.invoiceBalance > 0.005) return out("check", `The invoice still has ${money(part.invoiceBalance)} owing.`, car, by);
     } else if (!pinnedVehicleId) {
       const sale = num(car.sale_price);
-      const withFee = sale === null ? null : sale + (num(car.buy_fee) ?? 0);
-      if (!near(part.amount, sale) && !near(part.amount, withFee)) {
-        return out("check", `${money(part.amount)} is not the sale price (${money(sale)}${num(car.buy_fee) ? `, or ${money(withFee)} with the buy fee` : ""}).`, car, by);
+      const fee = num(car.buy_fee);
+      const withFee = sale === null ? null : sale + (fee ?? 0);
+      const lessFee = sale === null || !fee ? null : sale - fee;
+      // no fee in the book: the sale price less a fee of up to MAX_FEE (the Auction's deposits)
+      const lessUnknownFee = sale !== null && !fee && part.amount < sale && sale - part.amount <= MAX_FEE + 0.005;
+      if (!near(part.amount, sale) && !near(part.amount, withFee) && !near(part.amount, lessFee) && !lessUnknownFee) {
+        const also = fee ? `, ${money(withFee)} with the fee or ${money(lessFee)} less it` : `, or up to ${money(MAX_FEE)} less`;
+        return out("check", `${money(part.amount)} is not the sale price (${money(sale)}${sale === null ? "" : also}).`, car, by);
       }
     }
   }
