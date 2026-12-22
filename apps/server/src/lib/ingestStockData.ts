@@ -10,8 +10,10 @@ import {
   ensureVehicleChangeTables,
   ensureVehicleAuditColumns,
   ensureVehiclePayrollColumns,
+  ensureVehicleSheetColumns,
   ensureVehicleSoldToColumn,
 } from "./schema";
+import { ensureRepColumns } from "./reps";
 import { RETAIL_SHEET_COLUMNS, ensureVehicleRetailColumns } from "./retailLeg";
 import type { ReportLine } from "./importReport";
 
@@ -71,14 +73,28 @@ export interface IngestResult {
 }
 
 // The columns read as dates or amounts: a cell with something in it that can't be read is reported (it counts as blank).
-const DATE_COLUMNS = ["ENTER DATE", "SALE DATE", "D-DELV", "SALE PAID DATE", "PAID FOR DATE", "CFAS PMT"];
+const DATE_COLUMNS = ["ENTER DATE", "SALE DATE", "D-DELV", "SALE PAID DATE", "PAID FOR DATE", "CFAS PMT", "D.O.G.", "KICKED", "BACK O.G.", "DATE TITLE SENT"];
 const MONEY_COLUMNS = ["PURCHASE PRICE", "PACK", "SALE PRICE", "BUY FEE", "TOTAL COST", "GROSS", "NET"];
+
+// MILES as a whole number ("88,000" or "88000.0"); anything else is blank
+function milesOf(v: string | undefined): number | null {
+  if (!v) return null;
+  const n = Number(String(v).replace(/[,\s]/g, ""));
+  return Number.isFinite(n) && n >= 0 && n < 10_000_000 ? Math.round(n) : null;
+}
+// 1/1/2001 is the sheet's placeholder for "not sent", not a date (as the wholesale commission upload reads it)
+const realDate = (v: string | undefined): string | null => ((d) => (d && d >= "2005-01-01" ? d : null))(dateOf(v));
+// a date in a plausible year (a misplaced formula's number, e.g. "0" or "125", is not a date)
+const sheetDate = (v: string | undefined): string | null => ((d) => (d && d >= "1990-01-01" && d < "2100-01-01" ? d : null))(dateOf(v));
+const textOf = (v: string | undefined): string | null => (v ?? "").trim() || null;
 
 export async function ingestStockDataCsv(csvText: string): Promise<IngestResult> {
   await ensureVehicleSoldToColumn();
   await ensureVehiclePayrollColumns();
   await ensureVehicleAuditColumns();
   await ensureCfasTables();
+  await ensureVehicleSheetColumns();
+  await ensureRepColumns();
 
   const rows: Record<string, string>[] = parseSheet(csvText, { columns: true });
   const classifyChannel = await classifyChannelFn();
@@ -101,7 +117,7 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
       return;
     }
     for (const col of DATE_COLUMNS) {
-      if (cell(row, col) && !dateOf(row[col])) report.push({ kind: "unreadable", rowNumber, vin, stock, column: col, sheetValue: cell(row, col), bookValue: null, reason: "Not a date the upload can read, so it was taken as blank." });
+      if (cell(row, col) && !sheetDate(row[col])) report.push({ kind: "unreadable", rowNumber, vin, stock, column: col, sheetValue: cell(row, col), bookValue: null, reason: "Not a date the upload can read, so it was taken as blank." });
     }
     for (const col of MONEY_COLUMNS) {
       if (cell(row, col) && money(row[col]) === null) report.push({ kind: "unreadable", rowNumber, vin, stock, column: col, sheetValue: cell(row, col), bookValue: null, reason: "Not an amount the upload can read, so it was taken as blank." });
@@ -147,6 +163,28 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
     source_total_cost: money(row["TOTAL COST"]),
     source_gross: money(row["GROSS"]),
     source_net: money(row["NET"]),
+    // the rest of the sheet's columns (2026-12-22), under the same who-wins rules as the columns above
+    year: textOf(row["YEAR"]),
+    make: textOf(row["MAKE"]),
+    model: textOf(row["MODEL"]),
+    trim: textOf(row["TRIM"]),
+    color: textOf(row["COLOR"]),
+    miles: milesOf(row["MILES"]),
+    weblead: textOf(row["WEBLEAD"]),
+    paid_for_how: textOf(row["CHECK/WIRE2"]),
+    buyer_rep: textOf(row["BUYER"]),
+    seller_rep: textOf(row["SELLER"]),
+    grounded_at: sheetDate(row["D.O.G."]),
+    sold_through: textOf(row["SOLD THROUGH"]),
+    kicked_at: sheetDate(row["KICKED"]),
+    back_on_ground_at: sheetDate(row["BACK O.G."]),
+    title_in_house: textOf(row["TITLE IN HOUSE"]),
+    title_clear: textOf(row["TITLE CLEAR"]),
+    title_sent_at: realDate(row["DATE TITLE SENT"]),
+    notes: textOf(row["NOTES"]),
+    // every column as the sheet had it, so nothing the sheet held is lost
+    sheet_row: JSON.stringify(row),
+    sheet_row_at: new Date().toISOString(),
     // Deliberately NOT set from this feed's TITLE CLEAR/TITLE IN HOUSE
     // checkboxes or DATE TITLE SENT - the 8 Sept handoff flags those
     // checkboxes as unreliable ("YES on nearly every row... read from
@@ -180,6 +218,9 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
     "source_total_cost",
     "source_gross",
     "source_net",
+    ...SHEET_ONLY_FIELDS,
+    "sheet_row",
+    "sheet_row_at",
     "updated_at",
   ];
 
@@ -225,9 +266,17 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
 // 2026-12-15 (Michael: "the hierarchy rule should be consistent across the site"): every other field the sheet writes
 // that a person or an app can also set follows the same order: channel, location, origin, pack, FROM, the CFAS columns
 // and FLEET BC. Before, the sheet overwrote these whatever had set them, a person's edit included.
+// The rest of the sheet's columns (2026-12-22): a person can type these in Stock Data too (and the wholesale commission
+// upload writes the people and dates), so the sheet follows the same order for them.
+const SHEET_ONLY_FIELDS = [
+  "year", "make", "model", "trim", "color", "miles", "weblead", "paid_for_how", "buyer_rep", "seller_rep", "grounded_at", "sold_through",
+  "kicked_at", "back_on_ground_at", "title_in_house", "title_clear", "title_sent_at", "notes",
+] as const;
+const DATE_FIELDS = new Set(["sale_date", "purchase_date", "delivered_at", "paid_for_at", "dealer_paid_at", "cfas_funded_at", "grounded_at", "kicked_at", "back_on_ground_at", "title_sent_at"]);
 const APP_FIELDS = [
   "sale_price", "sale_date", "sold_to", "buy_fee", "purchase_price", "purchase_date", "stock_number", "delivered_at", "paid_for_at", "dealer_paid_at",
   "channel", "location", "origin", "pack_amount", "from_raw", "cfas_flag", "cfas_funded_at", "cfas_how", "fleet_bc_raw",
+  ...SHEET_ONLY_FIELDS,
 ] as const;
 
 // each field's column on the sheet, for the import report
@@ -251,6 +300,24 @@ const SHEET_COLUMN: Record<(typeof APP_FIELDS)[number], string> = {
   cfas_funded_at: "CFAS PMT",
   cfas_how: "CHECK/WIRE",
   fleet_bc_raw: "FLEET BC",
+  year: "YEAR",
+  make: "MAKE",
+  model: "MODEL",
+  trim: "TRIM",
+  color: "COLOR",
+  miles: "MILES",
+  weblead: "WEBLEAD",
+  paid_for_how: "CHECK/WIRE2",
+  buyer_rep: "BUYER",
+  seller_rep: "SELLER",
+  grounded_at: "D.O.G.",
+  sold_through: "SOLD THROUGH",
+  kicked_at: "KICKED",
+  back_on_ground_at: "BACK O.G.",
+  title_in_house: "TITLE IN HOUSE",
+  title_clear: "TITLE CLEAR",
+  title_sent_at: "DATE TITLE SENT",
+  notes: "NOTES",
 };
 const WHO_OWNS: Record<string, string> = {
   auction: "the Auction",
@@ -267,28 +334,11 @@ async function keepSaleFieldsFromApps(
 ): Promise<Change[] & { keptFromApps: number }> {
   await ensureVehicleChangeTables();
   await ensureAuctionFeedTables();
+  // every field the sheet writes, dates as YYYY-MM-DD so they compare with the sheet's
   const existing: Array<Record<string, unknown> & { id: string; vin: string }> = await db("vehicle").select(
     "id",
     "vin",
-    "sale_price",
-    "sold_to",
-    "buy_fee",
-    "purchase_price",
-    "stock_number",
-    "channel",
-    "location",
-    "origin",
-    "pack_amount",
-    "from_raw",
-    "cfas_flag",
-    "cfas_how",
-    "fleet_bc_raw",
-    db.raw("to_char(cfas_funded_at, 'YYYY-MM-DD') as cfas_funded_at"),
-    db.raw("to_char(sale_date, 'YYYY-MM-DD') as sale_date"),
-    db.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"),
-    db.raw("to_char(delivered_at, 'YYYY-MM-DD') as delivered_at"),
-    db.raw("to_char(paid_for_at, 'YYYY-MM-DD') as paid_for_at"),
-    db.raw("to_char(dealer_paid_at, 'YYYY-MM-DD') as dealer_paid_at"),
+    ...APP_FIELDS.map((f) => (DATE_FIELDS.has(f) ? db.raw(`to_char(${f}, 'YYYY-MM-DD') as ${f}`) : f)),
   );
   // who set each field by hand, for the report
   const handBy = new Map<string, string | null>();

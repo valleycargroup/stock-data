@@ -10,7 +10,9 @@ import { z } from "zod";
 import { carLabel, diffFields, fieldLabel, noteChange, valueText } from "../lib/activityLog";
 import { can, requirePermission } from "../middleware/requireAuth";
 import { ensureBookExtras } from "../lib/bookExtras";
-import { editVehicle } from "../lib/vehicleEdit";
+import { autoValuesChanged, editVehicle } from "../lib/vehicleEdit";
+import { ensureVehicleSheetColumns } from "../lib/schema";
+import { stockDataView } from "../lib/stockDataView";
 import { lookupInApps } from "../lib/appLookup";
 import { carMoney } from "../lib/rulesBook";
 import { activeMarkets, foldLocation, loadBookConfig, marketLocations } from "../lib/bookConfig";
@@ -120,6 +122,18 @@ router.get("/in-apps", requirePermission("vehicles.add"), async (req, res) => {
   } catch (error) {
     console.error("Failed to look the VIN up in the apps", error);
     return res.status(500).json({ success: false, message: "Failed to look the VIN up in the apps" });
+  }
+});
+
+// GET /sheet-view: every car in the STOCK DATA sheet's own columns (lib/stockDataView.ts), for accounting. It carries
+// pack and everyone's commission, so never for someone limited to their own cars.
+router.get("/sheet-view", requirePermission("vehicles.sheet_view"), async (req, res) => {
+  if (can(req, "vehicles.own_only")) return res.status(403).json({ success: false, message: "Not permitted to open the Stock Data view" });
+  try {
+    return res.json({ success: true, data: await stockDataView() });
+  } catch (error) {
+    console.error("Failed to build the Stock Data view", error);
+    return res.status(500).json({ success: false, message: "Failed to build the Stock Data view" });
   }
 });
 
@@ -282,6 +296,10 @@ router.get("/:id", async (req, res) => {
       // the fields overridden on this car (Edit shows them; nothing writes over them)
       db("vehicle_field_source").where({ vehicle_id: vehicle.id, source: "override" }).select("field", "set_by", "set_at", "reason"),
     ]);
+    // where each field's value came from (Edit shows which ones came in by itself and need a reason to change)
+    const owners = Object.fromEntries(
+      ((await db("vehicle_field_source").where({ vehicle_id: vehicle.id }).select("field", "source")) as { field: string; source: string }[]).map((r) => [r.field, r.source]),
+    );
     // each line's standing with Payroll (paid / ready to pay / waiting on ...), by the pay run's own lanes and gates
     const statusOf = new Map(bookLines.map((l) => [l.id, payStatus(l)]));
     const commissions = rawCommissions.map((c: { id: string; staff_id: string }) => {
@@ -295,7 +313,7 @@ router.get("/:id", async (req, res) => {
       const mine = commissions.filter((c) => foldName(c.staff_id) === me);
       return res.json({ success: true, data: { ...withoutPack(vehicle), costLines, commissions: mine } });
     }
-    return res.json({ success: true, data: { ...vehicle, costLines, commissions, overrides } });
+    return res.json({ success: true, data: { ...vehicle, costLines, commissions, overrides, owners } });
   } catch (error) {
     console.error("Failed to load vehicle", error);
     return res.status(500).json({ success: false, message: "Failed to load vehicle" });
@@ -454,8 +472,36 @@ router.put("/:id", requirePermission("vehicles.edit"), async (req, res) => {
     await ensureVehicleChangeTables();
     await ensureRetailColumns(); // payroll package (2026-12-04): funded_at
     await ensureBookExtras();
+    await ensureVehicleSheetColumns();
+    // a value that came in by itself (an app or the sheet) is changed only by the people given that, with a reason
+    // (lib/vehicleEdit.ts autoValuesChanged). The date we paid for the car: the people who set it (Seller Payments) may
+    // change it too, still with a reason.
+    const auto = await autoValuesChanged(req.params.id, parsed.data as Record<string, unknown>);
+    if (auto === null) return res.status(404).json({ success: false, message: "Vehicle not found" });
+    const changeReason = typeof req.body?.change_reason === "string" ? req.body.change_reason.trim() : "";
+    if (auto.length && req.body?.override !== true) {
+      const allowed = (a: { field: string }) => can(req, "vehicles.change_auto_values") || (a.field === "paid_for_at" && can(req, "vehicles.paid_for"));
+      const refused = auto.filter((a) => !allowed(a));
+      if (refused.length) {
+        return res.status(403).json({
+          success: false,
+          message: `Not permitted to change a value that came in by itself: ${refused.map((a) => `${fieldLabel(a.field)} (${a.from})`).join(", ")}`,
+          fields: refused.map((a) => a.field),
+        });
+      }
+      if (changeReason.length < 3) {
+        return res.status(400).json({
+          success: false,
+          message: `Say why: ${auto.map((a) => `${fieldLabel(a.field)} (${a.from})`).join(", ")} came in by itself`,
+          needsReason: auto.map((a) => a.field),
+        });
+      }
+    }
     // A field edited here is the person's from now on: no feed overwrites it (lib/vehicleEdit.ts).
-    const edited = await editVehicle(req.params.id, parsed.data, req.user?.email ?? null, { overrideReason: req.body?.override === true ? overrideReason : null });
+    const edited = await editVehicle(req.params.id, parsed.data, req.user?.email ?? null, {
+      overrideReason: req.body?.override === true ? overrideReason : null,
+      changeReason: auto.length && req.body?.override !== true ? changeReason : null,
+    });
     const vehicle = edited?.updated ?? null;
     if (edited) {
       // Activity > Change log: the same fields, before and after

@@ -38,6 +38,18 @@ const OVERRIDE_LABELS: Record<string, string> = {
   sold_to: "Sold to", buy_fee: "Buy fee",
 };
 
+// where a value came in by itself (it can be changed only by the people given that, with a reason)
+const AUTO_FROM: Record<string, string> = { crm: "the CRM", auction: "the Auction", fleet_command: "Fleet Command", quickbooks: "QuickBooks", csv: "the sheet" };
+const blank = (v: unknown) => v === undefined || v === null || v === "";
+const same = (a: unknown, b: unknown) => {
+  if (blank(a) && blank(b)) return true;
+  if (blank(a) || blank(b)) return false;
+  const na = Number(a);
+  const nb = Number(b);
+  if (typeof a !== "boolean" && !Number.isNaN(na) && !Number.isNaN(nb) && String(a).trim() !== "" && String(b).trim() !== "") return na === nb;
+  return String(a).trim() === String(b).trim();
+};
+
 const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
   const book = useBookConfig(); // channel suggestions and the pack rule (Settings > Book setup)
   const navigate = useNavigate();
@@ -51,6 +63,19 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
   const [asOverride, setAsOverride] = useState(false);
   const [overrideReason, setOverrideReason] = useState("");
   const overrides = (vehicle as VehicleDetail | undefined)?.overrides ?? [];
+  // A value an app or the sheet put in: changing it needs "Change a value from an app or the sheet" (Settings > Access)
+  // and a reason (the date we paid for the car: also the people who set it). An override skips this.
+  const owners = (vehicle as VehicleDetail | undefined)?.owners ?? {};
+  const canChangeAuto = mode === "edit" && can(user, "vehicles.change_auto_values");
+  const [changeReason, setChangeReason] = useState("");
+  const startValues = vehicle ? (mapVehicleToFormValues(vehicle) as Record<string, unknown>) : {};
+  // the app a field's value came from, or null when it was typed here (a value with no record of where it came from was in the sheet)
+  const autoFrom = (field: string): string | null => {
+    if (mode !== "edit" || blank(startValues[field])) return null;
+    const owner = owners[field] ?? "csv";
+    return AUTO_FROM[owner] ?? null;
+  };
+  const mayChangeAuto = (field: string) => canChangeAuto || (field === "paid_for_at" && canPaidFor);
   // "Bought from": the names already in the book, most used first (a new one can still be typed)
   const [fromNames, setFromNames] = useState<string[]>([]);
   useEffect(() => {
@@ -110,6 +135,22 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
   }, []);
 
   const watched = watch();
+  const autoChanged = Object.keys(startValues).filter(
+    (f) => f !== "vin" && f !== "pack_override" && autoFrom(f) && !same((watched as Record<string, unknown>)[f], startValues[f]),
+  );
+  const needsChangeReason = !asOverride && autoChanged.length > 0;
+  // locked: a value that came in by itself, for a person who may not change it (still open while saving as an override)
+  const lock = (field: string): { readOnly?: boolean; className?: string; title?: string } => {
+    const from = autoFrom(field);
+    const locked = !!from && !asOverride && !mayChangeAuto(field);
+    return locked
+      ? { readOnly: true, className: "bg-muted text-muted-foreground", title: `From ${from}. Only people given "Change a value from an app or the sheet" can change it.` }
+      : {};
+  };
+  const From = ({ field }: { field: string }) => {
+    const from = autoFrom(field);
+    return from ? <span className="text-xs text-muted-foreground">From {from}</span> : null;
+  };
   const showPackWarning =
     !watched.pack_override &&
     packMismatch({
@@ -122,6 +163,10 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
   const onSubmit = async (values: VehicleFormSchema) => {
     if (asOverride && overrideReason.trim().length < 3) {
       toast({ variant: "destructive", title: "Say why it is an override", description: "An override needs a reason." });
+      return;
+    }
+    if (needsChangeReason && changeReason.trim().length < 3) {
+      toast({ variant: "destructive", title: "Say why you changed it", description: "A value that came from an app or the sheet needs a reason." });
       return;
     }
     try {
@@ -140,6 +185,7 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
             ...(canPaidFor ? { paid_for_at: paidFor ?? null } : {}),
           },
           asOverride ? { reason: overrideReason.trim() } : undefined,
+          needsChangeReason ? changeReason.trim() : undefined,
         );
         toast({ title: asOverride ? "Saved as an override" : "Vehicle updated" });
         navigate(`/vehicles/${vehicle.id}`);
@@ -186,20 +232,24 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="stock_number">Stock #</Label>
-          <Input id="stock_number" {...register("stock_number")} />
+          <Input id="stock_number" {...register("stock_number")} {...lock("stock_number")} />
+          <From field="stock_number" />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="title_status">Title status</Label>
-          <Input id="title_status" {...register("title_status")} />
+          <Input id="title_status" {...register("title_status")} {...lock("title_status")} />
+          <From field="title_status" />
         </div>
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="location">Location</Label>
-          <Input id="location" {...register("location")} />
+          <Input id="location" {...register("location")} {...lock("location")} />
+          <From field="location" />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="channel">Channel</Label>
-          <Input id="channel" list="channel-options" {...register("channel")} />
+          <Input id="channel" list="channel-options" {...register("channel")} {...lock("channel")} />
+          <From field="channel" />
           <datalist id="channel-options">
             {activeChannels(book).map((x) => x.name).map((c) => (
               <option key={c} value={c} />
@@ -209,11 +259,13 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="origin">Origin</Label>
-          <Input id="origin" {...register("origin")} />
+          <Input id="origin" {...register("origin")} {...lock("origin")} />
+          <From field="origin" />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="from_raw">Bought from</Label>
-          <Input id="from_raw" list="from-options" placeholder="Pick or type, e.g. AZ BUY CENTER, MANHEIM" {...register("from_raw")} />
+          <Input id="from_raw" list="from-options" placeholder="Pick or type, e.g. AZ BUY CENTER, MANHEIM" {...register("from_raw")} {...lock("from_raw")} />
+          <From field="from_raw" />
           <datalist id="from-options">
             {fromNames.map((n) => (
               <option key={n} value={n} />
@@ -223,27 +275,30 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="purchase_price">Purchase price</Label>
-          <Input id="purchase_price" type="number" step="0.01" {...register("purchase_price")} />
+          <Input id="purchase_price" type="number" step="0.01" {...register("purchase_price")} {...lock("purchase_price")} />
+          <From field="purchase_price" />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="purchase_date">Purchase date</Label>
-          <Input id="purchase_date" type="date" {...register("purchase_date")} />
+          <Input id="purchase_date" type="date" {...register("purchase_date")} {...lock("purchase_date")} />
+          <From field="purchase_date" />
         </div>
 
         {canPaidFor && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="paid_for_at">Date we paid for the car</Label>
             <div className="flex items-center gap-2">
-              <Input id="paid_for_at" type="date" className="flex-1" {...register("paid_for_at")} />
+              <Input id="paid_for_at" type="date" {...register("paid_for_at")} {...lock("paid_for_at")} className={`flex-1 ${lock("paid_for_at").className ?? ""}`} />
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={!watched.purchase_date || watched.paid_for_at === watched.purchase_date}
+                disabled={!watched.purchase_date || watched.paid_for_at === watched.purchase_date || !!lock("paid_for_at").readOnly}
                 onClick={() => setValue("paid_for_at", watched.purchase_date ?? undefined, { shouldDirty: true })}>
                 Same as purchase date
               </Button>
             </div>
+            <From field="paid_for_at" />
             <span className="text-xs text-muted-foreground">
               The day the seller was paid. Buy Center commission goes on a pay run only once this is filled in, so leave it empty until the seller is
               really paid.
@@ -254,17 +309,20 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="sale_price">Sale price</Label>
-          <Input id="sale_price" type="number" step="0.01" {...register("sale_price")} />
+          <Input id="sale_price" type="number" step="0.01" {...register("sale_price")} {...lock("sale_price")} />
+          <From field="sale_price" />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="sale_date">Sale date</Label>
-          <Input id="sale_date" type="date" {...register("sale_date")} />
+          <Input id="sale_date" type="date" {...register("sale_date")} {...lock("sale_date")} />
+          <From field="sale_date" />
         </div>
 
         {mode === "edit" && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="funded_at">Funded date</Label>
-            <Input id="funded_at" type="date" {...register("funded_at")} />
+            <Input id="funded_at" type="date" {...register("funded_at")} {...lock("funded_at")} />
+          <From field="funded_at" />
             <span className="text-xs text-muted-foreground">Retail cars only: the day the bank funded it, or the cash was in the bank. It lets the retail commission go on the next Retail pay run.</span>
           </div>
         )}
@@ -272,7 +330,8 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="pack_amount">Pack amount</Label>
-          <Input id="pack_amount" type="number" step="0.01" {...register("pack_amount")} />
+          <Input id="pack_amount" type="number" step="0.01" {...register("pack_amount")} {...lock("pack_amount")} />
+          <From field="pack_amount" />
           {watched.location || watched.channel ? (
             <span className="text-xs text-muted-foreground">
               Expected: ${expectedPack(watched.location ?? null, watched.channel ?? null)}
@@ -286,7 +345,8 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
         {canFee && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="auction_fee">Auction fee paid</Label>
-            <Input id="auction_fee" type="number" step="0.01" min="0" {...register("auction_fee")} />
+            <Input id="auction_fee" type="number" step="0.01" min="0" {...register("auction_fee")} {...lock("auction_fee")} />
+          <From field="auction_fee" />
             <span className="text-xs text-muted-foreground">The fee we paid the auction when we bought this car. Counted in total cost while Settings &gt; Book Rules says so.</span>
           </div>
         )}
@@ -316,6 +376,17 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
               </li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {needsChangeReason && (
+        <div className="flex flex-col gap-2 rounded-md border border-amber-500/60 bg-amber-50 px-4 py-3 dark:bg-amber-950/30">
+          <Label htmlFor="change_reason">Why are you changing it? (required)</Label>
+          <span className="text-xs text-muted-foreground">
+            {autoChanged.map((f) => `${OVERRIDE_LABELS[f] ?? f.replace(/_/g, " ")} (from ${autoFrom(f)})`).join(", ")} came in by itself. The reason
+            is kept in the car's History. Whether an app can change it again follows Settings &gt; Book Rules.
+          </span>
+          <Input id="change_reason" placeholder="e.g. the CRM has the wrong price, the PO says 12,500" value={changeReason} onChange={(e) => setChangeReason(e.target.value)} />
         </div>
       )}
 

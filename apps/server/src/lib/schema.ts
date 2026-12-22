@@ -169,6 +169,34 @@ export async function ensureVehicleAuditColumns() {
   vehicleAuditColumnsEnsured = true;
 }
 
+// The rest of the STOCK DATA sheet's columns (Michael, 2026-12-22: accounting must be able to work in Stock Data the
+// way they work in the shared sheet). Until now the upload kept 22 of its 54 columns; these keep the others a person
+// types in (the money columns the sheet works out by formula, Stock Data works out itself: lib/stockDataView.ts).
+// sheet_row: the whole last uploaded row as the sheet had it, every column, so nothing the sheet held is lost.
+let vehicleSheetColumnsEnsured = false;
+export async function ensureVehicleSheetColumns() {
+  if (vehicleSheetColumnsEnsured) return;
+  await db.raw(`
+    ALTER TABLE vehicle
+    ADD COLUMN IF NOT EXISTS year text,
+    ADD COLUMN IF NOT EXISTS make text,
+    ADD COLUMN IF NOT EXISTS model text,
+    ADD COLUMN IF NOT EXISTS trim text,
+    ADD COLUMN IF NOT EXISTS color text,
+    ADD COLUMN IF NOT EXISTS miles integer,
+    ADD COLUMN IF NOT EXISTS weblead text,
+    ADD COLUMN IF NOT EXISTS paid_for_how text,
+    ADD COLUMN IF NOT EXISTS sold_through text,
+    ADD COLUMN IF NOT EXISTS back_on_ground_at date,
+    ADD COLUMN IF NOT EXISTS title_in_house text,
+    ADD COLUMN IF NOT EXISTS title_clear text,
+    ADD COLUMN IF NOT EXISTS notes text,
+    ADD COLUMN IF NOT EXISTS sheet_row jsonb,
+    ADD COLUMN IF NOT EXISTS sheet_row_at timestamptz
+  `);
+  vehicleSheetColumnsEnsured = true;
+}
+
 // D2D is a genuinely separate deal book (own VINs, own fee/goodwill
 // columns - see the AUCTION feed) rather than an extension of `vehicle`,
 // so it gets its own table. See VB-820.

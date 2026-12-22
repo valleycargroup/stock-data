@@ -38,6 +38,20 @@ export const vehicleUpdateSchema = vehicleCreateSchema.partial().extend({
   auction_fee: z.coerce.number().min(0).nullish(),
   // the day the seller was paid (the Buy Center pay gate), by people with "Set the date we paid for a car"
   paid_for_at: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "The date we paid for the car must be a date").nullish(),
+  // the rest of the STOCK DATA sheet's columns (2026-12-22)
+  year: z.string().trim().max(10).nullish(),
+  make: z.string().trim().max(60).nullish(),
+  model: z.string().trim().max(80).nullish(),
+  trim: z.string().trim().max(80).nullish(),
+  color: z.string().trim().max(40).nullish(),
+  miles: z.coerce.number().int().min(0).max(9_999_999).nullish(),
+  weblead: z.string().trim().max(80).nullish(),
+  paid_for_how: z.string().trim().max(80).nullish(),
+  sold_through: z.string().trim().max(120).nullish(),
+  back_on_ground_at: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Back on the ground must be a date").nullish(),
+  title_in_house: z.string().trim().max(20).nullish(),
+  title_clear: z.string().trim().max(20).nullish(),
+  notes: z.string().trim().max(5000).nullish(),
 });
 
 export type VehicleUpdateInput = z.infer<typeof vehicleUpdateSchema>;

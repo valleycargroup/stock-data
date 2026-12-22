@@ -180,6 +180,23 @@ export interface VehicleDetail extends Vehicle {
   costLines: VehicleCostLine[];
   commissions: VehicleCommission[];
   overrides?: VehicleOverride[]; // fields set as an override (nothing writes over them)
+  // where each field's value came from: crm / auction / fleet_command / quickbooks / csv (the sheet) / hand / override
+  owners?: Record<string, string>;
+}
+
+// The Stock Data view (GET /api/vehicles/sheet-view): every car in the STOCK DATA sheet's own columns
+export type ViewColumnType = "text" | "date" | "money" | "number" | "flag";
+export interface ViewColumn {
+  key: string;
+  heading: string;
+  type: ViewColumnType;
+  worked?: boolean;
+  note?: string;
+}
+export interface ViewRow {
+  id: string;
+  v: Record<string, string | number | null>;
+  sheet: { total_cost: number | null; gross: number | null; net: number | null };
 }
 
 export interface VehicleListMeta {
@@ -1378,10 +1395,20 @@ export const vehiclesApi = {
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to create vehicle");
     return response.data.data;
   },
-  async update(id: string, payload: Partial<VehicleFormValues>, override?: { reason: string }): Promise<Vehicle> {
-    const body = override ? { ...payload, override: true, override_reason: override.reason } : payload;
+  // override: save as an override (with its reason); changeReason: why a value that came in by itself is changed
+  async update(id: string, payload: Partial<VehicleFormValues>, override?: { reason: string } | null, changeReason?: string): Promise<Vehicle> {
+    const body = {
+      ...payload,
+      ...(override ? { override: true, override_reason: override.reason } : {}),
+      ...(changeReason ? { change_reason: changeReason } : {}),
+    };
     const response = await api.put<ApiResponse<Vehicle>>(`/api/vehicles/${id}`, body);
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to update vehicle");
+    return response.data.data;
+  },
+  async sheetView(): Promise<{ columns: ViewColumn[]; rows: ViewRow[] }> {
+    const response = await api.get<ApiResponse<{ columns: ViewColumn[]; rows: ViewRow[] }>>("/api/vehicles/sheet-view");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the Stock Data view");
     return response.data.data;
   },
 };
