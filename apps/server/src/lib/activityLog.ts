@@ -229,6 +229,7 @@ declare global {
 
 // Plain names for the fields people change most. Anything else is shown from its column name.
 export const FIELD_LABELS: Record<string, string> = {
+  cost_line: "Cost line",
   vin: "VIN",
   stock_number: "Stock #",
   year: "Year",
@@ -352,6 +353,9 @@ const CATALOGUE: Record<string, { area: string; action: string }> = {
   "POST /api/auth/password": { area: "Account", action: "Changed their password" },
   "POST /api/vehicles": { area: "Vehicles", action: "Added a car" },
   "PUT /api/vehicles/:id": { area: "Vehicles", action: "Edited a car" },
+  "POST /api/vehicles/:id/cost-lines": { area: "Vehicles", action: "Added a cost line" },
+  "PUT /api/vehicles/:id/cost-lines/:lineId": { area: "Vehicles", action: "Changed a cost line" },
+  "DELETE /api/vehicles/:id/cost-lines/:lineId": { area: "Vehicles", action: "Removed a cost line" },
   "POST /api/vehicles/import": { area: "Vehicles", action: "Uploaded STOCK_DATA" },
   "POST /api/exports/:key": { area: "Exports", action: "Exported a sheet" },
   "POST /api/reps/import": { area: "Buyers & Sellers", action: "Uploaded the wholesale commission sheet" },

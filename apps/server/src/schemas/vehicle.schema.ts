@@ -52,6 +52,36 @@ export const vehicleUpdateSchema = vehicleCreateSchema.partial().extend({
   title_in_house: z.string().trim().max(20).nullish(),
   title_clear: z.string().trim().max(20).nullish(),
   notes: z.string().trim().max(5000).nullish(),
+  // and the sheet columns other parts of the book also fill (2026-12-22, step 3: every sheet column editable)
+  buyer_rep: z.string().trim().max(80).nullish(),
+  seller_rep: z.string().trim().max(80).nullish(),
+  grounded_at: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "D.O.G. must be a date").nullish(),
+  delivered_at: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "D-DELV must be a date").nullish(),
+  sold_to: z.string().trim().max(160).nullish(),
+  kicked_at: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "KICKED must be a date").nullish(),
+  buy_fee: z.coerce.number().min(0).max(100000).nullish(),
+  dealer_paid_at: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "SALE PAID DATE must be a date").nullish(),
+  title_sent_at: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "DATE TITLE SENT must be a date").nullish(),
+  retail_total: z.coerce.number().nullish(),
+  retail_doc: z.coerce.number().nullish(),
+  retail_recon_fee: z.coerce.number().nullish(),
+  cfas_flag: z.boolean().nullish(),
+  cfas_funded_at: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "CFAS PMT must be a date").nullish(),
+  cfas_how: z.string().trim().max(80).nullish(),
+  fleet_bc_raw: z.string().trim().max(120).nullish(),
 });
+
+// A cost line typed in on the car's page (2026-12-22, step 4): what the PDI / TRANS tabs of the sheet hold
+export const costLineSchema = z.object({
+  kind: z.enum(["pdi", "retail_pdi", "transport_in", "transport_out", "kicked"]),
+  amount: z.coerce.number().refine((n) => Number.isFinite(n) && n !== 0 && Math.abs(n) < 1_000_000, "Enter an amount other than zero"),
+  line_date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "The date must be a date").nullish(),
+  vendor: z.string().trim().max(160).nullish(),
+  invoice_number: z.string().trim().max(80).nullish(),
+  description: z.string().trim().max(500).nullish(),
+  check_number: z.string().trim().max(40).nullish(),
+  paid_date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "The paid date must be a date").nullish(),
+});
+export type CostLineInput = z.infer<typeof costLineSchema>;
 
 export type VehicleUpdateInput = z.infer<typeof vehicleUpdateSchema>;

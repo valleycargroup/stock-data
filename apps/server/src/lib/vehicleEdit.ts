@@ -10,15 +10,10 @@ import type { VehicleUpdateInput } from "../schemas/vehicle.schema";
 // opts.changeReason: why a value that came in by itself was changed (autoValuesChanged below); kept on every field changed.
 export async function editVehicle(id: string, data: VehicleUpdateInput, by: string | null, opts: { overrideReason?: string | null; changeReason?: string | null } = {}) {
   return db.transaction(async (trx) => {
+    // every date column as YYYY-MM-DD, so a date typed again is not seen as a change
     const before = await trx("vehicle")
       .where({ id })
-      .first(
-        "*",
-        trx.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"),
-        trx.raw("to_char(sale_date, 'YYYY-MM-DD') as sale_date"),
-        trx.raw("to_char(funded_at, 'YYYY-MM-DD') as funded_at"),
-        trx.raw("to_char(paid_for_at, 'YYYY-MM-DD') as paid_for_at"),
-      );
+      .first("*", ...[...DATE_COLS].map((c) => trx.raw(`to_char(${c}, 'YYYY-MM-DD') as ${c}`)));
     if (!before) return null;
     const [updated] = await trx("vehicle")
       .where({ id })
@@ -42,7 +37,7 @@ export async function editVehicle(id: string, data: VehicleUpdateInput, by: stri
 // and always with a reason. Filling an empty box, or changing what a person typed, needs neither. An override is its own
 // thing (Override a value). A value nobody has claimed came in with the sheet before sources were recorded.
 const AUTO_SOURCES = new Set(["crm", "auction", "fleet_command", "quickbooks", "csv"]);
-const DATE_COLS = new Set(["purchase_date", "sale_date", "funded_at", "paid_for_at", "delivered_at", "dealer_paid_at", "cfas_funded_at", "grounded_at", "kicked_at", "back_on_ground_at", "title_sent_at"]);
+export const DATE_COLS = new Set(["purchase_date", "sale_date", "funded_at", "paid_for_at", "delivered_at", "dealer_paid_at", "cfas_funded_at", "grounded_at", "kicked_at", "back_on_ground_at", "title_sent_at"]);
 
 export interface AutoChange {
   field: string;

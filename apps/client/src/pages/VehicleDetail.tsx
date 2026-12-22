@@ -1,6 +1,8 @@
 import { can } from "@/lib/api";
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import CostLinesCard from "@/components/vehicles/CostLinesCard";
+import { SHEET_SECTIONS } from "@/components/vehicles/vehicle-form/formConfig";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -68,8 +70,15 @@ const VehicleDetail = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [bcOpen, setBcOpen] = useState(false);
   const [wsOpen, setWsOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
+  // a change on the page (a cost line, a commission): the car again, and the summary / money worked out again
+  const [version, setVersion] = useState(0);
   const reload = () => {
-    if (id) vehiclesApi.get(id).then(setVehicle).catch(() => undefined);
+    if (id)
+      vehiclesApi
+        .get(id)
+        .then((v) => (setVehicle(v), setVersion((n) => n + 1)))
+        .catch(() => undefined);
   };
   const removeWs = async (lineId: string) => {
     if (!vehicle || !window.confirm("Remove this typed-in wholesale commission? The rule from the apps fills that side again if it can.")) return;
@@ -121,6 +130,23 @@ const VehicleDetail = () => {
   const day = (v: string | null | undefined) => (v ? v.slice(0, 10) : "—");
   // a CFAS car is paid for by the lender, so its own paid-for date isn't missing until it's settled
   const cfasFunded = !!more.cfas_flag || !!more.cfas_funded_at;
+  // the page's tabs (?tab=): details, costs, across the apps, history
+  const canStory = can(user, "vehicles.story");
+  const tabs = [
+    { key: "details", label: "Details" },
+    { key: "costs", label: `Costs (${vehicle.costLines.length})` },
+    ...(canStory ? [{ key: "apps", label: "Across the apps" }, { key: "history", label: "History" }] : []),
+  ];
+  const tab = tabs.some((t) => t.key === params.get("tab")) ? params.get("tab")! : "details";
+  const raw = vehicle as unknown as Record<string, unknown>;
+  const sheetText = (name: string, type: string): string => {
+    const v = raw[name];
+    if (type === "flag") return v ? "Yes" : "No";
+    if (v === null || v === undefined || v === "") return "—";
+    if (type === "date") return day(String(v));
+    if (type === "number") return name === "miles" ? Number(v).toLocaleString() : formatMoney(String(v));
+    return String(v);
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -136,7 +162,7 @@ const VehicleDetail = () => {
         )}
       </div>
 
-      <VehicleSummary car={more} showPack={!isRep} showMoney={can(user, "vehicles.money")} />
+      <VehicleSummary key={`s${version}`} car={more} showPack={!isRep} showMoney={can(user, "vehicles.money")} />
 
       {mismatch && (
         <div className="rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
@@ -144,6 +170,27 @@ const VehicleDetail = () => {
         </div>
       )}
 
+      <div className="flex gap-1 border-b">
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${tab === t.key ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+            onClick={() => setParams(t.key === "details" ? {} : { tab: t.key }, { replace: true })}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "costs" && <CostLinesCard vehicleId={vehicle.id} lines={vehicle.costLines} onChanged={reload} />}
+      {tab === "apps" && canStory && (
+        <VehicleStory id={vehicle.id} purchasePrice={vehicle.purchase_price} salePrice={vehicle.sale_price} pack={vehicle.pack_amount} buyFee={vehicle.buy_fee} part="story" />
+      )}
+      {tab === "history" && canStory && (
+        <VehicleStory id={vehicle.id} purchasePrice={vehicle.purchase_price} salePrice={vehicle.sale_price} pack={vehicle.pack_amount} buyFee={vehicle.buy_fee} part="history" />
+      )}
+
+      {tab === "details" && (
+        <>
       <Card>
         <CardHeader>
           <CardTitle className="text-sm font-semibold text-muted-foreground">Purchase</CardTitle>
@@ -194,39 +241,24 @@ const VehicleDetail = () => {
         </CardContent>
       </Card>
 
+      {/* the rest of the STOCK DATA sheet's columns (changed on the Edit page) */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-semibold text-muted-foreground">Cost lines</CardTitle>
+          <CardTitle className="text-sm font-semibold text-muted-foreground">More from the sheet</CardTitle>
         </CardHeader>
-        <CardContent>
-          {vehicle.costLines.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No cost lines yet.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead>Vendor</TableHead>
-                  <TableHead>Amount</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Payment</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {vehicle.costLines.map((line) => (
-                  <TableRow key={line.id}>
-                    <TableCell>{line.cost_type}</TableCell>
-                    <TableCell>{line.description ?? "—"}</TableCell>
-                    <TableCell>{line.vendor ?? "—"}</TableCell>
-                    <TableCell>{formatMoney(line.amount)}</TableCell>
-                    <TableCell>{shortDate(line.line_date ?? null)}</TableCell>
-                    <TableCell>{line.payment_id ?? "—"}</TableCell>
-                  </TableRow>
+        <CardContent className="flex flex-col gap-4">
+          {SHEET_SECTIONS.map((section) => (
+            <div key={section.title} className="flex flex-col gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{section.title}</span>
+              <div className="grid grid-cols-3 gap-4">
+                {section.fields.map((f) => (
+                  <div key={f.name} className={f.type === "long" ? "col-span-3" : ""}>
+                    <Field label={`${f.label} (${f.heading})`} value={sheetText(f.name, f.type)} />
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
-          )}
+              </div>
+            </div>
+          ))}
         </CardContent>
       </Card>
 
@@ -305,9 +337,11 @@ const VehicleDetail = () => {
 
       {/* Darren's money waterfall and the lead / retail / buyback / kicked bands (full admin: other people's
           commission and pack never reach a rep) */}
-      {can(user, "vehicles.money") && <VehicleMoney id={vehicle.id} />}
+      {can(user, "vehicles.money") && <VehicleMoney key={`m${version}`} id={vehicle.id} />}
       {/* dashboard-d2d package (2026-12-04): standing adjustments and goodwill / assistance on this car */}
       {can(user, "vehicles.money") && <VehicleAdjustments id={vehicle.id} />}
+        </>
+      )}
 
       {can(user, "vehicles.ws_hand_entry") && (
         <WsEntryDialog
@@ -333,10 +367,6 @@ const VehicleDetail = () => {
         />
       )}
 
-      {/* the whole car across the CRM, Fleet Command and the Auction (full admin) */}
-      {can(user, "vehicles.story") && (
-        <VehicleStory id={vehicle.id} purchasePrice={vehicle.purchase_price} salePrice={vehicle.sale_price} pack={vehicle.pack_amount} buyFee={vehicle.buy_fee} />
-      )}
     </div>
   );
 };

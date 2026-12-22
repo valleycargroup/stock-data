@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { ArrowDown, ArrowUp, Columns3, Download, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { vehiclesApi, type ViewColumn, type ViewRow } from "@/lib/api";
+import { can, vehiclesApi, type ViewColumn, type ViewRow } from "@/lib/api";
 
 // The Stock Data view: every car in the STOCK DATA sheet's own columns and order, so accounting can work here the way
 // they work in the sheet. Worked-out columns (RECON, TOTAL COST, GROSS ...) come from the book's own lines and rules.
@@ -96,6 +98,29 @@ function sheetDiff(row: ViewRow, key: string): number | null {
   return Math.abs(Number(book) - sheet) > 1 ? sheet : null;
 }
 
+// what a typed cell sends to the car (PUT /api/vehicles/:id): empty = cleared
+function toField(col: ViewColumn, typed: string): string | number | boolean | null {
+  const t = typed.trim();
+  if (col.type === "flag") return /^(y|yes|true|1|x)$/i.test(t);
+  if (!t) return null;
+  if (col.type === "money" || col.type === "number") {
+    const n = Number(t.replace(/[$,]/g, ""));
+    if (!Number.isFinite(n)) throw new Error(`${col.heading} must be a number`);
+    return col.field === "miles" ? Math.round(n) : n;
+  }
+  if (col.type === "date") {
+    const us = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(t);
+    if (us) {
+      const y = us[3].length === 2 ? `20${us[3]}` : us[3];
+      return `${y}-${us[1].padStart(2, "0")}-${us[2].padStart(2, "0")}`;
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
+    throw new Error(`${col.heading} must be a date, e.g. 12/22/2026`);
+  }
+  return t;
+}
+const editText = (col: ViewColumn, v: Value): string => (isBlank(v) ? "" : col.type === "money" || col.type === "number" ? String(v) : show(col, v));
+
 function csvCell(v: string): string {
   return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
@@ -121,6 +146,60 @@ const StockDataView = () => {
     }
   });
   const [pin, setPin] = useState(() => localStorage.getItem(PIN_KEY) !== "off");
+  // typing in the view (like the sheet): "Change cells" on, click a cell that is one field on the car
+  const { user } = useAuth();
+  const canEdit = can(user, "vehicles.edit");
+  const [editMode, setEditMode] = useState(false);
+  const [cell, setCell] = useState<{ id: string; key: string; text: string } | null>(null);
+  const [asking, setAsking] = useState<{ id: string; col: ViewColumn; value: string | number | boolean | null; message: string } | null>(null);
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+  const busy = useRef(false); // Enter then blur (or the reason box taking focus) must save once
+
+  // after a change: the whole view again (TOTAL COST, GROSS, NET ... are worked out on the server)
+  const refresh = useCallback(() => {
+    vehiclesApi
+      .sheetView()
+      .then((d) => setRows(d.rows))
+      .catch(() => undefined);
+  }, []);
+
+  async function saveCell(id: string, col: ViewColumn, value: string | number | boolean | null, why?: string) {
+    if (busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    try {
+      await vehiclesApi.update(id, { [col.field!]: value } as never, null, why);
+      setRows((rs) => rs.map((r) => (r.id === id ? { ...r, v: { ...r.v, [col.key]: typeof value === "boolean" ? (value ? "YES" : null) : value } } : r)));
+      setCell(null);
+      setAsking(null);
+      setReason("");
+      toast({ title: `${col.heading} saved` });
+      refresh();
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Not saved";
+      // a value that came in from an app or the sheet: the server asks why (lib/vehicleEdit.ts autoValuesChanged)
+      if (/^Say why/.test(message) && !why) {
+        setAsking({ id, col, value, message });
+        setCell(null);
+      } else toast({ variant: "destructive", title: "Not saved", description: message });
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  }
+  function commitCell(r: ViewRow, col: ViewColumn) {
+    if (!cell || busy.current) return;
+    if (cell.text === editText(col, r.v[col.key])) return setCell(null);
+    let value: string | number | boolean | null;
+    try {
+      value = toField(col, cell.text);
+    } catch (e) {
+      toast({ variant: "destructive", title: "Check the value", description: e instanceof Error ? e.message : undefined });
+      return;
+    }
+    saveCell(r.id, col, value);
+  }
 
   useEffect(() => {
     let live = true;
@@ -251,6 +330,12 @@ const StockDataView = () => {
           <input type="checkbox" className="h-4 w-4" checked={onlyDiffs} onChange={(e) => (setOnlyDiffs(e.target.checked), setPage(1))} />
           Only cars where the book differs from the sheet
         </label>
+        {canEdit && (
+          <label className="flex items-center gap-1.5 text-sm" title="Click a cell to type in it. Enter saves, Esc cancels. Worked-out columns (marked •) and the commission columns can't be typed in.">
+            <input type="checkbox" className="h-4 w-4" checked={editMode} onChange={(e) => (setEditMode(e.target.checked), setCell(null))} />
+            Change cells
+          </label>
+        )}
         <label className="flex items-center gap-1.5 text-sm">
           <input type="checkbox" className="h-4 w-4" checked={pin} onChange={(e) => setPin(e.target.checked)} />
           Keep VIN and STOCK # at the left
@@ -339,17 +424,47 @@ const StockDataView = () => {
             {onPage.map((r) => (
               <tr
                 key={r.id}
-                className="group cursor-pointer"
-                onClick={(e) => (e.ctrlKey || e.metaKey ? window.open(`/vehicles/${r.id}`, "_blank") : navigate(`/vehicles/${r.id}`))}
+                className={`group ${editMode ? "" : "cursor-pointer"}`}
+                onClick={(e) => (editMode ? undefined : e.ctrlKey || e.metaKey ? window.open(`/vehicles/${r.id}`, "_blank") : navigate(`/vehicles/${r.id}`))}
               >
                 {shown.map((c) => {
                   const diff = sheetDiff(r, c.key);
+                  const editing = cell?.id === r.id && cell.key === c.key;
+                  const typable = editMode && !!c.field;
+                  if (editing) {
+                    return (
+                      <td key={c.key} style={stickyStyle(c.key, 10)} className="border-b bg-amber-50 p-0">
+                        <input
+                          autoFocus
+                          disabled={saving}
+                          className={`w-full min-w-[7rem] border-2 border-primary px-1.5 py-0.5 text-xs outline-none ${c.type === "money" || c.type === "number" ? "text-right" : ""}`}
+                          value={cell.text}
+                          placeholder={c.type === "date" ? "m/d/yyyy" : c.type === "flag" ? "YES or blank" : ""}
+                          onChange={(e) => setCell({ ...cell, text: e.target.value })}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") commitCell(r, c);
+                            if (e.key === "Escape") setCell(null);
+                          }}
+                          onBlur={() => commitCell(r, c)}
+                        />
+                      </td>
+                    );
+                  }
                   return (
                     <td
                       key={c.key}
                       style={stickyStyle(c.key, 10)}
-                      title={diff !== null ? `The sheet says ${show(c, diff)}` : undefined}
-                      className={`relative whitespace-nowrap border-b bg-background px-2 py-1 group-hover:bg-muted ${c.type === "money" || c.type === "number" ? "text-right tabular-nums" : ""} ${
+                      title={diff !== null ? `The sheet says ${show(c, diff)}` : typable ? "Click to change" : undefined}
+                      onClick={
+                        editMode
+                          ? (e) => {
+                              e.stopPropagation();
+                              if (c.key === "vin") navigate(`/vehicles/${r.id}`);
+                              else if (c.field) setCell({ id: r.id, key: c.key, text: editText(c, r.v[c.key]) });
+                            }
+                          : undefined
+                      }
+                      className={`relative whitespace-nowrap border-b bg-background px-2 py-1 group-hover:bg-muted ${typable ? "cursor-text hover:outline hover:outline-1 hover:outline-primary/50" : ""} ${editMode && c.key === "vin" ? "cursor-pointer underline" : ""} ${c.type === "money" || c.type === "number" ? "text-right tabular-nums" : ""} ${
                         PINNED.includes(c.key) ? "overflow-hidden text-ellipsis" : ""
                       }`}
                     >
@@ -407,6 +522,24 @@ const StockDataView = () => {
           </Button>
         </div>
       </div>
+
+      <Dialog open={!!asking} onOpenChange={(o) => !o && !saving && (setAsking(null), setReason(""))}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Why are you changing it?</DialogTitle>
+            <DialogDescription>{asking?.message}. The reason is kept in the car's History.</DialogDescription>
+          </DialogHeader>
+          <Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. the PO says 12,500" onKeyDown={(e) => e.key === "Enter" && reason.trim().length >= 3 && asking && saveCell(asking.id, asking.col, asking.value, reason.trim())} />
+          <DialogFooter>
+            <Button variant="outline" disabled={saving} onClick={() => (setAsking(null), setReason(""))}>
+              Cancel
+            </Button>
+            <Button disabled={saving || reason.trim().length < 3} onClick={() => asking && saveCell(asking.id, asking.col, asking.value, reason.trim())}>
+              Save with this reason
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

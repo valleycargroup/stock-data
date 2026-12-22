@@ -16,7 +16,11 @@ import { stockDataView } from "../lib/stockDataView";
 import { lookupInApps } from "../lib/appLookup";
 import { carMoney } from "../lib/rulesBook";
 import { activeMarkets, foldLocation, loadBookConfig, marketLocations } from "../lib/bookConfig";
+import { randomUUID } from "crypto";
+import { sheetGroup } from "../lib/fleetCommandCosts";
 import {
+  costLineSchema,
+  type CostLineInput,
   vehicleCreateSchema,
   vehicleListQuerySchema,
   vehicleUpdateSchema,
@@ -354,6 +358,105 @@ router.post("/:id/wholesale-commission", requirePermission("vehicles.ws_hand_ent
   } catch (error) {
     console.error("Failed to type in a wholesale commission", error);
     return res.status(500).json({ success: false, message: "Failed to save the commission" });
+  }
+});
+
+// Cost lines typed in on the car's page (2026-12-22, step 4: what the sheet's PDI / RETAIL PDI / IN / OUT / KICKED
+// TRANS tabs hold). Each carries source_event_id "hand:<id>", so neither a cost sheet upload (it replaces only its own
+// lines, which have none) nor Fleet Command's pull (only "fc:" lines) ever touches it. Only these lines can be changed
+// or removed here; Fleet Command's and the uploads' stay as they came. Each add / change / remove is in the car's
+// History (vehicle_change, field "cost_line") and the Change log.
+const KIND_WORDS: Record<CostLineInput["kind"], string> = { pdi: "Recon (PDI)", retail_pdi: "Retail PDI", transport_in: "Inbound transport", transport_out: "Outbound transport", kicked: "Kicked transport" };
+const KICKED = "[KICKED]";
+const kindOf = (l: { cost_type: string; description: string | null }): CostLineInput["kind"] | null =>
+  l.cost_type === "other" ? ((l.description || "").startsWith(KICKED) ? "kicked" : null) : (["pdi", "retail_pdi", "transport_in", "transport_out"].includes(l.cost_type) ? (l.cost_type as CostLineInput["kind"]) : null);
+function costRow(d: CostLineInput) {
+  const desc = d.description?.trim() || null;
+  return {
+    cost_type: d.kind === "kicked" ? "other" : d.kind,
+    description: d.kind === "kicked" ? `${KICKED} ${desc || "transport"}` : desc,
+    amount: d.amount,
+    line_date: d.line_date || null,
+    vendor: d.vendor?.trim() || null,
+    invoice_number: d.invoice_number?.trim() || null,
+    check_number: d.check_number?.trim() || null,
+    paid_date: d.paid_date || null,
+  };
+}
+function lineText(l: { cost_type: string; description: string | null; amount: unknown; vendor?: string | null; line_date?: unknown; invoice_number?: string | null }): string {
+  const k = kindOf(l);
+  const date = l.line_date instanceof Date ? l.line_date.toISOString().slice(0, 10) : l.line_date ? String(l.line_date).slice(0, 10) : null;
+  const desc = (l.description || "").replace(KICKED, "").trim();
+  return [`${k ? KIND_WORDS[k] : l.cost_type} ${Number(l.amount).toFixed(2)}`, l.vendor, desc && desc !== "transport" ? desc : null, l.invoice_number ? `inv ${l.invoice_number}` : null, date]
+    .filter(Boolean)
+    .join(" · ");
+}
+async function costLineHistory(vehicleId: string, by: string | null, oldText: string | null, newText: string | null) {
+  await ensureVehicleChangeTables();
+  await db("vehicle_change").insert({ vehicle_id: vehicleId, field: "cost_line", old_value: oldText, new_value: newText, source: "hand", changed_by: by, reason: null });
+}
+// Fleet Command already sends this car's costs of the same kind (the typed line still counts; the page says so)
+async function fleetCommandHasKind(vehicleId: string, kind: CostLineInput["kind"]): Promise<boolean> {
+  const fc: { cost_type: string; description: string | null }[] = await db("vehicle_cost_line").where({ vehicle_id: vehicleId }).where("source_event_id", "like", "fc:%").select("cost_type", "description");
+  const want = sheetGroup(kind === "kicked" ? "other" : kind, kind === "kicked" ? KICKED : null);
+  return fc.some((l) => sheetGroup(l.cost_type, l.description) === want);
+}
+
+router.post("/:id/cost-lines", requirePermission("vehicles.cost_lines"), async (req, res) => {
+  const parsed = costLineSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ success: false, message: parsed.error.issues[0]?.message || "Check the line" });
+  try {
+    const car = await db("vehicle").where({ id: req.params.id }).first("id", "vin", "stock_number");
+    if (!car) return res.status(404).json({ success: false, message: "That car is not in the book" });
+    const row = costRow(parsed.data);
+    const [line] = await db("vehicle_cost_line")
+      .insert({ ...row, vehicle_id: car.id, payment_id: null, source_event_id: `hand:${randomUUID()}` })
+      .returning("*");
+    await costLineHistory(car.id, req.user?.email ?? null, null, lineText(line));
+    noteChange(req, { recordType: "vehicle", recordId: car.id, recordLabel: carLabel(car), summary: `Cost line added: ${lineText(line)}` });
+    return res.json({ success: true, data: { line, fleetCommandHas: await fleetCommandHasKind(car.id, parsed.data.kind) } });
+  } catch (error) {
+    console.error("Failed to add a cost line", error);
+    return res.status(500).json({ success: false, message: "Failed to add the line" });
+  }
+});
+
+router.put("/:id/cost-lines/:lineId", requirePermission("vehicles.cost_lines"), async (req, res) => {
+  const parsed = costLineSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ success: false, message: parsed.error.issues[0]?.message || "Check the line" });
+  try {
+    const before = await db("vehicle_cost_line").where({ id: req.params.lineId, vehicle_id: req.params.id }).first();
+    if (!before) return res.status(404).json({ success: false, message: "That line is not on this car" });
+    if (!String(before.source_event_id || "").startsWith("hand:")) {
+      return res.status(400).json({ success: false, message: "Only a line added by hand can be changed here. Fleet Command's lines change in Fleet Command; an upload's lines change with the next upload." });
+    }
+    const [line] = await db("vehicle_cost_line").where({ id: before.id }).update(costRow(parsed.data)).returning("*");
+    const car = await db("vehicle").where({ id: req.params.id }).first("id", "vin", "stock_number");
+    if (lineText(before) !== lineText(line)) await costLineHistory(before.vehicle_id, req.user?.email ?? null, lineText(before), lineText(line));
+    noteChange(req, { recordType: "vehicle", recordId: req.params.id, recordLabel: car ? carLabel(car) : null, summary: `Cost line changed: ${lineText(before)} → ${lineText(line)}` });
+    return res.json({ success: true, data: { line } });
+  } catch (error) {
+    console.error("Failed to change a cost line", error);
+    return res.status(500).json({ success: false, message: "Failed to change the line" });
+  }
+});
+
+router.delete("/:id/cost-lines/:lineId", requirePermission("vehicles.cost_lines"), async (req, res) => {
+  try {
+    const before = await db("vehicle_cost_line").where({ id: req.params.lineId, vehicle_id: req.params.id }).first();
+    if (!before) return res.status(404).json({ success: false, message: "That line is not on this car" });
+    if (!String(before.source_event_id || "").startsWith("hand:")) {
+      return res.status(400).json({ success: false, message: "Only a line added by hand can be removed here." });
+    }
+    if (before.payment_id) return res.status(400).json({ success: false, message: "This line is on a payment, so it stays." });
+    await db("vehicle_cost_line").where({ id: before.id }).del();
+    const car = await db("vehicle").where({ id: req.params.id }).first("id", "vin", "stock_number");
+    await costLineHistory(before.vehicle_id, req.user?.email ?? null, lineText(before), null);
+    noteChange(req, { recordType: "vehicle", recordId: req.params.id, recordLabel: car ? carLabel(car) : null, summary: `Cost line removed: ${lineText(before)}` });
+    return res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to remove a cost line", error);
+    return res.status(500).json({ success: false, message: "Failed to remove the line" });
   }
 });
 

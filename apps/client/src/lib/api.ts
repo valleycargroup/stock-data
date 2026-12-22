@@ -148,9 +148,37 @@ export interface VehicleCostLine {
   vendor: string | null;
   invoice_number: string | null;
   line_date: string | null;
-  source_event_id: string | null;
+  source_event_id: string | null; // "fc:..." Fleet Command, "hand:..." added on the car's page, none: a cost sheet upload
   created_at: string;
+  check_number?: string | null;
+  paid_date?: string | null;
+  approved?: boolean | null;
 }
+
+// A cost line typed in on the car's page (what the sheet's PDI / RETAIL PDI / IN / OUT / KICKED TRANS tabs hold)
+export type CostLineKind = "pdi" | "retail_pdi" | "transport_in" | "transport_out" | "kicked";
+export interface CostLineEntry {
+  kind: CostLineKind;
+  amount: number;
+  line_date?: string | null;
+  vendor?: string | null;
+  invoice_number?: string | null;
+  description?: string | null;
+  check_number?: string | null;
+  paid_date?: string | null;
+}
+export const costLinesApi = {
+  async add(vehicleId: string, entry: CostLineEntry): Promise<{ fleetCommandHas: boolean }> {
+    const r = await api.post<ApiResponse<{ fleetCommandHas: boolean }>>(`/api/vehicles/${vehicleId}/cost-lines`, entry);
+    return r.data.data;
+  },
+  async update(vehicleId: string, lineId: string, entry: CostLineEntry): Promise<void> {
+    await api.put(`/api/vehicles/${vehicleId}/cost-lines/${lineId}`, entry);
+  },
+  async remove(vehicleId: string, lineId: string): Promise<void> {
+    await api.delete(`/api/vehicles/${vehicleId}/cost-lines/${lineId}`);
+  },
+};
 
 export interface VehicleCommission {
   id: string;
@@ -192,6 +220,7 @@ export interface ViewColumn {
   type: ViewColumnType;
   worked?: boolean;
   note?: string;
+  field?: string; // the car's own field, when the cell can be typed over in the view
 }
 export interface ViewRow {
   id: string;
@@ -1511,7 +1540,7 @@ export interface VehicleStory {
     check_number: string | null;
   }[];
   commissions: { commission_type: string; staff_id: string; amount: string; eligible_at: string | null; paid_at: string | null }[];
-  changes: { field: string; old_value: string | null; new_value: string | null; source: string; changed_by: string | null; changed_at: string }[];
+  changes: { field: string; old_value: string | null; new_value: string | null; source: string; changed_by: string | null; changed_at: string; reason?: string | null }[];
   sources: { field: string; source: string; set_by: string | null; set_at: string }[];
   cfasFunded: { funded_date: string | null; amount: string }[];
   cfasSettled: { paid_date: string | null; amount: string }[];

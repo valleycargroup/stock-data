@@ -46,12 +46,30 @@ function Step({ title, from, link, empty, children }: { title: string; from: str
   );
 }
 
-const VehicleStory = ({ id, purchasePrice, salePrice, pack, buyFee }: { id: string; purchasePrice: string | null; salePrice: string | null; pack: string | null; buyFee?: string | null }) => {
+// part: "story" = across the apps without the history, "history" = only the car's History (each is its own tab on the
+// car's page); left out, both
+const VehicleStory = ({
+  id,
+  purchasePrice,
+  salePrice,
+  pack,
+  buyFee,
+  part,
+}: {
+  id: string;
+  purchasePrice: string | null;
+  salePrice: string | null;
+  pack: string | null;
+  buyFee?: string | null;
+  part?: "story" | "history";
+}) => {
   const [story, setStory] = useState<Story | null>(null);
   useEffect(() => {
     vehicleStoryApi.get(id).then(setStory).catch(() => setStory(null));
   }, [id]);
   if (!story) return null;
+  const historyCard = <History changes={story.changes} />;
+  if (part === "history") return historyCard;
   const { crm, fleetCommand: fc, auction, costLines, cfasFunded, cfasSettled, links } = story;
   const costs = costLines.reduce((t, c) => t + (Number(c.amount) || 0), 0);
   const fcLines = costLines.filter((c) => (c.source_event_id || "").startsWith("fc:"));
@@ -236,12 +254,51 @@ const VehicleStory = ({ id, purchasePrice, salePrice, pack, buyFee }: { id: stri
         </CardContent>
       </Card>
 
-      {story.changes.length > 0 && (
+      {part !== "story" && historyCard}
+    </div>
+  );
+};
+
+const FIELD_WORDS: Record<string, string> = {
+  stock_number: "Stock #", from_raw: "Bought from", paid_for_at: "Date we paid for the car", dealer_paid_at: "Day the dealer paid us",
+  delivered_at: "Delivered", grounded_at: "On the ground", back_on_ground_at: "Back on the ground", buyer_rep: "Buyer", seller_rep: "Seller",
+  paid_for_how: "How the seller was paid", fleet_bc_raw: "Fleet / buy center", cfas_flag: "CFAS", cfas_funded_at: "Day CFAS paid", cfas_how: "How CFAS paid",
+  title_sent_at: "Date title sent", retail_doc: "Doc fee", retail_recon_fee: "Recon fee", cost_line: "Cost line",
+};
+const fieldWords = (f: string) => FIELD_WORDS[f] ?? f.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+function History({ changes }: { changes: Story["changes"] }) {
+  const [q, setQ] = useState("");
+  const [who, setWho] = useState("");
+  const sources = Array.from(new Set(changes.map((c) => c.source)));
+  const shown = changes.filter(
+    (c) =>
+      (!who || c.source === who) &&
+      (!q.trim() || [fieldWords(c.field), c.old_value, c.new_value, c.changed_by, c.reason].some((x) => (x || "").toLowerCase().includes(q.trim().toLowerCase()))),
+  );
+  if (!changes.length) return <p className="text-sm text-muted-foreground">No changes recorded on this car yet.</p>;
+  return (
+    <div className="flex flex-col gap-4">
+      {(
         <Card>
-          <CardHeader className="py-3">
+          <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0 py-3">
             <CardTitle className="text-sm font-semibold">History</CardTitle>
+            <div className="flex gap-2">
+              <input className="h-8 w-56 rounded-md border px-2 text-sm" placeholder="Find a field, value, person…" value={q} onChange={(e) => setQ(e.target.value)} />
+              <select className="h-8 rounded-md border px-2 text-sm" value={who} onChange={(e) => setWho(e.target.value)}>
+                <option value="">Every source</option>
+                {sources.map((s) => (
+                  <option key={s} value={s}>
+                    {SOURCE[s] || s}
+                  </option>
+                ))}
+              </select>
+            </div>
           </CardHeader>
           <CardContent>
+            <p className="mb-2 text-xs text-muted-foreground">
+              {shown.length} of {changes.length} changes, newest first (the last 200).
+            </p>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -250,19 +307,21 @@ const VehicleStory = ({ id, purchasePrice, salePrice, pack, buyFee }: { id: stri
                   <TableHead>From</TableHead>
                   <TableHead>To</TableHead>
                   <TableHead>Source</TableHead>
+                  <TableHead>Why</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {story.changes.map((c, i) => (
+                {shown.map((c, i) => (
                   <TableRow key={i}>
-                    <TableCell>{new Date(c.changed_at).toLocaleString()}</TableCell>
-                    <TableCell>{c.field.replace(/_/g, " ")}</TableCell>
+                    <TableCell className="whitespace-nowrap">{new Date(c.changed_at).toLocaleString()}</TableCell>
+                    <TableCell>{fieldWords(c.field)}</TableCell>
                     <TableCell>{c.old_value ?? "—"}</TableCell>
                     <TableCell>{c.new_value ?? "—"}</TableCell>
                     <TableCell>
                       {SOURCE[c.source] || c.source}
                       {c.changed_by ? ` · ${c.changed_by}` : ""}
                     </TableCell>
+                    <TableCell className="max-w-xs text-muted-foreground">{c.reason || ""}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -272,6 +331,6 @@ const VehicleStory = ({ id, purchasePrice, salePrice, pack, buyFee }: { id: stri
       )}
     </div>
   );
-};
+}
 
 export default VehicleStory;

@@ -23,6 +23,7 @@ export interface ViewColumn {
   type: ViewColumnType;
   worked?: boolean; // worked out by Stock Data (the sheet has a formula here)
   note?: string; // what it is, in plain words (the heading's tooltip)
+  field?: string; // the car's own field it shows, when it can be typed over in the view (PUT /api/vehicles/:id)
 }
 
 const c = (key: string, heading: string, type: ViewColumnType = "text", note?: string, worked?: boolean): ViewColumn => ({ key, heading, type, note, worked });
@@ -84,6 +85,19 @@ export const VIEW_COLUMNS: ViewColumn[] = [
   c("title_sent", "DATE TITLE SENT", "date"),
   c("notes", "NOTES"),
 ];
+
+// the columns that are one field on the car, so they can be changed in the view itself (step 3, 2026-12-22); the
+// worked-out ones, the VIN and the commission columns are changed where they come from
+const EDIT_FIELD: Record<string, string> = {
+  origin: "origin", location: "location", enter_date: "purchase_date", from: "from_raw", fleet_bc: "fleet_bc_raw", weblead: "weblead",
+  cfas: "cfas_flag", cfas_pmt: "cfas_funded_at", check_wire: "cfas_how", stock: "stock_number", buyer: "buyer_rep", year: "year", make: "make",
+  model: "model", trim: "trim", color: "color", miles: "miles", purchase_price: "purchase_price", paid_for_date: "paid_for_at",
+  check_wire2: "paid_for_how", pack: "pack_amount", dog: "grounded_at", delivered: "delivered_at", seller: "seller_rep", sold_to: "sold_to",
+  sold_through: "sold_through", kicked: "kicked_at", back_og: "back_on_ground_at", sale_date: "sale_date", sale_price: "sale_price",
+  buy_fee: "buy_fee", sale_paid_date: "dealer_paid_at", retail_total: "retail_total", doc: "retail_doc", recon_fee: "retail_recon_fee",
+  title_in_house: "title_in_house", title_clear: "title_clear", title_sent: "title_sent_at", notes: "notes",
+};
+for (const col of VIEW_COLUMNS) if (EDIT_FIELD[col.key]) col.field = EDIT_FIELD[col.key];
 
 export interface ViewRow {
   id: string;

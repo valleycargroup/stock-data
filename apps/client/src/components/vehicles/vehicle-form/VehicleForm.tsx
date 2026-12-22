@@ -10,7 +10,7 @@ import { can, vehicleLookupApi, vehiclesApi, type AppLookup, type Vehicle, type 
 import { useAuth } from "@/contexts/AuthContext";
 import { scrollToFirstError, getFirstErrorMessage } from "@/utils/formErrors";
 import { expectedPack, packMismatch } from "@/utils/packRule";
-import { vehicleFormSchema, type VehicleFormSchema } from "./formConfig";
+import { SHEET_SECTIONS, vehicleFormSchema, type VehicleFormSchema } from "./formConfig";
 import { mapVehicleToFormValues } from "./formUtils";
 import { activeChannels, packRuleForm, useBookConfig } from "@/lib/bookConfig";
 
@@ -37,6 +37,8 @@ const OVERRIDE_LABELS: Record<string, string> = {
   sale_date: "Sale date", funded_at: "Funded date", pack_amount: "Pack amount", pack_override: "Pack override", auction_fee: "Auction fee paid",
   sold_to: "Sold to", buy_fee: "Buy fee",
 };
+
+const SHEET_LABEL: Record<string, string> = Object.fromEntries(SHEET_SECTIONS.flatMap((s) => s.fields.map((f) => [f.name, f.label])));
 
 // where a value came in by itself (it can be changed only by the people given that, with a reason)
 const AUTO_FROM: Record<string, string> = { crm: "the CRM", auction: "the Auction", fleet_command: "Fleet Command", quickbooks: "QuickBooks", csv: "the sheet" };
@@ -136,7 +138,7 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
 
   const watched = watch();
   const autoChanged = Object.keys(startValues).filter(
-    (f) => f !== "vin" && f !== "pack_override" && autoFrom(f) && !same((watched as Record<string, unknown>)[f], startValues[f]),
+    (f) => f !== "vin" && f !== "pack_override" && autoFrom(f) && !same((watched as Record<string, unknown>)[f] ?? (startValues[f] === false ? false : undefined), startValues[f]),
   );
   const needsChangeReason = !asOverride && autoChanged.length > 0;
   // locked: a value that came in by itself, for a person who may not change it (still open while saving as an override)
@@ -172,7 +174,10 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
     try {
       const { auction_fee: fee, paid_for_at: paidFor, ...rest } = values;
       if (mode === "create") {
-        const { funded_at: _funded, ...newCar } = rest; // the funded date is set on an existing car
+        // the funded date and the sheet's other columns are set on an existing car
+        const { funded_at: _funded, ...all } = rest;
+        const sheetNames = new Set<string>(SHEET_SECTIONS.flatMap((s) => s.fields.map((f) => f.name)));
+        const newCar = Object.fromEntries(Object.entries(all).filter(([k]) => !sheetNames.has(k))) as typeof all;
         const created = await vehiclesApi.create(newCar);
         toast({ title: "Vehicle created" });
         navigate(`/vehicles/${created.id}`);
@@ -352,6 +357,54 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
         )}
       </div>
 
+      {mode === "edit" &&
+        SHEET_SECTIONS.map((section) => (
+          <div key={section.title} className="flex flex-col gap-3">
+            <h3 className="border-b pb-1 text-sm font-semibold text-muted-foreground">{section.title}</h3>
+            <div className="grid grid-cols-2 gap-4">
+              {section.fields.map((f) => {
+                const locked = lock(f.name);
+                const heading = <span className="text-xs font-normal text-muted-foreground"> ({f.heading})</span>;
+                if (f.type === "flag") {
+                  return (
+                    <div key={f.name} className="flex flex-col gap-1.5">
+                      <div className="flex items-center gap-2 pt-7">
+                        <input id={f.name} type="checkbox" className="h-4 w-4" disabled={!!locked.readOnly} title={locked.title} {...register(f.name)} />
+                        <Label htmlFor={f.name}>
+                          {f.label}
+                          {heading}
+                        </Label>
+                      </div>
+                      <From field={f.name} />
+                    </div>
+                  );
+                }
+                return (
+                  <div key={f.name} className={`flex flex-col gap-1.5 ${f.type === "long" ? "col-span-2" : ""}`}>
+                    <Label htmlFor={f.name}>
+                      {f.label}
+                      {heading}
+                    </Label>
+                    {f.type === "long" ? (
+                      <textarea
+                        id={f.name}
+                        rows={3}
+                        className={`rounded-md border border-input px-3 py-2 text-sm ${locked.className ?? ""}`}
+                        readOnly={locked.readOnly}
+                        title={locked.title}
+                        {...register(f.name)}
+                      />
+                    ) : (
+                      <Input id={f.name} type={f.type === "date" ? "date" : f.type === "number" ? "number" : "text"} step={f.type === "number" ? "any" : undefined} {...register(f.name)} {...locked} />
+                    )}
+                    <From field={f.name} />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+
       {showPackWarning && (
         <div className="rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           Pack amount doesn't match the location/channel rule ({packRuleForm(book)}). Check the value or set "Pack override" if this is intentional.
@@ -368,7 +421,7 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
           <ul className="mt-2 list-disc pl-5">
             {overrides.map((o) => (
               <li key={o.field}>
-                {OVERRIDE_LABELS[o.field] ?? o.field.replace(/_/g, " ")}: {o.reason || "no reason given"}
+                {OVERRIDE_LABELS[o.field] ?? SHEET_LABEL[o.field] ?? o.field.replace(/_/g, " ")}: {o.reason || "no reason given"}
                 <span className="text-muted-foreground">
                   {" "}
                   ({o.set_by || "someone"}, {new Date(o.set_at).toLocaleDateString()})
@@ -383,7 +436,7 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
         <div className="flex flex-col gap-2 rounded-md border border-amber-500/60 bg-amber-50 px-4 py-3 dark:bg-amber-950/30">
           <Label htmlFor="change_reason">Why are you changing it? (required)</Label>
           <span className="text-xs text-muted-foreground">
-            {autoChanged.map((f) => `${OVERRIDE_LABELS[f] ?? f.replace(/_/g, " ")} (from ${autoFrom(f)})`).join(", ")} came in by itself. The reason
+            {autoChanged.map((f) => `${OVERRIDE_LABELS[f] ?? SHEET_LABEL[f] ?? f.replace(/_/g, " ")} (from ${autoFrom(f)})`).join(", ")} came in by itself. The reason
             is kept in the car's History. Whether an app can change it again follows Settings &gt; Book Rules.
           </span>
           <Input id="change_reason" placeholder="e.g. the CRM has the wrong price, the PO says 12,500" value={changeReason} onChange={(e) => setChangeReason(e.target.value)} />
