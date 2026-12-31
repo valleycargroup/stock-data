@@ -1,9 +1,13 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { payrollApi, type PayrollSummaryEntry } from "@/lib/api";
+import { can, payrollApi, type PayrollSummaryEntry } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
+import { payrollRunsApi } from "@/lib/payrollRunsApi";
+import PayRun from "@/components/payroll/PayRun";
+import { HelpTerm } from "@/components/HelpTerm";
 
 function money(v: number): string {
   return `$${Math.round(v).toLocaleString()}`;
@@ -11,10 +15,12 @@ function money(v: number): string {
 
 const Payroll = () => {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [rows, setRows] = useState<PayrollSummaryEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [access, setAccess] = useState<{ can_run_payroll: boolean; role: string } | null>(null);
 
-  useEffect(() => {
+  const loadSummary = useCallback(() => {
     payrollApi
       .summary()
       .then(setRows)
@@ -27,6 +33,14 @@ const Payroll = () => {
       })
       .finally(() => setIsLoading(false));
   }, [toast]);
+
+  useEffect(() => {
+    loadSummary();
+    payrollRunsApi
+      .access()
+      .then(setAccess)
+      .catch(() => setAccess({ can_run_payroll: false, role: "" }));
+  }, [toast, loadSummary]);
 
   const totals = rows.reduce(
     (acc, r) => ({
@@ -42,36 +56,25 @@ const Payroll = () => {
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Payroll</h1>
       <p className="text-sm text-muted-foreground">
-        Earned/paid/due/waiting per person, computed from the wholesale (delivered + dealer paid) and Buy Center (we
-        paid for the vehicle) gates. Pay calendar, a real payroll run workflow, and chargebacks/buybacks aren't built
-        yet (see VB-818).
+        Earned / paid / due / waiting per person. Each car pays in its lane: wholesale cars once delivered and the buying dealer has paid; Buy Center cars once we have paid for the car. Retail has no data in the book yet.
       </p>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Earned</div>
-            <div className="mt-1 text-2xl font-semibold">{money(totals.earned)}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Paid</div>
-            <div className="mt-1 text-2xl font-semibold">{money(totals.paid)}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Due</div>
-            <div className="mt-1 text-2xl font-semibold">{money(totals.due)}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Waiting</div>
-            <div className="mt-1 text-2xl font-semibold">{money(totals.waiting)}</div>
-          </CardContent>
-        </Card>
+        {(
+          [
+            ["Earned", totals.earned],
+            ["Paid", totals.paid],
+            ["Due", totals.due],
+            ["Waiting", totals.waiting],
+          ] as const
+        ).map(([label, value]) => (
+          <Card key={label}>
+            <CardContent className="p-4">
+              <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground"><HelpTerm text={label} /></div>
+              <div className="mt-1 text-2xl font-semibold">{money(value)}</div>
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
       <Card>
@@ -121,6 +124,16 @@ const Payroll = () => {
           </Table>
         </CardContent>
       </Card>
+
+      {access?.can_run_payroll && <PayRun onPaid={loadSummary} />}
+      {/* someone who sees everyone's payroll but cannot run it is told how to get it */}
+      {access && !access.can_run_payroll && can(user, "payroll.view") && !can(user, "payroll.own_row_only") && (
+        <Card>
+          <CardContent className="p-4 text-sm text-muted-foreground">
+            Pay runs need their own permission, Open and close pay runs. Ask Tech Support to give it to you (Settings &gt; Access).
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 };

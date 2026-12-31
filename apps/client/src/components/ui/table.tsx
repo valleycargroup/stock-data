@@ -1,3 +1,4 @@
+import { withHelp } from "@/components/HelpTerm";
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
@@ -42,7 +43,7 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
 TableRow.displayName = "TableRow";
 
 const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<HTMLTableCellElement>>(
-  ({ className, ...props }, ref) => (
+  ({ className, children, ...props }, ref) => (
     <th
       ref={ref}
       className={cn(
@@ -50,7 +51,9 @@ const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<
         className,
       )}
       {...props}
-    />
+    >
+      {withHelp(children)}
+    </th>
   ),
 );
 TableHead.displayName = "TableHead";

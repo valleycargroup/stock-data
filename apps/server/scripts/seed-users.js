@@ -25,13 +25,13 @@ async function main() {
       email text NOT NULL UNIQUE,
       password_hash text NOT NULL,
       full_name text,
-      role text NOT NULL CHECK (role IN (
-        'full_admin', 'wholesale_rep', 'admin_title', 'transportation', 'd2d_admin'
-      )),
+      role text NOT NULL,
       staff_id text,
       active boolean NOT NULL DEFAULT true,
       created_at timestamptz NOT NULL DEFAULT now()
     );
+    -- role = the person's access group key (Settings > Access); the server's lib/access.ts keeps the groups
+    ALTER TABLE app_user DROP CONSTRAINT IF EXISTS app_user_role_check;
   `);
 
   // The dev admin, one dev wholesale_rep account (staff_id tied to a real
@@ -50,6 +50,7 @@ async function main() {
     { email: "titles@stockdata.local", password: "dev-title-change-me", full_name: "Dev Title Admin", role: "admin_title", staff_id: null },
     { email: "transport@stockdata.local", password: "dev-transport-change-me", full_name: "Dev Transportation", role: "transportation", staff_id: null },
     { email: "d2d@stockdata.local", password: "dev-d2d-change-me", full_name: "Dev D2D Admin", role: "d2d_admin", staff_id: null },
+    { email: "support@stockdata.local", password: "dev-support-change-me", full_name: "Dev Tech Support", role: "tech_support", staff_id: null },
   ];
 
   for (const u of users) {

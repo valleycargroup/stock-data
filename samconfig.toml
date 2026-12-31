@@ -1,0 +1,35 @@
+version = 0.1
+
+# Stock Data's own stacks (see template.yml); the domain stockdatasystem.com is the template's default. The hosted
+# zone (Z0728558NCTA4PHR4QJ) and the us-east-1 CloudFront certificate for stockdatasystem.com + *.stockdatasystem.com
+# were made by hand on 2026-12-11 and are shared by dev and prod.
+
+# === Default (dev) ===
+[default]
+[default.global.parameters]
+stack_name = "stock-data-dev"
+region = "us-east-2"
+
+[default.deploy.parameters]
+parameter_overrides = "Environment=dev HostedZoneId=Z0728558NCTA4PHR4QJ AcmCertificateArnUsEast1=arn:aws:acm:us-east-1:590183676974:certificate/33ffb2cb-c321-496a-b9b1-47565a5bd124"
+capabilities = "CAPABILITY_IAM CAPABILITY_NAMED_IAM"
+confirm_changeset = true
+resolve_s3 = true
+
+[default.validate.parameters]
+lint = true
+
+# === Prod ===
+[prod]
+[prod.global.parameters]
+stack_name = "stock-data-prod"
+region = "us-east-2"
+
+[prod.deploy.parameters]
+parameter_overrides = "Environment=prod HostedZoneId=Z0728558NCTA4PHR4QJ AcmCertificateArnUsEast1=arn:aws:acm:us-east-1:590183676974:certificate/33ffb2cb-c321-496a-b9b1-47565a5bd124"
+capabilities = "CAPABILITY_IAM CAPABILITY_NAMED_IAM"
+confirm_changeset = true
+resolve_s3 = true
+
+[prod.validate.parameters]
+lint = true

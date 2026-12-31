@@ -11,28 +11,62 @@ import {
   FileText,
   Landmark,
   ShieldCheck,
+  ArrowLeftRight,
+  ShoppingCart,
+  Gavel,
+  Settings,
+  FlaskConical,
+  Activity,
+  Contact,
+  Banknote,
+  FileWarning,
+  Inbox,
+  BookCheck,
 } from "lucide-react";
-import type { Role } from "@/lib/api";
+import { can, type AuthUser } from "@/lib/api";
 
-// Mirrors app.ts's per-route role allow-list exactly (VB-829/VB-830) - a
-// role not listed here would just get a 403 clicking through, so neither
-// the nav nor the post-login landing page should offer it.
-export const NAV_ITEMS: { to: string; label: string; icon: typeof LayoutDashboard; roles: Role[] }[] = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["full_admin"] },
-  { to: "/vehicles", label: "Vehicles", icon: Car, roles: ["full_admin", "wholesale_rep"] },
-  { to: "/reps", label: "Buyers & Sellers", icon: Users, roles: ["full_admin", "wholesale_rep"] },
-  { to: "/buy-center", label: "Buy Center", icon: Building2, roles: ["full_admin"] },
-  { to: "/payroll", label: "Payroll", icon: Wallet, roles: ["full_admin", "wholesale_rep"] },
-  { to: "/recon", label: "Recon", icon: Wrench, roles: ["full_admin"] },
-  { to: "/transport", label: "Transport", icon: Truck, roles: ["full_admin", "transportation"] },
-  { to: "/dealers", label: "Dealers", icon: Handshake, roles: ["full_admin"] },
-  { to: "/d2d", label: "Dealer to Dealer", icon: Repeat, roles: ["full_admin", "d2d_admin"] },
-  { to: "/titles", label: "Titles", icon: FileText, roles: ["full_admin", "admin_title"] },
-  { to: "/accounts", label: "Accounts", icon: Landmark, roles: ["full_admin"] },
-  { to: "/rules", label: "Rules & Data Check", icon: ShieldCheck, roles: ["full_admin"] },
+// Each tab needs one permission (Settings > Access); it is the same permission the server checks on that tab's
+// routes (apps/server/src/app.ts), so the nav never offers a tab that would answer "Not permitted".
+// Import Reports: open to anyone who may upload any sheet (each report is seen with its own sheet's upload permission)
+export const UPLOAD_PERMISSIONS = [
+  "vehicles.upload_stock_data", "reps.upload_comm", "buy_center.upload", "recon.upload", "transport.upload", "d2d.upload",
+  "d2d.upload_goodwill", "d2d.upload_costs", "dealers.upload_check_status", "titles.upload", "titles.upload_driveway",
+  "accounts.upload", "rules.upload_lead_sources", "rules.upload_adj_rules", "rules.upload_delivered", "payroll.upload",
 ];
 
-export function firstAccessiblePath(role: Role | undefined): string {
-  const match = NAV_ITEMS.find((item) => !role || item.roles.includes(role));
-  return match?.to ?? "/dashboard";
+// a tab's permission: one, or any of a list
+export const canNav = (user: AuthUser | null | undefined, permission: string | string[]) =>
+  Array.isArray(permission) ? permission.some((p) => can(user, p)) : can(user, permission);
+
+export const NAV_ITEMS: { to: string; label: string; icon: typeof LayoutDashboard; permission: string | string[] }[] = [
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
+  { to: "/vehicles", label: "Vehicles", icon: Car, permission: "vehicles.view" },
+  { to: "/reps", label: "Buyers & Sellers", icon: Users, permission: "reps.view" },
+  { to: "/buy-center", label: "Buy Center", icon: Building2, permission: "buy_center.view" },
+  { to: "/payroll", label: "Payroll", icon: Wallet, permission: "payroll.view" },
+  { to: "/payables", label: "Seller Payments", icon: Banknote, permission: "paid_for.view" },
+  { to: "/recon", label: "Recon", icon: Wrench, permission: "recon.view" },
+  { to: "/transport", label: "Transport", icon: Truck, permission: "transport.view" },
+  { to: "/dealers", label: "Dealers", icon: Handshake, permission: "dealers.view" },
+  { to: "/d2d", label: "Dealer to Dealer", icon: Repeat, permission: "d2d.view" },
+  { to: "/titles", label: "Titles", icon: FileText, permission: "titles.view" },
+  { to: "/accounts", label: "Accounts", icon: Landmark, permission: "accounts.view" },
+  { to: "/fleet-command", label: "Fleet Command", icon: ArrowLeftRight, permission: "fleet_command.view" },
+  { to: "/crm-feed", label: "CRM", icon: ShoppingCart, permission: "crm_feed.view" },
+  { to: "/auction-feed", label: "Auction", icon: Gavel, permission: "auction_feed.view" },
+  { to: "/quickbooks", label: "QuickBooks", icon: BookCheck, permission: "quickbooks.view" },
+  { to: "/rules", label: "Rules & Data Check", icon: ShieldCheck, permission: "rules.view" },
+  { to: "/import-reports", label: "Import Reports", icon: FileWarning, permission: UPLOAD_PERMISSIONS },
+  { to: "/people", label: "People", icon: Contact, permission: "people.view" },
+  { to: "/settings", label: "Settings", icon: Settings, permission: "settings.view" },
+  { to: "/testing", label: "Testing", icon: FlaskConical, permission: "testing.view" },
+  { to: "/activity", label: "Activity", icon: Activity, permission: "activity.view" },
+  { to: "/proposals", label: "Proposed Changes", icon: Inbox, permission: "proposals.review" },
+];
+
+export const visibleNav = (user: AuthUser | null | undefined) => NAV_ITEMS.filter((item) => canNav(user, item.permission));
+
+// where a person lands after signing in: the first tab they may open
+export function firstAccessiblePath(user: AuthUser | null | undefined): string {
+  return visibleNav(user)[0]?.to ?? "/dashboard";
 }

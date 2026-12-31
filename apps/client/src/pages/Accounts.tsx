@@ -8,12 +8,19 @@ import {
   type AccountsSummary,
   type BankAccountsImportResult,
   type CfasBalancesImportResult,
+  type CfasFeedImportResult,
+  type CfasInterest,
 } from "@/lib/api";
 import StatTile from "@/components/dashboard/StatTile";
+import ExportButton from "@/components/ExportButton";
 import CsvUploadButton from "@/components/CsvUploadButton";
+import SheetButtons from "@/components/SheetButtons";
+import CfasInterestPanel from "@/components/accounts/CfasInterestPanel";
+import DailyBalancesGrid from "@/components/accounts/DailyBalancesGrid";
+import { dailyBalancesApi, type DailyBalances } from "@/lib/dailyBalancesApi";
 
 function money(v: number): string {
-  return `$${Math.round(v).toLocaleString()}`;
+  return `${Math.round(v) < 0 ? "−" : ""}$${Math.abs(Math.round(v)).toLocaleString()}`; // "−$1,234", as on the CFAS card
 }
 
 function describeBankAccountsImport(result: BankAccountsImportResult): string {
@@ -24,19 +31,31 @@ function describeCfasImport(result: CfasBalancesImportResult): string {
   return `${result.inserted} new, ${result.updated} updated (${result.validRows} of ${result.rawRows} rows valid).`;
 }
 
+function describeCfasFeedImport(result: CfasFeedImportResult): string {
+  return `${result.loaded} of ${result.rawRows} rows loaded, replacing the ${result.replaced} from the last upload.`;
+}
+
 const Accounts = () => {
   const { toast } = useToast();
   const [summary, setSummary] = useState<AccountsSummary | null>(null);
+  const [ledger, setLedger] = useState<CfasInterest | null>(null);
+  const [daily, setDaily] = useState<DailyBalances | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   function refresh() {
-    return accountsApi.summary().then(setSummary).catch((error) => {
-      toast({
-        variant: "destructive",
-        title: "Failed to load accounts summary",
-        description: error instanceof Error ? error.message : undefined,
-      });
-    });
+    return Promise.all([
+      accountsApi.summary().then(setSummary),
+      accountsApi.cfasInterest().then(setLedger),
+      dailyBalancesApi.get().then(setDaily),
+    ]).catch(
+      (error) => {
+        toast({
+          variant: "destructive",
+          title: "Failed to load accounts",
+          description: error instanceof Error ? error.message : undefined,
+        });
+      },
+    );
   }
 
   useEffect(() => {
@@ -52,37 +71,90 @@ const Accounts = () => {
     );
   }
 
+  const depositCount = summary.latestBalances.filter((b) => b.isDeposit).length;
+  const balanceCount = summary.latestBalances.length - depositCount;
+
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Accounts</h1>
-        <div className="flex gap-2">
-          <CsvUploadButton
-            label="Import BANK_ACCOUNTS"
-            onUpload={accountsApi.importBankAccounts}
-            describeResult={describeBankAccountsImport}
-            onSuccess={refresh}
-          />
-          <CsvUploadButton
-            label="Import CFAS_BALANCES"
-            onUpload={accountsApi.importCfasBalances}
-            describeResult={describeCfasImport}
-            onSuccess={refresh}
-          />
-        </div>
+        <SheetButtons
+          rows={[
+            {
+              upload: <CsvUploadButton permission="accounts.upload" label="Import CFAS_FUNDED" onUpload={accountsApi.importCfasFunded} describeResult={describeCfasFeedImport} onSuccess={refresh} />,
+              export: <ExportButton sheet="cfas_funded" tab="CFAS_FUNDED" permission="accounts.export" />,
+            },
+            {
+              upload: <CsvUploadButton permission="accounts.upload" label="Import CFAS_SETTLED" onUpload={accountsApi.importCfasSettled} describeResult={describeCfasFeedImport} onSuccess={refresh} />,
+              export: <ExportButton sheet="cfas_settled" tab="CFAS_SETTLED" permission="accounts.export" />,
+            },
+            {
+              upload: <CsvUploadButton permission="accounts.upload" label="Import CFAS_CAPITAL" onUpload={accountsApi.importCfasCapital} describeResult={describeCfasFeedImport} onSuccess={refresh} />,
+              export: <ExportButton sheet="cfas_capital" tab="CFAS_CAPITAL" permission="accounts.export" />,
+            },
+            {
+              upload: <CsvUploadButton permission="accounts.upload" label="Import BANK_ACCOUNTS" onUpload={accountsApi.importBankAccounts} describeResult={describeBankAccountsImport} onSuccess={refresh} />,
+              export: <ExportButton sheet="bank_accounts" tab="BANK_ACCOUNTS" permission="accounts.export" />,
+            },
+            {
+              upload: <CsvUploadButton permission="accounts.upload" label="Import CFAS_BALANCES" onUpload={accountsApi.importCfasBalances} describeResult={describeCfasImport} onSuccess={refresh} />,
+              export: <ExportButton sheet="cfas_balances" tab="CFAS_BALANCES" permission="accounts.export" />,
+            },
+          ]}
+        />
       </div>
       <p className="text-sm text-muted-foreground">
-        CFAS cash in the bank, latest balance per account{summary.asOf ? ` as of ${summary.asOf.slice(0, 10)}` : ""}.
-        The 13%-annualized interest calculation on CFAS cash + funded inventory isn't computed yet — see VB-821.
+        Latest balance per account{summary.asOf ? ` as of ${summary.asOf.slice(0, 10)}` : ""}. Deposit lines are
+        money landing in accounts already counted, so they are shown beside cash on hand and not added to it.
       </p>
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-        <StatTile label="CFAS cash in bank" value={money(summary.totalCash)} sublabel={`across ${summary.latestBalances.length} accounts`} />
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
+        <StatTile
+          label="Cash on hand"
+          value={money(summary.totalCash)}
+          sublabel={`${balanceCount} balance${balanceCount === 1 ? "" : "s"}`}
+        />
+        <StatTile label="CFAS cash in bank" value={money(summary.cfasCash)} sublabel="included in cash on hand" />
+        {depositCount > 0 && (
+          <StatTile
+            label="Landing today"
+            value={money(summary.depositTotal)}
+            sublabel={`${depositCount} deposit line${depositCount === 1 ? "" : "s"} · not yet a balance`}
+          />
+        )}
+        {daily && (
+          <StatTile
+            label="Days of balances"
+            value={daily.daysOfBalances.toLocaleString()}
+            sublabel={
+              daily.daysOfBalances === 0
+                ? "no balance file loaded"
+                : `${daily.oldest} to ${daily.newest} · ${
+                    daily.behind ? `${daily.behind} day${daily.behind === 1 ? "" : "s"} behind the book` : "current to the book"
+                  }`
+            }
+            negative={!!daily.behind}
+          />
+        )}
+        {daily && (
+          <StatTile
+            label="Overdrawn"
+            value={daily.overdrawn.length.toLocaleString()}
+            sublabel={
+              daily.overdrawn.length
+                ? daily.overdrawn.map((a) => `${a.account} ${money(a.balance)}`).join(" · ")
+                : `no account below zero on its latest balance${
+                    daily.daysBelowZero ? ` · ${daily.daysBelowZero} day${daily.daysBelowZero === 1 ? "" : "s"} below zero in the grid` : ""
+                  }`
+            }
+            negative={daily.overdrawn.length > 0}
+          />
+        )}
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-semibold text-muted-foreground">Latest CFAS balances</CardTitle>
+          <CardTitle className="text-sm font-semibold text-muted-foreground">Latest balances</CardTitle>
         </CardHeader>
         <CardContent>
           <Table>
@@ -96,7 +168,10 @@ const Accounts = () => {
             <TableBody>
               {summary.latestBalances.map((b) => (
                 <TableRow key={b.account}>
-                  <TableCell className="font-medium">{b.account}</TableCell>
+                  <TableCell className="font-medium">
+                    {b.account}
+                    {b.isDeposit && <span className="ml-2 text-xs text-muted-foreground">deposit · not in cash on hand</span>}
+                  </TableCell>
                   <TableCell>{money(b.balance)}</TableCell>
                   <TableCell>{b.balance_date.slice(0, 10)}</TableCell>
                 </TableRow>
@@ -105,6 +180,10 @@ const Accounts = () => {
           </Table>
         </CardContent>
       </Card>
+
+      {daily && <DailyBalancesGrid data={daily} />}
+
+      {ledger && <CfasInterestPanel ledger={ledger} />}
 
       <Card>
         <CardHeader>

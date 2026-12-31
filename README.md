@@ -38,11 +38,52 @@ Straight from the handoff doc's target model:
   idempotency_key)` on the event-driven tables, per the handoff doc's own integration
   rule: a retried event must not double-apply.
 
-## Deploy (not set up yet)
+## Deploy (written 2026-12-10; dev stack created 2026-12-11, prod not yet)
 
-Deliberately not scaffolded yet: no `.github/workflows/`, no provisioned AWS
-resources. Per the infra handoff notes for this project, the target pattern once this
-is ready to actually deploy is:
+Stock Data has its own stack, like Fleet Command (not part of the CRM / Auction / Fleet
+Command templates): `template.yml` + `samconfig.toml` here, and two deploys:
+`.github/workflows/production.yml` (run by hand from main) and
+`.github/workflows/develop.yml` (every push to `develop`, or by hand from any branch, to the
+`stock-data-dev` stack; its secrets are the `STOCKDATA_DEV_*` ones listed at its top).
+Read the top of each file for what differs from Fleet Command and why.
+
+`sam deploy` needs a two-step (MFA) session on Michael's AWS user: `source ~/.aws/mfa-session.sh`
+first in Git Bash.
+
+Order for the first release:
+1. Once, shared by dev and prod. **Done 2026-12-11:** zone `Z0728558NCTA4PHR4QJ`, the domain's name
+   servers pointed at it, and the us-east-1 certificate (`…/33ffb2cb-c321-496a-b9b1-47565a5bd124`),
+   both already in `samconfig.toml`. What was done, for reference:
+   - Route 53 > Hosted zones > Create: public zone `stockdatasystem.com`. Then Route 53 >
+     Registered domains > stockdatasystem.com > Edit name servers: put the new zone's four NS
+     names there (the domain answers nothing until this is done).
+   - ACM in **us-east-1**: request a public certificate for `stockdatasystem.com` and
+     `*.stockdatasystem.com`, DNS validation, "Create records in Route 53"; wait for Issued.
+   - ACM in **us-east-2** (the load balancer): `api.`, `dev.api.` and `*.api.stockdatasystem.com`,
+     same way (`…/ff2696df-d072-492b-a39d-66ae14d76e5d`, the template's default).
+   - Put the zone id and that certificate's ARN in `samconfig.toml`.
+   - Per environment, in us-east-2: EC2 key pair `prod-stockdata-key-pair` and SSM
+     SecureString `/prod/stockdata/db/password` (`dev-` / `/dev/` for dev).
+   Addresses: prod `stockdatasystem.com` (+ www) and `api.stockdatasystem.com`; dev
+   `dev.stockdatasystem.com` and `dev.api.stockdatasystem.com`.
+2. `sam deploy --config-env prod` (asks before it changes anything).
+3. Add the GitHub secrets listed at the top of `production.yml` (most come from the stack's
+   outputs), then run the workflow on main.
+4. Make the first sign-in on the server (a new database has nobody):
+   `sudo docker compose -f docker-compose.prod.yml exec server node dist/src/cli/createFirstUser.js you@example.com "Your Name"`
+   (prints a temporary password, refuses once a Tech Support sign-in exists). Everyone else
+   is added in Settings > Users.
+5. Load Darren's sheets through the app's own Import buttons, then turn the feeds on (their
+   addresses and keys are GitHub secrets; each feed stays off while its address is empty).
+   The CRM side needs `STOCK_DATA_PING_URL` / `STOCK_DATA_PING_KEY` in its prod `.env`;
+   Fleet Command and the Auction their `STOCK_DATA_API_KEY` and ping settings.
+
+A new, empty database works: the server makes every table at start
+(`apps/server/src/lib/ensureAllSchema.ts`) after `db/init.sql`, which the deploy applies. On
+the deployed server the database connection is encrypted and checked against Amazon's
+certificates (`DB_SSL`, `src/lib/db.ts`; the bundle is added in the Dockerfile).
+
+The original plan this follows:
 - CI-validated secrets → rsync+SSH → `docker compose up -d --build` on EC2 for the
   backend (matching `auction`).
 - CI-built Vite frontend → S3 sync + CloudFront invalidation for the client.

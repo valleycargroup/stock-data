@@ -13,14 +13,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { titlesApi, TITLE_STATUSES, type VehicleTitleInfo } from "@/lib/api";
 import { US_STATES } from "@/lib/usStates";
+import TitleNotesHistory from "@/components/titles/TitleNotesHistory";
 
 const UNSET = "__unset__";
 
+// An emptied box is sent as null, so the server removes what was saved (an empty date box used to be
+// left out of the save, and the old date stayed).
 const optionalTrimmedString = z.preprocess((value) => {
   if (typeof value !== "string") return value;
   const trimmed = value.trim();
-  return trimmed === "" ? undefined : trimmed;
-}, z.string().optional());
+  return trimmed === "" ? null : trimmed;
+}, z.string().nullable().optional());
 
 // Exactly the fields the server's titleUpdateSchema accepts - the server
 // strips anything else, so there's no point offering fields here it would
@@ -29,8 +32,9 @@ const optionalTrimmedString = z.preprocess((value) => {
 // is the real enforcement, this just keeps the client from offering a value
 // the server would reject.
 const titleFormSchema = z.object({
-  title_status: z.enum(TITLE_STATUSES).optional(),
+  title_status: z.enum(TITLE_STATUSES).nullable().optional(),
   title_shipped_at: optionalTrimmedString,
+  title_sent_at: optionalTrimmedString,
   title_present_at: optionalTrimmedString,
   title_number: optionalTrimmedString,
   title_state: optionalTrimmedString,
@@ -45,6 +49,7 @@ function toFormValues(v: VehicleTitleInfo): TitleFormSchema {
       ? (v.title_status as (typeof TITLE_STATUSES)[number])
       : undefined,
     title_shipped_at: v.title_shipped_at?.slice(0, 10) ?? undefined,
+    title_sent_at: v.title_sent_at?.slice(0, 10) ?? undefined,
     title_present_at: v.title_present_at?.slice(0, 10) ?? undefined,
     title_number: v.title_number ?? undefined,
     title_state: v.title_state ?? undefined,
@@ -139,7 +144,7 @@ const TitleDetail = () => {
                   render={({ field }) => (
                     <Select
                       value={field.value ?? UNSET}
-                      onValueChange={(v) => field.onChange(v === UNSET ? undefined : v)}
+                      onValueChange={(v) => field.onChange(v === UNSET ? null : v)}
                     >
                       <SelectTrigger id="title_status">
                         <SelectValue placeholder="—" />
@@ -168,7 +173,7 @@ const TitleDetail = () => {
                   render={({ field }) => (
                     <Select
                       value={field.value ?? UNSET}
-                      onValueChange={(v) => field.onChange(v === UNSET ? undefined : v)}
+                      onValueChange={(v) => field.onChange(v === UNSET ? null : v)}
                     >
                       <SelectTrigger id="title_state">
                         <SelectValue placeholder="—" />
@@ -187,7 +192,11 @@ const TitleDetail = () => {
               </div>
               <div />
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="title_shipped_at">Title shipped (mark sent)</Label>
+                <Label htmlFor="title_sent_at">Title sent to the dealer (mark sent)</Label>
+                <Input id="title_sent_at" type="date" {...register("title_sent_at")} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="title_shipped_at">Title shipped to us (in the post)</Label>
                 <Input id="title_shipped_at" type="date" {...register("title_shipped_at")} />
               </div>
               <div className="flex flex-col gap-1.5">
@@ -212,6 +221,8 @@ const TitleDetail = () => {
           </form>
         </CardContent>
       </Card>
+      {/* titles-dealers-reps package (2026-12-04) */}
+      {id && <TitleNotesHistory vehicleId={id} />}
     </div>
   );
 };

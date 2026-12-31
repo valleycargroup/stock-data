@@ -1,5 +1,10 @@
+import ExportButton from "@/components/ExportButton";
+import { can } from "@/lib/api";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import WaitingForPurchase from "@/components/vehicles/WaitingForPurchase";
+import RepCarLookup from "@/components/vehicles/RepCarLookup";
+import { Link, useSearchParams } from "react-router-dom";
+import StockDataView from "@/components/vehicles/StockDataView";
 import { Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import VehicleControls from "@/components/vehicles/VehicleControls";
@@ -14,7 +19,15 @@ const DEBOUNCE_MS = 400;
 const VehiclesList = () => {
   const { toast } = useToast();
   const { user } = useAuth();
-  const canWrite = user?.role === "full_admin";
+  const canAdd = can(user, "vehicles.add");
+  const canUpload = can(user, "vehicles.upload_stock_data");
+  const canExportStockData = can(user, "vehicles.export_stock_data");
+  // a person limited to their own cars gets the one-car lookup instead of the wide search
+  const ownOnly = can(user, "vehicles.own_only");
+  // the Stock Data view: every car in the STOCK DATA sheet's columns (not for a person limited to their own cars)
+  const canSheetView = can(user, "vehicles.sheet_view") && !ownOnly;
+  const [params, setParams] = useSearchParams();
+  const sheetTab = canSheetView && params.get("view") === "sheet";
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [meta, setMeta] = useState<VehicleListMeta>({ page: 1, pageSize: 25, total: 0, totalPages: 1 });
   const [isLoading, setIsLoading] = useState(true);
@@ -72,6 +85,7 @@ const VehiclesList = () => {
     setIsImporting(true);
     try {
       const result = await vehicleImportApi.upload(file);
+      // what it did not take shows in the banner at the top (components/layout/ImportReportBanner.tsx)
       toast({
         title: "Import complete",
         description: `${result.processed} vehicles processed from ${result.rawRows} rows.`,
@@ -92,19 +106,57 @@ const VehiclesList = () => {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Vehicles</h1>
-        {canWrite && (
+        {(canAdd || canUpload || canExportStockData) && (
           <div className="flex gap-2">
-            <input ref={fileInputRef} type="file" accept=".csv" className="hidden" onChange={handleFileSelected} />
-            <Button variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isImporting}>
-              <Upload className="h-4 w-4" />
-              {isImporting ? "Importing…" : "Import STOCK_DATA CSV"}
-            </Button>
-            <Button asChild>
-              <Link to="/vehicles/new">Add Vehicle</Link>
-            </Button>
+            <ExportButton sheet="stock_data" tab="STOCK_DATA" permission="vehicles.export_stock_data" />
+            {canUpload && (
+              <>
+                <input ref={fileInputRef} type="file" accept=".csv" className="hidden" onChange={handleFileSelected} />
+                <Button variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isImporting}>
+                  <Upload className="h-4 w-4" />
+                  {isImporting ? "Importing…" : "Import STOCK_DATA CSV"}
+                </Button>
+                <Button variant="outline" asChild>
+                  <Link to="/import-reports">Import Reports</Link>
+                </Button>
+              </>
+            )}
+            {canAdd && (
+              <Button asChild>
+                <Link to="/vehicles/new">Add Vehicle</Link>
+              </Button>
+            )}
           </div>
         )}
       </div>
+
+      {canSheetView && (
+        <div className="flex gap-1 border-b">
+          {[
+            { key: "list", label: "List" },
+            { key: "sheet", label: "Stock Data view" },
+          ].map((t) => {
+            const active = (t.key === "sheet") === sheetTab;
+            return (
+              <button
+                key={t.key}
+                className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${active ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                onClick={() => setParams(t.key === "sheet" ? { view: "sheet" } : {})}>
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {sheetTab ? (
+        <StockDataView />
+      ) : (
+        <>
+      {/* the cars Fleet Command has that wait for purchase details come from the Fleet Command page's data */}
+      {canAdd && can(user, "fleet_command.view") && <WaitingForPurchase />}
+      {ownOnly && can(user, "vehicles.lookup_any") && <RepCarLookup />}
+      {ownOnly && <h2 className="text-lg font-semibold">My cars</h2>}
 
       <VehicleControls
         search={searchInput}
@@ -142,6 +194,8 @@ const VehiclesList = () => {
           }}
         />
       </div>
+        </>
+      )}
     </div>
   );
 };

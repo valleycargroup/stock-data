@@ -2,14 +2,18 @@ import { Router } from "express";
 import multer from "multer";
 import db from "../lib/db";
 import { ingestCostLinesCsv } from "../lib/ingestCostLines";
+import { costLines, filtersFrom, reconCars, reconReport, unmatchedLines } from "../lib/costReports";
 
+import { requirePermission } from "../middleware/requireAuth";
+import { sheetErrorMessage } from "../lib/csvSheet";
+import { reportImport } from "../lib/importReport";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 // Real ingestion path for PDI/RETAIL_PDI (see lib/ingestCostLines.ts),
 // replacing scripts/import-cost-lines.js's manual run. The mount gate in
 // app.ts already limits this whole router to full_admin.
-router.post("/import/:feed", upload.single("file"), async (req, res) => {
+router.post("/import/:feed", requirePermission("recon.upload"), upload.single("file"), async (req, res) => {
   if (req.params.feed !== "pdi" && req.params.feed !== "retail_pdi") {
     return res.status(404).json({ success: false, message: "Unknown feed" });
   }
@@ -17,11 +21,25 @@ router.post("/import/:feed", upload.single("file"), async (req, res) => {
     return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
   }
   try {
-    const result = await ingestCostLinesCsv(req.params.feed, req.file.buffer.toString("utf8"));
-    return res.json({ success: true, data: result });
+    const { report, ...result } = await ingestCostLinesCsv(req.params.feed, req.file.buffer.toString("utf8"));
+    const sheet = req.params.feed === "pdi" ? "PDI" : "RETAIL_PDI";
+    const kept = await reportImport(req, { sheet, page: "Recon", permission: "recon.upload" }, result.rawRows, result.inserted, report);
+    return res.json({ success: true, data: { ...result, ...kept } });
   } catch (error) {
     console.error("Failed to ingest cost line CSV", error);
-    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+    return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });
+  }
+});
+
+// titles-dealers-reps package (2026-12-04): the lines of the last PDI / RETAIL PDI uploads that match no car in the
+// book (lib/costReports.ts unmatchedLines). ?feed=pdi|retail_pdi, ?q= finds a stock #, VIN, vendor or invoice.
+router.get("/unmatched", async (req, res) => {
+  try {
+    const data = await unmatchedLines("recon", typeof req.query.feed === "string" ? req.query.feed : undefined, typeof req.query.q === "string" ? req.query.q.trim() : "");
+    return res.json({ success: true, data });
+  } catch (error) {
+    console.error("Failed to list unmatched recon lines", error);
+    return res.status(500).json({ success: false, message: "Failed to list the lines" });
   }
 });
 
@@ -91,6 +109,38 @@ router.get("/summary", async (_req, res) => {
   } catch (error) {
     console.error("Failed to build recon summary", error);
     return res.status(500).json({ success: false, message: "Failed to build recon summary" });
+  }
+});
+
+// Darren's Recon face in full (lib/costReports.ts). ?market=phoenix|dallas|other narrows every number.
+router.get("/report", async (req, res) => {
+  try {
+    return res.json({ success: true, data: await reconReport(filtersFrom(req.query as Record<string, unknown>)) });
+  } catch (error) {
+    console.error("Failed to build recon report", error);
+    return res.status(500).json({ success: false, message: "Failed to build recon report" });
+  }
+});
+
+// The recon line table, filterable (market, book, month, vendor, what, paid, paidRun, source, vehicleId, q)
+router.get("/lines", async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 300, 1), 1000);
+    const offset = Math.max(Number(req.query.offset) || 0, 0);
+    return res.json({ success: true, data: await costLines("recon", filtersFrom(req.query as Record<string, unknown>), limit, offset) });
+  } catch (error) {
+    console.error("Failed to list recon lines", error);
+    return res.status(500).json({ success: false, message: "Failed to list recon lines" });
+  }
+});
+
+// The cars behind "Cars touched"
+router.get("/cars", async (req, res) => {
+  try {
+    return res.json({ success: true, data: await reconCars(filtersFrom(req.query as Record<string, unknown>), String(req.query.q || "")) });
+  } catch (error) {
+    console.error("Failed to list recon cars", error);
+    return res.status(500).json({ success: false, message: "Failed to list the cars" });
   }
 });
 

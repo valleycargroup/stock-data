@@ -20,4 +20,4 @@ services:
     # image's own compiled dist/ is what runs. Mounting source over it, like
     # auction's docker-compose.prod.yml does not do but its README has to warn
     # about, would hide the built output with host files.
-    command: ["node", "dist/server.js"]
+    command: ["node", "dist/src/server.js"]

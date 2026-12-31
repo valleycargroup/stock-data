@@ -3,11 +3,13 @@ import { LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { NAV_ITEMS } from "@/lib/nav";
+import { visibleNav } from "@/lib/nav";
+import DevUserSwitcherSlot from "@/components/DevUserSwitcherSlot";
+import { ChangePasswordButton } from "@/components/ChangePassword";
 
 const Sidebar = () => {
   const { user, logout } = useAuth();
-  const visibleItems = NAV_ITEMS.filter((item) => !user || item.roles.includes(user.role));
+  const visibleItems = visibleNav(user);
 
   return (
     <aside className="flex h-screen w-56 shrink-0 flex-col border-r border-border bg-background">
@@ -32,7 +34,9 @@ const Sidebar = () => {
         ))}
       </nav>
       <div className="border-t border-border p-2">
+        <DevUserSwitcherSlot className="mb-2" />
         {user && <div className="truncate px-3 py-1 text-xs text-muted-foreground">{user.email}</div>}
+        <ChangePasswordButton />
         <Button variant="ghost" size="sm" className="w-full justify-start gap-2" onClick={logout}>
           <LogOut className="h-4 w-4" />
           Log out

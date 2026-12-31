@@ -1,9 +1,14 @@
 import { Router } from "express";
 import multer from "multer";
 import db from "../lib/db";
+import { findCars } from "../lib/findCars";
 import { foldName } from "../lib/nameFold";
-import { requireRole } from "../middleware/requireAuth";
+import { can, requirePermission } from "../middleware/requireAuth";
 import { ingestWholesaleCommCsv } from "../lib/ingestWholesaleComm";
+import { reportImport } from "../lib/importReport";
+import { carRow, pickYear, repBoard, repCars, repPage, salesYears } from "../lib/reps";
+import { repAtCostWithPack } from "../lib/openCars";
+import { sheetErrorMessage } from "../lib/csvSheet";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -14,16 +19,17 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 // reach this router for its own scoped GETs, but bulk commission import is
 // a company-wide write, same reasoning as vehicle.route.ts blocking
 // wholesale_rep from POST/PUT despite sharing the GET routes.
-router.post("/import", requireRole("full_admin"), upload.single("file"), async (req, res) => {
+router.post("/import", requirePermission("reps.upload_comm"), upload.single("file"), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ success: false, message: "No file uploaded (expected field 'file')" });
   }
   try {
-    const result = await ingestWholesaleCommCsv(req.file.buffer.toString("utf8"));
-    return res.json({ success: true, data: result });
+    const { report, ...result } = await ingestWholesaleCommCsv(req.file.buffer.toString("utf8"));
+    const kept = await reportImport(req, { sheet: "Wholesale commission (STOCK_DATA)", page: "Buyers & Sellers", permission: "reps.upload_comm" }, result.rawRows, result.inserted + result.updated, report);
+    return res.json({ success: true, data: { ...result, ...kept } });
   } catch (error) {
     console.error("Failed to ingest wholesale commission CSV", error);
-    return res.status(500).json({ success: false, message: "Failed to ingest CSV" });
+    return res.status(sheetErrorMessage(error) ? 400 : 500).json({ success: false, message: sheetErrorMessage(error) ?? "Failed to ingest CSV" });
   }
 });
 
@@ -37,7 +43,7 @@ router.post("/import", requireRole("full_admin"), upload.single("file"), async (
 // A wholesale_rep gets no leaderboard access at all - "no other reps" per
 // the 8 Sept handoff. See VB-829.
 router.get("/", async (req, res) => {
-  if (req.user!.role === "wholesale_rep") {
+  if (can(req, "vehicles.own_only")) {
     return res.status(403).json({ success: false, message: "Not permitted" });
   }
   try {
@@ -87,16 +93,79 @@ router.get("/", async (req, res) => {
   }
 });
 
+// ---------- Darren's board and rep page (lib/reps.ts) ----------
+
+// Which rep a request is about. A wholesale_rep is only ever about themself, whatever the address says
+// (Darren, 8 Sept: a rep sees their own page, never other reps).
+function whoFor(req: import("express").Request, raw: string): string | null {
+  if (can(req, "vehicles.own_only")) return req.user!.staffId || null;
+  if (!raw || raw === "me") return req.user!.staffId || null;
+  return foldName(raw);
+}
+
+// The board: admins only (a rep never gets other reps' numbers). Pack columns are admin-only by
+// construction, since only admins reach this.
+router.get("/board", async (req, res) => {
+  if (can(req, "vehicles.own_only")) {
+    return res.status(403).json({ success: false, message: "Not permitted" });
+  }
+  try {
+    const years = await salesYears();
+    const year = pickYear(years, req.query.year);
+    return res.json({ success: true, data: { years, ...(await repBoard(year)) } });
+  } catch (error) {
+    console.error("Failed to build the reps board", error);
+    return res.status(500).json({ success: false, message: "Failed to build the board" });
+  }
+});
+
+// The cars behind a number. A rep may only open sets about their own cars.
+router.get("/cars", async (req, res) => {
+  try {
+    const isRep = can(req, "vehicles.own_only");
+    const set = String(req.query.set || "");
+    const boardWide = /^(boardopen|att|mkt|mktb)(:|$)/.test(set);
+    if (isRep && boardWide) return res.status(403).json({ success: false, message: "Not permitted" });
+    const who = boardWide ? "" : whoFor(req, String(req.query.who || ""));
+    if (!boardWide && !who) return res.status(403).json({ success: false, message: "Not permitted" });
+    const years = await salesYears();
+    const year = pickYear(years, req.query.year);
+    const cars = findCars(await repCars(who || "", set, year), req.query.q, (c) => [c.vin, c.stock_number, c.sold_to]);
+    // titles-dealers-reps package (2026-12-04): Settings > Book Rules "A rep's own at cost includes pack"
+    const repWithPack = isRep && (await repAtCostWithPack());
+    return res.json({ success: true, data: { total: cars.length, cars: cars.slice(0, 1000).map((c) => carRow(c, isRep, repWithPack)) } });
+  } catch (error) {
+    console.error("Failed to list a rep's cars", error);
+    return res.status(500).json({ success: false, message: "Failed to list the cars" });
+  }
+});
+
+// One rep's page: tiles, his cars by stage, commission, still coming in, by market / month, kicks.
+router.get("/:staffId/page", async (req, res) => {
+  try {
+    const isRep = can(req, "vehicles.own_only");
+    const who = whoFor(req, req.params.staffId);
+    if (!who) return res.status(403).json({ success: false, message: "Not permitted" });
+    const years = await salesYears();
+    const year = pickYear(years, req.query.year);
+    return res.json({ success: true, data: { years, ...(await repPage(who, year, isRep)) } });
+  } catch (error) {
+    console.error("Failed to build a rep page", error);
+    return res.status(500).json({ success: false, message: "Failed to build the rep page" });
+  }
+});
+
 // A single rep's own vehicles (as buyer or seller) - the shape a future
 // rep login would filter down to just their own staff_id, per the 8 Sept
 // handoff's role spec (wholesale buyer/seller sees only their own cars).
 router.get("/:staffId", async (req, res) => {
   try {
-    const requestedFolded = foldName(req.params.staffId);
+    // "me" = the signed-in rep's own page (a rep's Buyers & Sellers tab opens straight onto it)
+    const requestedFolded = req.params.staffId === "me" && req.user!.staffId ? req.user!.staffId : foldName(req.params.staffId);
 
     // A wholesale_rep may only pull their own detail row - not anyone
     // else's, even by guessing/typing another staff_id. See VB-829.
-    if (req.user!.role === "wholesale_rep" && requestedFolded !== req.user!.staffId) {
+    if (can(req, "vehicles.own_only") && requestedFolded !== req.user!.staffId) {
       return res.status(403).json({ success: false, message: "Not permitted" });
     }
 

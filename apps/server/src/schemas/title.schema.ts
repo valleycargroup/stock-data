@@ -14,6 +14,8 @@ export const TITLE_STATUSES = ["In Transit", "In House", "Clear"] as const;
 export const titleUpdateSchema = z.object({
   title_status: z.enum(TITLE_STATUSES).nullish(),
   title_shipped_at: z.string().trim().min(1).nullish(),
+  // the day the title was sent to the buying dealer (Darren's DATE TITLE SENT; "mark title sent")
+  title_sent_at: z.string().trim().min(1).nullish(),
   title_present_at: z.string().trim().min(1).nullish(),
   title_number: z.string().trim().min(1).nullish(),
   title_state: z.string().trim().length(2).nullish(),
