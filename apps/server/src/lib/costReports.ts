@@ -222,12 +222,21 @@ async function payRuns(area: CostArea, f: LineFilters) {
 // top N groups by spend, with the count of all groups (Darren's reconGroup / grp)
 async function groups(area: CostArea, f: LineFilters, keySql: string, cap: number) {
   const rows: Row[] = await base(area, f)
-    .select(db.raw(`${keySql} as key`), db.raw("count(*)::int as lines"), db.raw("sum(l.amount)::float as amount"))
+    .select(
+      db.raw(`${keySql} as key`),
+      db.raw("count(*)::int as lines"),
+      db.raw("sum(l.amount)::float as amount"),
+      // paid = has a paid date; not paid = counted as unpaid (a RETAIL PDI sheet line with no date is neither)
+      db.raw("coalesce(sum(l.amount) filter (where l.paid_date is not null), 0)::float as paid"),
+      db.raw(`coalesce(sum(l.amount) filter (where ${unpaidSql(!!f.retailNoDateUnpaid)}), 0)::float as unpaid`),
+    )
     .groupByRaw(keySql)
     .orderByRaw("sum(l.amount) desc");
   return {
     count: rows.length,
-    rows: rows.slice(0, cap).map((r) => ({ key: String(r.key), lines: r.lines, amount: r.amount, average: r.lines ? r.amount / r.lines : 0 })),
+    rows: rows
+      .slice(0, cap)
+      .map((r) => ({ key: String(r.key), lines: r.lines, amount: r.amount, average: r.lines ? r.amount / r.lines : 0, paid: r.paid, unpaid: r.unpaid })),
   };
 }
 

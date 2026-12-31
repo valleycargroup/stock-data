@@ -67,6 +67,13 @@ export function crmConfig(): { baseUrl: string; apiKey: string } | null {
   return baseUrl && apiKey ? { baseUrl, apiKey } : null;
 }
 
+type CrmPerson = { crmUserId: string; name: string | null; email: string | null };
+const amountOrNull = (v: unknown): number | null => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+const peopleList = (list: CrmPerson[] | undefined): string | null => {
+  const clean = (Array.isArray(list) ? list : []).filter((p) => p && p.crmUserId).map((p) => ({ crmUserId: String(p.crmUserId), name: p.name ?? null, email: p.email ?? null }));
+  return clean.length ? JSON.stringify(clean) : null;
+};
+
 interface CrmFeedVehicle {
   crmVehicleId: string | null;
   vin: string | null;
@@ -93,7 +100,14 @@ interface CrmFeedVehicle {
   searcher: string | null;
   booker: string | null;
   agent: string | null;
-  people?: Partial<Record<"buyer" | "searcher" | "booker" | "agent", { crmUserId: string; name: string | null; email: string | null } | null>>;
+  people?: Partial<Record<"buyer" | "searcher" | "booker" | "agent", { crmUserId: string; name: string | null; email: string | null } | null>> & {
+    // every booker / buyer on a split deal, the main one first (a CRM from 2026-12-17 on)
+    bookers?: CrmPerson[];
+    buyers?: CrmPerson[];
+  };
+  // from Check the Purchase (a CRM from 2026-12-17 on)
+  seller?: { firstName: string | null; lastName: string | null; email: string | null; phone: string | null; streetAddress: string | null; city: string | null; state: string | null; zip: string | null } | null;
+  payoff?: { lender: string | null; amount: number | string | null; paidToCustomer: number | string | null; customerPaidIn: number | string | null } | null;
   location: { city: string | null; state: string | null; zip: string | null } | null;
   updatedAt: string | null;
 }
@@ -180,9 +194,20 @@ export async function pullCrm(triggeredBy: string): Promise<CrmPullResult> {
         booker_email: v.people?.booker?.email ?? null,
         agent_crm_user_id: v.people?.agent?.crmUserId ?? null,
         agent_email: v.people?.agent?.email ?? null,
-        city: v.location?.city || null,
-        state: v.location?.state || null,
-        zip: v.location?.zip || null,
+        city: v.location?.city || v.seller?.city || null,
+        state: v.location?.state || v.seller?.state || null,
+        zip: v.location?.zip || v.seller?.zip || null,
+        seller_first_name: v.seller?.firstName || null,
+        seller_last_name: v.seller?.lastName || null,
+        seller_email: v.seller?.email || null,
+        seller_phone: v.seller?.phone || null,
+        seller_street: v.seller?.streetAddress || null,
+        payoff_lender: v.payoff?.lender || null,
+        payoff_amount: amountOrNull(v.payoff?.amount),
+        paid_to_customer: amountOrNull(v.payoff?.paidToCustomer),
+        customer_paid_in: amountOrNull(v.payoff?.customerPaidIn),
+        bookers: peopleList(v.people?.bookers),
+        buyers: peopleList(v.people?.buyers),
         crm_updated_at: v.updatedAt,
       }));
 
@@ -401,10 +426,16 @@ async function writePurchasesToBook(trx: Knex.Transaction, runId: string, by: st
 // "When a buyer paid the seller in the CRM" on, it sets the book's date we paid for the car: a blank is filled and a
 // date the CRM set before is kept up to date (or cleared when the buyer takes it off). A date anyone set or cleared
 // here by hand (Seller Payments, Edit), or the sheet set, is never touched. Off = nothing is written; Seller Payments shows the CRM's day to confirm.
+//
+// "A car set to Purchased in the CRM" (Book Rules, on by default since the 16 Dec review meeting: buyers set a car to
+// Purchased only once the money has gone out): the CRM purchase day is the date we paid for the car, by the same rules.
 export async function applyCrmSellerPaid(trx: Knex.Transaction, runId: string, by: string): Promise<number> {
-  if (!(await getSetting("crmSellerPaidSetsPaid"))) return 0;
-  const crmRows: { base_vin: string; seller_paid_at: string | null; seller_paid_by: string | null; seller_paid_method: string | null }[] = await trx("crm_vehicle").select(
+  const sellerPaid = !!(await getSetting("crmSellerPaidSetsPaid"));
+  const purchasedPaid = !!(await getSetting("crmPurchasedMeansPaid"));
+  if (!sellerPaid && !purchasedPaid) return 0;
+  const crmRows: { base_vin: string; purchase_date: string | null; seller_paid_at: string | null; seller_paid_by: string | null; seller_paid_method: string | null }[] = await trx("crm_vehicle").select(
     "base_vin",
+    trx.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"),
     trx.raw("to_char(seller_paid_at, 'YYYY-MM-DD') as seller_paid_at"),
     "seller_paid_by",
     "seller_paid_method",
@@ -428,16 +459,18 @@ export async function applyCrmSellerPaid(trx: Knex.Transaction, runId: string, b
     if (!row) continue;
     const current = paid.get(row.id) ?? null;
     const owner = owners.get(row.id)?.get("paid_for_at");
-    const want = crm.seller_paid_at;
+    const onTheSpot = sellerPaid ? crm.seller_paid_at : null;
+    const want = onTheSpot ?? (purchasedPaid ? crm.purchase_date : null);
     if (current === want) continue;
+    if (want === null && !sellerPaid) continue; // only a buyer taking "paid on the spot" off clears a date
     // a date set or cleared by hand (Seller Payments "Not paid yet" too) always wins; otherwise a blank is filled and a date the
     // CRM set is kept in step; a date from the sheet stays
-    if (owner === "hand") continue;
+    if (owner === "hand" || owner === "override") continue;
     const mayWrite = current === null ? want !== null : owner === "crm";
     if (!mayWrite) continue;
     await trx("vehicle").where({ id: row.id }).update({ paid_for_at: want, updated_at: trx.fn.now() });
-    const how = crm.seller_paid_method ? ` by ${crm.seller_paid_method.toLowerCase()}` : "";
-    const who = crm.seller_paid_by ? ` - paid${how}, recorded by ${crm.seller_paid_by}` : how ? ` - paid${how}` : "";
+    const how = onTheSpot && crm.seller_paid_method ? ` by ${crm.seller_paid_method.toLowerCase()}` : "";
+    const who = !onTheSpot ? (want ? " - set to Purchased in the CRM" : "") : crm.seller_paid_by ? ` - paid${how}, recorded by ${crm.seller_paid_by}` : how ? ` - paid${how}` : "";
     changes.push({ vehicleId: row.id, field: "paid_for_at", oldValue: current, newValue: want, source: "crm", by: `crm feed (${by})${who}`, runId });
   }
   await recordChanges(trx, changes);
@@ -544,7 +577,7 @@ export interface CrmFeedStatus {
   lastGoodRun: string | null;
 }
 
-// every 15 minutes unless the .env says otherwise (lib/pullMinutes.ts)
+// every 10 minutes unless the .env says otherwise (lib/pullMinutes.ts)
 export const crmPullMinutes = async (): Promise<number> => (await pullMinutesFor("crm")).minutes;
 
 export async function crmFeedStatus(): Promise<CrmFeedStatus> {
@@ -569,7 +602,7 @@ export async function crmFeedStatus(): Promise<CrmFeedStatus> {
   };
 }
 
-// The scheduled pull. On by default, every 15 minutes; CRM_PULL_MINUTES=0 turns it off. A failed pull
+// The scheduled pull. On by default, every 10 minutes; CRM_PULL_MINUTES=0 turns it off. A failed pull
 // is recorded in feed_run and tried again on the next tick; it never stops the server.
 export function startCrmSchedule(): void {
   startFeedSchedule("crm", "crm-feed", () => !!crmConfig(), pullCrm);

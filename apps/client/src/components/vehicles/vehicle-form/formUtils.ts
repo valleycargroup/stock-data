@@ -1,5 +1,21 @@
 import type { Vehicle } from "@/lib/api";
-import type { VehicleFormSchema } from "./formConfig";
+import { SHEET_SECTIONS, type VehicleFormSchema } from "./formConfig";
+
+// the rest of the sheet's columns, as the boxes show them (dates as YYYY-MM-DD, amounts as numbers)
+function sheetValues(v: Record<string, unknown>): Partial<VehicleFormSchema> {
+  const out: Record<string, unknown> = {};
+  for (const section of SHEET_SECTIONS) {
+    for (const f of section.fields) {
+      const value = v[f.name];
+      if (f.type === "flag") out[f.name] = !!value;
+      else if (value === null || value === undefined || value === "") out[f.name] = undefined;
+      else if (f.type === "date") out[f.name] = String(value).slice(0, 10);
+      else if (f.type === "number") out[f.name] = Number(value);
+      else out[f.name] = String(value);
+    }
+  }
+  return out as Partial<VehicleFormSchema>;
+}
 
 export function mapVehicleToFormValues(vehicle: Vehicle): VehicleFormSchema {
   return {
@@ -20,5 +36,6 @@ export function mapVehicleToFormValues(vehicle: Vehicle): VehicleFormSchema {
     funded_at: (vehicle as { funded_at?: string | null }).funded_at?.slice(0, 10) ?? undefined,
     paid_for_at: (vehicle as { paid_for_at?: string | null }).paid_for_at?.slice(0, 10) ?? undefined,
     auction_fee: vehicle.auction_fee !== null && vehicle.auction_fee !== undefined ? Number(vehicle.auction_fee) : undefined,
+    ...sheetValues(vehicle as unknown as Record<string, unknown>),
   };
 }

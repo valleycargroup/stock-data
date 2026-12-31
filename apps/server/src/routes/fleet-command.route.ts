@@ -7,6 +7,7 @@ import db from "../lib/db";
 import { ensureFleetCommandTables } from "../lib/schema";
 import { expectedPack, loadBookConfig, marketContaining } from "../lib/bookConfig";
 import { carLabel, diffFields, noteChange } from "../lib/activityLog";
+import { getSetting } from "../lib/appSettings";
 
 // The Fleet Command feed, for a full admin (the mount gate in app.ts): what
 // the last pull brought in, how it compares with the book, and which cars
@@ -52,6 +53,8 @@ addPauseRoute(router, "fleet_command");
 // knows, to fill in the Add Vehicle form. A car's buyback (BB) row counts as the car being in the book.
 router.get("/waiting", async (_req, res) => {
   try {
+    // Settings > "Cars in Fleet Command waiting for purchase details": hidden = an empty list (the card shows nothing)
+    if (!(await getSetting("showFcWaiting"))) return res.json({ success: true, data: [] });
     await ensureFleetCommandTables();
     const rows = await db("fleet_command_vehicle as f")
       .whereNotNull("f.base_vin")

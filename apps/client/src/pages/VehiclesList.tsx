@@ -3,7 +3,8 @@ import { can } from "@/lib/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import WaitingForPurchase from "@/components/vehicles/WaitingForPurchase";
 import RepCarLookup from "@/components/vehicles/RepCarLookup";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import StockDataView from "@/components/vehicles/StockDataView";
 import { Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import VehicleControls from "@/components/vehicles/VehicleControls";
@@ -23,6 +24,10 @@ const VehiclesList = () => {
   const canExportStockData = can(user, "vehicles.export_stock_data");
   // a person limited to their own cars gets the one-car lookup instead of the wide search
   const ownOnly = can(user, "vehicles.own_only");
+  // the Stock Data view: every car in the STOCK DATA sheet's columns (not for a person limited to their own cars)
+  const canSheetView = can(user, "vehicles.sheet_view") && !ownOnly;
+  const [params, setParams] = useSearchParams();
+  const sheetTab = canSheetView && params.get("view") === "sheet";
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [meta, setMeta] = useState<VehicleListMeta>({ page: 1, pageSize: 25, total: 0, totalPages: 1 });
   const [isLoading, setIsLoading] = useState(true);
@@ -125,6 +130,29 @@ const VehiclesList = () => {
         )}
       </div>
 
+      {canSheetView && (
+        <div className="flex gap-1 border-b">
+          {[
+            { key: "list", label: "List" },
+            { key: "sheet", label: "Stock Data view" },
+          ].map((t) => {
+            const active = (t.key === "sheet") === sheetTab;
+            return (
+              <button
+                key={t.key}
+                className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${active ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                onClick={() => setParams(t.key === "sheet" ? { view: "sheet" } : {})}>
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {sheetTab ? (
+        <StockDataView />
+      ) : (
+        <>
       {/* the cars Fleet Command has that wait for purchase details come from the Fleet Command page's data */}
       {canAdd && can(user, "fleet_command.view") && <WaitingForPurchase />}
       {ownOnly && can(user, "vehicles.lookup_any") && <RepCarLookup />}
@@ -166,6 +194,8 @@ const VehiclesList = () => {
           }}
         />
       </div>
+        </>
+      )}
     </div>
   );
 };

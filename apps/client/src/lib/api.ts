@@ -148,9 +148,37 @@ export interface VehicleCostLine {
   vendor: string | null;
   invoice_number: string | null;
   line_date: string | null;
-  source_event_id: string | null;
+  source_event_id: string | null; // "fc:..." Fleet Command, "hand:..." added on the car's page, none: a cost sheet upload
   created_at: string;
+  check_number?: string | null;
+  paid_date?: string | null;
+  approved?: boolean | null;
 }
+
+// A cost line typed in on the car's page (what the sheet's PDI / RETAIL PDI / IN / OUT / KICKED TRANS tabs hold)
+export type CostLineKind = "pdi" | "retail_pdi" | "transport_in" | "transport_out" | "kicked";
+export interface CostLineEntry {
+  kind: CostLineKind;
+  amount: number;
+  line_date?: string | null;
+  vendor?: string | null;
+  invoice_number?: string | null;
+  description?: string | null;
+  check_number?: string | null;
+  paid_date?: string | null;
+}
+export const costLinesApi = {
+  async add(vehicleId: string, entry: CostLineEntry): Promise<{ fleetCommandHas: boolean }> {
+    const r = await api.post<ApiResponse<{ fleetCommandHas: boolean }>>(`/api/vehicles/${vehicleId}/cost-lines`, entry);
+    return r.data.data;
+  },
+  async update(vehicleId: string, lineId: string, entry: CostLineEntry): Promise<void> {
+    await api.put(`/api/vehicles/${vehicleId}/cost-lines/${lineId}`, entry);
+  },
+  async remove(vehicleId: string, lineId: string): Promise<void> {
+    await api.delete(`/api/vehicles/${vehicleId}/cost-lines/${lineId}`);
+  },
+};
 
 export interface VehicleCommission {
   id: string;
@@ -162,11 +190,42 @@ export interface VehicleCommission {
   eligible_at: string | null;
   paid_at: string | null;
   created_at: string;
+  // where the line stands with Payroll, worked out by the pay run's own lanes and gates (car page)
+  pay_status?: "paid" | "ready" | "waiting" | "no_lane" | null;
+  pay_status_date?: string | null;
+  pay_status_note?: string | null;
+  how?: string | null; // how the line was worked out (Settings > Book Rules (Payroll): shown or hidden)
+  typed_wholesale?: boolean; // a wholesale line typed in by hand on the car page (can be removed while unpaid)
 }
 
+export interface VehicleOverride {
+  field: string;
+  set_by: string | null;
+  set_at: string;
+  reason: string | null;
+}
 export interface VehicleDetail extends Vehicle {
   costLines: VehicleCostLine[];
   commissions: VehicleCommission[];
+  overrides?: VehicleOverride[]; // fields set as an override (nothing writes over them)
+  // where each field's value came from: crm / auction / fleet_command / quickbooks / csv (the sheet) / hand / override
+  owners?: Record<string, string>;
+}
+
+// The Stock Data view (GET /api/vehicles/sheet-view): every car in the STOCK DATA sheet's own columns
+export type ViewColumnType = "text" | "date" | "money" | "number" | "flag";
+export interface ViewColumn {
+  key: string;
+  heading: string;
+  type: ViewColumnType;
+  worked?: boolean;
+  note?: string;
+  field?: string; // the car's own field, when the cell can be typed over in the view
+}
+export interface ViewRow {
+  id: string;
+  v: Record<string, string | number | null>;
+  sheet: { total_cost: number | null; gross: number | null; net: number | null };
 }
 
 export interface VehicleListMeta {
@@ -1365,9 +1424,20 @@ export const vehiclesApi = {
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to create vehicle");
     return response.data.data;
   },
-  async update(id: string, payload: Partial<VehicleFormValues>): Promise<Vehicle> {
-    const response = await api.put<ApiResponse<Vehicle>>(`/api/vehicles/${id}`, payload);
+  // override: save as an override (with its reason); changeReason: why a value that came in by itself is changed
+  async update(id: string, payload: Partial<VehicleFormValues>, override?: { reason: string } | null, changeReason?: string): Promise<Vehicle> {
+    const body = {
+      ...payload,
+      ...(override ? { override: true, override_reason: override.reason } : {}),
+      ...(changeReason ? { change_reason: changeReason } : {}),
+    };
+    const response = await api.put<ApiResponse<Vehicle>>(`/api/vehicles/${id}`, body);
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to update vehicle");
+    return response.data.data;
+  },
+  async sheetView(): Promise<{ columns: ViewColumn[]; rows: ViewRow[] }> {
+    const response = await api.get<ApiResponse<{ columns: ViewColumn[]; rows: ViewRow[] }>>("/api/vehicles/sheet-view");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the Stock Data view");
     return response.data.data;
   },
 };
@@ -1470,7 +1540,7 @@ export interface VehicleStory {
     check_number: string | null;
   }[];
   commissions: { commission_type: string; staff_id: string; amount: string; eligible_at: string | null; paid_at: string | null }[];
-  changes: { field: string; old_value: string | null; new_value: string | null; source: string; changed_by: string | null; changed_at: string }[];
+  changes: { field: string; old_value: string | null; new_value: string | null; source: string; changed_by: string | null; changed_at: string; reason?: string | null }[];
   sources: { field: string; source: string; set_by: string | null; set_at: string }[];
   cfasFunded: { funded_date: string | null; amount: string }[];
   cfasSettled: { paid_date: string | null; amount: string }[];
@@ -1578,6 +1648,8 @@ export interface VehicleLookup {
   sold: boolean;
   sold_to: string | null;
   title_status: string | null;
+  fleet_command: string;
+  fleet_command_location: string | null;
 }
 export interface VehicleFilterOptions {
   locations: string[];

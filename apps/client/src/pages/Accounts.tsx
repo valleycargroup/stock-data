@@ -20,7 +20,7 @@ import DailyBalancesGrid from "@/components/accounts/DailyBalancesGrid";
 import { dailyBalancesApi, type DailyBalances } from "@/lib/dailyBalancesApi";
 
 function money(v: number): string {
-  return `${Math.round(v) < 0 ? "âˆ’" : ""}$${Math.abs(Math.round(v)).toLocaleString()}`; // "âˆ’$1,234", as on the CFAS card
+  return `${Math.round(v) < 0 ? "−" : ""}$${Math.abs(Math.round(v)).toLocaleString()}`; // "−$1,234", as on the CFAS card
 }
 
 function describeBankAccountsImport(result: BankAccountsImportResult): string {
@@ -119,7 +119,7 @@ const Accounts = () => {
           <StatTile
             label="Landing today"
             value={money(summary.depositTotal)}
-            sublabel={`${depositCount} deposit line${depositCount === 1 ? "" : "s"} Â· not yet a balance`}
+            sublabel={`${depositCount} deposit line${depositCount === 1 ? "" : "s"} · not yet a balance`}
           />
         )}
         {daily && (
@@ -129,7 +129,7 @@ const Accounts = () => {
             sublabel={
               daily.daysOfBalances === 0
                 ? "no balance file loaded"
-                : `${daily.oldest} to ${daily.newest} Â· ${
+                : `${daily.oldest} to ${daily.newest} · ${
                     daily.behind ? `${daily.behind} day${daily.behind === 1 ? "" : "s"} behind the book` : "current to the book"
                   }`
             }
@@ -142,9 +142,9 @@ const Accounts = () => {
             value={daily.overdrawn.length.toLocaleString()}
             sublabel={
               daily.overdrawn.length
-                ? daily.overdrawn.map((a) => `${a.account} ${money(a.balance)}`).join(" Â· ")
+                ? daily.overdrawn.map((a) => `${a.account} ${money(a.balance)}`).join(" · ")
                 : `no account below zero on its latest balance${
-                    daily.daysBelowZero ? ` Â· ${daily.daysBelowZero} day${daily.daysBelowZero === 1 ? "" : "s"} below zero in the grid` : ""
+                    daily.daysBelowZero ? ` · ${daily.daysBelowZero} day${daily.daysBelowZero === 1 ? "" : "s"} below zero in the grid` : ""
                   }`
             }
             negative={daily.overdrawn.length > 0}
@@ -170,7 +170,7 @@ const Accounts = () => {
                 <TableRow key={b.account}>
                   <TableCell className="font-medium">
                     {b.account}
-                    {b.isDeposit && <span className="ml-2 text-xs text-muted-foreground">deposit Â· not in cash on hand</span>}
+                    {b.isDeposit && <span className="ml-2 text-xs text-muted-foreground">deposit · not in cash on hand</span>}
                   </TableCell>
                   <TableCell>{money(b.balance)}</TableCell>
                   <TableCell>{b.balance_date.slice(0, 10)}</TableCell>
@@ -204,11 +204,11 @@ const Accounts = () => {
             <TableBody>
               {summary.accounts.map((a) => (
                 <TableRow key={a.id}>
-                  <TableCell>{a.entity ?? "â€”"}</TableCell>
-                  <TableCell>{a.bank ?? "â€”"}</TableCell>
-                  <TableCell>{a.account_name ?? "â€”"}</TableCell>
-                  <TableCell>{a.purpose ?? "â€”"}</TableCell>
-                  <TableCell>{a.last_four ?? "â€”"}</TableCell>
+                  <TableCell>{a.entity ?? "—"}</TableCell>
+                  <TableCell>{a.bank ?? "—"}</TableCell>
+                  <TableCell>{a.account_name ?? "—"}</TableCell>
+                  <TableCell>{a.purpose ?? "—"}</TableCell>
+                  <TableCell>{a.last_four ?? "—"}</TableCell>
                   <TableCell>{a.active ? "Yes" : "No"}</TableCell>
                 </TableRow>
               ))}

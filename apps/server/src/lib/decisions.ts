@@ -51,6 +51,16 @@ export const DECISIONS: Decision[] = [
       { value: 7, label: "Whichever changed last" },
     ],
   },
+  {
+    name: "poWins",
+    group: "Who wins",
+    label: "The Auction's PO (sale price, sale date, buy fee, sold to)",
+    help: "A price or fee that changes is re-PO'd in the Auction, not changed in Stock Data. PO first: for cars sold from the day this is turned on, the PO's numbers and dealer name replace a person's edit and the sheet on every pull; older cars keep following the order above (many of them were kicked and sold again, so their last PO is not the sale that stood). Only a value set as an override (with a reason, by someone with \"Override a value\") stays. As Who wins says: the order above decides, as for every other field.",
+    choices: [
+      { value: false, label: "As Who wins says" },
+      { value: true, label: "PO first, for cars sold from the day it is turned on" },
+    ],
+  },
   // ------------------------------------------------------------------------------------------------- Payroll
   {
     name: "bcAutoCommission",
@@ -136,6 +146,36 @@ export const DECISIONS: Decision[] = [
     darren: "asked",
   },
   {
+    name: "showCommissionHow",
+    group: "Payroll",
+    label: "How each commission was worked out, on a car's page",
+    help: "The Commissions card on a car's page can show, beside each line (column \"How it was worked out\"), where it came from and the sum behind it: e.g. \"50% of (gross $1,200.00 - seller $100.00)\", \"Buyer + Booker on a BC regular car\", \"Typed in by ...\" or \"From the commission spreadsheet\".",
+    choices: [
+      { value: true, label: "Show it" },
+      { value: false, label: "Hide it" },
+    ],
+  },
+  {
+    name: "showFcWaiting",
+    group: "Cars and costs",
+    label: "Cars in Fleet Command waiting for purchase details, on the Vehicles page",
+    help: "The card above the Vehicles list that counts the cars Fleet Command has and the book does not yet (bought at auction or traded in), with Show and Add. Hidden, the cars are still counted on the Fleet Command page under Not in the book.",
+    choices: [
+      { value: true, label: "Show the card" },
+      { value: false, label: "Hide the card" },
+    ],
+  },
+  {
+    name: "payBcSellerWaits",
+    group: "Payroll",
+    label: "The seller's commission on a Buy Center car can be paid",
+    help: "A Buy Center car pays its commission once we have paid for the car. The seller (the rep who sold it to the dealer) can either be paid on that too, or wait, as on a wholesale car, until the car is delivered and the dealer has paid us. Either way the line stays on the Buy Center pay run.",
+    choices: [
+      { value: false, label: "Once we have paid for the car (as the Buy Center lines)" },
+      { value: true, label: "Once the car is delivered and the dealer has paid us" },
+    ],
+  },
+  {
     name: "datelessDeliveryPays",
     group: "Payroll",
     label: "A car marked delivered with no date (the DELIVERED sheet)",
@@ -154,6 +194,16 @@ export const DECISIONS: Decision[] = [
     choices: [
       { value: false, label: "Shown on Seller Payments for accounts payable to confirm" },
       { value: true, label: "Sets the date we paid for the car" },
+    ],
+  },
+  {
+    name: "crmPurchasedMeansPaid",
+    group: "Payroll",
+    label: "A car set to Purchased in the CRM",
+    help: "Buyers only set a car to Purchased once the seller and the lien holder have been paid, so the purchase day can be the date we paid for the car, the same day, without waiting for QuickBooks. A date set by hand (Seller Payments, Edit), by QuickBooks or by the sheet is never changed. When a buyer also recorded paying the seller on the spot and the setting above sets the date, that day is used. The Buy Center pay rule waits for the date we paid for the car.",
+    choices: [
+      { value: true, label: "Counts as paid for on the day it was set to Purchased" },
+      { value: false, label: "Waits for QuickBooks, the sheet or a person" },
     ],
   },
   // ---------------------------------------------------------------------------------------- Dealer to Dealer

@@ -185,7 +185,8 @@ const QuickBooks = () => {
         <div>
           <h1 className="text-2xl font-semibold">QuickBooks</h1>
           <p className="max-w-3xl text-sm text-muted-foreground">
-            Payments in QuickBooks that name a car (its VIN, stock number or last 8 of the VIN) fill in the date we paid for the car and the date the dealer paid us. Stock
+            Payments in QuickBooks that name a car (its VIN, stock number or last 8 of the VIN; or its last 6 or 7 when the car was bought or sold within 30
+            days of the payment) fill in the date we paid for the car and the date the dealer paid us. Stock
             Data only reads QuickBooks; nothing here changes it. A date set by hand, by the spreadsheet or another app is never replaced unless someone presses Use it.
           </p>
         </div>

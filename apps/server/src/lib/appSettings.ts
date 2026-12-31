@@ -29,7 +29,7 @@ export const SETTINGS = {
   wsAutoCommission: { key: "ws_auto_commission", default: false },
   // hover explanations on labels (GPU, pack …) for everyone; Tech Support always sees them
   helpTipsEveryone: { key: "help_tips_everyone", default: false },
-  // minutes between automatic pulls per feed; 0 = off. No row = the server's .env / 15 minutes.
+  // minutes between automatic pulls per feed; 0 = off. No row = the server's .env / 10 minutes.
   crmPullMinutes: { key: "crm_pull_minutes", default: -1 },
   auctionPullMinutes: { key: "auction_pull_minutes", default: -1 },
   fleetCommandPullMinutes: { key: "fleet_command_pull_minutes", default: -1 },
@@ -46,6 +46,15 @@ export const SETTINGS = {
   payRetailLane: { key: "pay_retail_lane", default: true },
   // with no funded date typed on a retail car, its SALE PAID DATE counts as funded (Darren's code does this)
   payRetailSalePaidFunded: { key: "pay_retail_sale_paid_funded", default: true },
+  // the seller's wholesale commission on a Buy Center car waits for delivered + the dealer paid (as on a wholesale car),
+  // not just for us paying for the car; off = as before (Michael 2026-12-16: "make this a setting")
+  payBcSellerWaits: { key: "pay_bc_seller_waits", default: false },
+  // a car page's Commissions card shows how each line was worked out (Michael 2026-12-16: "make the formula visible for
+  // now, maybe with a hide setting"); on at first
+  showCommissionHow: { key: "show_commission_how", default: true },
+  // the Vehicles page card "N cars in Fleet Command waiting for purchase details" (Michael 2026-12-16: hide it for
+  // the demo); shown at first, as before
+  showFcWaiting: { key: "show_fc_waiting", default: true },
   // dashboard-d2d package (2026-12-04): how the book reads what Darren has not settled yet (shown on Settings >
   // Connections > "How the book decides", routes/decision-settings.route.ts)
   // the four AUCTION_ tabs are the D2D deals' own transport and PDI: IN / OUT lines stand in for a blank IN / OUT TRANS,
@@ -91,6 +100,14 @@ export const SETTINGS = {
   // the CRM's "Paid the seller now" (a buyer paid on the spot: company card, check, wire…): off = shown on Seller Payments for accounts
   // payable to confirm; on = it sets the date we paid for the car (a hand edit still wins; lib/crmFeed.ts)
   crmSellerPaidSetsPaid: { key: "crm_seller_paid_sets_paid", default: false },
+  // 16 Dec review meeting (VB-906): a car is only set to Purchased in the CRM once the money has gone out, so on = the
+  // CRM purchase date is the date we paid for the car (a hand edit, QuickBooks or the sheet still win; lib/crmFeed.ts)
+  crmPurchasedMeansPaid: { key: "crm_purchased_means_paid", default: true },
+  // 16 Dec review meeting (VB-906): the Auction's PO comes first for the sale price, date, buy fee and sold to, above a
+  // person's edit and the sheet (lib/vehicleChanges.ts PO_FIRST); only an override stays. Off = Who wins decides. Off at
+  // first and only for cars sold from the day it is turned on (poWinsSince): turned on for the whole book on 17 Dec it
+  // replaced 1,425 values on 935 cars, many of them cars kicked and sold again, where the PO is not the sale that stood.
+  poWins: { key: "po_wins", default: false },
   // QuickBooks (read-only, lib/quickbooks/payments.ts): write the payment dates it finds into the book (off at first:
   // the QuickBooks page still shows what it would do), minutes between pulls (0 = off) and how many days back to read
   qbWriteDates: { key: "qb_write_dates", default: false },
@@ -127,6 +144,18 @@ export async function ensureAppSettingTables() {
     ON CONFLICT (key) DO NOTHING
   `);
   ensured = true;
+}
+
+/** Book Rules "The Auction's PO": the day it was turned on (YYYY-MM-DD), or null while it is off. Only cars sold
+ *  (PO dated) on or after that day follow it. */
+export async function poWinsSince(): Promise<string | null> {
+  if (!(await getSetting("poWins"))) return null;
+  try {
+    const row = await db("app_setting").where({ key: SETTINGS.poWins.key }).first(db.raw("to_char(changed_at, 'YYYY-MM-DD') as day"));
+    return row?.day ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** Settings > Book Rules "Who wins when they disagree" (lib/vehicleChanges.ts WHO_WINS_ORDERS). */

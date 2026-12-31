@@ -14,6 +14,9 @@ const money = (v: unknown): string => {
   return v === null || v === undefined || v === "" || !Number.isFinite(n) ? "—" : `$${Math.round(n).toLocaleString()}`;
 };
 const day = (v: unknown): string => (v ? String(v).slice(0, 10) : "—");
+// a split's people from the CRM (crm_vehicle.buyers / bookers: [{ crmUserId, name, email }])
+const names = (list: unknown): string[] =>
+  (Array.isArray(list) ? list : []).map((p) => (p && typeof p === "object" ? String((p as { name?: string }).name || "") : "")).filter(Boolean);
 const SOURCE: Record<string, string> = { crm: "CRM", fleet_command: "Fleet Command", auction: "Auction", quickbooks: "QuickBooks", hand: "edited here", sheet: "sheet", csv_import: "sheet" };
 
 function Item({ label, value }: { label: string; value: string }) {
@@ -43,12 +46,30 @@ function Step({ title, from, link, empty, children }: { title: string; from: str
   );
 }
 
-const VehicleStory = ({ id, purchasePrice, salePrice, pack, buyFee }: { id: string; purchasePrice: string | null; salePrice: string | null; pack: string | null; buyFee?: string | null }) => {
+// part: "story" = across the apps without the history, "history" = only the car's History (each is its own tab on the
+// car's page); left out, both
+const VehicleStory = ({
+  id,
+  purchasePrice,
+  salePrice,
+  pack,
+  buyFee,
+  part,
+}: {
+  id: string;
+  purchasePrice: string | null;
+  salePrice: string | null;
+  pack: string | null;
+  buyFee?: string | null;
+  part?: "story" | "history";
+}) => {
   const [story, setStory] = useState<Story | null>(null);
   useEffect(() => {
     vehicleStoryApi.get(id).then(setStory).catch(() => setStory(null));
   }, [id]);
   if (!story) return null;
+  const historyCard = <History changes={story.changes} />;
+  if (part === "history") return historyCard;
   const { crm, fleetCommand: fc, auction, costLines, cfasFunded, cfasSettled, links } = story;
   const costs = costLines.reduce((t, c) => t + (Number(c.amount) || 0), 0);
   const fcLines = costLines.filter((c) => (c.source_event_id || "").startsWith("fc:"));
@@ -95,8 +116,36 @@ const VehicleStory = ({ id, purchasePrice, salePrice, pack, buyFee }: { id: stri
             <Item label="Buyer / agent" value={[crm.buyer, crm.agent].filter(Boolean).join(" / ") || "—"} />
             <Item label="Seller location" value={[crm.city, crm.state].filter(Boolean).join(", ") || "—"} />
             <Item label="CRM status" value={crm.status || "—"} />
+            {names(crm.buyers).length > 1 && <Item label="Buyers (split)" value={names(crm.buyers).join(", ")} />}
+            {(names(crm.bookers).length > 1 || crm.booker) && (
+              <Item label={names(crm.bookers).length > 1 ? "Bookers (split)" : "Booker"} value={(names(crm.bookers).length > 1 ? names(crm.bookers) : [crm.booker]).join(", ")} />
+            )}
+            {(crm.seller_first_name || crm.seller_last_name) && <Item label="Seller" value={[crm.seller_first_name, crm.seller_last_name].filter(Boolean).join(" ")} />}
+            {(crm.seller_email || crm.seller_phone) && <Item label="Seller email / phone" value={[crm.seller_email, crm.seller_phone].filter(Boolean).join(" · ")} />}
+            {crm.seller_street && <Item label="Seller address" value={[crm.seller_street, crm.city, crm.state, crm.zip].filter(Boolean).join(", ")} />}
           </div>
         )}
+        {crm && (crm.payoff_amount != null || crm.paid_to_customer != null || crm.customer_paid_in != null) && (() => {
+          const inCar = (Number(crm.payoff_amount) || 0) + (Number(crm.paid_to_customer) || 0) - (Number(crm.customer_paid_in) || 0);
+          const differs = crm.purchase_price != null && Math.abs(inCar - Number(crm.purchase_price)) >= 1;
+          return (
+            <div className="mt-4 flex flex-col gap-2 border-t pt-3">
+              <span className="text-sm font-semibold">Loan payoff (CRM)</span>
+              <div className="grid grid-cols-4 gap-4">
+                <Item label="Lien holder" value={crm.payoff_lender || "—"} />
+                <Item label="Payoff to the lien holder" value={money(crm.payoff_amount)} />
+                <Item label="Paid to the seller" value={money(crm.paid_to_customer)} />
+                <Item label="Money the seller brought" value={money(crm.customer_paid_in)} />
+                <Item label="We're in the car for" value={money(inCar)} />
+              </div>
+              {differs && (
+                <p className="text-xs text-amber-700">
+                  Payoff + paid to the seller − money the seller brought is {money(inCar)}, but the CRM's purchase price is {money(crm.purchase_price)}.
+                </p>
+              )}
+            </div>
+          );
+        })()}
       </Step>
 
       <Step title="2. Recon and transport" from="Fleet Command" link={links.fleetCommand} empty={!fc && "Not in Fleet Command (no recon or transport through it)."}>
@@ -205,12 +254,51 @@ const VehicleStory = ({ id, purchasePrice, salePrice, pack, buyFee }: { id: stri
         </CardContent>
       </Card>
 
-      {story.changes.length > 0 && (
+      {part !== "story" && historyCard}
+    </div>
+  );
+};
+
+const FIELD_WORDS: Record<string, string> = {
+  stock_number: "Stock #", from_raw: "Bought from", paid_for_at: "Date we paid for the car", dealer_paid_at: "Day the dealer paid us",
+  delivered_at: "Delivered", grounded_at: "On the ground", back_on_ground_at: "Back on the ground", buyer_rep: "Buyer", seller_rep: "Seller",
+  paid_for_how: "How the seller was paid", fleet_bc_raw: "Fleet / buy center", cfas_flag: "CFAS", cfas_funded_at: "Day CFAS paid", cfas_how: "How CFAS paid",
+  title_sent_at: "Date title sent", retail_doc: "Doc fee", retail_recon_fee: "Recon fee", cost_line: "Cost line",
+};
+const fieldWords = (f: string) => FIELD_WORDS[f] ?? f.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+function History({ changes }: { changes: Story["changes"] }) {
+  const [q, setQ] = useState("");
+  const [who, setWho] = useState("");
+  const sources = Array.from(new Set(changes.map((c) => c.source)));
+  const shown = changes.filter(
+    (c) =>
+      (!who || c.source === who) &&
+      (!q.trim() || [fieldWords(c.field), c.old_value, c.new_value, c.changed_by, c.reason].some((x) => (x || "").toLowerCase().includes(q.trim().toLowerCase()))),
+  );
+  if (!changes.length) return <p className="text-sm text-muted-foreground">No changes recorded on this car yet.</p>;
+  return (
+    <div className="flex flex-col gap-4">
+      {(
         <Card>
-          <CardHeader className="py-3">
+          <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0 py-3">
             <CardTitle className="text-sm font-semibold">History</CardTitle>
+            <div className="flex gap-2">
+              <input className="h-8 w-56 rounded-md border px-2 text-sm" placeholder="Find a field, value, person…" value={q} onChange={(e) => setQ(e.target.value)} />
+              <select className="h-8 rounded-md border px-2 text-sm" value={who} onChange={(e) => setWho(e.target.value)}>
+                <option value="">Every source</option>
+                {sources.map((s) => (
+                  <option key={s} value={s}>
+                    {SOURCE[s] || s}
+                  </option>
+                ))}
+              </select>
+            </div>
           </CardHeader>
           <CardContent>
+            <p className="mb-2 text-xs text-muted-foreground">
+              {shown.length} of {changes.length} changes, newest first (the last 200).
+            </p>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -219,19 +307,21 @@ const VehicleStory = ({ id, purchasePrice, salePrice, pack, buyFee }: { id: stri
                   <TableHead>From</TableHead>
                   <TableHead>To</TableHead>
                   <TableHead>Source</TableHead>
+                  <TableHead>Why</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {story.changes.map((c, i) => (
+                {shown.map((c, i) => (
                   <TableRow key={i}>
-                    <TableCell>{new Date(c.changed_at).toLocaleString()}</TableCell>
-                    <TableCell>{c.field.replace(/_/g, " ")}</TableCell>
+                    <TableCell className="whitespace-nowrap">{new Date(c.changed_at).toLocaleString()}</TableCell>
+                    <TableCell>{fieldWords(c.field)}</TableCell>
                     <TableCell>{c.old_value ?? "—"}</TableCell>
                     <TableCell>{c.new_value ?? "—"}</TableCell>
                     <TableCell>
                       {SOURCE[c.source] || c.source}
                       {c.changed_by ? ` · ${c.changed_by}` : ""}
                     </TableCell>
+                    <TableCell className="max-w-xs text-muted-foreground">{c.reason || ""}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -241,6 +331,6 @@ const VehicleStory = ({ id, purchasePrice, salePrice, pack, buyFee }: { id: stri
       )}
     </div>
   );
-};
+}
 
 export default VehicleStory;

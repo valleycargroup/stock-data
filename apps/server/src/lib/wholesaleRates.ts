@@ -44,6 +44,8 @@ export function ensureWsRateTables(): Promise<void> {
           commission_id uuid PRIMARY KEY REFERENCES vehicle_commission(id) ON DELETE CASCADE,
           made_at timestamptz NOT NULL DEFAULT now()
         );
+        -- how the rule worked the line out, shown on the car page (2026-12-16)
+        ALTER TABLE ws_rate_line ADD COLUMN IF NOT EXISTS why text;
         -- a car the spreadsheet's commission upload has a row for: left to the spreadsheet
         CREATE TABLE IF NOT EXISTS ws_rate_sheet_car (
           vehicle_id uuid PRIMARY KEY REFERENCES vehicle(id) ON DELETE CASCADE,
@@ -90,6 +92,9 @@ export async function markSheetCars(vehicleIds: string[]): Promise<void> {
   }
   // a line the rule made on such a car becomes the spreadsheet's (the upload has just written over it)
   await db("ws_rate_line").whereIn("commission_id", db("vehicle_commission").whereIn("vehicle_id", vehicleIds).select("id")).del();
+  // and a line typed in by hand (lib/wsEntry.ts) the upload wrote over is the spreadsheet's now too
+  const typedTable = (await db.raw("select to_regclass('public.ws_commission_entry') as t")).rows[0]?.t;
+  if (typedTable) await db("ws_commission_entry").whereIn("commission_id", db("vehicle_commission").whereIn("vehicle_id", vehicleIds).select("id")).del();
 }
 
 async function onSince(): Promise<string | null> {
@@ -111,7 +116,7 @@ export function planWholesale(p: { sellerRep: string | null; buyerRep: string | 
   const seller = p.sellerRep ? foldName(p.sellerRep) : null;
   const buyer = p.buyerRep ? foldName(p.buyerRep) : null;
   let sellerLine: WsPlan["seller"] = null;
-  if (seller && !isOwner(seller) && seller !== buyer && r.sellerFlat > 0) sellerLine = { person: seller, amount: r.sellerFlat, why: `$${r.sellerFlat} flat to the seller` };
+  if (seller && !isOwner(seller) && seller !== buyer && r.sellerFlat > 0) sellerLine = { person: seller, amount: r.sellerFlat, why: `$${r.sellerFlat} flat to the seller (the rep on the Auction purchase order)` };
   let buyerLine: WsPlan["buyer"] = null;
   if (p.wholesale && buyer && !isOwner(buyer) && p.gross !== null) {
     const amount = cents(((p.gross - (sellerLine?.amount ?? 0)) * r.buyerPercent) / 100);
@@ -209,13 +214,15 @@ export async function applyWholesaleCommissions(): Promise<{ written: number; mi
           continue;
         }
         if (line) {
+          // keep the working up to date even when the amount has not moved
+          await trx("ws_rate_line").where({ commission_id: line.id }).whereRaw("why is distinct from ?", [want.why]).update({ why: want.why });
           if (line.staff_id === want.person && Number(line.amount) === want.amount) continue;
           await trx("vehicle_commission").where({ id: line.id }).update({ staff_id: want.person, amount: want.amount });
         } else {
           const [made] = await trx("vehicle_commission")
             .insert({ vehicle_id: v.id, payment_id: null, commission_type: type, staff_id: want.person, amount: want.amount, eligible_at: null, paid_at: null })
             .returning(["id"]);
-          await trx("ws_rate_line").insert({ commission_id: made.id });
+          await trx("ws_rate_line").insert({ commission_id: made.id, why: want.why });
         }
         written += 1;
       }

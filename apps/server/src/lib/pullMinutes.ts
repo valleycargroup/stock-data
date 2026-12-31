@@ -1,9 +1,9 @@
 import { getSetting, type SettingName } from "./appSettings";
 
 // How often each feed pulls by itself. The Settings page can set it per feed (0 = off); with nothing
-// set there it is the server's .env value (CRM_PULL_MINUTES etc.), and with nothing there 15 minutes.
+// set there it is the server's .env value (CRM_PULL_MINUTES etc.), and with nothing there 10 minutes.
 // A pull also happens straight away when an app pings to say something changed (lib/feedPings.ts).
-export const DEFAULT_PULL_MINUTES = 15;
+export const DEFAULT_PULL_MINUTES = 10;
 
 export function pullMinutesFrom(value: string | undefined): number {
   const raw = (value ?? "").trim().toLowerCase();

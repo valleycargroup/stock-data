@@ -42,6 +42,8 @@ export interface Group {
   lines: number;
   amount: number;
   average: number;
+  paid: number;
+  unpaid: number;
 }
 
 export interface Groups {

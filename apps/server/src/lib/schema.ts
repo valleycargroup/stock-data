@@ -169,6 +169,34 @@ export async function ensureVehicleAuditColumns() {
   vehicleAuditColumnsEnsured = true;
 }
 
+// The rest of the STOCK DATA sheet's columns (Michael, 2026-12-22: accounting must be able to work in Stock Data the
+// way they work in the shared sheet). Until now the upload kept 22 of its 54 columns; these keep the others a person
+// types in (the money columns the sheet works out by formula, Stock Data works out itself: lib/stockDataView.ts).
+// sheet_row: the whole last uploaded row as the sheet had it, every column, so nothing the sheet held is lost.
+let vehicleSheetColumnsEnsured = false;
+export async function ensureVehicleSheetColumns() {
+  if (vehicleSheetColumnsEnsured) return;
+  await db.raw(`
+    ALTER TABLE vehicle
+    ADD COLUMN IF NOT EXISTS year text,
+    ADD COLUMN IF NOT EXISTS make text,
+    ADD COLUMN IF NOT EXISTS model text,
+    ADD COLUMN IF NOT EXISTS trim text,
+    ADD COLUMN IF NOT EXISTS color text,
+    ADD COLUMN IF NOT EXISTS miles integer,
+    ADD COLUMN IF NOT EXISTS weblead text,
+    ADD COLUMN IF NOT EXISTS paid_for_how text,
+    ADD COLUMN IF NOT EXISTS sold_through text,
+    ADD COLUMN IF NOT EXISTS back_on_ground_at date,
+    ADD COLUMN IF NOT EXISTS title_in_house text,
+    ADD COLUMN IF NOT EXISTS title_clear text,
+    ADD COLUMN IF NOT EXISTS notes text,
+    ADD COLUMN IF NOT EXISTS sheet_row jsonb,
+    ADD COLUMN IF NOT EXISTS sheet_row_at timestamptz
+  `);
+  vehicleSheetColumnsEnsured = true;
+}
+
 // D2D is a genuinely separate deal book (own VINs, own fee/goodwill
 // columns - see the AUCTION feed) rather than an extension of `vehicle`,
 // so it gets its own table. See VB-820.
@@ -413,6 +441,21 @@ export async function ensureCrmFeedTables() {
     -- the buyer's answer to "Driveway purchase?" in the CRM's Check the Purchase (null = not answered), and who
     ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS driveway_purchase boolean;
     ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS driveway_purchase_by text;
+    -- the seller from the CRM's Check the Purchase (a CRM from 2026-12-17 on; city / state / zip are above)
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS seller_first_name text;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS seller_last_name text;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS seller_email text;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS seller_phone text;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS seller_street text;
+    -- the seller's loan: paid to the lien holder, paid to the seller, money the seller brought (negative equity);
+    -- we're in the car for payoff + paid to the seller - money brought
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS payoff_lender text;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS payoff_amount numeric(12,2);
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS paid_to_customer numeric(12,2);
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS customer_paid_in numeric(12,2);
+    -- every booker / buyer on the deal, the CRM's main one first (a split; up to 4 each): [{crmUserId, name, email}]
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS bookers jsonb;
+    ALTER TABLE crm_vehicle ADD COLUMN IF NOT EXISTS buyers jsonb;
     -- every CRM login (GET /external/db-access/stock-data/users there), for People: replaced on each pull; a login no
     -- longer in the CRM's list is kept with gone_at set, so a person's link still shows who it was
     CREATE TABLE IF NOT EXISTS crm_user (
@@ -456,6 +499,9 @@ export async function ensureVehicleChangeTables() {
     );
     CREATE INDEX IF NOT EXISTS idx_vehicle_change_vehicle_id ON vehicle_change(vehicle_id);
     CREATE INDEX IF NOT EXISTS idx_vehicle_change_changed_at ON vehicle_change(changed_at);
+    -- an override (16 Dec review meeting): why it was made, on the change and on the field it now holds
+    ALTER TABLE vehicle_change ADD COLUMN IF NOT EXISTS reason text;
+    ALTER TABLE vehicle_field_source ADD COLUMN IF NOT EXISTS reason text;
   `);
   vehicleChangeTablesEnsured = true;
 }

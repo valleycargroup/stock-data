@@ -343,6 +343,32 @@ export const TEST_PLAN: TestCase[] = [
     ],
   },
   {
+    id: "vehicles-ws-hand-entry",
+    tab: "Vehicles",
+    title: "Type in a wholesale commission on a car, and remove it",
+    scenarios: [],
+    steps: [
+      s("Open any sold car's page (Vehicles, click its VIN) and press Add wholesale commission on the Commissions card.", 'A window "Add wholesale commission" with two buttons, Seller (sold it to the dealer) and Buyer (bought it for us), and boxes Person, Amount ($) and Note. If the car already has a line on that side, a grey line says "This car already has ... Saving replaces it." with its person and amount filled in.'),
+      s("Pick Seller, type TEST HAND SELLER, amount 125, note \"test\", and press Save.", 'Toast "Wholesale seller commission saved". The Commissions card has a wholesale_seller line TEST HAND SELLER $125 marked "typed in" with a Remove button, in place of any seller line the car had.'),
+      s("Open Fleet Command or Auction and press Pull now, then open the car again.", "The typed line is still TEST HAND SELLER $125: a pull never changes a typed line."),
+      s("Press Remove on that line and confirm.", 'Toast "Wholesale commission removed". The line is gone; if "Wholesale commission lines from the apps" is on and the car has a seller rep in the Auction, the rule\'s seller line is back. Activity > Change log shows both the typed-in and the removed entry.'),
+    ],
+  },
+  {
+    id: "vehicles-summary",
+    tab: "Vehicles",
+    title: "A car page opens with a summary and an Edit title button",
+    scenarios: [],
+    steps: [
+      s(
+        "Click Vehicles in the sidebar and click any sold car's VIN.",
+        'At the top, a box with Purchase price, Costs (e.g. "$425 recon and transport (2 lines) + $350 pack"), Sale price (buyer and date under it) and Gross (red when below zero, with "company keeps ..." under it). Under them the steps Bought, Paid for, Sold, Delivered, Dealer paid us: green with a tick and the date once done, grey with a circle while not.',
+      ),
+      s("Check the box against the cards below it.", "Purchase price, sale price and dates match the Purchase and Sale cards; Costs equals the Cost lines added up plus the pack."),
+      s("Press Edit title on the Location & channel card.", "The car's title page opens (title status, number, state, dates and notes)."),
+    ],
+  },
+  {
     id: "vehicles-car-page",
     tab: "Vehicles",
     title: "The car's page: cards and missing fields in red",
@@ -833,7 +859,7 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s(
         "Click Recon in the sidebar (recon = reconditioning work on a car before it is sold).",
-        'Tiles SPENT, WHOLESALE, RETAIL, CARS TOUCHED (e.g. "$410 a car"). Then sections: "When the vendors were paid", "Recon by month" (both open), "What the money went on", "Who was paid", "Heaviest cars" (closed: click a heading to open it), and "Every recon line".',
+        'Tiles SPENT, WHOLESALE, RETAIL, CARS TOUCHED (e.g. "$410 a car"). Then sections: "When the vendors were paid", "Recon by month" (both open), "What the money went on", "Vendors" (Spent, Paid, Not paid), "Heaviest cars" (closed: click a heading to open it), and "Every recon line".',
       ),
       s('Click the market buttons at the top right one by one: Phoenix, Dallas, Other, then "All markets".', "The picked button turns dark and every number changes with the market; SPENT for All markets equals Phoenix + Dallas + Other."),
       s(
@@ -850,7 +876,7 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s('In "Recon by month", click a month\'s row (e.g. 2026-09).', 'The page scrolls to "Every recon line", which now shows only that month, with a grey chip "Month: 2026-09" above the table.'),
       s(
-        'Scroll up, click the heading "Who was paid" to open it and click a vendor\'s row.',
+        'Scroll up, click the heading "Vendors" to open it and click a vendor\'s row.',
         'The chip now reads e.g. "Vendor: ABC DETAIL": a click elsewhere on the page replaces the earlier filter (it does not add to it). The small x on a chip clears it; "Clear filters" clears everything.',
       ),
       s(
@@ -867,7 +893,7 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s('Create Fleet Command costs. Open Fleet Command and press "Pull now".', 'Toast "Pulled from Fleet Command".'),
       s(
-        `Open Recon. In "Every recon line" type TEST VENDOR DETAIL in the search box (grey hint "Stock #, VIN, vendor, check, invoice…"). ("Who was paid" only lists the top vendors by spend, so use the search.) Dates count back from ${TD}.`,
+        `Open Recon. In "Every recon line" type TEST VENDOR DETAIL in the search box (grey hint "Stock #, VIN, vendor, check, invoice…"). ("Vendors" only lists the top vendors by spend, so use the search.) Dates count back from ${TD}.`,
         'Two lines:\n• Stock TFCCO001 tagged FC, Amount $300, Check TEST1001, Vendor paid 2026-09-24 (6 days before)\n• Stock TFCCO002 tagged FC, Amount $250, Vendor paid "not paid" in red (Fleet Command wins over the sheet for this car\'s recon)',
       ),
       s("Replace the search with TEST VENDOR MECH.", 'Two lines on TFCCO001:\n• Amount $400, Vendor paid "not paid" in red\n• Amount $100, tagged RETAIL, Vendor paid "not paid" in red'),
@@ -924,7 +950,7 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s(
         "Click Transport in the sidebar.",
-        'Tiles INBOUND, OUTBOUND, KICKED, ALL TRANSPORT, each like "2,310 loads · $420 each", split by market, with blue "See the loads". Then "When the haulers were paid", "Each leg, month by month", "Haulers", "Lanes", "Kicked transport: what the unwinds cost" (only when there are kicked loads), and "Every load".',
+        'Tiles INBOUND, OUTBOUND, KICKED, ALL TRANSPORT, each like "2,310 loads · $420 each", split by market, with blue "See the loads". Then "When the haulers were paid", "Each leg, month by month", "Haulers" (Spent, Paid, Not paid), "Lanes", "Kicked transport: what the unwinds cost" (only when there are kicked loads), and "Every load".',
       ),
       s("Click the market buttons at the top right: Phoenix, Dallas, Other, All markets.", "Every number follows the market."),
       s(
@@ -1461,7 +1487,7 @@ export const TEST_PLAN: TestCase[] = [
         'Red text e.g. "The CRM sync is paused (by support@stockdata.local, 11/10/2026, 2:15 PM). …"; "Pull now" greyed out; in the Connections strip at the top CRM has a red dot and "paused".',
       ),
       s(
-        `Turn on "Add new purchases" with ${TD} in the date box. Then wait longer than the CRM's automatic pull time (Settings > Connections shows e.g. "Pulls every 15 minutes").`,
+        `Turn on "Add new purchases" with ${TD} in the date box. Then wait longer than the CRM's automatic pull time (Settings > Connections shows e.g. "Pulls every 10 minutes").`,
         "TESTCRMP000000001 is not added while paused: the table under the card stays empty and a Vehicles search for TESTCRMP000000001 finds nothing.",
       ),
       s('Press "Resume sync", then "Pull now".', 'The pull runs and adds TESTCRMP000000001 (the toast ends "1 new car added"). Then press "Turn off" on Add new purchases.'),
@@ -1593,7 +1619,7 @@ export const TEST_PLAN: TestCase[] = [
         'Open Settings and click the "Connections" tab at the top. Press "Pause" on the Auction row. Then open the Auction page from the sidebar.',
         'Toast "Saved" with "Auction paused"; Now: "Paused", "by support@stockdata.local". The Auction page shows the red paused text and a greyed "Pull now".',
       ),
-      s('Back on Settings (the "Connections" tab) press "Resume" on the Auction row.', 'Toast "Saved" with "Auction resumed"; Now: e.g. "Pulls every 15 minutes".'),
+      s('Back on Settings (the "Connections" tab) press "Resume" on the Auction row.', 'Toast "Saved" with "Auction resumed"; Now: e.g. "Pulls every 10 minutes".'),
       s('Click the "Change log" tab.', 'Two rows "Auction: sync paused" by you: From "off" To "on" (the pause), then From "on" To "off" (the resume). A pause pressed on the Auction page itself is listed the same way.'),
     ],
   },
@@ -1946,7 +1972,7 @@ export const TEST_PLAN: TestCase[] = [
         "Open any tab and look at the thin strip at the very top of the page.",
         '"Connections", then CRM, Fleet Command and Auction, each with a coloured dot (green = fine) and e.g. "updated 3 min ago"; at the right end "Automatic" (or "Needs attention").',
       ),
-      s("Move your mouse over one of the three names and keep it still for a second.", 'A tip, e.g. "Fleet Command: updates by itself (when the Fleet Command pings, and every 15 min). Last update 11/10/2026, 2:15 PM."'),
+      s("Move your mouse over one of the three names and keep it still for a second.", 'A tip, e.g. "Fleet Command: updates by itself (when the Fleet Command pings, and every 10 min). Last update 11/10/2026, 2:15 PM."'),
       s('Pause one feed (its page, "Pause sync"), then look at the strip. Resume it afterwards.', 'Its dot turns red with "paused"; the right end says "Needs attention".'),
       s("Click one of the names in the strip.", "That feed's page opens."),
     ],

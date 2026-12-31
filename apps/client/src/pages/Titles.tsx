@@ -30,7 +30,7 @@ function describeDrivewayImport(result: DrivewayImportResult): string {
 const money = (n: number) => `$${Math.round(n).toLocaleString()}`;
 
 function shortDate(v: string | null): string {
-  return v ? v.slice(0, 10) : "â€”";
+  return v ? v.slice(0, 10) : "—";
 }
 
 const Titles = () => {
@@ -135,7 +135,7 @@ const Titles = () => {
         <Tile label="Paid for, no title" value={book.tiles.paidNoTitle.cars.toLocaleString()} sub={book.tiles.paidNoTitle.atCost !== null ? `${money(book.tiles.paidNoTitle.atCost)} at cost` : undefined} negative={book.tiles.paidNoTitle.cars > 0} onClick={() => open("Paid for and no title in house", book.tiles.paidNoTitle.ids)} />
         <Tile label="Sold and still owed" value={book.tiles.soldOwed.cars.toLocaleString()} sub={book.tiles.soldOwed.owed !== null ? `${money(book.tiles.soldOwed.owed)} owed to us` : undefined} negative={book.tiles.soldOwed.cars > 0} onClick={() => open("Sold, owed, no title in house", book.tiles.soldOwed.ids)} />
         <Tile label="Unsold" value={book.tiles.unsold.cars.toLocaleString()} sub={book.tiles.unsold.atCost !== null ? `${money(book.tiles.unsold.atCost)} at cost` : undefined} onClick={() => open("Unsold, paid for, no title in house", book.tiles.unsold.ids)} />
-        <Tile label="Inbound" value={book.tiles.inbound.cars.toLocaleString()} sub={book.feedsLoaded.shipped || book.feedsLoaded.present ? `${book.tiles.inbound.atAuction} at the auction Â· ${book.tiles.inbound.inPost} in the post` : "no feed loaded"} onClick={() => open("Title inbound: somebody has told us it is coming", book.tiles.inbound.ids)} />
+        <Tile label="Inbound" value={book.tiles.inbound.cars.toLocaleString()} sub={book.feedsLoaded.shipped || book.feedsLoaded.present ? `${book.tiles.inbound.atAuction} at the auction · ${book.tiles.inbound.inPost} in the post` : "no feed loaded"} onClick={() => open("Title inbound: somebody has told us it is coming", book.tiles.inbound.ids)} />
       </div>
       <p className="text-xs text-muted-foreground">
         Of {titles.totalSold.toLocaleString()} sold: {titles.counts.shipped.toLocaleString()} shipped, {titles.counts.inHouse.toLocaleString()} with a title number, {titles.counts.owed.toLocaleString()} titles owed to the buyer (below).
@@ -162,7 +162,7 @@ const Titles = () => {
               className="max-w-xs"
             />
             <Button onClick={handleSearch} disabled={isSearching}>
-              {isSearching ? "Searchingâ€¦" : "Search"}
+              {isSearching ? "Searching…" : "Search"}
             </Button>
           </div>
           {results && (
@@ -190,9 +190,9 @@ const Titles = () => {
                         {v.vin}
                       </Link>
                     </TableCell>
-                    <TableCell>{v.stock_number ?? "â€”"}</TableCell>
+                    <TableCell>{v.stock_number ?? "—"}</TableCell>
                     <TableCell>{shortDate(v.sale_date)}</TableCell>
-                    <TableCell>{v.title_status ?? "â€”"}</TableCell>
+                    <TableCell>{v.title_status ?? "—"}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -234,9 +234,9 @@ const Titles = () => {
                           {v.vin}
                         </Link>
                       </TableCell>
-                      <TableCell>{v.stock_number ?? "â€”"}</TableCell>
+                      <TableCell>{v.stock_number ?? "—"}</TableCell>
                       <TableCell>{shortDate(v.sale_date)}</TableCell>
-                      <TableCell>{v.title_status ?? "â€”"}</TableCell>
+                      <TableCell>{v.title_status ?? "—"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

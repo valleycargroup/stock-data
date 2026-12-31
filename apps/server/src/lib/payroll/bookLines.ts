@@ -47,11 +47,14 @@ export interface BookLine {
   // pass the gate (Settings > Book Rules "A car delivered with no date can be paid"; off = Darren's rule, it waits)
   delivered_no_date?: boolean;
   dateless_pays?: boolean;
+  // Settings > Book Rules (Payroll): a Buy Center car's seller commission waits for delivered + dealer paid
+  bc_seller_waits?: boolean;
 }
 
 const lineKey = (vehicleId: string, type: string, staff: string, amount: number) => `${vehicleId}|${type}|${staff}|${amount.toFixed(2)}`;
 
-export async function loadBookLines(): Promise<BookLine[]> {
+// vehicleId: just that car's lines (the car page); left out, every line in the book (Payroll)
+export async function loadBookLines(vehicleId?: string): Promise<BookLine[]> {
   await loadBookConfig(); // laneOf reads the channels (Settings > Book setup)
   await ensureRetailColumns();
   const rules = await payrollRules();
@@ -79,7 +82,10 @@ export async function loadBookLines(): Promise<BookLine[]> {
       "v.retail_gross",
       db.raw("to_char(v.funded_at, 'YYYY-MM-DD') as funded_at"),
       "v.delivered_no_date",
-    );
+    )
+    .modify((q) => {
+      if (vehicleId) q.where("c.vehicle_id", vehicleId);
+    });
   const lines: BookLine[] = rows.map((r: Record<string, unknown>) => {
     const retailGross = r.retail_gross === null || r.retail_gross === undefined ? null : Number(r.retail_gross);
     const fundedAt = (r.funded_at as string | null) ?? null;
@@ -108,6 +114,7 @@ export async function loadBookLines(): Promise<BookLine[]> {
       retail: rules.retailLane && !!retailGross,
       delivered_no_date: !r.delivered_at && !!r.delivered_no_date,
       dateless_pays: datelessPays,
+      bc_seller_waits: rules.bcSellerWaits,
     };
   });
   await matchClosedRuns(lines);
@@ -163,7 +170,14 @@ export function laneOf(l: { commission_type: string; channel: string | null; sal
 }
 
 // The date a car cleared its gate - the later of the two things the wholesale gate needs.
-export function gateMet(l: BookLine, lane: Lane): string | null {
+// The gate a line waits on: its lane's, except a Buy Center car's seller line when the setting says it waits as on a
+// wholesale car (it still pays on the Buy Center run).
+export function gateOf(l: BookLine, lane: Lane): Lane {
+  return lane === "bc" && l.commission_type === "wholesale_seller" && l.bc_seller_waits ? "wholesale" : lane;
+}
+
+export function gateMet(l: BookLine, runLane: Lane): string | null {
+  const lane = gateOf(l, runLane);
   if (lane === "bc") return l.paid_for_at;
   if (lane === "retail") return l.funded;
   // delivered with no date (DELIVERED sheet): passes only when Settings > Book Rules allows it, on the dealer-paid date
@@ -172,12 +186,24 @@ export function gateMet(l: BookLine, lane: Lane): string | null {
   return l.delivered_at > l.dealer_paid_at ? l.delivered_at : l.dealer_paid_at;
 }
 
-export function gateMissing(l: BookLine, lane: Lane): string {
+export function gateMissing(l: BookLine, runLane: Lane): string {
+  const lane = gateOf(l, runLane);
   if (lane === "bc") return "we have not paid for it yet";
   if (lane === "retail") return "not funded yet";
   if (!l.delivered_at && l.delivered_no_date && !l.dateless_pays) return l.dealer_paid_at ? "delivered with no date: key the delivered date" : "delivered with no date: key the delivered date + dealer payment";
   if (!l.delivered_at && !l.dealer_paid_at) return "delivery + dealer payment";
   return !l.delivered_at ? "delivery date" : "dealer payment";
+}
+
+// Where a commission line stands with Payroll, by the same lanes and gates as a pay run (the car page's Eligible column)
+export type PayStatus = { status: "paid" | "ready" | "waiting" | "no_lane"; date: string | null; note: string };
+export function payStatus(l: BookLine): PayStatus {
+  if (isPaid(l)) return { status: "paid", date: l.paid_at ?? l.paid_here, note: l.paid_at ? "paid" : "paid in a pay run here" };
+  const lane = laneOf(l);
+  if (!lane) return { status: "no_lane", date: null, note: "not sold yet" };
+  const met = gateMet(l, lane);
+  if (met) return { status: "ready", date: met, note: "ready to pay" };
+  return { status: "waiting", date: null, note: `waiting on ${gateMissing(l, lane)}` };
 }
 
 export const roleOf = (type: string) => (type === "wholesale_buyer" ? "buyer" : type === "wholesale_seller" ? "seller" : type === "bc_buyer" ? "buy center" : type);

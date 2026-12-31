@@ -122,6 +122,15 @@ export const PERMISSIONS: PermissionDef[] = [
   p("crm_feed.no_longer_purchased", "App feeds", "Keep or remove cars no longer Purchased in the CRM", "On the CRM page, keep a car the CRM added but no longer has as Purchased, or remove it from the book (only while it has no sale, costs, commissions or pay lines)."),
   p("paid_for.view", "Seller Payments", "Open the Seller Payments tab", "Cars bought that have no date we paid for them yet, oldest first, and the ones paid in the last 30 days."),
   p("vehicles.paid_for", "Vehicles", "Set the date we paid for a car", "On a car's Edit page, type the day the seller was paid (or use the purchase date). Buy Center commission goes on a pay run only once it is set."),
+  p("vehicles.ws_hand_entry", "Vehicles", "Type in wholesale commission", "On a car's page, type in the seller's or the buyer's wholesale commission (one line each, never changed by the rule from the apps; a commission sheet upload that has the car still replaces it), and remove one typed in that is not paid yet."),
+  // 16 Dec review meeting (VB-906): "a true override", with a reason; no group starts with it (Tech Support gives it per person)
+  p("vehicles.override", "Vehicles", "Override a value", "On a car's Edit page, save a change as an override, with a reason. Nothing writes over an override: not the Auction's PO, the CRM, Fleet Command, QuickBooks or the sheet. Only another edit on the car changes it. Each one is in the car's History with who, when and why. Needs Edit vehicles."),
+  // Darren (16 Dec review meeting) / Michael 2026-12-22: a value that came in by itself (from the CRM, Fleet Command, the
+  // Auction, QuickBooks or the sheet upload) is changed only by the people given this, and always with a reason
+  p("vehicles.change_auto_values", "Vehicles", "Change a value from an app or the sheet", "Change a value on a car that came in by itself from the CRM, Fleet Command, the Auction, QuickBooks or the sheet upload. A reason is always asked for and kept in the car's History. Without this, those values can be read but not changed (an empty box can still be filled in). Needs Edit vehicles."),
+  // accounting's view of the book in the shared sheet's own columns (2026-12-22)
+  p("vehicles.sheet_view", "Vehicles", "Open the Stock Data view", "On the Vehicles tab, every car in the STOCK DATA sheet's own columns and order (purchase, costs, sale, commissions, gross, net, retail, titles, notes), worked out by Stock Data, with sorting, filters, totals and a download. Shows pack and everyone's commission."),
+  p("vehicles.cost_lines", "Vehicles", "Add cost lines by hand", "On a car's page, add a recon (PDI), retail PDI, inbound, outbound or kicked transport line (what the sheet's PDI and TRANS tabs hold), and change or remove one added by hand. The car's total cost and gross change at once. Lines from Fleet Command and the uploads can't be changed here. Needs Edit vehicles."),
   p("vehicles.auction_fee", "Vehicles", "Edit the auction fee paid", "Type the fee paid to an auction when we bought a car (counted in total cost while Settings says so)."),
 ];
 
@@ -149,7 +158,7 @@ export const BUILT_IN_GROUPS: { key: string; label: string; description: string;
     key: "full_admin",
     label: "Full admin",
     description: "Every tab except Settings and Testing. Pay runs only for people given Open and close pay runs.",
-    permissions: ALLOW_KEYS.filter((k) => !EXPORT_KEYS.includes(k) && !["settings.view", "settings.access", "testing.view", "help.tips_always", "payroll.run", "activity.view", "proposals.review", "people.manage", "quickbooks.view"].includes(k)),
+    permissions: ALLOW_KEYS.filter((k) => !EXPORT_KEYS.includes(k) && !["settings.view", "settings.access", "testing.view", "help.tips_always", "payroll.run", "activity.view", "proposals.review", "people.manage", "quickbooks.view", "vehicles.override", "vehicles.change_auto_values"].includes(k)),
   },
   {
     key: "wholesale_rep",

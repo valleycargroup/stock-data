@@ -393,6 +393,7 @@ export async function recheckCrmChannels(trx: Knex.Transaction, runId: string | 
     const channel = decided.driveway ? drivewayChannel : baseChannel;
     if (channel === car.channel) continue;
     // a person's channel (typed, or confirmed on the CRM page) or the sheet's: only as the order says
+    if (car.owner === "override") continue; // an override stays
     const owner = car.checked_by && car.owner !== "csv" ? "hand" : car.owner ?? undefined;
     if (owner === "hand" || owner === "csv") {
       const ok = feedMayWrite(car.channel, channel, owner, "crm", { order, lastSent: lastByApps.has(car.id) ? lastByApps.get(car.id) : undefined });
