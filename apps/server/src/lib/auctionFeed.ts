@@ -9,6 +9,7 @@ import db from "./db";
 import { ensureAuctionFeedTables } from "./schema";
 import { baseVin } from "./vin";
 import { assertFeedNotPaused } from "./feedPause";
+import { closeHeldExcept, decideKick, ensureCarResaleTable, noteResale, settleResales } from "./carResale";
 import { ensureDealerTables, pullDealersFromAuction, type DealerPullResult } from "./dealerBook";
 import {
   feedMayWrite,
@@ -61,6 +62,8 @@ import {
 //   - A sale older than a buyback: after a buyback the current row is the BB row, and the
 //     Auction's latest PO can still be the original sale, dated before the BB row was entered; it
 //     belongs to the old row.
+//   - A car sold again after a kick or buyback: lib/carResale.ts (the first sale's delivered / paid dates, and a
+//     bought-back car's new sale, which waits for its BB record).
 //   - Cars the Auction sold that the book does not have: listed (the purchase comes from the CRM).
 
 export const AUCTION_FEED_SOURCE = "auction";
@@ -223,6 +226,7 @@ export async function pullAuction(triggeredBy: string): Promise<AuctionPullResul
 
   await ensureAuctionFeedTables();
   await ensureDealerTables(); // feed_run.dealer_count
+  await ensureCarResaleTable();
   const [run] = await db("feed_run").insert({ source: AUCTION_FEED_SOURCE, triggered_by: triggeredBy }).returning("id");
   const runId: string = typeof run === "object" ? run.id : run;
 
@@ -335,7 +339,8 @@ export async function pullAuction(triggeredBy: string): Promise<AuctionPullResul
   }
 }
 
-async function writeSalesToBook(trx: Knex.Transaction, runId: string, by: string): Promise<{ carsUpdated: number; fieldsWritten: number }> {
+// onlyCar: just that car's sale (a person said a held car was a kick), leaving every other car as it is.
+async function writeSalesToBook(trx: Knex.Transaction, runId: string | null, by: string, onlyCar?: string): Promise<{ carsUpdated: number; fieldsWritten: number }> {
   // one after another: a transaction is one connection, and pg does not take queries in parallel on it
   const sales = await loadSales(trx);
   const book = await loadBook(trx);
@@ -347,21 +352,30 @@ async function writeSalesToBook(trx: Knex.Transaction, runId: string, by: string
   const lastSent = order.last ? await lastWrittenBy(trx, "auction", WRITTEN_FIELDS) : new Map<string, string | null>();
 
   const changes: Change[] = [];
+  const held: string[] = [];
   let carsUpdated = 0;
   for (const sale of sales) {
     if (!writable(sale)) continue;
     const row = book.get(sale.base_vin);
     if (!row || !belongsToRow(sale, row)) continue;
+    if (onlyCar && row.id !== onlyCar) continue;
 
     const want = bookValues(sale);
     const owners = sources.get(row.id);
     const saleOrder = poSince && sale.po_date && String(sale.po_date).slice(0, 10) >= poSince ? PO_FIRST : order;
     const update: Record<string, unknown> = {};
+    // the Auction owns the sale: the PO replaces a person's edit and the sheet's value (Book Rules); an override stays
+    const mayWrite = (field: WrittenField) =>
+      feedMayWrite(row[field], want[field], owners?.get(field), "auction", { order: saleOrder, lastSent: lastSent.has(`${row.id}:${field}`) ? lastSent.get(`${row.id}:${field}`) : undefined });
+    // a later sale taking an earlier one's place: a bought-back car's waits for its BB record
+    if (want.sale_date && mayWrite("sale_date") && (await noteResale(trx, row.id, { sale_date: String(want.sale_date), sold_to: want.sold_to as string | null })) === "hold") {
+      held.push(row.id);
+      continue;
+    }
     for (const field of WRITTEN_FIELDS) {
       const next = want[field];
       const current = row[field];
-      // the Auction owns the sale: the PO replaces a person's edit and the sheet's value (Book Rules); an override stays
-      if (!feedMayWrite(current, next, owners?.get(field), "auction", { order: saleOrder, lastSent: lastSent.has(`${row.id}:${field}`) ? lastSent.get(`${row.id}:${field}`) : undefined })) continue;
+      if (!mayWrite(field)) continue;
       update[field] = next;
       changes.push({ vehicleId: row.id, field, oldValue: current, newValue: next, source: "auction", by: `auction feed (${by})`, runId });
     }
@@ -373,7 +387,17 @@ async function writeSalesToBook(trx: Knex.Transaction, runId: string, by: string
     }
   }
   await recordChanges(trx, changes);
+  if (!onlyCar) await closeHeldExcept(trx, held);
+  await settleResales(trx, `auction feed (${by})`, runId);
   return { carsUpdated, fieldsWritten: changes.length };
+}
+
+/** A person says a car waiting for a BB record was a kick: its new sale is written on its own record now. */
+export async function resaleWasKick(id: string, by: string): Promise<{ vehicleId: string } | null> {
+  if (pulling) throw new Error("A pull from the Auction is running. Try again in a moment.");
+  const hit = await decideKick(id, by);
+  if (hit) await db.transaction((trx) => writeSalesToBook(trx, null, by, hit.vehicleId));
+  return hit;
 }
 
 export interface AuctionDifference {

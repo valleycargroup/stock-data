@@ -1,6 +1,7 @@
 import { parseSheet } from "./csvSheet";
 import db from "./db";
 import { classifyStockDataRow, loadBookConfig } from "./bookConfig";
+import { earlierSales, isSaleDateField, settleResales } from "./carResale";
 import { fieldSources, lastWrittenBy, PO_FIELDS, PO_FIRST, recordChanges, sameValue, sheetMayWrite, type Change } from "./vehicleChanges";
 import { getSetting, poWinsSince, whoWinsOrder } from "./appSettings";
 import { applyRetailColumns, type RetailSheetResult } from "./payroll/retailSheet";
@@ -247,6 +248,7 @@ export async function ingestStockDataCsv(csvText: string): Promise<IngestResult>
     await db("vehicle").insert(chunk).onConflict("vin").merge(mergeColumns);
   }
   await recordChanges(db, csvChanges);
+  await db.transaction((trx) => settleResales(trx, "sheet upload")); // the sheet's KICKED date may be what a car sold again was missing
   const retail = await applyRetailColumns(Array.from(byVin.values()).map((x) => x.row));
 
   // keptFromApps: values in the sheet that differ from what an app (or a person) set, left as the book has them
@@ -355,6 +357,8 @@ async function keepSaleFieldsFromApps(
   const orderFor = (field: string, saleDate: unknown) =>
     poSince && (PO_FIELDS as readonly string[]).includes(field) && saleDate && String(saleDate).slice(0, 10) >= poSince ? PO_FIRST : order;
 
+  const earlier = await earlierSales(); // cars sold again after a kick (lib/carResale.ts)
+
   const changes: Change[] = [];
   let keptFromApps = 0;
   for (const value of values) {
@@ -363,6 +367,11 @@ async function keepSaleFieldsFromApps(
     for (const field of APP_FIELDS) {
       const owner = sources.get(row.id)?.get(field);
       const k = `${row.id}:${field}`;
+      if (isSaleDateField(field) && value[field] && !sameValue(row[field], value[field]) && earlier.isEarlier(row.id, String(value[field]))) {
+        report.push({ kind: "kept", rowNumber: rowNumberOf.get(value.vin) ?? null, vin: value.vin, stock: asCell(value.stock_number) ?? asCell(row.stock_number), column: SHEET_COLUMN[field], sheetValue: asCell(value[field]), bookValue: asCell(row[field]), reason: "From the sale before the car came back. It was sold again since, so this date is not put on the new sale." });
+        value[field] = row[field] ?? null;
+        continue;
+      }
       if (!sheetMayWrite(row[field], value[field], owner, field, orderFor(field, row.sale_date), sheetLast.has(k) ? sheetLast.get(k) : undefined)) {
         // what the book has stays: a hand edit, an app's value (lib/vehicleChanges.ts), or a blank cell
         if (value[field] !== null && !sameValue(row[field], value[field]) && owner && owner !== "hand" && owner !== "override") keptFromApps += 1;

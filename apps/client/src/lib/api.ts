@@ -1232,7 +1232,26 @@ export interface AuctionOnly {
   buyer: string | null;
 }
 
+// a car that came back and was sold again (server lib/carResale.ts); only sent to Tech Support
+export interface ResaleToCheck {
+  id: string;
+  vehicleId: string;
+  vin: string;
+  stock: string | null;
+  why: "kick" | "buyback" | "no_kick";
+  oldSaleDate: string | null;
+  oldSoldTo: string | null;
+  newSaleDate: string;
+  newSoldTo: string | null;
+  kickDate: string | null;
+  cleared: Record<string, string>;
+  seller: string | null;
+  auctionRep: string | null;
+  commission: { name: string | null; amount: number; paid: boolean }[];
+}
+
 export interface AuctionFeedSummary {
+  resales?: ResaleToCheck[];
   ping?: PingStatus;
   pause?: PauseState;
   status: {
@@ -1273,6 +1292,13 @@ export interface AuctionPullResult {
 
 export const auctionFeedApi = {
   setPaused: (paused: boolean) => setFeedPaused("/api/auction-feed", paused),
+  async resale(id: string, action: "checked" | "was-kick"): Promise<void> {
+    try {
+      await api.post(`/api/auction-feed/resale/${id}/${action}`);
+    } catch (error) {
+      throw reasonFrom(error, "Not saved");
+    }
+  },
   async summary(): Promise<AuctionFeedSummary> {
     const response = await api.get<ApiResponse<AuctionFeedSummary>>("/api/auction-feed/summary");
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the Auction feed");
