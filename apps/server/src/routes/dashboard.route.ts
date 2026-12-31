@@ -1,3 +1,4 @@
+import { CAR_COST_TYPES } from "../lib/carCost";
 import { Router } from "express";
 import db from "../lib/db";
 import { carsBehind, dashboardPanels } from "../lib/dashboardPanels";
@@ -41,7 +42,7 @@ router.get("/summary", async (req, res) => {
     const costRows = vehicleIds.length
       ? await db("vehicle_cost_line")
           .whereIn("vehicle_id", vehicleIds)
-          .whereIn("cost_type", ["recon", "retail_pdi", "pdi", "transport_in", "transport_out", "other"])
+          .whereIn("cost_type", CAR_COST_TYPES)
           .select("vehicle_id")
           .sum("amount as total")
           .groupBy("vehicle_id")
@@ -94,7 +95,7 @@ router.get("/summary", async (req, res) => {
             "vehicle_id",
             unsold.map((v) => v.id),
           )
-          .whereIn("cost_type", ["recon", "retail_pdi", "pdi", "transport_in", "transport_out", "other"])
+          .whereIn("cost_type", CAR_COST_TYPES)
           .select("vehicle_id")
           .sum("amount as total")
           .groupBy("vehicle_id")

@@ -517,7 +517,7 @@ export const TEST_PLAN: TestCase[] = [
         `Open TFCCO001 (Vehicles, search, click the VIN) and scroll to "Across the apps". Dates count back from ${TD}.`,
         'Card "2. Recon and transport  from Fleet Command" (recon = reconditioning work): Status delivered, On the ground "yes, 2026-09-12" (18 days before), Delivered to dealer "yes, 2026-09-27" (3 days before). Its cost table (columns Cost, Vendor, Amount, Paid):\n• Detail, TEST VENDOR DETAIL, $300, "paid 2026-09-24, check #TEST1001"\n• Mechanical, TEST VENDOR MECH, $400, "approved, not paid yet"\n• Mechanical (retail), TEST VENDOR MECH, $100, "approved, not paid yet"\n• Inbound transport, TEST TRANSPORT IN, $450\n• Outbound transport, TEST TRANSPORT OUT, $275',
       ),
-      s('Read the card "4. Money in the book".', 'Recon and transport $1,525; Costs came from "Fleet Command $1,525"; Pack $250; Sale price $18,000; Gross $1,225.'),
+      s('Read the card "4. Money in the book".', 'Recon and transport $1,425; Costs came from "Fleet Command $1,425"; Retail PDI (comes off retail gross) $100; Pack $250; Sale price $18,000; Gross $1,325.'),
       s(
         'Open TAOWN001 and scroll to "Across the apps".',
         '"3. Sold  from Auction": Buyer TEST DEALER AUCTION, Final price $20,000, Buy fee $325, Transport $250, PO status completed (PO = purchase order), Stands yes. "1. Bought" says "Not in the CRM: bought at auction or traded in (entered here or from the sheet)."',
@@ -1865,7 +1865,7 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s(
         'Open Fleet Command, press "Pull now", then open TFCCO001 and look at "Across the apps".',
-        'Five Fleet Command lines:\n• Detail $300 (paid, check #TEST1001)\n• Mechanical $400\n• Mechanical $100 (retail)\n• Inbound transport $450\n• Outbound transport $275\n"4. Money in the book": Recon and transport $1,525, Gross $1,225. The Bodyshop job (still in progress in Fleet Command) is not there.',
+        'Five Fleet Command lines:\n• Detail $300 (paid, check #TEST1001)\n• Mechanical $400\n• Mechanical $100 (retail)\n• Inbound transport $450\n• Outbound transport $275\n"4. Money in the book": Recon and transport $1,425, Retail PDI $100 on its own, Gross $1,325. The Bodyshop job (still in progress in Fleet Command) is not there.',
       ),
       s(
         "Open TFCCO002.",
@@ -2711,7 +2711,7 @@ export const TEST_PLAN: TestCase[] = [
       s('On the GPU + BACK-END tile click "See the cars". Type TRETL in the list\'s find box.', 'Two rows:\n• TRETL001: Sale $11,000\n• TRETL002: Sale $9,800'),
       s(
         'Close the list. Read the small grey paragraph under the two tiles (it starts "Four numbers, one base").',
-        'It says the back-end is:\n• retail gross $2,700\n• doc $450\n• recon fees $300\n• "$3,450 across 2 retailed cars"\nand ends "The book\'s gross already takes off $500 of retail PDI on these cars; … counted once, in the retail leg." (Figures are higher if step 1 showed retail figures already.)',
+        'It says the back-end is:\n• retail gross $2,700\n• doc $450\n• recon fees $300\n• "$3,450 across 2 retailed cars"\nand ends "Retail PDI comes off once, in the retail gross; it is not in the wholesale gross." (Figures are higher if step 1 showed retail figures already.)',
       ),
       s(
         'Scroll to the card "Retail: the second leg".',
@@ -2719,7 +2719,7 @@ export const TEST_PLAN: TestCase[] = [
       ),
       s('Read the grey note under that table.', 'It says Retail gross is RETAIL TOTAL less RETAIL PDI, "true on all 2 of these cars", and "TOTAL GROSS from the sheet is $4,650; the wholesale leg in the book plus the retail parts give $4,650."'),
       s(
-        'Check the GPU + BACK-END tile with a calculator: take the GROSS tile, add $3,950 (the $3,450 back-end plus the $500 retail PDI put back), and divide by the SALES tile.',
+        'Check the GPU + BACK-END tile with a calculator: take the GROSS tile, add the $3,450 back-end, and divide by the SALES tile.',
         "The answer equals GPU + BACK-END, give or take $1. Adding the PACK figure (shown under GROSS WITH PACK) to the same sum before dividing gives GPU WITH BOTH.",
       ),
       s('Click Vehicles in the sidebar and press "Export STOCK_DATA". Open the file in a spreadsheet and find the row whose VIN is TESTRETL000000001.', 'The last six columns are RETAIL TOTAL, RETAIL PDI, RETAIL GROSS, DOC, RECON FEE, TOTAL GROSS, and on that row:\n• RETAIL TOTAL 2000.00\n• RETAIL PDI 500.00\n• RETAIL GROSS 1500.00\n• DOC 225.00\n• RECON FEE 300.00\n• TOTAL GROSS 2775.00'),

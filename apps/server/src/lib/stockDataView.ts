@@ -2,6 +2,7 @@ import db from "./db";
 import { loadBook } from "./rulesBook";
 import { ensureVehicleSheetColumns } from "./schema";
 import { ensureRepColumns } from "./reps";
+import { retailOf } from "./carCost";
 import { ensureVehicleRetailColumns } from "./retailLeg";
 import { ensureVehicleAuditColumns, ensureVehiclePayrollColumns, ensureVehicleSoldToColumn } from "./schema";
 import { ensureRetailColumns } from "./payroll/sheetTables";
@@ -57,7 +58,7 @@ export const VIEW_COLUMNS: ViewColumn[] = [
   c("dog", "D.O.G.", "date", "The day the car was on the ground."),
   c("out_trans", "OUT TRANS", "money", "Outbound transport lines on the car.", true),
   c("delivered", "D-DELV", "date", "The day the car was delivered to the dealer."),
-  c("total_cost", "TOTAL COST", "money", "Purchase price + pack + every cost line on the car (+ the auction fee paid, when Book Rules counts it).", true),
+  c("total_cost", "TOTAL COST", "money", "Purchase price + pack + recon + inbound, outbound and kicked transport (+ the auction fee paid, when Book Rules counts it). Retail PDI is not in it: it comes off retail gross.", true),
   c("seller", "SELLER"),
   c("sold_to", "SOLD TO"),
   c("sold_through", "SOLD THROUGH"),
@@ -76,7 +77,7 @@ export const VIEW_COLUMNS: ViewColumn[] = [
   c("net", "NET", "money", "Gross − every commission on the car.", true),
   c("retail_total", "RETAIL TOTAL", "money"),
   c("retail_pdi", "RETAIL PDI", "money", "Retail PDI lines on the car (or the sheet's figure when there are none).", true),
-  c("retail_gross", "RETAIL GROSS", "money", "Retail total − retail PDI.", true),
+  c("retail_gross", "RETAIL GROSS", "money", "Retail total − retail PDI. This is where retail PDI is taken off, once.", true),
   c("doc", "DOC", "money"),
   c("recon_fee", "RECON FEE", "money"),
   c("total_gross", "TOTAL GROSS", "money", "Gross + retail gross + doc + recon fee.", true),
@@ -163,13 +164,11 @@ export async function stockDataView(): Promise<{ columns: ViewColumn[]; rows: Vi
     const allComm = list.reduce((s, x) => s + (Number(x.amount) || 0), 0);
     const crmCar = b ? crmBy.get(b.base) : undefined;
     const fromCrm = (field: string) => txt(crmCar?.[field]);
-    const retailPdi = Number(k.retail_pdi_n || 0) > 0 ? num(k.retail_pdi) : num(v.retail_pdi_total);
-    const retailTotal = num(v.retail_total);
-    const retailGross = retailTotal === null && retailPdi === null ? num(v.retail_gross) : (retailTotal || 0) - (retailPdi || 0);
+    const { total: retailTotal, pdi: retailPdi, gross: retailGross } = retailOf(v, { total: k.retail_pdi, n: k.retail_pdi_n });
     const gross = b?.gross ?? null;
     const doc = num(v.retail_doc);
     const reconFee = num(v.retail_recon_fee);
-    const anyRetail = retailTotal !== null || doc !== null || reconFee !== null;
+    const anyRetail = retailTotal !== null || !!retailPdi || doc !== null || reconFee !== null;
     const totalGross = gross === null && !anyRetail ? null : (gross || 0) + (anyRetail ? (retailGross || 0) + (doc || 0) + (reconFee || 0) : 0);
     return {
       id,

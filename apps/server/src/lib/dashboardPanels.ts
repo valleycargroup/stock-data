@@ -1,3 +1,4 @@
+import { CAR_COST_TYPES } from "./carCost";
 import db from "./db";
 import { ensureRepColumns } from "./reps";
 import { auctionFeeCounts, auctionFeeOf, ensureBookExtras } from "./bookExtras";
@@ -20,7 +21,6 @@ const sum2 = <T>(xs: T[], f: (x: T) => number) => Math.round(xs.reduce((s, x) =>
 //   age        = days since purchase. Darren measures age from ENTER DATE, which the book does not hold
 //                yet; the purchase date stands in for it.
 
-const COST_TYPES = ["recon", "retail_pdi", "pdi", "transport_in", "transport_out", "other"];
 const DAY = 86400000;
 
 export interface BookCar {
@@ -56,7 +56,7 @@ export async function loadBookCars(): Promise<BookCar[]> {
   const cfg = await loadBookConfig(); // a market's other spellings read as the market (Settings > Book setup)
   const [rows, costs] = await Promise.all([
     db("vehicle").select("id", "vin", "stock_number", "location", "channel", "purchase_price", "purchase_date", "pack_amount", "sale_price", "sale_date", "sold_to", "buy_fee", "dealer_paid_at", "delivered_at", "title_sent_at", "delivered_no_date", "auction_fee"),
-    db("vehicle_cost_line").whereIn("cost_type", COST_TYPES).select("vehicle_id").sum("amount as total").groupBy("vehicle_id"),
+    db("vehicle_cost_line").whereIn("cost_type", CAR_COST_TYPES).select("vehicle_id").sum("amount as total").groupBy("vehicle_id"),
   ]);
   const costBy = new Map(costs.map((c) => [c.vehicle_id, Number(c.total) || 0]));
   const feeCounts = await auctionFeeCounts();
