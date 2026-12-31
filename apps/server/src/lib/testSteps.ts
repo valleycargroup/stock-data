@@ -6,7 +6,7 @@ import { ensureTestDataTables } from "./testData";
 // wording for that step changes, the old tick no longer shows.
 
 let ensured = false;
-async function ensureStepTable() {
+export async function ensureStepTable() {
   if (ensured) return;
   await ensureTestDataTables();
   await db.raw(`
