@@ -9,7 +9,7 @@ import { logSettingChange } from "./appSettings";
 export type PausableFeed = "crm" | "fleet_command" | "auction";
 
 let ensured = false;
-async function ensureFeedSettingTable(): Promise<void> {
+export async function ensureFeedSettingTable(): Promise<void> {
   if (ensured) return;
   await db.raw(`
     CREATE TABLE IF NOT EXISTS feed_setting (

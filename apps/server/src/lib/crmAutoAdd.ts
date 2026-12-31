@@ -415,6 +415,13 @@ export async function recheckCrmChannels(trx: Knex.Transaction, runId: string | 
 }
 
 /** Call before a pull opens the transaction it will run recheckCrmChannels in (the columns it reads). */
+/** Every table this file makes, for the start-up list (lib/ensureAllSchema.ts). */
+export async function ensureCrmAutoAddTables(): Promise<void> {
+  await ensureTable();
+  await ensureBuyCenterFromTable();
+  await ensureGoneTables();
+}
+
 export async function ensureCrmRecheckReady(): Promise<void> {
   await ensureBookExtras();
 }
