@@ -8,7 +8,7 @@ export const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
 let ensured = false;
-async function ensureAttachmentTable() {
+export async function ensureAttachmentTable() {
   if (ensured) return;
   await ensureTestDataTables();
   await db.raw(`
