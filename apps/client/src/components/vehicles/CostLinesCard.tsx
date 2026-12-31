@@ -106,7 +106,7 @@ export default function CostLinesCard({ vehicleId, lines, onChanged }: { vehicle
           title: "Line added",
           description: r.fleetCommandHas
             ? `Fleet Command also sends this car's ${KINDS.find((k) => k.kind === draft.kind)!.label.toLowerCase()}. Both count: check it isn't the same cost twice.`
-            : "The car's total cost and gross include it now.",
+            : draft.kind === "retail_pdi" ? "It comes off the car's retail gross, not its total cost." : "The car's total cost and gross include it now.",
         });
       }
       setOpen(false);
@@ -152,6 +152,9 @@ export default function CostLinesCard({ vehicleId, lines, onChanged }: { vehicle
             <span className="font-semibold tabular-nums">{money(all)}</span>
           </div>
         </div>
+        {lines.some((l) => l.cost_type === "retail_pdi") && (
+          <p className="text-xs text-muted-foreground">Retail PDI is not in the car's total cost or gross. It comes off the retail gross (retail total less retail PDI), so it is taken off once, the same as on the STOCK DATA sheet.</p>
+        )}
         {lines.length === 0 ? (
           <p className="text-sm text-muted-foreground">No cost lines yet.</p>
         ) : (

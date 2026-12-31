@@ -58,7 +58,6 @@ export interface DashboardRetail {
   leg: RetailLeg | null;
   bookGross: number; // the Gross tile's figure
   bookGpu: number;
-  retailPdiInBookGross: number; // retail PDI lines the book's gross already takes off the retail cars (put back in their wholesale leg)
   anyRetailInBook: boolean;
 }
 export const retailApi = {
