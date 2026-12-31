@@ -60,6 +60,7 @@ export function ensureActivityTables(): Promise<void> {
         country text
       );
       CREATE INDEX IF NOT EXISTS sign_in_event_occurred_idx ON sign_in_event (occurred_at DESC);
+      CREATE INDEX IF NOT EXISTS sign_in_event_email_idx ON sign_in_event (email, occurred_at DESC);
       CREATE INDEX IF NOT EXISTS sign_in_event_user_idx ON sign_in_event (user_id, occurred_at DESC);
       CREATE TABLE IF NOT EXISTS change_event (
         id bigserial PRIMARY KEY,
@@ -94,8 +95,11 @@ export function ensureActivityTables(): Promise<void> {
   return ensured;
 }
 
+// The caller's own address. CloudFront adds it to X-Forwarded-For, then the load balancer adds CloudFront's, so through
+// the website it is the last but one; anything before that is whatever the caller sent, and is not trusted.
 export function requestIp(req: Request): string | null {
-  const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  const chain = String(req.headers["x-forwarded-for"] || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const fwd = chain[chain.length - 2] ?? chain[0];
   const ip = fwd || req.socket?.remoteAddress || null;
   return ip ? ip.replace(/^::ffff:/, "") : null;
 }
