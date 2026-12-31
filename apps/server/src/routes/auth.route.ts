@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import db from "../lib/db";
 import { ensureUserTable } from "../lib/schema";
@@ -6,6 +6,7 @@ import { hashPassword, passwordProblem, signToken, verifyPassword } from "../lib
 import { requireAuth } from "../middleware/requireAuth";
 import { clearAccessCache, ensureAccessTables, sessionUser } from "../lib/access";
 import { ensureActivityTables, recordSignIn } from "../lib/activityLog";
+import { BLOCKED_REASON, minutesBlocked, oneAtATime } from "../lib/signInLimit";
 
 const router = Router();
 
@@ -24,46 +25,61 @@ router.post("/login", async (req, res) => {
   }
 
   try {
-    await ensureUserTable();
-
-    await ensureAccessTables();
-    const user = await db("app_user").whereRaw("lower(email) = ?", [parsed.data.email.toLowerCase()]).first();
-    if (!user) {
-      await recordSignIn(req, { kind: "failed", email: parsed.data.email, reason: "No one has this email" });
-      return res.status(401).json({ success: false, message: "Invalid email or password" });
-    }
-
-    const valid = await verifyPassword(parsed.data.password, user.password_hash);
-    if (!valid) {
-      await recordSignIn(req, { kind: "failed", userId: user.id, email: user.email, reason: "Wrong password" });
-      return res.status(401).json({ success: false, message: "Invalid email or password" });
-    }
-    // said only after the right password, so the message never tells a stranger which emails exist
-    if (!user.active) {
-      await recordSignIn(req, { kind: "failed", userId: user.id, email: user.email, reason: "Account turned off" });
-      return res.status(403).json({ success: false, message: "This account is turned off" });
-    }
-
-    await db("app_user").where({ id: user.id }).update({ last_login_at: db.fn.now() });
-    await recordSignIn(req, {
-      kind: "signed_in",
-      userId: user.id,
-      email: user.email,
-      reason: user.must_change_password ? "With a temporary password" : null,
-    });
-    const token = signToken({ sub: user.id, email: user.email, role: user.role, staffId: user.staff_id ?? null, tv: Number(user.token_version ?? 0) });
-    return res.json({
-      success: true,
-      data: {
-        token,
-        user: await sessionUser(user),
-      },
-    });
+    return await oneAtATime(parsed.data.email, () => signIn(req, res, parsed.data));
   } catch (error) {
     console.error("Login failed", error);
     return res.status(500).json({ success: false, message: "Login failed" });
   }
 });
+
+async function signIn(req: Request, res: Response, typed: z.infer<typeof loginSchema>) {
+  await ensureUserTable();
+  await ensureAccessTables();
+
+  // too many wrong passwords lately (lib/signInLimit.ts): not checked at all, even if this one is right
+  const wait = await minutesBlocked(req, typed.email);
+  if (wait > 0) {
+    await recordSignIn(req, { kind: "failed", email: typed.email, reason: BLOCKED_REASON });
+    res.setHeader("Retry-After", String(wait * 60));
+    return res.status(429).json({
+      success: false,
+      message: `Too many wrong passwords. Try again in ${wait} minute${wait === 1 ? "" : "s"}, or ask Tech Support to reset your password.`,
+    });
+  }
+
+  const user = await db("app_user").whereRaw("lower(email) = ?", [typed.email.toLowerCase()]).first();
+  if (!user) {
+    await recordSignIn(req, { kind: "failed", email: typed.email, reason: "No one has this email" });
+    return res.status(401).json({ success: false, message: "Invalid email or password" });
+  }
+
+  const valid = await verifyPassword(typed.password, user.password_hash);
+  if (!valid) {
+    await recordSignIn(req, { kind: "failed", userId: user.id, email: user.email, reason: "Wrong password" });
+    return res.status(401).json({ success: false, message: "Invalid email or password" });
+  }
+  // said only after the right password, so the message never tells a stranger which emails exist
+  if (!user.active) {
+    await recordSignIn(req, { kind: "failed", userId: user.id, email: user.email, reason: "Account turned off" });
+    return res.status(403).json({ success: false, message: "This account is turned off" });
+  }
+
+  await db("app_user").where({ id: user.id }).update({ last_login_at: db.fn.now() });
+  await recordSignIn(req, {
+    kind: "signed_in",
+    userId: user.id,
+    email: user.email,
+    reason: user.must_change_password ? "With a temporary password" : null,
+  });
+  const token = signToken({ sub: user.id, email: user.email, role: user.role, staffId: user.staff_id ?? null, tv: Number(user.token_version ?? 0) });
+  return res.json({
+    success: true,
+    data: {
+      token,
+      user: await sessionUser(user),
+    },
+  });
+}
 
 router.get("/me", requireAuth, async (req, res) => {
   try {
