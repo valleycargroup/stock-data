@@ -613,7 +613,7 @@ router.put("/:id", requirePermission("vehicles.edit"), async (req, res) => {
         recordType: "vehicle",
         recordId: edited.updated.id,
         recordLabel: carLabel(edited.updated),
-        changes: edited.changes.map((c) => ({ field: c.field, label: c.reason ? `${fieldLabel(c.field)} (override: ${c.reason})` : fieldLabel(c.field), from: valueText(c.oldValue), to: valueText(c.newValue) })),
+        changes: edited.changes.map((c) => ({ field: c.field, label: c.reason ? `${fieldLabel(c.field)} (${c.source === "override" ? "override" : "reason"}: ${c.reason})` : fieldLabel(c.field), from: valueText(c.oldValue), to: valueText(c.newValue) })),
       });
     }
 

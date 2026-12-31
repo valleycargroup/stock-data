@@ -3017,6 +3017,7 @@ export const TEST_PLAN: TestCase[] = [
       s('On one car press "Paid the day bought".', 'Toast "Saved". The car moves to the paid list with its purchase date and your email under Set by.'),
       s("On a car type a date before its purchase date and press Save.", "Refused: the car was bought on that date; the seller can't have been paid before that."),
       s('In the paid list press "Not paid yet" on the car from step 2.', "It is back in the list waiting. Its History has both changes by you; Activity > Change log has both."),
+      s('In the paid list press "Not paid yet" on a car whose date came from the sheet or an app.', "A box asks why; the button stays off until a reason is typed. After saving, the reason is in the car's History and in Activity > Change log."),
     ],
   },
   {
