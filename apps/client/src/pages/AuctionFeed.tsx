@@ -7,10 +7,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import StatTile from "@/components/dashboard/StatTile";
 import FeedChangesCard from "@/components/feeds/FeedChangesCard";
+import SoldAgainCard from "@/components/feeds/SoldAgainCard";
 import PingLine from "@/components/feeds/PingLine";
 import { useFeedRows } from "@/components/feeds/FeedRowFilter";
 import { PauseButton, PausedBanner } from "@/components/feeds/PauseControl";
-import { auctionFeedApi, type AuctionDifference, type AuctionFeedSummary, type AuctionOnly } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
+import { auctionFeedApi, isTechSupport, type AuctionDifference, type AuctionFeedSummary, type AuctionOnly } from "@/lib/api";
 
 function money(v: number | null): string {
   return v === null ? "—" : `$${Math.round(v).toLocaleString()}`;
@@ -125,6 +127,7 @@ const NotInBookCard = ({ rows, total }: { rows: AuctionOnly[]; total: number }) 
 // lib/auctionFeed.ts.
 const AuctionFeed = () => {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [summary, setSummary] = useState<AuctionFeedSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [pulling, setPulling] = useState(false);
@@ -225,6 +228,8 @@ const AuctionFeed = () => {
         <StatTile label="Not in the book" value={comparison.counts.notInBook.toLocaleString()} sublabel="sold in the Auction only" />
         <StatTile label="Dealer to dealer" value={comparison.d2d.toLocaleString()} sublabel={`${comparison.pending} of ours not completed (pending or cancelled)`} />
       </div>
+
+      {isTechSupport(user) && <SoldAgainCard cars={summary.resales ?? []} onChanged={refresh} />}
 
       <NotInBookCard rows={comparison.notInBook} total={comparison.counts.notInBook} />
 

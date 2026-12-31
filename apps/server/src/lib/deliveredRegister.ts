@@ -5,6 +5,7 @@ import { carMatcher } from "./vin";
 import { ensureBookExtras } from "./bookExtras";
 import { getSetting, whoWinsOrder } from "./appSettings";
 import { fieldSources, lastWrittenBy, ownerLabel, recordChanges, sheetMayWrite, type Change } from "./vehicleChanges";
+import { earlierSales } from "./carResale";
 import type { ReportLine } from "./importReport";
 
 // DELIVERED (STOCK, VIN, DELIVERED, SOURCE): cars somebody says were delivered that the book has no delivered date
@@ -90,6 +91,7 @@ export async function ingestDeliveredCsv(csvText: string, opts: { by?: string | 
       ids.length ? (await trx("vehicle").whereIn("id", ids).select("id", "delivered_at", "delivered_no_date")).map((c) => [c.id, c]) : [],
     );
     const owners = await fieldSources(trx, ["delivered_at"]);
+    const earlier = await earlierSales(trx); // cars sold again after a kick
 
     const changes: Change[] = [];
     const register: Record<string, unknown>[] = [];
@@ -124,6 +126,10 @@ export async function ingestDeliveredCsv(csvText: string, opts: { by?: string | 
         if (m.date !== bookDate) {
           report.push({ kind: "kept", rowNumber: m.rowNumber, vin: m.vin, stock: m.stock, column: "DELIVERED", sheetValue: m.date, bookValue: bookDate, reason: `The car already has a delivered date (${ownerLabel(owners.get(id)?.get("delivered_at"))}); this sheet only fills a missing one.` });
         }
+      } else if (earlier.isEarlier(id, m.date)) {
+        res.keptByOwner++;
+        outcome = "kept: from before the car was sold again";
+        report.push({ kind: "kept", rowNumber: m.rowNumber, vin: m.vin, stock: m.stock, column: "DELIVERED", sheetValue: m.date, bookValue: null, reason: m.date ? "From the sale before the car came back. It was sold again since, so this date is not put on the new sale." : "The car came back and was sold again; without a date the sheet can't say which sale was delivered." });
       } else if (m.date) {
         const owner = owners.get(id)?.get("delivered_at");
         if (sheetMayWrite(car.delivered_at, m.date, owner, "delivered_at", order, sheetLast.has(`${car.id}:delivered_at`) ? sheetLast.get(`${car.id}:delivered_at`) : undefined)) {

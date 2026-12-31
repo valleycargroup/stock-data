@@ -50,6 +50,7 @@ import { ensureD2dBookColumns } from "./d2dBook";
 import { ensureBcRateTables } from "./bcRates";
 import { ensureWsRateTables } from "./wholesaleRates";
 import { ensureWsEntryTable } from "./wsEntry";
+import { ensureCarResaleTable } from "./carResale";
 import { ensureCostSetAsideTable } from "./fleetCommandCosts";
 import { ensureImportReportTables } from "./importReport";
 import { ensureProposalTables } from "./proposals";
@@ -108,6 +109,7 @@ const STEPS: [string, () => Promise<unknown>][] = [
   ["CRM feed", ensureCrmFeedTables],
   ["cars the CRM adds", ensureCrmAutoAddTables],
   ["Auction feed", ensureAuctionFeedTables],
+  ["cars sold again", ensureCarResaleTable],
   ["Fleet Command cost lines set aside", ensureCostSetAsideTable],
   // the Testing tab's tables (no test data is made; that stays switched off on a deployed server)
   ["testing", ensureTestDataTables],

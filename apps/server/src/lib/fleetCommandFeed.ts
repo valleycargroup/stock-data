@@ -13,6 +13,7 @@ import {
   ensureVehicleSoldToColumn,
 } from "./schema";
 import { baseVin } from "./vin";
+import { earlierSales, ensureCarResaleTable, settleResales } from "./carResale";
 import { channelName, loadBookConfig } from "./bookConfig";
 import { assertFeedNotPaused } from "./feedPause";
 import { feedMayWrite, fieldSources, lastWrittenBy, ownerLabel, recentFeedChanges, recordChanges, type Change, type FeedChangeRow } from "./vehicleChanges";
@@ -153,6 +154,7 @@ export async function pullFleetCommand(triggeredBy: string): Promise<PullResult>
 
   await ensureFleetCommandTables();
   await ensureVehicleChangeTables();
+  await ensureCarResaleTable();
   const [run] = await db("feed_run").insert({ source: FEED_SOURCE, triggered_by: triggeredBy }).returning("id");
   const runId: string = typeof run === "object" ? run.id : run;
 
@@ -200,6 +202,7 @@ export async function pullFleetCommand(triggeredBy: string): Promise<PullResult>
     const written = await db.transaction(async (trx) => {
       await trx("fleet_command_vehicle").del();
       for (let i = 0; i < rows.length; i += 200) await trx("fleet_command_vehicle").insert(rows.slice(i, i + 200));
+      await settleResales(trx, `fleet command feed (${triggeredBy})`, runId); // a kick Fleet Command has just told us about
       return writeDeliveriesToBook(trx, runId, triggeredBy);
     });
 
@@ -342,6 +345,7 @@ async function writeDeliveriesToBook(trx: Knex.Transaction, runId: string, by: s
   const sources = await fieldSources(trx, ["delivered_at"]);
   const order = await whoWinsOrder(); // Settings > Book Rules "Who wins when they disagree"
   const lastSent = order.last ? await lastWrittenBy(trx, "fleet_command", ["delivered_at"]) : new Map<string, string | null>();
+  const earlier = await earlierSales(trx); // cars sold again (lib/carResale.ts)
   const perVin = new Map<string, number>();
   for (const fc of fcRows) if (fc.base_vin) perVin.set(fc.base_vin, (perVin.get(fc.base_vin) ?? 0) + 1);
   const changes: Change[] = [];
@@ -353,6 +357,7 @@ async function writeDeliveriesToBook(trx: Knex.Transaction, runId: string, by: s
     const current = rows[rows.length - 1];
     const delivery = deliveryFor(fc, current);
     if (!("date" in delivery)) continue;
+    if (earlier.isHeld(current.id) || earlier.isEarlier(current.id, delivery.date)) continue;
     if (!feedMayWrite(current.delivered_at, delivery.date, sources.get(current.id)?.get("delivered_at"), "fleet_command", { order, lastSent: lastSent.has(`${current.id}:delivered_at`) ? lastSent.get(`${current.id}:delivered_at`) : undefined })) continue;
     await trx("vehicle").where({ id: current.id }).update({ delivered_at: delivery.date, updated_at: trx.fn.now() });
     changes.push({

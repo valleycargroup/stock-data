@@ -29,6 +29,7 @@ import db from "../db";
 import { getSetting } from "../appSettings";
 import { baseVin } from "../vin";
 import { ensureVehicleChangeTables, ensureVehiclePayrollColumns } from "../schema";
+import { earlierSales } from "../carResale";
 import { fieldSources, recordChanges, type Change } from "../vehicleChanges";
 import { companyInfo, query } from "./client";
 import { getConnection, setCompanyName } from "./connection";
@@ -620,6 +621,7 @@ async function writeDates(runId: string | null): Promise<number> {
         .select("id", trx.raw("to_char(paid_for_at, 'YYYY-MM-DD') as paid_for_at"), trx.raw("to_char(dealer_paid_at, 'YYYY-MM-DD') as dealer_paid_at"));
       for (const r of rows) current.set(r.id, r);
     }
+    const earlier = await earlierSales(trx); // cars sold again after a kick
     const changes: Change[] = [];
     for (const vid of unique) {
       for (const field of ["paid_for_at", "dealer_paid_at"] as const) {
@@ -631,6 +633,7 @@ async function writeDates(runId: string | null): Promise<number> {
         // a person's Use it may replace anyone's date; otherwise only a blank (not cleared by hand) or QuickBooks' own
         const mayWrite = w?.picked_by_hand || owner === "quickbooks" || (now === null && owner !== "hand" && owner !== "override");
         if (!mayWrite) continue;
+        if (field === "dealer_paid_at" && next && !w?.picked_by_hand && earlier.isEarlier(vid, next)) continue; // the first dealer's payment
         await trx("vehicle").where({ id: vid }).update({ [field]: next, updated_at: trx.fn.now() });
         const ref = w ? [w.kind, w.doc_number ? `#${w.doc_number}` : null, w.party].filter(Boolean).join(" ") : "";
         changes.push({
