@@ -20,7 +20,9 @@ export const SETTINGS = {
   appsBeatSheet: { key: "apps_beat_sheet", default: true },
   // 2026-12-15: replaced by whoWins (Book Rules "Who wins when they disagree"); kept only so a site that had it off
   // starts on the matching order (see ensureAppSettingTables)
-  whoWins: { key: "who_wins", default: 1 },
+  // 2 = a person, then the spreadsheet, then the apps: a new book is loaded from the sheet first, and with the apps above it
+  // the first Auction pull replaced about 2,000 sheet values (rehearsal 2026-12-31). Michael picked 2 on 2026-12-16.
+  whoWins: { key: "who_wins", default: 2 },
   // Buy Center commission lines from the CRM at the rate table's amounts (lib/bcRates.ts); off at first
   bcAutoCommission: { key: "bc_auto_commission", default: false },
   // one person in two roles on a car: 1 paid for both (added up), 2 only the larger amount
@@ -160,7 +162,7 @@ export async function poWinsSince(): Promise<string | null> {
 
 /** Settings > Book Rules "Who wins when they disagree" (lib/vehicleChanges.ts WHO_WINS_ORDERS). */
 export async function whoWinsOrder(): Promise<WhoWins> {
-  return WHO_WINS_ORDERS[Number(await getSetting("whoWins"))] ?? WHO_WINS_ORDERS[1];
+  return WHO_WINS_ORDERS[Number(await getSetting("whoWins"))] ?? WHO_WINS_ORDERS[2];
 }
 
 // Cached for a short while: the pull timers read these every minute.
