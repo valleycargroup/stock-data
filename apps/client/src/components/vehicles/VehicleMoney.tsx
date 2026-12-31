@@ -83,7 +83,7 @@ const VehicleMoney = ({ id }: { id: string }) => {
               </TableHeader>
               <TableBody>
                 <Row label="Sale price" amount={w.sale} />
-                <Row label="less total cost" amount={-w.totalCost} sub={`purchase, pack, recon, transport${w.auctionFee ? `, auction fee ${money(w.auctionFee)}` : ""}`} />
+                <Row label="less total cost" amount={-w.totalCost} sub={`purchase, pack, recon, transport${data.retail ? " (not retail recon)" : ""}${w.auctionFee ? `, auction fee ${money(w.auctionFee)}` : ""}`} />
                 <Row label="less buy fee" amount={-w.buyFee} />
                 <Row label="Gross on the car" amount={w.gross} total sub={w.sheetGross !== null && Math.abs(w.sheetGross - w.gross) >= 1 ? `the sheet's GROSS is ${money(w.sheetGross)}` : undefined} />
                 <Row label="less seller flat" amount={-(w.seller?.amount || 0)} sub={[w.seller?.name || w.sellerRep || "nobody", paid(w.seller)].filter(Boolean).join(" · ")} />
@@ -164,7 +164,7 @@ const VehicleMoney = ({ id }: { id: string }) => {
               ))}
             </TableBody>
           </Table>
-          <p className="mt-2 text-xs text-muted-foreground">These are the retail recon lines. The sheet's RETAIL TOTAL, RETAIL GROSS, DOC, RECON FEE and TOTAL GROSS are read by the STOCK_DATA upload and counted on the Dashboard ("Retail: the second leg").</p>
+          <p className="mt-2 text-xs text-muted-foreground">Retail recon is not in the car's total cost or gross above: it comes off the retail gross (retail total less retail recon), so it is counted once. The sheet's RETAIL TOTAL, RETAIL GROSS, DOC, RECON FEE and TOTAL GROSS are read by the STOCK_DATA upload and counted on the Dashboard ("Retail: the second leg").</p>
         </Band>
       )}
 

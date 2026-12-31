@@ -1,3 +1,4 @@
+import { CAR_COST_TYPES } from "../lib/carCost";
 import { Router } from "express";
 import db from "../lib/db";
 import { baseVin } from "../lib/vin";
@@ -60,7 +61,7 @@ router.get("/lookup/:query", requirePermission("vehicles.lookup_any"), async (re
     const ids = rows.map((r) => r.id);
     const baseVins = rows.map((r) => String(r.vin || "").toUpperCase().replace(/(BB)+$/, ""));
     const [costs, people, crmRows, fcRows] = await Promise.all([
-      db("vehicle_cost_line").whereIn("vehicle_id", ids).whereNot("cost_type", "like", "%comm").select("vehicle_id").sum("amount as total").groupBy("vehicle_id"),
+      db("vehicle_cost_line").whereIn("vehicle_id", ids).whereIn("cost_type", CAR_COST_TYPES).select("vehicle_id").sum("amount as total").groupBy("vehicle_id"),
       db("vehicle_commission").whereIn("vehicle_id", ids).whereIn("commission_type", WHOLESALE_COMMISSION_TYPES).select("vehicle_id", "commission_type", "staff_id"),
       db("crm_vehicle").whereIn("base_vin", baseVins).select("base_vin", "year", "make", "model").catch(() => []),
       // Darren 2026-12-16: a rep selling a teammate's car needs to see where it is and whether recon is done

@@ -1,3 +1,4 @@
+import { CAR_COST_TYPES } from "./carCost";
 import { parseSheet } from "./csvSheet";
 import type { Knex } from "knex";
 import db from "./db";
@@ -29,7 +30,6 @@ export const SELLER_FLAT = 100;
 export const fleetAccounts = (): string[] => fleetAccountNames(bookConfigNow());
 const MIN_GPU_CARS = 5; // Darren: GPU greyed under 5 cars sold
 const TITLE_STALE = 7; // part4i_titles.js: in the post this long with nobody marking it
-const COST_TYPES = ["recon", "retail_pdi", "pdi", "transport_in", "transport_out", "other"];
 
 // ---------------------------------------------------------------- lead source table (Darren's LEAD_SOURCE)
 
@@ -199,7 +199,7 @@ export interface BookCar {
   sheetTotalCost: number | null;
   sheetGross: number | null;
   sheetNet: number | null;
-  costs: number; // every cost line that is a cost of the car (recon, retail recon, transport, kicked)
+  costs: number; // the cost lines in the car's total cost (recon, transport, kicked; not retail PDI: lib/carCost.ts)
   kickedTrans: number;
   kickedLines: number;
   retailRecon: number;
@@ -248,10 +248,10 @@ export async function loadBook(opts: { base?: string } = {}): Promise<BookCar[]>
   type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   const [costRows, commRows, leadRows, crmRows, fcRows]: Row[][] = await Promise.all([
     scope(db("vehicle_cost_line"), "vehicle_id")
-      .whereIn("cost_type", COST_TYPES)
+      .whereIn("cost_type", [...CAR_COST_TYPES, "retail_pdi"])
       .select(
         "vehicle_id",
-        db.raw("sum(amount) as total"),
+        db.raw("sum(case when cost_type <> 'retail_pdi' then amount else 0 end) as total"),
         db.raw("sum(case when description like '[KICKED]%' then amount else 0 end) as kicked"),
         db.raw("sum(case when description like '[KICKED]%' then 1 else 0 end) as kicked_n"),
         db.raw("sum(case when cost_type = 'retail_pdi' then amount else 0 end) as retail"),

@@ -45,8 +45,7 @@ const RetailBackEnd = ({ year, show }: { year: number; show: (t: CarsTarget) => 
           back. GPU + back-end adds the {money(data.backEndPerCar)} retail back-end (retail gross {money(data.backEndParts.retailGross)}, doc {money(data.backEndParts.doc)}, recon fees {money(data.backEndParts.reconFee)},{" "}
           {money(data.backEnd)} across {data.backEndCars.toLocaleString()} retailed cars) while the pack stays charged. GPU with both has everything in it. All four are the whole book of {data.units.toLocaleString()} cars, not
           the GPU on a retail car, which is far higher and is in "Retail: the second leg" below.
-          {data.retailPdiInBookGross > 0 &&
-            ` The book's gross already takes off ${money(data.retailPdiInBookGross)} of retail PDI on these cars; the retail gross takes it off too, so it is put back here and counted once, in the retail leg.`}
+          {" "}Retail PDI comes off once, in the retail gross; it is not in the wholesale gross.
         </p>
       )}
 

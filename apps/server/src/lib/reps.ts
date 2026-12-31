@@ -1,3 +1,4 @@
+import { CAR_COST_TYPES } from "./carCost";
 import db from "./db";
 import { foldName } from "./nameFold";
 import { activeMarkets, foldLocation, isTrade as isTradeChannel, isWholesale, loadBookConfig, type BookConfig } from "./bookConfig";
@@ -39,7 +40,6 @@ const OWNER_REAL_BUYS = ["CUDA INC"];
 export const HOUSE_BUYER = "BUY CENTER";
 export const HOUSE_SELLER = "NOT WHOLESALED";
 // the markets come from Settings > Book setup (set up as PHOENIX, DALLAS)
-const COST_TYPES = ["recon", "retail_pdi", "pdi", "transport_in", "transport_out", "other"];
 const RECON_TYPES = ["recon", "pdi"];
 const DAY = 86400000;
 
@@ -113,7 +113,7 @@ export async function loadCars(): Promise<Car[]> {
       "sale_price", "sale_date", "sold_to", "buy_fee", "delivered_at", "dealer_paid_at", "title_shipped_at", "title_status",
       "buyer_rep", "seller_rep", "grounded_at", "kicked_at", "title_sent_at", "delivered_no_date",
     ),
-    db("vehicle_cost_line").whereIn("cost_type", COST_TYPES).select("vehicle_id", "cost_type").sum("amount as total").groupBy("vehicle_id", "cost_type"),
+    db("vehicle_cost_line").whereIn("cost_type", CAR_COST_TYPES).select("vehicle_id", "cost_type").sum("amount as total").groupBy("vehicle_id", "cost_type"),
     db("vehicle_commission").whereIn("commission_type", ["wholesale_buyer", "wholesale_seller"]).select("vehicle_id", "commission_type", "staff_id", "amount"),
     db("fleet_command_vehicle").select("base_vin", "kicks", "on_ground", "grounded_date").catch(() => [] as any[]),
     loadBookConfig(),

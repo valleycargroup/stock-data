@@ -70,9 +70,11 @@ const VehicleStory = ({
   if (!story) return null;
   const historyCard = <History changes={story.changes} />;
   if (part === "history") return historyCard;
-  const { crm, fleetCommand: fc, auction, costLines, cfasFunded, cfasSettled, links } = story;
+  const { crm, fleetCommand: fc, auction, cfasFunded, cfasSettled, links } = story;
+  const costLines = story.costLines.filter((c) => c.cost_type !== "retail_pdi"); // retail PDI comes off retail gross, not the car's cost
+  const retailPdi = story.costLines.reduce((t, c) => t + (c.cost_type === "retail_pdi" ? Number(c.amount) || 0 : 0), 0);
   const costs = costLines.reduce((t, c) => t + (Number(c.amount) || 0), 0);
-  const fcLines = costLines.filter((c) => (c.source_event_id || "").startsWith("fc:"));
+  const fcLines = story.costLines.filter((c) => (c.source_event_id || "").startsWith("fc:"));
   const sheetTotal = costLines.filter((c) => !(c.source_event_id || "").startsWith("fc:")).reduce((t, c) => t + (Number(c.amount) || 0), 0);
   const fcTotal = costs - sheetTotal;
   const byType = costLines.reduce<Record<string, number>>((m, c) => {
@@ -245,6 +247,7 @@ const VehicleStory = ({
             label="Costs came from"
             value={costLines.length ? [fcTotal ? `Fleet Command ${money(fcTotal)}` : "", sheetTotal ? `sheet / typed ${money(sheetTotal)}` : ""].filter(Boolean).join(" · ") : "—"}
           />
+          {retailPdi !== 0 && <Item label="Retail PDI (comes off retail gross)" value={money(retailPdi)} />}
           <Item label="Pack" value={money(pack)} />
           <Item label={`Sale price${ownerOf("sale_price")}`} value={money(salePrice)} />
           <Item label={`Buy fee${ownerOf("buy_fee")}`} value={money(buyFee)} />

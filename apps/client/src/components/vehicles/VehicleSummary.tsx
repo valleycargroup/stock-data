@@ -40,7 +40,7 @@ export interface SummaryCar {
   pack_amount: string | null;
   sale_price: string | null;
   sale_date: string | null;
-  costLines: { amount: string }[];
+  costLines: { amount: string; cost_type: string }[];
   paid_for_at?: string | null;
   sold_to?: string | null;
   delivered_at?: string | null;
@@ -56,7 +56,9 @@ const VehicleSummary = ({ car, showPack, showMoney }: { car: SummaryCar; showPac
     if (showMoney) vehicleExtrasApi.money(car.id).then(setM).catch(() => undefined);
   }, [car.id, showMoney]);
 
-  const lines = car.costLines.reduce((s, l) => s + (Number(l.amount) || 0), 0);
+  const costLines = car.costLines.filter((l) => l.cost_type !== "retail_pdi"); // retail PDI comes off retail gross, not here
+  const retailPdi = car.costLines.reduce((s, l) => s + (l.cost_type === "retail_pdi" ? Number(l.amount) || 0 : 0), 0);
+  const lines = costLines.reduce((s, l) => s + (Number(l.amount) || 0), 0);
   const pack = showPack ? num(car.pack_amount) ?? 0 : 0;
   const sold = !!car.sale_date;
   const w = m?.waterfall ?? null;
@@ -70,7 +72,7 @@ const VehicleSummary = ({ car, showPack, showMoney }: { car: SummaryCar; showPac
           <Tile
             label="Costs"
             value={money(lines + pack)}
-            sub={`${money(lines)} recon and transport (${car.costLines.length} line${car.costLines.length === 1 ? "" : "s"})${showPack ? ` + ${money(pack)} pack` : ""}`}
+            sub={`${money(lines)} recon and transport (${costLines.length} line${costLines.length === 1 ? "" : "s"})${showPack ? ` + ${money(pack)} pack` : ""}${retailPdi ? `; ${money(retailPdi)} retail PDI not included` : ""}`}
           />
           <Tile label="Sale price" value={sold ? money(num(car.sale_price)) : "Not sold"} sub={sold ? `${car.sold_to ?? "buyer not known"}, ${day(car.sale_date)}` : null} />
           {showMoney && (
