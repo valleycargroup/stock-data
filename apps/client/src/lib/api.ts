@@ -224,6 +224,10 @@ export interface VehicleDetail extends Vehicle {
   owners?: Record<string, string>;
 }
 
+export interface SheetViewSettings {
+  hidden: string[];
+  pin: boolean;
+}
 // The Sheet view (GET /api/vehicles/sheet-view): every car in the STOCK DATA sheet's own columns
 export type ViewColumnType = "text" | "date" | "money" | "number" | "flag";
 export interface ViewColumn {
@@ -1486,6 +1490,14 @@ export const vehiclesApi = {
     const response = await api.get<ApiResponse<{ columns: ViewColumn[]; rows: ViewRow[] }>>("/api/vehicles/sheet-view");
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the Sheet view");
     return response.data.data;
+  },
+  // the signed-in person's own columns on the Sheet view; null when they have never saved any
+  async sheetViewSettings(): Promise<SheetViewSettings | null> {
+    const response = await api.get<ApiResponse<SheetViewSettings | null>>("/api/vehicles/sheet-view/settings");
+    return response.data.data;
+  },
+  async saveSheetViewSettings(settings: SheetViewSettings): Promise<void> {
+    await api.put("/api/vehicles/sheet-view/settings", settings);
   },
 };
 
