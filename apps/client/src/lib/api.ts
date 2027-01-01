@@ -223,7 +223,7 @@ export interface VehicleDetail extends Vehicle {
   owners?: Record<string, string>;
 }
 
-// The Stock Data view (GET /api/vehicles/sheet-view): every car in the STOCK DATA sheet's own columns
+// The Sheet view (GET /api/vehicles/sheet-view): every car in the STOCK DATA sheet's own columns
 export type ViewColumnType = "text" | "date" | "money" | "number" | "flag";
 export interface ViewColumn {
   key: string;
@@ -1168,6 +1168,14 @@ export interface ToPayCar {
   came_in?: boolean; // the date came from an app or the sheet: changing it asks why
 }
 export const toPayApi = {
+  // the same date on several cars: all of them or none
+  async setPaidMany(ids: string[], date: string): Promise<void> {
+    try {
+      await api.post("/api/paid-for/many", { ids, date });
+    } catch (error) {
+      throw reasonFrom(error, "Not saved");
+    }
+  },
   async list(): Promise<{ waiting: ToPayCar[]; recent: ToPayCar[] }> {
     const response = await api.get<ApiResponse<{ waiting: ToPayCar[]; recent: ToPayCar[] }>>("/api/paid-for");
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the cars to pay");
@@ -1475,7 +1483,7 @@ export const vehiclesApi = {
   },
   async sheetView(): Promise<{ columns: ViewColumn[]; rows: ViewRow[] }> {
     const response = await api.get<ApiResponse<{ columns: ViewColumn[]; rows: ViewRow[] }>>("/api/vehicles/sheet-view");
-    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the Stock Data view");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the Sheet view");
     return response.data.data;
   },
 };
@@ -1855,6 +1863,17 @@ export const accessApi = {
 };
 
 // ---------------------------------------------------------------- Settings > Users
+export interface EmailedLink {
+  sent_at: string;
+  sent_by: string | null;
+  state: "used" | "waiting" | "ended";
+}
+export interface EmailResult {
+  id: string;
+  name: string;
+  sent: boolean;
+  why?: string;
+}
 export interface UserRow {
   id: string;
   email: string;
@@ -1870,6 +1889,9 @@ export interface UserRow {
   active_changed_at: string | null;
   active_changed_by: string | null;
   active_reason: string | null;
+  // the last welcome / password reset emailed to them from this page
+  welcome: EmailedLink | null;
+  reset_email: EmailedLink | null;
   overrides: AccessOverride[];
   effective: { key: string; from: "tech_support" | "group" | "grant" }[];
 }
@@ -1879,6 +1901,7 @@ export interface UsersData {
   groups: { key: string; label: string; description: string; limited: boolean }[];
   permissions: AccessPermission[];
   me: string;
+  emailReady: boolean;
 }
 export interface RepName {
   staff_id: string;
@@ -1901,6 +1924,11 @@ export const usersApi = {
   async repNames(): Promise<RepName[]> {
     const r = await api.get<ApiResponse<RepName[]>>("/api/settings/users/rep-names");
     return r.data.data;
+  },
+  // a link to choose a password, to each person; says who got it and why not
+  async email(kind: "welcome" | "reset", userIds: string[]): Promise<EmailResult[]> {
+    const r = await api.post<ApiResponse<{ results: EmailResult[] }>>("/api/settings/users/email", { kind, userIds });
+    return r.data.data.results;
   },
   // preview: what it does, nothing saved; saved add / reset answers with the temporary password, once
   async change(action: UserAction, extra: { preview?: boolean; reason?: string; confirm?: string }): Promise<AccessPreview> {

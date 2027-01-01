@@ -7,6 +7,8 @@ import { payrollRules } from "./settings";
 import { ensureBookExtras } from "../bookExtras";
 import { datelessDeliveryPays } from "../openCars";
 import { resalesToCheck } from "../carResale";
+import { paymentsOffTheirLine } from "./commissionPayments";
+import type { Knex } from "knex";
 
 // The book's commission lines as the pay run reads them, which lane each pays in, and its gate.
 //
@@ -52,19 +54,31 @@ export interface BookLine {
   bc_seller_waits?: boolean;
   // the car was sold again and nobody has checked who sold it this time (lib/carResale.ts): its seller line waits
   resale_check?: boolean;
+  // Payroll > Sheet view
+  sale_date?: string | null;
+  vehicle?: string | null;
+  check_number?: string | null;
+  paid_from?: string | null;
+  payment_id?: string | null;
+  payment_typed_by?: string | null;
+  run_date?: string | null; // paid in a pay run closed here
+  // a payment typed for this commission before the sheet changed its amount or person: the line waits for a person
+  paid_before?: { id: string; staff: string; amount: number; date: string } | null;
 }
 
 const lineKey = (vehicleId: string, type: string, staff: string, amount: number) => `${vehicleId}|${type}|${staff}|${amount.toFixed(2)}`;
 
 // vehicleId: just that car's lines (the car page); left out, every line in the book (Payroll)
-export async function loadBookLines(vehicleId?: string): Promise<BookLine[]> {
+// q: read the lines inside a transaction that has changed or locked them
+export async function loadBookLines(vehicleId?: string, q: Knex | Knex.Transaction = db): Promise<BookLine[]> {
   await loadBookConfig(); // laneOf reads the channels (Settings > Book setup)
   await ensureRetailColumns();
   const rules = await payrollRules();
   await ensureBookExtras();
   const datelessPays = await datelessDeliveryPays();
   const toCheck = new Set((await resalesToCheck()).map((r) => r.vehicleId));
-  const rows = await db("vehicle_commission as c")
+  const offTheirLine = await paymentsOffTheirLine(vehicleId); // also makes the columns below
+  const rows = await q("vehicle_commission as c")
     .join("vehicle as v", "v.id", "c.vehicle_id")
     .select(
       "c.id",
@@ -86,9 +100,17 @@ export async function loadBookLines(vehicleId?: string): Promise<BookLine[]> {
       "v.retail_gross",
       db.raw("to_char(v.funded_at, 'YYYY-MM-DD') as funded_at"),
       "v.delivered_no_date",
+      "c.check_number",
+      "c.paid_from",
+      "c.payment_id",
+      "c.payment_typed_by",
+      "v.year",
+      "v.make",
+      "v.model",
+      db.raw("to_char(v.sale_date, 'YYYY-MM-DD') as sale_date"),
     )
-    .modify((q) => {
-      if (vehicleId) q.where("c.vehicle_id", vehicleId);
+    .modify((b) => {
+      if (vehicleId) b.where("c.vehicle_id", vehicleId);
     });
   const lines: BookLine[] = rows.map((r: Record<string, unknown>) => {
     const retailGross = r.retail_gross === null || r.retail_gross === undefined ? null : Number(r.retail_gross);
@@ -120,9 +142,21 @@ export async function loadBookLines(vehicleId?: string): Promise<BookLine[]> {
       dateless_pays: datelessPays,
       bc_seller_waits: rules.bcSellerWaits,
       resale_check: r.commission_type === "wholesale_seller" && toCheck.has(r.vehicle_id as string),
+      sale_date: (r.sale_date as string | null) ?? null,
+      vehicle: [r.year, r.make, r.model].filter(Boolean).join(" ") || null,
+      check_number: (r.check_number as string | null) ?? null,
+      paid_from: (r.paid_from as string | null) ?? null,
+      payment_id: (r.payment_id as string | null) ?? null,
+      payment_typed_by: (r.payment_typed_by as string | null) ?? null,
     };
   });
   await matchClosedRuns(lines);
+  for (const p of offTheirLine) {
+    // wholesale has one line a side, so whoever is on it now; Buy Center has one a person
+    const staff = foldName(p.staff);
+    const line = lines.find((l) => l.vehicle_id === p.vehicle_id && l.commission_type === p.commission_type && !isPaid(l) && !l.paid_before && (l.staff === staff || l.commission_type.startsWith("wholesale_")));
+    if (line) line.paid_before = { id: p.id, staff, amount: Number(p.amount), date: p.typed.paid_date as string };
+  }
   return lines;
 }
 
@@ -151,14 +185,17 @@ async function matchClosedRuns(lines: BookLine[]) {
   for (const c of closed) {
     const k = lineKey(c.vehicle_id, c.commission_type, foldName(c.staff_id), Number(c.amount));
     const hit = (byKey.get(k) ?? []).find((l) => !used.has(l.id) && l.paid_at === c.pay_date);
-    if (hit) used.add(hit.id);
-    else lost.push({ key: k, date: c.pay_date });
+    if (hit) {
+      used.add(hit.id);
+      hit.run_date = c.pay_date;
+    } else lost.push({ key: k, date: c.pay_date });
   }
   for (const c of lost) {
     const hit = (byKey.get(c.key) ?? []).find((l) => !used.has(l.id) && !l.paid_at);
     if (hit) {
       used.add(hit.id);
       hit.paid_here = c.date;
+      hit.run_date = c.date;
     }
   }
 }
@@ -182,7 +219,7 @@ export function gateOf(l: BookLine, lane: Lane): Lane {
 }
 
 export function gateMet(l: BookLine, runLane: Lane): string | null {
-  return l.resale_check ? null : datesMet(l, runLane);
+  return l.resale_check || l.paid_before ? null : datesMet(l, runLane);
 }
 
 function datesMet(l: BookLine, runLane: Lane): string | null {
@@ -196,6 +233,7 @@ function datesMet(l: BookLine, runLane: Lane): string | null {
 }
 
 export function gateMissing(l: BookLine, runLane: Lane): string {
+  if (l.paid_before) return `a check on Payroll > Sheet view: ${l.paid_before.staff} $${l.paid_before.amount.toFixed(2)} was typed as paid ${l.paid_before.date}, then the sheet changed`;
   if (l.resale_check && datesMet(l, runLane)) return "a check of who sold it (the car was sold again)";
   const lane = gateOf(l, runLane);
   if (lane === "bc") return "we have not paid for it yet";

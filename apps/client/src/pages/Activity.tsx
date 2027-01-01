@@ -63,6 +63,7 @@ const PAGE_NAMES: Record<string, string> = {
   "/payroll": "Payroll",
   "/payables": "Seller Payments",
   "/to-pay": "Seller Payments",
+  "/payment-review": "Payment Review",
   "/recon": "Recon",
   "/transport": "Transport",
   "/dealers": "Dealers",

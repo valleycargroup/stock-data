@@ -78,6 +78,7 @@ const NAMES: Record<string, string> = {
   access_user_update: "Users: person edited",
   access_user_active: "Users: turned off / on",
   access_user_password: "Users: password reset",
+  access_user_email: "Users: email sent",
   access_user_own_password: "Users: changed their own password",
   // Settings > Book Rules, by group (server lib/decisions.ts)
   pay_weekend_rule: "Book Rules, Payroll: a weekend payday is paid (0 = the Monday after, 1 = the Friday before)",

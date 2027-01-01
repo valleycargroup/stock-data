@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Paged } from "@/components/layout/usePaged";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { Handshake, Table2 } from "lucide-react";
+import { PageTabs } from "@/components/PageTabs";
+import DealerPaymentSheet from "@/components/dealers/DealerPaymentSheet";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
@@ -21,7 +24,14 @@ function describeCheckStatus(r: CheckStatusImportResult): string {
   return `${r.notes} chase notes loaded from ${r.rawRows} rows (${r.inBook} match a car in the book, ${r.onOwedCars} on cars still owed), replacing the ${r.replaced} from the last upload.`;
 }
 
+const TABS = [
+  { key: "dealers" as const, label: "By dealer", icon: Handshake },
+  { key: "sheet" as const, label: "Sheet view", icon: Table2 },
+];
+
 const Dealers = () => {
+  const [params, setParams] = useSearchParams();
+  const onSheet = params.get("view") === "sheet";
   const { toast } = useToast();
   const [summary, setSummary] = useState<DealerBookSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -88,6 +98,10 @@ const Dealers = () => {
           <ExportButton sheet="check_status" tab="CHECK_STATUS" permission="dealers.export_check_status" />
         </div>
       </div>
+      <PageTabs tabs={TABS} open={onSheet ? "sheet" : "dealers"} onOpen={(k) => setParams(k === "sheet" ? { view: "sheet" } : {})} />
+      {onSheet && <DealerPaymentSheet onSaved={refresh} />}
+      {!onSheet && (
+      <>
       <p className="text-sm text-muted-foreground">
         Every dealer who owes: sold, not yet paid. Days owed are counted to {summary.asOf}, the newest date in the book. Click a
         dealer for their whole position and a statement.
@@ -230,6 +244,8 @@ const Dealers = () => {
       )}
 
       <DealerCarsDialog target={target} onClose={() => setTarget(null)} />
+      </>
+      )}
     </div>
   );
 };

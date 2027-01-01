@@ -6,9 +6,10 @@ import { ArrowDown, ArrowUp, Columns3, Download, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { useKept } from "@/lib/listMemory";
 import { can, vehiclesApi, type ViewColumn, type ViewRow } from "@/lib/api";
 
-// The Stock Data view: every car in the STOCK DATA sheet's own columns and order, so accounting can work here the way
+// The Sheet view: every car in the STOCK DATA sheet's own columns and order, so accounting can work here the way
 // they work in the sheet. Worked-out columns (RECON, TOTAL COST, GROSS ...) come from the book's own lines and rules.
 
 const HIDDEN_KEY = "stockDataView.hidden";
@@ -131,12 +132,12 @@ const StockDataView = () => {
   const [columns, setColumns] = useState<ViewColumn[]>([]);
   const [rows, setRows] = useState<ViewRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<Record<string, string>>({});
-  const [sort, setSort] = useState<Sort>(null);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(100);
-  const [onlyDiffs, setOnlyDiffs] = useState(false);
+  const [search, setSearch] = useKept("sheet.search", "");
+  const [filters, setFilters] = useKept<Record<string, string>>("sheet.filters", {});
+  const [sort, setSort] = useKept<Sort>("sheet.sort", null);
+  const [page, setPage] = useKept("sheet.page", 1);
+  const [pageSize, setPageSize] = useKept("sheet.pageSize", 100);
+  const [onlyDiffs, setOnlyDiffs] = useKept("sheet.onlyDiffs", false);
   const [pickColumns, setPickColumns] = useState(false);
   const [hidden, setHidden] = useState<string[]>(() => {
     try {
@@ -213,7 +214,7 @@ const StockDataView = () => {
       .catch((e) =>
         toast({
           variant: "destructive",
-          title: "Failed to load the Stock Data view",
+          title: "Failed to load the Sheet view",
           description: e instanceof Error ? e.message : undefined,
         }),
       )
@@ -349,9 +350,11 @@ const StockDataView = () => {
           <Button variant="outline" size="sm" onClick={() => setPickColumns((p) => !p)}>
             <Columns3 className="h-4 w-4" /> Columns ({shown.length} of {columns.length})
           </Button>
-          <Button variant="outline" size="sm" onClick={download} title="The cars and columns on screen, as a CSV in the sheet's layout">
-            <Download className="h-4 w-4" /> Download
-          </Button>
+          {can(user, "vehicles.export_stock_data") && (
+            <Button variant="outline" size="sm" onClick={download} title="The cars and columns on screen, as a CSV in the sheet's layout">
+              <Download className="h-4 w-4" /> Download
+            </Button>
+          )}
         </div>
       </div>
 

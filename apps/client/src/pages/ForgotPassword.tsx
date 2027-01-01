@@ -80,6 +80,7 @@ export function ForgotPassword() {
 export function ResetPassword() {
   // the link's code is after the #; taken out of the address bar (and the browser's history) once read
   const [code] = useState(() => window.location.hash.slice(1));
+  const [welcome] = useState(() => window.location.search === "?welcome"); // someone new, from the welcome email
   useEffect(() => {
     window.history.replaceState(window.history.state, "", window.location.pathname);
   }, []);
@@ -119,14 +120,15 @@ export function ResetPassword() {
   }
   if (done) {
     return (
-      <Frame title="Password changed">
-        <p>Sign in with your new password. Anywhere you were signed in before is signed out.</p>
+      <Frame title={welcome ? "You're all set" : "Password changed"}>
+        <p>{welcome ? "Sign in with your email and the password you just chose." : "Sign in with your new password. Anywhere you were signed in before is signed out."}</p>
         <BackToSignIn label="Sign in" />
       </Frame>
     );
   }
   return (
-    <Frame title="Choose a new password">
+    <Frame title={welcome ? "Welcome to Stock Data" : "Choose a new password"}>
+      {welcome && <p className="text-muted-foreground">Choose the password you will sign in with.</p>}
       <form onSubmit={submit} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="reset-new">New password</Label>
@@ -140,7 +142,7 @@ export function ResetPassword() {
         </div>
         {error && <p className="text-destructive">{error}</p>}
         <Button type="submit" disabled={busy || next.length < 10 || next !== again}>
-          {busy ? "Saving…" : "Save my new password"}
+          {busy ? "Saving…" : welcome ? "Save my password" : "Save my new password"}
         </Button>
       </form>
       {error && askAgain}
