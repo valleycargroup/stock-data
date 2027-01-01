@@ -218,6 +218,7 @@ export interface VehicleOverride {
 export interface VehicleDetail extends Vehicle {
   costLines: VehicleCostLine[];
   commissions: VehicleCommission[];
+  commissionsHidden?: boolean; // this person may not see who is paid what on the car
   overrides?: VehicleOverride[]; // fields set as an override (nothing writes over them)
   // where each field's value came from: crm / auction / fleet_command / quickbooks / csv (the sheet) / hand / override
   owners?: Record<string, string>;
