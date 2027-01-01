@@ -241,7 +241,7 @@ export function toDeal(d: Record<string, any>, x?: DealExtras, rules: D2dBookRul
     typed_net: num(d.net),
     sale_paid_at: iso(d.sale_paid_at),
     collected: !!d.sale_paid_at,
-    unwind: /BB$/i.test(stock || "") || /BB$/i.test(String(d.vin || "").trim()),
+    unwind: /BB[2-9]{0,1}$/i.test(stock || "") || /BB[2-9]{0,1}$/i.test(String(d.vin || "").trim()),
     unwind_of: null,
     unwound_by: null,
     from_auction: fromAuction,
@@ -261,7 +261,7 @@ function linkUnwinds(deals: D2dBookDeal[]) {
   });
   deals.forEach((d) => {
     if (!d.unwind) return;
-    const orig = byVin.get(up(d.vin).replace(/(BB)+$/, "")) || byStem.get(up(d.stock_number).replace(/(BB)+$/, ""));
+    const orig = byVin.get(up(d.vin).replace(/(BB[2-9]{0,1})+$/, "")) || byStem.get(up(d.stock_number).replace(/(BB[2-9]{0,1})+$/, ""));
     if (orig && up(orig.sold_to) === up(d.from_dealer) && up(orig.from_dealer) === up(d.sold_to)) {
       d.unwind_of = orig.stock_number || orig.vin;
       orig.unwound_by = d.stock_number || d.vin;

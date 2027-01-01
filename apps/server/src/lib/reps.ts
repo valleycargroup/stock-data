@@ -146,8 +146,8 @@ export async function loadCars(): Promise<Car[]> {
 
   return rows.map((v) => {
     const vin = String(v.vin || "").trim().toUpperCase();
-    const bb = /BB$/.test(vin);
-    const baseVin = vin.replace(/BB+$/, "");
+    const bb = /BB[2-9]{0,1}$/.test(vin);
+    const baseVin = vin.replace(/(BB[2-9]{0,1})+$/, "");
     const from = String(v.from_raw || "").trim().toUpperCase();
     const pack = Number(v.pack_amount || 0);
     const costNoPack = Number(v.purchase_price || 0) + (costBy.get(v.id) || 0);

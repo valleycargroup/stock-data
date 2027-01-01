@@ -12,7 +12,7 @@ import {
   ensureVehiclePayrollColumns,
   ensureVehicleSoldToColumn,
 } from "./schema";
-import { baseVin } from "./vin";
+import { baseVin, buybackNumber } from "./vin";
 import { earlierSales, ensureCarResaleTable, settleResales } from "./carResale";
 import { channelName, loadBookConfig } from "./bookConfig";
 import { assertFeedNotPaused } from "./feedPause";
@@ -427,7 +427,7 @@ export interface FeedComparison {
   recentChanges: FeedChangeRow[];
 }
 
-const isBuybackVin = (vin: string): boolean => /BB$/.test(vin.trim().toUpperCase());
+const isBuybackVin = (vin: string): boolean => /BB[2-9]{0,1}$/.test(vin.trim().toUpperCase());
 
 async function loadBook(q: Knex | Knex.Transaction = db): Promise<Map<string, BookRow[]>> {
   await ensureVehicleSoldToColumn();
@@ -592,10 +592,13 @@ export async function createBuybackRecord(vin: string, by: string): Promise<{ id
   const soldRow = [...rows].reverse().find((r) => r.sale_date && r.sale_date <= kickedOn);
   if (!soldRow) throw new Error("The book has no sale for that car to buy back.");
 
-  const stockBase = (soldRow.stock_number || "").trim().toUpperCase().replace(/(BB)+$/, "");
+  const stockBase = (soldRow.stock_number || "").trim().toUpperCase().replace(/(BB[2-9]{0,1})+$/, "");
+  // the second time round is BB2, as on the sheet
+  const round = buybackNumber(soldRow.vin) + 1;
+  const suffix = round > 1 ? `BB${round}` : "BB";
   const record = {
-    vin: `${soldRow.vin.trim().toUpperCase()}BB`,
-    stock_number: stockBase ? `${stockBase.slice(-6)}BB` : null,
+    vin: `${base}${suffix}`,
+    stock_number: stockBase ? `${stockBase.slice(-6)}${suffix}` : null,
     location: soldRow.location,
     // Settings > Book setup > "Channel the apps add cars on" (set up as Wholesale)
     channel: await loadBookConfig().then((cfg) => channelName(cfg, cfg.buybackChannelId, "Wholesale")),

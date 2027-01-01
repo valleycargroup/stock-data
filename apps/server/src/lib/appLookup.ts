@@ -31,7 +31,7 @@ const num = (v: unknown): number | null => (v === null || v === undefined || v =
 export async function lookupInApps(vinIn: string): Promise<AppLookup> {
   const base = baseVin(vinIn);
   const inBook = await db("vehicle")
-    .whereRaw("regexp_replace(upper(trim(vin)), '(BB)+$', '') = ?", [base])
+    .whereRaw("regexp_replace(upper(trim(vin)), '(BB[2-9]{0,1})+$', '') = ?", [base])
     .first("id", "vin");
   await ensureFleetCommandTables();
   const [crm, sale, fc] = await Promise.all([
@@ -59,7 +59,7 @@ export async function lookupInApps(vinIn: string): Promise<AppLookup> {
     // Driveway Vehicles location, then the DRIVEWAY register), else the apps' channel (Book setup)
     const driveway = cfg.channels.find((c) => c.active && c.counts_as === "buy_center" && c.bc_kind === "driveway")?.name;
     const worked = !!(await getSetting("crmAutoChannel"));
-    const onRegister = await db("driveway_register").whereRaw("regexp_replace(upper(trim(vin)), '(BB)+$', '') = ?", [base]).first().catch(() => undefined);
+    const onRegister = await db("driveway_register").whereRaw("regexp_replace(upper(trim(vin)), '(BB[2-9]{0,1})+$', '') = ?", [base]).first().catch(() => undefined);
     const atAuction = await db("auction_sale").where({ base_vin: base }).whereNotNull("driveway").orderByRaw("po_date desc nulls last").first("driveway").catch(() => undefined);
     const isDriveway =
       worked &&

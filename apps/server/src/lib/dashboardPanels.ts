@@ -92,7 +92,7 @@ export async function loadBookCars(): Promise<BookCar[]> {
       title_sent_at: iso(v.title_sent_at),
       dealer_paid_at: iso(v.dealer_paid_at),
       days: from ? Math.floor((now - new Date(from).getTime()) / DAY) : null,
-      buyback: /BB$/i.test(String(v.vin || "").trim()),
+      buyback: /BB[2-9]{0,1}$/i.test(String(v.vin || "").trim()),
     };
   });
 }
@@ -183,7 +183,7 @@ export async function dashboardPanels(year: number) {
   const buybacks = cars.filter((c) => c.buyback && inYear(c.purchase_date, year)).length;
   const boughtBackMap = new Map<string, number>();
   const bbRows = await db("vehicle")
-    .whereRaw("upper(trim(vin)) like '%BB'")
+    .whereRaw("upper(trim(vin)) ~ 'BB[2-9]{0,1}$'")
     .whereRaw("extract(year from purchase_date) = ?", [year])
     .select("from_raw");
   for (const r of bbRows) {

@@ -144,7 +144,7 @@ router.post("/payments/:key/use", VIEW, async (req, res) => {
     const asked = String(req.body?.car || "").trim().toUpperCase();
     if (asked) {
       const rows = await db("vehicle")
-        .where((w) => w.whereRaw("regexp_replace(upper(trim(vin)), '(BB)+$', '') = ?", [baseVin(asked)]).orWhereRaw("upper(trim(stock_number)) = ?", [asked]))
+        .where((w) => w.whereRaw("regexp_replace(upper(trim(vin)), '(BB[2-9]{0,1})+$', '') = ?", [baseVin(asked)]).orWhereRaw("upper(trim(stock_number)) = ?", [asked]))
         .select("id", "vin", "stock_number", db.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"), db.raw("to_char(sale_date, 'YYYY-MM-DD') as sale_date"));
       if (!rows.length) return res.status(400).json({ success: false, message: `No car in the book with VIN or stock number ${asked}.` });
       const bases = new Set(rows.map((r) => baseVin(r.vin)));

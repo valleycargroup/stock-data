@@ -24,13 +24,13 @@ router.get("/", async (_req, res) => {
     // a book that never had the lender's file has no cfas_funded table
     const hasCfas = !!(await db.raw("select to_regclass('cfas_funded') as t")).rows[0]?.t;
     const cfasSql = hasCfas
-      ? `exists (select 1 from cfas_funded f where upper(trim(f.vin)) = regexp_replace(upper(trim(v.vin)), '(BB)+$', '')
+      ? `exists (select 1 from cfas_funded f where upper(trim(f.vin)) = regexp_replace(upper(trim(v.vin)), '(BB[2-9]{0,1})+$', '')
            or (v.stock_number is not null and f.stock_number = v.stock_number))`
       : "false";
     await ensureCrmFeedTables();
     // the CRM's "Paid the seller now": from the CRM's copy of the same car (the base VIN, a buyback's BB taken off)
     const crmPaid = (col: string) =>
-      `(select ${col} from crm_vehicle cv where cv.base_vin = regexp_replace(upper(trim(v.vin)), '(BB)+$', '')
+      `(select ${col} from crm_vehicle cv where cv.base_vin = regexp_replace(upper(trim(v.vin)), '(BB[2-9]{0,1})+$', '')
          and cv.seller_paid_at is not null order by cv.purchase_date desc nulls last limit 1)`;
     const waiting = await db("vehicle as v")
       .whereNull("v.paid_for_at")

@@ -93,8 +93,8 @@ export async function ingestTitleNotesCsv(csvText: string, opts: { by?: string |
   const inBook = new Set<string>();
   for (let i = 0; i < bases.length; i += 1000) {
     const found: { b: string }[] = await q("vehicle")
-      .whereIn(q.raw("regexp_replace(upper(trim(vin)), '(BB)+$', '')") as unknown as string, bases.slice(i, i + 1000))
-      .select(q.raw("regexp_replace(upper(trim(vin)), '(BB)+$', '') as b"));
+      .whereIn(q.raw("regexp_replace(upper(trim(vin)), '(BB[2-9]{0,1})+$', '')") as unknown as string, bases.slice(i, i + 1000))
+      .select(q.raw("regexp_replace(upper(trim(vin)), '(BB[2-9]{0,1})+$', '') as b"));
     found.forEach((f) => inBook.add(f.b));
   }
   // a note for a car not in the book is kept (it shows once the car arrives): listed so the VIN can be checked
