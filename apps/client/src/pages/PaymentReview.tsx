@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { CheckCheck, History, Search } from "lucide-react";
+import { PageTabs } from "@/components/PageTabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -142,17 +144,11 @@ export default function PaymentReview() {
     return ok;
   }
 
-  const tabButton = (t: Tab, label: string, n: number | undefined) => (
-    <button
-      type="button"
-      onClick={() => go(t)}
-      aria-pressed={tab === t}
-      className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${tab === t ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-    >
-      {label}
-      {n !== undefined && <span className="ml-1.5 tabular-nums text-muted-foreground">{n.toLocaleString()}</span>}
-    </button>
-  );
+  const tabs = [
+    ...(canFix ? [{ key: "clear" as Tab, label: "Clear matches", icon: CheckCheck, count: data?.clear.length }] : []),
+    { key: "look" as Tab, label: "Needs a look", icon: Search, count: data?.review.length },
+    { key: "done" as Tab, label: "Done", icon: History, count: data?.done.length },
+  ];
   const kinds: [string, string][] =
     tab === "clear"
       ? [["same", "Same vendor name"], ["other", "Different vendor name"]]
@@ -170,11 +166,7 @@ export default function PaymentReview() {
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-1 border-b">
-        {canFix && tabButton("clear", "Clear matches", data?.clear.length)}
-        {tabButton("look", "Needs a look", data?.review.length)}
-        {tabButton("done", "Done", data?.done.length)}
-      </div>
+      <PageTabs tabs={tabs} open={tab} onOpen={go} />
 
       <p className="text-sm">
         {tab === "clear" && "The car already has a paid line for the same amount, or one paid line that several jobs add up to. Confirm them together, or send any you are not sure about to Needs a look."}

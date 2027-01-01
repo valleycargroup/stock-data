@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { BarChart3, Table2 } from "lucide-react";
+import { PageTabs } from "@/components/PageTabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,21 +40,13 @@ const FROM = { sheet: "Sheet", fc: "Fleet Command", hand: "Typed in" } as const;
 
 export const useSheetTab = () => useSearchParams()[0].get("view") === "sheet";
 
-const tabClass = (on: boolean) => `-mb-px border-b-2 px-3 py-1.5 text-sm ${on ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground"}`;
-
+const TABS = [
+  { key: "report" as const, label: "Report", icon: BarChart3 },
+  { key: "sheet" as const, label: "Sheet view", icon: Table2 },
+];
 export function CostTabs() {
   const [, setParams] = useSearchParams();
-  const sheet = useSheetTab();
-  return (
-    <div className="flex gap-1 border-b">
-      <button type="button" className={tabClass(!sheet)} onClick={() => setParams({})}>
-        Report
-      </button>
-      <button type="button" className={tabClass(sheet)} onClick={() => setParams({ view: "sheet" })}>
-        Sheet view
-      </button>
-    </div>
-  );
+  return <PageTabs tabs={TABS} open={useSheetTab() ? "sheet" : "report"} onOpen={(k) => setParams(k === "sheet" ? { view: "sheet" } : {})} />;
 }
 
 type Payment = { check_number?: string | null; paid_date?: string | null };

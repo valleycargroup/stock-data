@@ -5,7 +5,8 @@ import WaitingForPurchase from "@/components/vehicles/WaitingForPurchase";
 import RepCarLookup from "@/components/vehicles/RepCarLookup";
 import { Link, useSearchParams } from "react-router-dom";
 import StockDataView from "@/components/vehicles/StockDataView";
-import { Upload } from "lucide-react";
+import { List, Table2, Upload } from "lucide-react";
+import { PageTabs } from "@/components/PageTabs";
 import { Button } from "@/components/ui/button";
 import VehicleControls from "@/components/vehicles/VehicleControls";
 import VehiclesTable from "@/components/vehicles/VehiclesTable";
@@ -15,6 +16,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { vehicleImportApi, vehiclesApi, type Vehicle, type VehicleListMeta } from "@/lib/api";
 
 const DEBOUNCE_MS = 400;
+const TABS = [
+  { key: "list" as const, label: "List", icon: List },
+  { key: "sheet" as const, label: "Stock Data view", icon: Table2 },
+];
 
 const VehiclesList = () => {
   const { toast } = useToast();
@@ -131,22 +136,7 @@ const VehiclesList = () => {
       </div>
 
       {canSheetView && (
-        <div className="flex gap-1 border-b">
-          {[
-            { key: "list", label: "List" },
-            { key: "sheet", label: "Stock Data view" },
-          ].map((t) => {
-            const active = (t.key === "sheet") === sheetTab;
-            return (
-              <button
-                key={t.key}
-                className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${active ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-                onClick={() => setParams(t.key === "sheet" ? { view: "sheet" } : {})}>
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
+        <PageTabs tabs={TABS} open={sheetTab ? "sheet" : "list"} onOpen={(k) => setParams(k === "sheet" ? { view: "sheet" } : {})} />
       )}
 
       {sheetTab ? (
