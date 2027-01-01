@@ -2,6 +2,7 @@ import { Router } from "express";
 import db from "../lib/db";
 import { isBuyCenter, loadBookConfig } from "../lib/bookConfig";
 import { recordChanges } from "../lib/vehicleChanges";
+import { autoValuesChanged } from "../lib/vehicleEdit";
 import { ensureCrmFeedTables, ensureVehicleChangeTables } from "../lib/schema";
 import { carLabel, diffFields, noteChange } from "../lib/activityLog";
 import { requirePermission } from "../middleware/requireAuth";
@@ -23,13 +24,13 @@ router.get("/", async (_req, res) => {
     // a book that never had the lender's file has no cfas_funded table
     const hasCfas = !!(await db.raw("select to_regclass('cfas_funded') as t")).rows[0]?.t;
     const cfasSql = hasCfas
-      ? `exists (select 1 from cfas_funded f where upper(trim(f.vin)) = regexp_replace(upper(trim(v.vin)), '(BB)+$', '')
+      ? `exists (select 1 from cfas_funded f where upper(trim(f.vin)) = regexp_replace(upper(trim(v.vin)), '(BB[2-9]{0,1})+$', '')
            or (v.stock_number is not null and f.stock_number = v.stock_number))`
       : "false";
     await ensureCrmFeedTables();
     // the CRM's "Paid the seller now": from the CRM's copy of the same car (the base VIN, a buyback's BB taken off)
     const crmPaid = (col: string) =>
-      `(select ${col} from crm_vehicle cv where cv.base_vin = regexp_replace(upper(trim(v.vin)), '(BB)+$', '')
+      `(select ${col} from crm_vehicle cv where cv.base_vin = regexp_replace(upper(trim(v.vin)), '(BB[2-9]{0,1})+$', '')
          and cv.seller_paid_at is not null order by cv.purchase_date desc nulls last limit 1)`;
     const waiting = await db("vehicle as v")
       .whereNull("v.paid_for_at")
@@ -58,6 +59,11 @@ router.get("/", async (_req, res) => {
           `(select c.changed_by from vehicle_change c where c.vehicle_id = v.id and c.field = 'paid_for_at'
              order by c.changed_at desc limit 1) as set_by`,
         ),
+        // a date a person typed can be changed without saying why; one from an app or the sheet can't
+        db.raw(
+          `not exists (select 1 from vehicle_field_source s where s.vehicle_id = v.id and s.field = 'paid_for_at'
+             and s.source in ('hand', 'override')) as came_in`,
+        ),
       )
       .catch(() => []);
     const bc = (c: { channel: string | null }) => isBuyCenter(cfg, c.channel);
@@ -74,7 +80,8 @@ router.get("/", async (_req, res) => {
   }
 });
 
-// POST /:id { date: "YYYY-MM-DD" | null }: set (or clear) the date we paid for the car
+// POST /:id { date: "YYYY-MM-DD" | null, reason? }: set (or clear) the date we paid for the car. Changing or clearing a
+// date that came from an app or the sheet needs a reason, the same as on the car's Edit page
 router.post("/:id", requirePermission("vehicles.paid_for"), async (req, res) => {
   const date = req.body?.date === null ? null : String(req.body?.date ?? "").trim();
   if (date !== null && !DAY.test(date)) return res.status(400).json({ success: false, message: "Pick the date the seller was paid" });
@@ -88,11 +95,16 @@ router.post("/:id", requirePermission("vehicles.paid_for"), async (req, res) => 
     }
     if ((car.paid_for_at ?? null) === date) return res.json({ success: true });
     const by = req.user?.email ?? null;
+    const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+    const auto = (await autoValuesChanged(car.id, { paid_for_at: date }))?.[0];
+    if (auto && reason.length < 3) {
+      return res.status(400).json({ success: false, message: `Say why: the date we paid came ${auto.from}`, needsReason: ["paid_for_at"] });
+    }
     await db.transaction(async (trx) => {
       await trx("vehicle").where({ id: car.id }).update({ paid_for_at: date, updated_at: trx.fn.now() });
-      await recordChanges(trx, [{ vehicleId: car.id, field: "paid_for_at", oldValue: car.paid_for_at ?? null, newValue: date, source: "hand", by }]);
+      await recordChanges(trx, [{ vehicleId: car.id, field: "paid_for_at", oldValue: car.paid_for_at ?? null, newValue: date, source: "hand", by, reason: reason || null }]);
     });
-    noteChange(req, { recordType: "vehicle", recordId: car.id, recordLabel: carLabel(car), changes: diffFields({ paid_for_at: car.paid_for_at ?? null }, { paid_for_at: date }) });
+    noteChange(req, { recordType: "vehicle", recordId: car.id, recordLabel: carLabel(car), changes: diffFields({ paid_for_at: car.paid_for_at ?? null }, { paid_for_at: date }).map((c) => (reason ? { ...c, label: `${c.label} (reason: ${reason})` } : c)) });
     return res.json({ success: true });
   } catch (error) {
     console.error("Failed to set the date we paid for the car", error);

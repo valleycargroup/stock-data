@@ -228,7 +228,7 @@ async function applyClaimed(p: ProposalRow & { vehicle_id: string }, id: string,
   if (p.kind === "car") {
     const parsed = carProposalSchema.safeParse(decision.payload ?? p.payload);
     if (!parsed.success) throw new ProposalError(parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
-    const edited = await editVehicle(p.vehicle_id, parsed.data as VehicleUpdateInput, by.email);
+    const edited = await editVehicle(p.vehicle_id, parsed.data as VehicleUpdateInput, by.email, { changeReason: [p.reason?.trim(), `proposed by ${proposer}`].filter(Boolean).join(" · ") });
     if (!edited) throw new ProposalError("The car is no longer in the book.");
     applied = { fields: parsed.data, changes: edited.changes.map((c) => ({ field: c.field, from: valueText(c.oldValue), to: valueText(c.newValue) })) };
   } else {

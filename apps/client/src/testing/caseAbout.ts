@@ -521,7 +521,7 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
   },
   "role-add-remove-group": {
     feature: "Adding and removing a group (a role) on Settings > Access.",
-    does: "\"Add a group\" makes a new group, empty or copying another's ticks. A group someone added can be removed with \"remove\" under its name, once nobody is in it; the six built-in groups cannot be removed. Both ask why and are in the change log.",
+    does: "\"Add a group\" makes a new group, empty or copying another's ticks. A group someone added can be removed with \"remove\" under its name, once nobody is in it; the built-in groups cannot be removed. Both ask why and are in the change log.",
     why: "Roles change as the company does. A group must not disappear while people are in it, or they would be left with no access defined.",
   },
   "people-directory": {

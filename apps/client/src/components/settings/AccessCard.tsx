@@ -229,7 +229,7 @@ const AccessCard = () => {
           section, and removing has its own warning. */}
       <Section
         title="Groups"
-        note="A group (a role) is a set of permissions; each person is in one group (Users tab). Changing a group changes what everyone in it may see and do. The six built-in groups cannot be removed; a group someone added can be removed once nobody is in it."
+        note="A group (a role) is a set of permissions; each person is in one group (Users tab). Changing a group changes what everyone in it may see and do. The built-in groups cannot be removed; a group someone added can be removed once nobody is in it."
         right={
           <Button size="sm" disabled={ch.busy} onClick={() => setGroupDialog({ group: null })}>
             Add a group

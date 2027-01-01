@@ -144,6 +144,9 @@ export const permissionDef = (key: string) => PERMISSIONS.find((x) => x.key === 
 export const TECH_SUPPORT = "tech_support";
 export const ACCESS_PERMISSION = "settings.access";
 
+// What Full admin starts with
+const FULL_ADMIN_PERMISSIONS = ALLOW_KEYS.filter((k) => !EXPORT_KEYS.includes(k) && !["settings.view", "settings.access", "testing.view", "help.tips_always", "payroll.run", "activity.view", "proposals.review", "people.manage", "quickbooks.view", "vehicles.override", "vehicles.change_auto_values"].includes(k));
+
 // The groups the old fixed roles became (plus Accounts Payable, 2026-12-11), with exactly the access each role had (app.ts mount allow-lists,
 // the in-route role checks, the client's role checks). Applied only when a group or a permission is first created;
 // a later change in the Access tab is never overwritten.
@@ -158,7 +161,7 @@ export const BUILT_IN_GROUPS: { key: string; label: string; description: string;
     key: "full_admin",
     label: "Full admin",
     description: "Every tab except Settings and Testing. Pay runs only for people given Open and close pay runs.",
-    permissions: ALLOW_KEYS.filter((k) => !EXPORT_KEYS.includes(k) && !["settings.view", "settings.access", "testing.view", "help.tips_always", "payroll.run", "activity.view", "proposals.review", "people.manage", "quickbooks.view", "vehicles.override", "vehicles.change_auto_values"].includes(k)),
+    permissions: FULL_ADMIN_PERMISSIONS,
   },
   {
     key: "wholesale_rep",
@@ -190,6 +193,13 @@ export const BUILT_IN_GROUPS: { key: string; label: string; description: string;
     label: "Accounts Payable",
     description: "Seller Payments: the cars we have not paid for yet, and setting the date the seller was paid. Can open the Vehicles list and a car's page; cannot edit anything else.",
     permissions: ["paid_for.view", "vehicles.paid_for", "vehicles.view"],
+  },
+  {
+    // 2026-12-31: the people who keep the book (a person is in one group, so the two jobs are one group)
+    key: "admin_accounts_payable",
+    label: "Admin + Accounts Payable",
+    description: "Everything Full admin and Accounts Payable have, and may change a value that came from an app or the sheet, always with a reason.",
+    permissions: [...FULL_ADMIN_PERMISSIONS, "vehicles.change_auto_values"],
   },
 ];
 

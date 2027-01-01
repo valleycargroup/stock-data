@@ -185,7 +185,7 @@ async function neverPaid(): Promise<{ id: string; name: string; cars: number }[]
     await db.raw(`
       select cv.buyer, cv.booker, array_agg(c.staff_id) as staff
       from vehicle v
-      join crm_vehicle cv on cv.base_vin = regexp_replace(upper(trim(v.vin)), '(BB)+$', '')
+      join crm_vehicle cv on cv.base_vin = regexp_replace(upper(trim(v.vin)), '(BB[2-9]{0,1})+$', '')
       join vehicle_commission c on c.vehicle_id = v.id and c.commission_type = 'bc_buyer'
       group by v.id, cv.buyer, cv.booker`)
   ).rows;
@@ -296,7 +296,7 @@ export async function addRateCommissions(trx: Knex.Transaction): Promise<number>
     .where("v.purchase_date", ">=", since)
     .whereNotExists(trx("bc_rate_applied as a").whereRaw("a.vehicle_id = v.id"))
     .whereNotExists(trx("vehicle_commission as c").whereRaw("c.vehicle_id = v.id").whereIn("c.commission_type", ["bc_buyer", "booker"]))
-    .select("v.id", "v.channel", trx.raw("regexp_replace(upper(trim(v.vin)), '(BB)+$', '') as base"));
+    .select("v.id", "v.channel", trx.raw("regexp_replace(upper(trim(v.vin)), '(BB[2-9]{0,1})+$', '') as base"));
   if (!cars.length) return 0;
   const crm: ({ base_vin: string; buyer: string | null; booker: string | null; searcher: string | null; agent: string | null } & SplitPeople)[] = await trx("crm_vehicle")
     .whereIn("base_vin", cars.map((c) => c.base))
@@ -339,7 +339,7 @@ export async function ratePlanForCars(cars: { id: string; vin: string; channel: 
   const kindOf = new Map(cfg.channels.filter((c) => c.counts_as === "buy_center" && c.bc_kind).map((c) => [c.name, c.bc_kind as BcKind]));
   const bcCars = cars.filter((c) => c.channel && kindOf.has(c.channel));
   if (!bcCars.length) return out;
-  const base = (vin: string) => String(vin).trim().toUpperCase().replace(/(BB)+$/, "");
+  const base = (vin: string) => String(vin).trim().toUpperCase().replace(/(BB[2-9]{0,1})+$/, "");
   const crm: ({ base_vin: string; buyer: string | null; booker: string | null; searcher: string | null; agent: string | null } & SplitPeople)[] = await db("crm_vehicle")
     .whereIn("base_vin", bcCars.map((c) => base(c.vin)))
     .select("base_vin", "buyer", "booker", "searcher", "agent", "buyers", "bookers")

@@ -1154,6 +1154,7 @@ export interface ToPayCar {
   crm_paid_method?: string | null;
   paid_for_at?: string | null;
   set_by?: string | null;
+  came_in?: boolean; // the date came from an app or the sheet: changing it asks why
 }
 export const toPayApi = {
   async list(): Promise<{ waiting: ToPayCar[]; recent: ToPayCar[] }> {
@@ -1161,9 +1162,9 @@ export const toPayApi = {
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the cars to pay");
     return response.data.data;
   },
-  async setPaid(id: string, date: string | null): Promise<void> {
+  async setPaid(id: string, date: string | null, reason?: string): Promise<void> {
     try {
-      await api.post(`/api/paid-for/${id}`, { date });
+      await api.post(`/api/paid-for/${id}`, { date, reason });
     } catch (error) {
       throw reasonFrom(error, "Not saved");
     }

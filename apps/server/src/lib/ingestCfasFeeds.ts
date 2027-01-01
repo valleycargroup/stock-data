@@ -92,15 +92,15 @@ async function carRegisterReport(rows: Record<string, string>[], dateColumn: str
     // the book's cars by VIN (a buyback's BB taken off) and stock number
     const stocks = kept.map((k) => k.stock).filter((s): s is string => !!s);
     const vins = kept.map((k) => k.vin).filter((v): v is string => !!v);
-    const baseVins = vins.map((v) => v.replace(/(BB)+$/, ""));
+    const baseVins = vins.map((v) => v.replace(/(BB[2-9]{0,1})+$/, ""));
     const found: { vin: string; stock_number: string | null }[] = await db("vehicle")
-      .whereRaw("regexp_replace(upper(trim(vin)), '(BB)+$', '') = any(?)", [baseVins])
+      .whereRaw("regexp_replace(upper(trim(vin)), '(BB[2-9]{0,1})+$', '') = any(?)", [baseVins])
       .orWhereRaw("upper(trim(stock_number)) = any(?)", [stocks])
       .select("vin", "stock_number");
-    const bookVins = new Set(found.map((f) => String(f.vin).trim().toUpperCase().replace(/(BB)+$/, "")));
+    const bookVins = new Set(found.map((f) => String(f.vin).trim().toUpperCase().replace(/(BB[2-9]{0,1})+$/, "")));
     const bookStocks = new Set(found.map((f) => String(f.stock_number ?? "").trim().toUpperCase()).filter(Boolean));
     for (const k of kept) {
-      const inBook = (k.vin && bookVins.has(k.vin.replace(/(BB)+$/, ""))) || (k.stock && bookStocks.has(k.stock));
+      const inBook = (k.vin && bookVins.has(k.vin.replace(/(BB[2-9]{0,1})+$/, ""))) || (k.stock && bookStocks.has(k.stock));
       if (!inBook) {
         report.push({
           kind: "unmatched",

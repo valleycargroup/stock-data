@@ -58,7 +58,7 @@ router.get("/waiting", async (_req, res) => {
     await ensureFleetCommandTables();
     const rows = await db("fleet_command_vehicle as f")
       .whereNotNull("f.base_vin")
-      .whereNotExists(db("vehicle as v").whereRaw("regexp_replace(upper(trim(v.vin)), '(BB)+$', '') = f.base_vin").select(1))
+      .whereNotExists(db("vehicle as v").whereRaw("regexp_replace(upper(trim(v.vin)), '(BB[2-9]{0,1})+$', '') = f.base_vin").select(1))
       .orderByRaw("coalesce(f.purchase_date, f.enter_date, f.grounded_date) desc nulls last")
       .limit(500)
       .select("f.fc_id", "f.vin", "f.stock_number", "f.year", "f.make", "f.model", "f.source", "f.origin", "f.location", "f.status",
@@ -88,7 +88,7 @@ router.post("/waiting/add", requirePermission("vehicles.add"), async (req, res) 
       const rows = await trx("fleet_command_vehicle as f")
         .whereRaw("upper(trim(f.vin)) = any(?)", [vins])
         .whereNotNull("f.base_vin")
-        .whereNotExists(trx("vehicle as v").whereRaw("regexp_replace(upper(trim(v.vin)), '(BB)+$', '') = f.base_vin").select(1))
+        .whereNotExists(trx("vehicle as v").whereRaw("regexp_replace(upper(trim(v.vin)), '(BB[2-9]{0,1})+$', '') = f.base_vin").select(1))
         .select("f.vin", "f.base_vin", "f.stock_number", "f.source", "f.origin", "f.location",
           trx.raw("to_char(coalesce(f.purchase_date, f.enter_date), 'YYYY-MM-DD') as day"));
       const seen = new Set<string>();

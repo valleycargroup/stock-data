@@ -52,14 +52,14 @@ router.get("/lookup/:query", requirePermission("vehicles.lookup_any"), async (re
       .select("id", "vin", "stock_number", "location", "channel", "purchase_price", "purchase_date", "sale_date", "sold_to", "title_status")
       .where((b) => {
         b.whereRaw("upper(trim(vin)) = ?", [q]).orWhereRaw("upper(trim(stock_number)) = ?", [q]);
-        if (/^[A-Z0-9]{6}$/.test(q)) b.orWhereRaw("right(regexp_replace(upper(trim(vin)), '(BB)+$', ''), 6) = ?", [q]);
+        if (/^[A-Z0-9]{6}$/.test(q)) b.orWhereRaw("right(regexp_replace(upper(trim(vin)), '(BB[2-9]{0,1})+$', ''), 6) = ?", [q]);
       })
       .orderBy("purchase_date", "desc")
       .limit(5);
     if (!rows.length) return res.status(404).json({ success: false, message: "No car with that VIN, stock number or last six" });
 
     const ids = rows.map((r) => r.id);
-    const baseVins = rows.map((r) => String(r.vin || "").toUpperCase().replace(/(BB)+$/, ""));
+    const baseVins = rows.map((r) => String(r.vin || "").toUpperCase().replace(/(BB[2-9]{0,1})+$/, ""));
     const [costs, people, crmRows, fcRows] = await Promise.all([
       db("vehicle_cost_line").whereIn("vehicle_id", ids).whereIn("cost_type", CAR_COST_TYPES).select("vehicle_id").sum("amount as total").groupBy("vehicle_id"),
       db("vehicle_commission").whereIn("vehicle_id", ids).whereIn("commission_type", WHOLESALE_COMMISSION_TYPES).select("vehicle_id", "commission_type", "staff_id"),
@@ -75,7 +75,7 @@ router.get("/lookup/:query", requirePermission("vehicles.lookup_any"), async (re
       return {
         vin: r.vin,
         stock_number: r.stock_number,
-        car: carBy.get(String(r.vin || "").toUpperCase().replace(/(BB)+$/, "")) || null,
+        car: carBy.get(String(r.vin || "").toUpperCase().replace(/(BB[2-9]{0,1})+$/, "")) || null,
         location: r.location,
         channel: r.channel,
         purchase_date: r.purchase_date,
@@ -85,8 +85,8 @@ router.get("/lookup/:query", requirePermission("vehicles.lookup_any"), async (re
         sold: !!r.sale_date,
         sold_to: r.sold_to,
         title_status: r.title_status,
-        fleet_command: fleetCommandStatus(fcBy.get(String(r.vin || "").toUpperCase().replace(/(BB)+$/, ""))),
-        fleet_command_location: fcBy.get(String(r.vin || "").toUpperCase().replace(/(BB)+$/, ""))?.location || null,
+        fleet_command: fleetCommandStatus(fcBy.get(String(r.vin || "").toUpperCase().replace(/(BB[2-9]{0,1})+$/, ""))),
+        fleet_command_location: fcBy.get(String(r.vin || "").toUpperCase().replace(/(BB[2-9]{0,1})+$/, ""))?.location || null,
       };
     });
     return res.json({ success: true, data });
@@ -218,7 +218,7 @@ router.get("/", async (req, res) => {
             .orWhereILike("from_raw", like)
             .orWhereIn("id", db("vehicle_commission").whereILike("staff_id", like).select("vehicle_id"));
           if (carSources.length)
-            builder.orWhereRaw(`regexp_replace(upper(trim(vin)), '(BB)+$', '') in (${carSources.join(" union ")})`, { like });
+            builder.orWhereRaw(`regexp_replace(upper(trim(vin)), '(BB[2-9]{0,1})+$', '') in (${carSources.join(" union ")})`, { like });
         }
       });
     }
@@ -500,7 +500,7 @@ router.get("/:id/story", requirePermission("vehicles.story"), async (req, res) =
       safe(db("crm_vehicle").where({ base_vin: base }).orderBy("crm_updated_at", "desc").first(), undefined),
       safe(db("fleet_command_vehicle").where({ base_vin: base }).orderBy("fc_updated_at", "desc").first(), undefined),
       safe(db("auction_sale").where({ base_vin: base }).orderBy("po_created_at", "desc"), []),
-      db("vehicle").whereRaw("regexp_replace(upper(trim(vin)), '(BB)+$', '') = ?", [base]).select("id", "vin", "stock_number", "purchase_date", "sale_date", "sale_price").orderBy("purchase_date", "asc"),
+      db("vehicle").whereRaw("regexp_replace(upper(trim(vin)), '(BB[2-9]{0,1})+$', '') = ?", [base]).select("id", "vin", "stock_number", "purchase_date", "sale_date", "sale_price").orderBy("purchase_date", "asc"),
       db("vehicle_cost_line").where({ vehicle_id: vehicle.id }).orderBy("line_date", "desc"),
       db("vehicle_commission").where({ vehicle_id: vehicle.id }).orderBy("created_at", "desc"),
       db("vehicle_change").where({ vehicle_id: vehicle.id }).orderBy("changed_at", "desc").limit(200),
@@ -613,7 +613,7 @@ router.put("/:id", requirePermission("vehicles.edit"), async (req, res) => {
         recordType: "vehicle",
         recordId: edited.updated.id,
         recordLabel: carLabel(edited.updated),
-        changes: edited.changes.map((c) => ({ field: c.field, label: c.reason ? `${fieldLabel(c.field)} (override: ${c.reason})` : fieldLabel(c.field), from: valueText(c.oldValue), to: valueText(c.newValue) })),
+        changes: edited.changes.map((c) => ({ field: c.field, label: c.reason ? `${fieldLabel(c.field)} (${c.source === "override" ? "override" : "reason"}: ${c.reason})` : fieldLabel(c.field), from: valueText(c.oldValue), to: valueText(c.newValue) })),
       });
     }
 

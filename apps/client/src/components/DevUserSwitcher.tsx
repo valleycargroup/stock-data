@@ -12,6 +12,8 @@ const ROLE_LABELS: Record<string, string> = {
   admin_title: "Title admin",
   transportation: "Transportation",
   d2d_admin: "D2D admin",
+  accounts_payable: "Accounts Payable",
+  admin_accounts_payable: "Admin + Accounts Payable",
 };
 
 // LOCAL DEVELOPMENT ONLY: pick any user and be signed in as them, no
