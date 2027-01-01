@@ -13,7 +13,7 @@ import {
   type ImportReportSummary,
 } from "@/lib/api";
 
-// Import Reports: each upload's list (every sheet) of what it did not take and why. Come back to it,
+// Upload History (Import Reports until 2027-01-01): each upload's list (every sheet) of what it did not take and why. Come back to it,
 // download it to send to whoever keeps the sheet, and mark lines fixed once the sheet is corrected.
 
 const KINDS: { kind: ImportReportKind; label: string; about: string }[] = [
@@ -36,15 +36,15 @@ function ReportList() {
     importReportsApi
       .list()
       .then(setReports)
-      .catch((e) => toast({ variant: "destructive", title: "Failed to load the import reports", description: e instanceof Error ? e.message : undefined }));
+      .catch((e) => toast({ variant: "destructive", title: "Failed to load the upload history", description: e instanceof Error ? e.message : undefined }));
   }, [toast]);
 
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-semibold">Import Reports</h1>
+        <h1 className="text-2xl font-semibold">Upload History</h1>
         <p className="text-sm text-muted-foreground">
-          Every upload, with what it did not take and why. Open one to download it and send it on, and mark lines fixed once the sheet
+          Nothing is uploaded here: each sheet has an Import button on its own page. This is every upload so far, with what it did not take and why. Open one to download it and send it on, and mark lines fixed once the sheet
           is corrected. You see the uploads of the sheets you may upload.
         </p>
       </div>
@@ -169,7 +169,7 @@ function ReportDetail({ id }: { id: string }) {
     <div className="flex flex-col gap-4">
       <div>
         <Link to="/import-reports" className="text-sm underline">
-          ← Import reports
+          ← Upload History
         </Link>
         <h1 className="text-2xl font-semibold">
           {report.sheet} Upload, {when(report.uploaded_at)}

@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { Toaster } from "@/components/ui/toaster";
 import { firstAccessiblePath } from "@/lib/nav";
 import Login from "@/pages/Login";
+import { ForgotPassword, ResetPassword } from "@/pages/ForgotPassword";
 import DashboardMain from "@/pages/DashboardMain";
 import VehiclesList from "@/pages/VehiclesList";
 import VehicleDetail from "@/pages/VehicleDetail";
@@ -56,6 +57,8 @@ function App() {
         <BookConfigProvider>
         <Routes>
           <Route path="login" element={<Login />} />
+          <Route path="forgot-password" element={<ForgotPassword />} />
+          <Route path="reset-password" element={<ResetPassword />} />
           <Route element={<RouteGuard />}>
             <Route element={<AppShell />}>
               <Route index element={<DefaultRedirect />} />

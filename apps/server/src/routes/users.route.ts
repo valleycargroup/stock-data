@@ -58,7 +58,7 @@ router.get("/", async (req, res) => {
       const perms = g.key === TECH_SUPPORT ? [] : [...(s.groupPerms.get(g.key) ?? [])];
       return { key: g.key, label: g.label, description: g.description, limited: REP_LIMITS.some((k) => perms.includes(k)) };
     });
-    return res.json({ success: true, data: { users, groups, permissions: PERMISSIONS, me: req.user!.sub } });
+    return res.json({ success: true, data: { users, groups, permissions: PERMISSIONS.map((x) => ({ ...x, tech_only: s.locks.techOnly.has(x.key) })), me: req.user!.sub } });
   } catch (error) {
     console.error("Failed to load users", error);
     return res.status(500).json({ success: false, message: "Failed to load users" });

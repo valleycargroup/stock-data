@@ -51,7 +51,8 @@ const needs = (key: string) => (req: Request, res: Response, next: () => void) =
   can(req, key) ? next() : res.status(403).json({ success: false, message: "Not permitted" });
 
 const VIEW = needs("quickbooks.view");
-const SETTINGS = needs("settings.view");
+const SETTINGS = (req: Request, res: Response, next: () => void) =>
+  can(req, "settings.view") && can(req, "quickbooks.view") ? next() : res.status(403).json({ success: false, message: "Not permitted" });
 
 router.get("/status", needs("quickbooks.view"), async (_req, res) => {
   try {
