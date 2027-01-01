@@ -57,7 +57,22 @@ export interface CostToCheck {
   by?: string | null;
   at?: string;
 }
+// Send to Fleet Command (server: lib/fleetCommandPayments.ts)
+export interface PaidJob {
+  id: string;
+  vehicle_id: string | null;
+  vin: string | null;
+  stock_number: string | null;
+  job: string;
+  vendor: string | null;
+  amount: number;
+  check_number: string | null;
+  paid_date: string;
+  sent_by?: string | null; // sent ones only
+  sent_at?: string;
+}
 export interface PaymentReview {
+  fleet?: { ready: PaidJob[]; sent: PaidJob[] }; // only for someone who can send them
   costs: { open: CostToCheck[]; answered: CostToCheck[] };
   clear: ReviewJob[];
   clearWaiting?: number; // how many clear matches wait for Tech Support, for someone who can't confirm them
@@ -72,9 +87,10 @@ export interface PaymentFields {
 }
 
 const CHUNK = 500;
-async function post(path: string, body: unknown): Promise<number> {
+async function post(path: string, body: unknown, onSkipped?: (why: string[]) => void): Promise<number> {
   try {
-    const r = await api.post<{ data: { count: number } }>(`/api/payment-review/${path}`, body);
+    const r = await api.post<{ data: { count: number; skipped?: string[] } }>(`/api/payment-review/${path}`, body);
+    onSkipped?.(r.data.data.skipped ?? []);
     return r.data.data.count;
   } catch (e) {
     const b = (e as { response?: { data?: { message?: string; needsReason?: boolean } } })?.response?.data;
@@ -103,6 +119,16 @@ export const paymentReviewApi = {
   undo: (ids: string[], onPart?: (done: number) => void) => inParts("undo", ids, onPart),
   answerCosts: (ids: string[], answer: "keep" | "out") => inParts("costs/answer", ids, undefined, { answer }),
   undoCosts: (ids: string[]) => inParts("costs/undo", ids),
+  // 200 jobs at a time, so Fleet Command never has hundreds of cars locked at once
+  async fleet(ids: string[], action: "paid" | "undo", onPart: (done: number) => void): Promise<{ count: number; skipped: string[] }> {
+    const skipped: string[] = [];
+    let count = 0;
+    for (let i = 0; i < ids.length; i += 200) {
+      count += await post("fleet", { ids: ids.slice(i, i + 200), action }, (why) => skipped.push(...why));
+      onPart(count);
+    }
+    return { count, skipped };
+  },
   settle: (ids: string[], payment: PaymentFields) => post("settle", { ids, ...payment }),
   answer: (body: { id: string; choice: "line" | "add" | "nothing"; lineId?: string; note?: string } & PaymentFields) => post("answer", body),
 };
