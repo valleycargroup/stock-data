@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { answerJob, confirmClear, paymentReview, settle, undoAnswers, type ReviewResult } from "../lib/paymentReview";
+import { answerCosts, costsToCheck, undoCosts, type CostResult } from "../lib/costsToCheck";
 import { payFields, reasonField } from "./costSheetRoutes";
 import { carLabel, noteChange } from "../lib/activityLog";
 import { can, requirePermission } from "../middleware/requireAuth";
@@ -10,10 +11,10 @@ const router = Router();
 const ids = z.array(z.string().min(1).max(200)).min(1, "Tick at least one job").max(500, "That is more than 500 jobs at once").transform((v) => [...new Set(v)]);
 const fix = requirePermission("payment_review.fix");
 
-async function answer(req: Request, res: Response, work: () => Promise<ReviewResult>) {
+async function answer(req: Request, res: Response, work: () => Promise<ReviewResult | CostResult>) {
   try {
     const r = await work();
-    if (!r.ok) return res.status(r.status).json({ success: false, message: r.message, needsReason: r.needsReason });
+    if (!r.ok) return res.status(r.status).json({ success: false, message: r.message, needsReason: "needsReason" in r ? r.needsReason : undefined });
     for (const c of r.changes) noteChange(req, { recordType: "vehicle", recordId: c.vehicleId || null, recordLabel: carLabel({ vin: c.vin, stock_number: c.stock }), summary: c.text });
     return res.json({ success: true, data: { count: r.count } });
   } catch (error) {
@@ -28,7 +29,7 @@ const paymentOf = (b: { check_number?: string | null; paid_date?: string | null 
 
 router.get("/", async (req, res) => {
   try {
-    const all = await paymentReview();
+    const all = { ...(await paymentReview()), costs: await costsToCheck() };
     return res.json({ success: true, data: can(req, "payment_review.fix") ? all : { ...all, clear: [], clearWaiting: all.clear.length } });
   } catch (error) {
     console.error("Failed to load Payment Review", error);
@@ -58,6 +59,16 @@ router.post("/answer", (req, res) => {
 router.post("/undo", (req, res) => {
   const p = z.object({ ids }).safeParse(req.body);
   return p.success ? answer(req, res, () => undoAnswers(p.data.ids, req.user?.email ?? null, can(req, "payment_review.fix"))) : bad(res, p.error);
+});
+
+// Costs to check: only lines on that list can be answered
+router.post("/costs/answer", (req, res) => {
+  const p = z.object({ ids, answer: z.enum(["keep", "out"]) }).safeParse(req.body);
+  return p.success ? answer(req, res, () => answerCosts(p.data.ids, p.data.answer, req.user?.email ?? null)) : bad(res, p.error);
+});
+router.post("/costs/undo", (req, res) => {
+  const p = z.object({ ids }).safeParse(req.body);
+  return p.success ? answer(req, res, () => undoCosts(p.data.ids, req.user?.email ?? null)) : bad(res, p.error);
 });
 
 export default router;
