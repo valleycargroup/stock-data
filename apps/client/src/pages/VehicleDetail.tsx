@@ -263,6 +263,7 @@ const VehicleDetail = () => {
         </CardContent>
       </Card>
 
+      {!vehicle.commissionsHidden && (
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle className="text-sm font-semibold text-muted-foreground">Commissions</CardTitle>
@@ -335,6 +336,7 @@ const VehicleDetail = () => {
           )}
         </CardContent>
       </Card>
+      )}
 
       {/* Darren's money waterfall and the lead / retail / buyback / kicked bands (full admin: other people's
           commission and pack never reach a rep) */}
