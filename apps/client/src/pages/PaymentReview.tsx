@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CheckCheck, History, Search } from "lucide-react";
+import { CheckCheck, CircleDollarSign, History, Search } from "lucide-react";
+import { CostsToCheck } from "@/components/costs/CostsToCheck";
 import { PageTabs } from "@/components/PageTabs";
 import { useKept } from "@/lib/listMemory";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -41,7 +42,7 @@ const WHY: Record<NonNullable<ReviewJob["why"]>, { short: string; todo: string; 
 };
 const ANSWER = { line: "Matched to a line", added: "Added to the car", nothing: "Nothing to pay" } as const;
 
-type Tab = "clear" | "look" | "done";
+type Tab = "clear" | "look" | "costs" | "done";
 const jobSort = {
   stock: (j: ReviewJob | DoneJob) => j.stock_number || j.vin,
   date: (j: ReviewJob | DoneJob) => j.date,
@@ -59,7 +60,7 @@ export default function PaymentReview() {
   const canFix = can(user, "payment_review.fix");
   const [params, setParams] = useSearchParams();
   const asked = params.get("tab");
-  const tab: Tab = asked === "done" ? "done" : asked === "look" || !canFix ? "look" : "clear";
+  const tab: Tab = asked === "done" || asked === "costs" ? asked : asked === "look" || !canFix ? "look" : "clear";
 
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -154,6 +155,7 @@ export default function PaymentReview() {
   const tabs = [
     ...(canFix ? [{ key: "clear" as Tab, label: "Clear matches", icon: CheckCheck, count: data?.clear.length }] : []),
     { key: "look" as Tab, label: "Needs a look", icon: Search, count: data?.review.length },
+    { key: "costs" as Tab, label: "Costs to check", icon: CircleDollarSign, count: data?.costs.open.length },
     { key: "done" as Tab, label: "Done", icon: History, count: data?.done.length },
   ];
   const kinds: [string, string][] =
@@ -169,11 +171,15 @@ export default function PaymentReview() {
       <div>
         <h1 className="text-2xl font-semibold">Payment Review</h1>
         <p className="text-sm text-muted-foreground">
-          Recon jobs that Fleet Command still shows as not paid, checked against the car&apos;s recon lines here. Nothing on this page changes Fleet Command.
+          Recon jobs that Fleet Command still shows as not paid, and Fleet Command costs that look wrong. Nothing on this page changes Fleet Command.
         </p>
       </div>
 
       <PageTabs tabs={tabs} open={tab} onOpen={go} />
+
+      {tab === "costs" && (error ? <p className="text-sm text-destructive">{error}</p> : data ? <CostsToCheck costs={data.costs} reload={load} /> : <Skeleton className="h-64 w-full" />)}
+      {tab !== "costs" && (
+        <>
 
       <p className="text-sm">
         {tab === "clear" && "The car already has a paid line for the same amount, or one paid line that several jobs add up to. Confirm them together, or send any you are not sure about to Needs a look."}
@@ -388,6 +394,9 @@ export default function PaymentReview() {
               <Button variant="outline" size="sm" disabled={(page + 1) * PAGE >= shown.length} onClick={() => setPage(page + 1)}>Next</Button>
             </div>
           )}
+        </>
+      )}
+
         </>
       )}
 

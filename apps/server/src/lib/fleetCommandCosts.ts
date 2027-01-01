@@ -6,6 +6,7 @@ import { getSetting, whoWinsOrder } from "./appSettings";
 import { appsBeatSheet } from "./vehicleChanges";
 import { ensureCostPaymentTable, fleetCommandSays, typedOnFleetCommand } from "./costPayments";
 import { ensurePaymentReviewTables, saveReconJobs } from "./paymentReview";
+import { ensureCostCheckTable, isLeftOut, leftOutLines } from "./costsToCheck";
 
 // Recon and transport costs from Fleet Command into the book (VB-811). Runs as the second half of every
 // Fleet Command pull. Fleet Command sends each car with ALL its current cost lines, each with an id that
@@ -185,6 +186,9 @@ export async function writeCostLines(trx: Knex.Transaction, cars: FcCar[], appsW
   await ensureCostSetAsideTable(trx);
   const findRow = await bookRowFinder(trx);
   await saveReconJobs(trx, cars, findRow); // what Payment Review lists
+  // lines a person left out (Payment Review > Costs to check), for as long as the amount is the same
+  const out = await leftOutLines(trx);
+  if (out.size) cars = cars.map((c) => ({ ...c, lines: (Array.isArray(c.lines) ? c.lines : []).filter((l) => !l?.id || !isLeftOut(out, l.id, l.amount)) }));
 
   // the old rule (Settings: the sheet wins): everything set aside goes back first
   if (!appsWin) {
@@ -296,6 +300,7 @@ export async function pullFleetCommandCosts(baseUrl: string, apiKey: string): Pr
   await ensureCrmRecheckReady();
   await ensureCostPaymentTable();
   await ensurePaymentReviewTables();
+  await ensureCostCheckTable();
   const written = await db.transaction(async (trx) => {
     const w = await writeCostLines(trx, cars, appsWin);
     // an inbound transport can move a CRM-added car off driveway (Book Rules; nothing by default)
