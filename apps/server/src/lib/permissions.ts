@@ -29,7 +29,7 @@ export const PERMISSIONS: PermissionDef[] = [
   p("vehicles.add", "Vehicles", "Add a vehicle", "Add a car by hand, including the cars Fleet Command has that are waiting for purchase details."),
   p("vehicles.edit", "Vehicles", "Edit vehicles", "Change a car's details in the book. A field changed by hand is never overwritten by a feed."),
   p("vehicles.upload_stock_data", "Vehicles", "Upload STOCK_DATA", "Upload the main STOCK_DATA sheet (adds and updates cars)."),
-  p("vehicles.export_stock_data", "Vehicles", "Export STOCK_DATA", "Download every car as the STOCK_DATA sheet (purchase, sale, channel, payroll dates, buyer and seller commission), the same columns the upload reads.", "allow"),
+  p("vehicles.export_stock_data", "Vehicles", "Export STOCK_DATA", "The Download button on Vehicles > Sheet view, and every car as the STOCK_DATA sheet (purchase, sale, channel, payroll dates, buyer and seller commission), the same columns the upload reads.", "allow"),
   p("vehicles.money", "Vehicles", "See a car's money", "The money breakdown on a car's page: gross, the seller's flat, the split, Buy Center commission and what the company keeps (shows everyone's commission and the pack)."),
   p("vehicles.story", "Vehicles", "See Across the apps", "On a car's page, what the CRM, Fleet Command and the Auction each say about the car, which source set each field, and its change history."),
 
@@ -43,6 +43,7 @@ export const PERMISSIONS: PermissionDef[] = [
 
   p("payroll.view", "Payroll", "See payroll totals", "Open the Payroll tab: what each person has earned, been paid, is due and is waiting on."),
   p("payroll.own_row_only", "Payroll", "Only their own payroll row", "Limits the Payroll tab to this person's own row. (The wholesale rep group has this.)", "limit"),
+  p("payroll.payments", "Payroll", "Type in commission payments", "On Payroll > Sheet view, type the check number and paid date on a commission line, or on several at once. Who is owed and how much can't be changed, nor a line paid in a closed pay run. An upload does not wipe what is typed."),
   p("payroll.run", "Payroll", "Open and close pay runs", "Build a pay run, add bonuses and chargebacks, apply or waive buyback chargebacks, enter payment details, close the run, and see runs already paid. Replaces the old Payroll access switch."),
 
   p("recon.view", "Recon", "Open Recon", "Recon spend: PDI and retail PDI lines, by market, vendor and month."),
@@ -56,6 +57,7 @@ export const PERMISSIONS: PermissionDef[] = [
   p("transport.export", "Transport", "Export the transport sheets", "Download the inbound, outbound and kicked transport lines (Fleet Command's included, marked) as their sheets."),
 
   p("dealers.view", "Dealers", "Open Dealers", "Money owed by dealers, cars fully exposed, each dealer's page, and the dealer names list."),
+  p("dealers.payments", "Dealers", "Set the day a dealer paid us", "On Dealers > Sheet view, set the day the dealer paid us on a car, or on several at once. Wholesale commission goes on a pay run only once it is set (and the car is delivered). Nothing else on the car can be changed there."),
   p("dealers.upload_check_status", "Dealers", "Upload the check status sheet", "Upload Michelle's CHECK_STATUS sheet (the check status note per car)."),
   p("dealers.export_check_status", "Dealers", "Export the check status sheet", "Download the check status notes as the CHECK_STATUS sheet."),
   p("dealers.match_names", "Dealers", "Match dealer names", "Link a name in the book to a dealer, keep it as a local dealer, skip it, unlink it or put a link back."),
@@ -150,7 +152,7 @@ export const TECH_SUPPORT = "tech_support";
 export const ACCESS_PERMISSION = "settings.access";
 
 // What Full admin starts with
-const FULL_ADMIN_PERMISSIONS = ALLOW_KEYS.filter((k) => !EXPORT_KEYS.includes(k) && !["settings.view", "settings.access", "testing.view", "help.tips_always", "payroll.run", "activity.view", "proposals.review", "people.manage", "quickbooks.view", "vehicles.override", "vehicles.change_auto_values", "payment_review.review", "payment_review.fix"].includes(k));
+const FULL_ADMIN_PERMISSIONS = ALLOW_KEYS.filter((k) => !EXPORT_KEYS.includes(k) && !["settings.view", "settings.access", "testing.view", "help.tips_always", "payroll.run", "activity.view", "proposals.review", "people.manage", "quickbooks.view", "vehicles.override", "vehicles.change_auto_values", "payment_review.review", "payment_review.fix", "payroll.payments", "dealers.payments"].includes(k));
 
 // The groups the old fixed roles became (plus Accounts Payable, 2026-12-11), with exactly the access each role had (app.ts mount allow-lists,
 // the in-route role checks, the client's role checks). Applied only when a group or a permission is first created;
@@ -203,8 +205,8 @@ export const BUILT_IN_GROUPS: { key: string; label: string; description: string;
     // 2026-12-31: the people who keep the book (a person is in one group, so the two jobs are one group)
     key: "admin_accounts_payable",
     label: "Admin + Accounts Payable",
-    description: "Everything Full admin and Accounts Payable have, and may change a value that came from an app or the sheet, always with a reason.",
-    permissions: [...FULL_ADMIN_PERMISSIONS, "vehicles.change_auto_values", "payment_review.review"],
+    description: "Everything Full admin and Accounts Payable have, and may change a value that came from an app or the sheet, always with a reason. Types in commission payments and the day a dealer paid us. Does not open or close pay runs.",
+    permissions: [...FULL_ADMIN_PERMISSIONS, "vehicles.change_auto_values", "payment_review.review", "payroll.payments", "dealers.payments"],
   },
 ];
 

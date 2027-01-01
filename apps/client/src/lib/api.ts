@@ -1168,6 +1168,14 @@ export interface ToPayCar {
   came_in?: boolean; // the date came from an app or the sheet: changing it asks why
 }
 export const toPayApi = {
+  // the same date on several cars: all of them or none
+  async setPaidMany(ids: string[], date: string): Promise<void> {
+    try {
+      await api.post("/api/paid-for/many", { ids, date });
+    } catch (error) {
+      throw reasonFrom(error, "Not saved");
+    }
+  },
   async list(): Promise<{ waiting: ToPayCar[]; recent: ToPayCar[] }> {
     const response = await api.get<ApiResponse<{ waiting: ToPayCar[]; recent: ToPayCar[] }>>("/api/paid-for");
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the cars to pay");

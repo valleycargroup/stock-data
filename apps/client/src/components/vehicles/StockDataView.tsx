@@ -350,9 +350,11 @@ const StockDataView = () => {
           <Button variant="outline" size="sm" onClick={() => setPickColumns((p) => !p)}>
             <Columns3 className="h-4 w-4" /> Columns ({shown.length} of {columns.length})
           </Button>
-          <Button variant="outline" size="sm" onClick={download} title="The cars and columns on screen, as a CSV in the sheet's layout">
-            <Download className="h-4 w-4" /> Download
-          </Button>
+          {can(user, "vehicles.export_stock_data") && (
+            <Button variant="outline" size="sm" onClick={download} title="The cars and columns on screen, as a CSV in the sheet's layout">
+              <Download className="h-4 w-4" /> Download
+            </Button>
+          )}
         </div>
       </div>
 

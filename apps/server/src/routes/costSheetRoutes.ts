@@ -1,4 +1,4 @@
-import type { Router } from "express";
+import type { Request, Router } from "express";
 import { z } from "zod";
 import { costVendors, filtersFrom, type CostArea } from "../lib/costReports";
 import { setPayments } from "../lib/costPayments";
@@ -17,6 +17,12 @@ export const payFields = {
   paid_date: dayString.nullable().optional(),
 };
 export const reasonField = z.string().trim().max(500).optional();
+// ?q=&paid=&sort=&limit=&offset=… of the Payroll and Dealers Sheet views
+export function sheetPage(req: Request) {
+  const f: Record<string, string> = {};
+  for (const k of ["q", "person", "dealer", "type", "paid", "month", "sort", "dir"]) if (typeof req.query[k] === "string" && req.query[k]) f[k] = (req.query[k] as string).slice(0, 200);
+  return { f, limit: Math.min(500, Math.max(1, Number(req.query.limit) || 100)), offset: Math.max(0, Math.floor(Number(req.query.offset) || 0)) };
+}
 const schema = z
   .object({
     ids: z.array(z.string().uuid()).min(1, "Tick at least one line").max(500, "That is more than 500 lines at once"),

@@ -23,6 +23,10 @@ import {
 import { requirePermission } from "../middleware/requireAuth";
 import { keepApart, keptApartList, undoKeepApart } from "../lib/dealerNameMerge";
 import { sheetErrorMessage } from "../lib/csvSheet";
+import { dealerSheet, dealerSheetRows } from "../lib/dealerSheet";
+import { setCarDate } from "../lib/carDates";
+import { reasonField, sheetPage } from "./costSheetRoutes";
+import { can } from "../middleware/requireAuth";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -56,6 +60,37 @@ router.get("/cars", async (req, res) => {
   } catch (error) {
     console.error("Failed to list dealer cars", error);
     return res.status(500).json({ success: false, message: "Failed to list the cars" });
+  }
+});
+
+// Sheet view: every car sold, with the day the dealer paid us (lib/dealerSheet.ts)
+router.get("/payments", async (req, res) => {
+  const { f, limit, offset } = sheetPage(req);
+  try {
+    await ensureColumns();
+    return res.json({ success: true, data: await dealerSheet(f, limit, offset) });
+  } catch (error) {
+    console.error("Failed to list the cars dealers pay for", error);
+    return res.status(500).json({ success: false, message: "Failed to list the cars" });
+  }
+});
+
+const paymentSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1, "Tick at least one car").max(500, "That is more than 500 cars at once"),
+  paid_date: z.string().nullable(),
+  reason: reasonField,
+});
+router.put("/payments", requirePermission("dealers.payments"), async (req, res) => {
+  const parsed = paymentSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ success: false, message: parsed.error.issues[0]?.message || "Pick the day the dealer paid" });
+  const ids = [...new Set(parsed.data.ids)];
+  try {
+    const result = await setCarDate(req, "dealer_paid_at", ids, parsed.data.paid_date, { reason: parsed.data.reason ?? "", mayChangeAuto: can(req, "vehicles.change_auto_values") });
+    if (!result.ok) return res.status(result.status).json({ success: false, message: result.message, needsReason: result.needsReason });
+    return res.json({ success: true, data: { lines: await dealerSheetRows(ids) } });
+  } catch (error) {
+    console.error("Failed to set the day the dealer paid us", error);
+    return res.status(500).json({ success: false, message: "Failed to save. Nothing was changed." });
   }
 });
 

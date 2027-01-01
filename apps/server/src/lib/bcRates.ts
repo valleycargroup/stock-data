@@ -5,6 +5,7 @@ import { loadBookConfig } from "./bookConfig";
 import { ensureBcEntryTable } from "./buyCenter";
 import { ensurePeopleTables } from "./people";
 import { foldName, foldSpelling } from "./nameFold";
+import { ensureCommissionPaymentTable } from "./payroll/commissionPayments";
 
 // Buy Center commission rate table (Michael 2026-12-15: "lets add default, etc", there was no place for a commission
 // formula). Darren's sheet never worked these out: every BUY_CENTER_COMM line is typed by hand. Matched against the
@@ -360,14 +361,18 @@ export async function ratePlanForCars(cars: { id: string; vin: string; channel: 
   return out;
 }
 
-/** A BUY_CENTER_COMM upload that has lines for these cars replaces their unpaid rate-table lines. */
+/**
+ * A BUY_CENTER_COMM upload that has lines for these cars replaces their unpaid rate-table lines, and the ones a person typed
+ * as paid on Payroll > Sheet view: that payment then goes on the sheet's own line (payroll/commissionPayments.ts).
+ */
 export async function dropRateLinesFor(vehicleIds: string[]): Promise<number> {
   if (!vehicleIds.length) return 0;
   await ensureTables();
+  await ensureCommissionPaymentTable();
   return db("vehicle_commission")
     .whereIn("vehicle_id", vehicleIds)
     .whereNull("payment_id")
-    .whereNull("paid_at")
+    .where((q) => q.whereNull("paid_at").orWhereNotNull("payment_typed_by"))
     .whereIn("id", db("bc_commission_entry").where({ added_by: RATE_ADDED_BY }).select("commission_id"))
     .del();
 }

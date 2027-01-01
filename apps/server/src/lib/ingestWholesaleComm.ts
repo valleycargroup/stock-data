@@ -3,6 +3,7 @@ import db from "./db";
 import { ensureRepColumns } from "./reps";
 import { markSheetCars } from "./wholesaleRates";
 import type { ReportLine } from "./importReport";
+import { ensureCommissionPaymentTable, layTypedPayments } from "./payroll/commissionPayments";
 
 // Real ingestion path for wholesale buyer/seller commission lines, replacing
 // scripts/import-wholesale-comm.js's manual, insert-only run. Read out of
@@ -59,6 +60,7 @@ const COMM_MONEY_COLUMNS = ["BUYER COMM", "SELLER COMM"];
 
 export async function ingestWholesaleCommCsv(csvText: string): Promise<WholesaleCommResult> {
   await ensureRepColumns();
+  await ensureCommissionPaymentTable();
   const rows: Record<string, string>[] = parseSheet(csvText, { columns: true });
   const report: ReportLine[] = [];
   const cell = (row: Record<string, string>, col: string) => (row[col] ?? "").trim() || null;
@@ -98,7 +100,7 @@ export async function ingestWholesaleCommCsv(csvText: string): Promise<Wholesale
     if (existing) {
       await db("vehicle_commission")
         .where({ id: existing.id })
-        .update({ staff_id: staffId, amount, paid_at: paidAt });
+        .update({ staff_id: staffId, amount, paid_at: paidAt, check_number: null, payment_typed_by: null }); // the sheet has no check number; a typed payment goes back on below
       updated += 1;
     } else {
       await db("vehicle_commission").insert({
@@ -125,7 +127,13 @@ export async function ingestWholesaleCommCsv(csvText: string): Promise<Wholesale
       .del();
   }
 
-  for (const row of withVin) {
+  try {
+    for (const row of withVin) await loadRow(row);
+  } finally {
+    await layTypedPayments(db, ["wholesale_buyer", "wholesale_seller"], report);
+  }
+
+  async function loadRow(row: Record<string, string>) {
     const rowNumber = rowNumberOf.get(row) ?? null;
     const vin = row["VIN"].trim();
     const stock = cell(row, "STOCK #");
@@ -133,7 +141,7 @@ export async function ingestWholesaleCommCsv(csvText: string): Promise<Wholesale
     if (!vehicleId) {
       unmatchedVehicle += 1;
       report.push({ kind: "unmatched", rowNumber, vin, stock, column: "VIN", sheetValue: vin, bookValue: null, reason: "This VIN is not in Stock Data, so its commission and people were not loaded. Upload STOCK_DATA first, or check the VIN." });
-      continue;
+      return;
     }
     sheetCars.add(vehicleId);
     for (const col of COMM_DATE_COLUMNS) {

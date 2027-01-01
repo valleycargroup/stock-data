@@ -67,6 +67,8 @@ export default function ToPay() {
   const [show, setShow] = useState<"bc" | "all">("bc");
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [manyDate, setManyDate] = useState(today);
   const [undoing, setUndoing] = useState<ToPayCar | null>(null); // "Not paid yet" on a date from an app or the sheet
   const [reason, setReason] = useState("");
 
@@ -119,6 +121,28 @@ export default function ToPay() {
         const { [c.id]: _gone, ...rest } = t;
         return rest;
       });
+      load();
+    } catch (e) {
+      toast({ variant: "destructive", title: "Not saved", description: e instanceof Error ? e.message : undefined });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  // only cars still on the list as shown: a filter can hide a ticked car, and a hidden car is never saved
+  const tickedCars = shown.waiting.filter((c) => ticked.has(c.id));
+  const tick = (cars: ToPayCar[], on: boolean) =>
+    setTicked((t) => {
+      const next = new Set(t);
+      for (const c of cars) if (on) next.add(c.id); else next.delete(c.id);
+      return next;
+    });
+  async function saveMany() {
+    setBusy("many");
+    try {
+      await toPayApi.setPaidMany(tickedCars.map((c) => c.id), manyDate);
+      toast({ title: "Marked paid", description: `${tickedCars.length} car${tickedCars.length === 1 ? "" : "s"}: ${manyDate}` });
+      setTicked(new Set());
       load();
     } catch (e) {
       toast({ variant: "destructive", title: "Not saved", description: e instanceof Error ? e.message : undefined });
@@ -206,11 +230,47 @@ export default function ToPay() {
           {waiting.length === 0 ? (
             <p className="text-sm text-muted-foreground">{filtered && shown.waitingAll.length > 0 ? "No car on this list matches." : "Every car here has the date we paid for it."}</p>
           ) : (
+            <>
+            {canSet && (
+              <form
+                className="sticky top-0 z-20 mb-3 flex flex-wrap items-center gap-2 rounded-md border bg-background p-3 text-sm shadow-sm"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (tickedCars.length && manyDate) void saveMany();
+                }}
+              >
+                {tickedCars.length === 0 ? (
+                  <span className="text-muted-foreground">Several sellers paid on the same day? Tick the cars, then set the date once.</span>
+                ) : (
+                  <>
+                    <span>
+                      <b>{tickedCars.length}</b> car{tickedCars.length === 1 ? "" : "s"} ticked · <b className="tabular-nums">{money(String(tickedCars.reduce((a, c) => a + Number(c.purchase_price || 0), 0)))}</b>
+                    </span>
+                    <label className="flex items-center gap-1">
+                      Date we paid
+                      <Input type="date" className="h-8 w-40" max={today()} value={manyDate} onChange={(e) => setManyDate(e.target.value)} />
+                    </label>
+                    <Button type="submit" size="sm" disabled={busy !== null || !manyDate || tickedCars.length > 500}>
+                      Save on {tickedCars.length === 1 ? "this car" : `all ${tickedCars.length}`}
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setTicked(new Set())}>
+                      Clear ticks
+                    </Button>
+                    {tickedCars.length > 500 && <span className="text-destructive">At most 500 at once.</span>}
+                  </>
+                )}
+              </form>
+            )}
             <Paged rows={waiting} size={50} resetKey={pageKey}>
               {(page) => (
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      {canSet && (
+                        <TableHead className="w-8">
+                          <input type="checkbox" aria-label="Tick every car on this page" checked={page.length > 0 && page.every((c) => ticked.has(c.id))} onChange={(e) => tick(page, e.target.checked)} />
+                        </TableHead>
+                      )}
                       <SortHead k="vin" label="VIN" sort={waitingSort.sort} onSort={waitingSort.toggle} />
                       <SortHead k="stock" label="Stock" sort={waitingSort.sort} onSort={waitingSort.toggle} />
                       <SortHead k="channel" label="Channel" sort={waitingSort.sort} onSort={waitingSort.toggle} />
@@ -225,7 +285,12 @@ export default function ToPay() {
                     {page.map((c) => {
                       const value = typed[c.id] ?? "";
                       return (
-                        <TableRow key={c.id}>
+                        <TableRow key={c.id} data-state={ticked.has(c.id) ? "selected" : undefined}>
+                          {canSet && (
+                            <TableCell>
+                              <input type="checkbox" aria-label={`Tick ${c.stock_number || c.vin}`} checked={ticked.has(c.id)} onChange={(e) => tick([c], e.target.checked)} />
+                            </TableCell>
+                          )}
                           <TableCell className="font-mono text-xs">
                             <Link to={`/vehicles/${c.id}`} className="underline">
                               {c.vin}
@@ -281,6 +346,7 @@ export default function ToPay() {
                 </Table>
               )}
             </Paged>
+            </>
           )}
         </CardContent>
       </Card>

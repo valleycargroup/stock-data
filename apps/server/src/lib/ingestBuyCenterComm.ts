@@ -175,6 +175,6 @@ export async function ingestBuyCenterCommCsv(csvText: string): Promise<BuyCenter
   }
 
   await dropRateLinesFor([...sheetCars]); // lib/bcRates.ts: a typed amount wins over the rate table
-  const bcPaid = validRows.length ? await applyBcPaid() : undefined;
+  const bcPaid = validRows.length ? await applyBcPaid(db, report) : undefined;
   return { rawRows: rows.length, validRows: validRows.length, unmatchedVehicle, ambiguousStock, matchedBy, inserted, skippedDuplicate, replaced, bcPaid, report };
 }
