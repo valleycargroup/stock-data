@@ -36,6 +36,8 @@ const paidWords = (l: ReviewLine) => (l.paid_date ? `Paid ${l.paid_date}${l.chec
 const WHY: Record<NonNullable<ReviewJob["why"]>, { short: string; todo: string; long: string }> = {
   nodate: { short: "Check number, no paid date", todo: "Tick it and pick the date it was paid", long: "The line already has a check number. If that check went out, only the paid date is missing." },
   unpaid: { short: "Line is not paid", todo: "Tick it and type the check and date, or still to pay", long: "The car has a line with this amount, with no check number and no paid date." },
+  near: { short: "Same vendor, different amount", todo: "If this line covers the job, tick it and click Right line", long: "This vendor has a line on the car, for a different amount. One bill often covers several jobs, or has something added." },
+  vendor: { short: "Same amount, different vendor", todo: "Probably a different bill. Click Answer and pick the right line", long: "The only line with this amount is from another vendor." },
   amount: { short: "No line with this amount", todo: "Click Answer and pick the right line", long: "The car has recon lines, but none with this amount." },
   shared: { short: "More jobs than paid lines", todo: "Click Answer and pick the right line", long: "Several jobs on this car have this amount, and there are not enough paid lines for all of them." },
   nocar: { short: "Car not in Stock Data", todo: "Add the car, or click Answer", long: "Add the car first, or say there is nothing to pay." },
@@ -132,7 +134,8 @@ export default function PaymentReview() {
       for (const id of ids) if (on) next.add(id); else next.delete(id);
       return next;
     });
-  const noLine = tab === "look" ? (tickedRows as ReviewJob[]).filter((r) => !r.match).length : 0;
+  const noLine = tab === "look" ? (tickedRows as ReviewJob[]).filter((r) => !r.match || r.why === "vendor" || (r.why === "sent" && !r.sameVendor)).length : 0;
+  const paidLines = tab === "look" ? (tickedRows as ReviewJob[]).filter((r) => r.match?.paid_date).length : 0;
   const ownChecks = tab === "look" ? (tickedRows as ReviewJob[]).filter((r) => r.match?.check_number && !r.match.paid_date).length : 0;
   const undoable = (r: ReviewJob | DoneJob) => !("answer" in r) || !r.clear || canFix;
 
@@ -248,9 +251,17 @@ export default function PaymentReview() {
               )}
               {tab === "look" &&
                 (noLine > 0 ? (
-                  <span className="text-destructive">{noLine} of these {noLine === 1 ? "has" : "have"} no line with the same amount. Use Answer on {noLine === 1 ? "it" : "each one"}.</span>
+                  <span className="text-destructive">{noLine} of these {noLine === 1 ? "needs" : "need"} a line picked by hand. Use Answer on {noLine === 1 ? "it" : "each one"}.</span>
                 ) : tickedIds.length > MAX ? (
                   <span className="text-destructive">At most {MAX} at once.</span>
+                ) : paidLines > 0 ? (
+                  paidLines < tickedIds.length ? (
+                    <span className="text-destructive">{paidLines} of these {paidLines === 1 ? "is a line" : "are lines"} already paid. Tick the paid ones and the unpaid ones separately.</span>
+                  ) : (
+                    <Button type="button" size="sm" onClick={() => void run(() => paymentReviewApi.settle(tickedIds, {}), "Matched, already paid")}>
+                      Right line, already paid
+                    </Button>
+                  )
                 ) : (
                   <>
                     <label className="flex items-center gap-1">
@@ -361,6 +372,7 @@ export default function PaymentReview() {
                             <>
                               <div>
                                 {lineWords(r.match)}
+                                {Math.round(r.match.amount * 100) !== Math.round(r.amount * 100) && r.together === 1 && <b className="ml-2 tabular-nums">{cents(r.match.amount)}</b>}
                                 {!r.sameVendor && <span className="ml-2 whitespace-nowrap rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">Different vendor name</span>}
                               </div>
                               <div className="text-xs text-muted-foreground">
