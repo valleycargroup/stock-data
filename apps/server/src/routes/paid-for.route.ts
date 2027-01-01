@@ -50,7 +50,7 @@ router.get("/", async (_req, res) => {
       .whereNotNull("v.paid_for_at")
       .where("v.paid_for_at", ">=", db.raw("current_date - 30"))
       .orderBy("v.paid_for_at", "desc")
-      .limit(200)
+      .limit(5000)
       .select(
         "v.id", "v.vin", "v.stock_number", "v.channel", "v.from_raw", "v.purchase_price",
         db.raw("to_char(v.purchase_date, 'YYYY-MM-DD') as purchase_date"),
