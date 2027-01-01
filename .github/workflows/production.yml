@@ -4,8 +4,8 @@ name: Deploy Stock Data (prod)
 # docker-compose.prod.yml; the client is built here, uploaded to S3 and CloudFront is refreshed.
 #
 # Differences from Fleet Command:
-# - Runs only by hand (Actions > Deploy Stock Data (prod) > Run workflow, on main) until the first release is
-#   done; switch on `push: branches: [main]` afterwards if wanted.
+# - Runs on every push to main, like the other apps (since 2027-01-01, after the first release). It can also be run by
+#   hand: Actions > Deploy Stock Data (prod) > Run workflow, on main.
 # - The server makes its own tables at start (apps/server/src/lib/ensureAllSchema.ts), so the only database step
 #   is db/init.sql (safe to repeat), run before the server starts.
 # - The deploy fails if the server does not answer /api/health within two minutes.
@@ -34,6 +34,9 @@ name: Deploy Stock Data (prod)
 #   sign-in page has no "Forgot your password?" link)
 
 on:
+    push:
+        branches:
+            - main
     workflow_dispatch:
 
 concurrency:
