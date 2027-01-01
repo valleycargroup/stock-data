@@ -9,7 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useKept } from "@/lib/listMemory";
 import { can, vehiclesApi, type ViewColumn, type ViewRow } from "@/lib/api";
 
-// The Stock Data view: every car in the STOCK DATA sheet's own columns and order, so accounting can work here the way
+// The Sheet view: every car in the STOCK DATA sheet's own columns and order, so accounting can work here the way
 // they work in the sheet. Worked-out columns (RECON, TOTAL COST, GROSS ...) come from the book's own lines and rules.
 
 const HIDDEN_KEY = "stockDataView.hidden";
@@ -214,7 +214,7 @@ const StockDataView = () => {
       .catch((e) =>
         toast({
           variant: "destructive",
-          title: "Failed to load the Stock Data view",
+          title: "Failed to load the Sheet view",
           description: e instanceof Error ? e.message : undefined,
         }),
       )

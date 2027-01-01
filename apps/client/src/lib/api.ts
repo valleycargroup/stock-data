@@ -223,7 +223,7 @@ export interface VehicleDetail extends Vehicle {
   owners?: Record<string, string>;
 }
 
-// The Stock Data view (GET /api/vehicles/sheet-view): every car in the STOCK DATA sheet's own columns
+// The Sheet view (GET /api/vehicles/sheet-view): every car in the STOCK DATA sheet's own columns
 export type ViewColumnType = "text" | "date" | "money" | "number" | "flag";
 export interface ViewColumn {
   key: string;
@@ -1475,7 +1475,7 @@ export const vehiclesApi = {
   },
   async sheetView(): Promise<{ columns: ViewColumn[]; rows: ViewRow[] }> {
     const response = await api.get<ApiResponse<{ columns: ViewColumn[]; rows: ViewRow[] }>>("/api/vehicles/sheet-view");
-    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the Stock Data view");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the Sheet view");
     return response.data.data;
   },
 };

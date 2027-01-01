@@ -19,7 +19,7 @@ import { vehicleImportApi, vehiclesApi, type Vehicle, type VehicleListMeta } fro
 const DEBOUNCE_MS = 400;
 const TABS = [
   { key: "list" as const, label: "List", icon: List },
-  { key: "sheet" as const, label: "Stock Data view", icon: Table2 },
+  { key: "sheet" as const, label: "Sheet view", icon: Table2 },
 ];
 
 const VehiclesList = () => {
@@ -30,7 +30,7 @@ const VehiclesList = () => {
   const canExportStockData = can(user, "vehicles.export_stock_data");
   // a person limited to their own cars gets the one-car lookup instead of the wide search
   const ownOnly = can(user, "vehicles.own_only");
-  // the Stock Data view: every car in the STOCK DATA sheet's columns (not for a person limited to their own cars)
+  // the Sheet view: every car in the STOCK DATA sheet's columns (not for a person limited to their own cars)
   const canSheetView = can(user, "vehicles.sheet_view") && !ownOnly;
   const [params, setParams] = useSearchParams();
   const sheetTab = canSheetView && params.get("view") === "sheet";
