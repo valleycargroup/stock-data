@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import type { Knex } from "knex";
 import db from "./db";
 import { ensureVehicleChangeTables } from "./schema";
+import { ensureCostCheckTable, isLeftOut, leftOutLines } from "./costsToCheck";
 import { lineKey, setPayments, type Payment, type PaymentChange } from "./costPayments";
 
 // Payment Review: recon jobs Fleet Command has approved for payment and not marked paid, while the car's recon in the
@@ -180,7 +181,9 @@ export function matchTogether<J extends { vendor: string | null; amount: unknown
 
 export async function paymentReview(q: Knex | Knex.Transaction = db) {
   await ensurePaymentReviewTables();
-  const jobs: JobRow[] = await q("fc_recon_job").select("*", q.raw("to_char(job_date,'YYYY-MM-DD') as date")).orderBy(["job_date", "line_id"]);
+  await ensureCostCheckTable();
+  const out = await leftOutLines(q); // answered on Costs to check
+  const jobs: JobRow[] = (await q("fc_recon_job").select("*", q.raw("to_char(job_date,'YYYY-MM-DD') as date")).orderBy(["job_date", "line_id"])).filter((j: JobRow) => !isLeftOut(out, j.line_id, j.amount));
   const answers = new Map<string, AnswerRow>((await q("payment_review_answer")).map((a: AnswerRow) => [a.line_id, a]));
   const all: LineRow[] = await q("vehicle_cost_line")
     .whereIn("cost_type", ["pdi", "retail_pdi"])

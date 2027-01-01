@@ -41,7 +41,24 @@ export interface DoneJob extends Job {
   by: string | null;
   at: string;
 }
+// Costs to check (server: lib/costsToCheck.ts)
+export interface CostToCheck {
+  id: string;
+  vehicle_id: string;
+  vin: string | null;
+  stock_number: string | null;
+  kind: string;
+  vendor: string | null;
+  amount: number;
+  date: string | null;
+  why: "double" | "placeholder" | "date";
+  other?: string | null; // the line it looks the same as
+  answer?: "keep" | "out"; // answered ones only
+  by?: string | null;
+  at?: string;
+}
 export interface PaymentReview {
+  costs: { open: CostToCheck[]; answered: CostToCheck[] };
   clear: ReviewJob[];
   clearWaiting?: number; // how many clear matches wait for Tech Support, for someone who can't confirm them
   review: ReviewJob[];
@@ -66,10 +83,10 @@ async function post(path: string, body: unknown): Promise<number> {
   }
 }
 // a long list goes 500 at a time
-async function inParts(path: string, ids: string[], onPart?: (done: number) => void) {
+async function inParts(path: string, ids: string[], onPart?: (done: number) => void, more: object = {}) {
   let n = 0;
   for (let i = 0; i < ids.length; i += CHUNK) {
-    n += await post(path, { ids: ids.slice(i, i + CHUNK) });
+    n += await post(path, { ids: ids.slice(i, i + CHUNK), ...more });
     onPart?.(n);
   }
   return n;
@@ -84,6 +101,8 @@ export const paymentReviewApi = {
   confirm: (ids: string[], onPart?: (done: number) => void) => inParts("confirm", ids, onPart),
   send: (ids: string[], onPart?: (done: number) => void) => inParts("send", ids, onPart),
   undo: (ids: string[], onPart?: (done: number) => void) => inParts("undo", ids, onPart),
+  answerCosts: (ids: string[], answer: "keep" | "out") => inParts("costs/answer", ids, undefined, { answer }),
+  undoCosts: (ids: string[]) => inParts("costs/undo", ids),
   settle: (ids: string[], payment: PaymentFields) => post("settle", { ids, ...payment }),
   answer: (body: { id: string; choice: "line" | "add" | "nothing"; lineId?: string; note?: string } & PaymentFields) => post("answer", body),
 };
