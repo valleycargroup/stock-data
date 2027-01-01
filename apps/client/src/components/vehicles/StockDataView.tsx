@@ -7,15 +7,30 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useKept } from "@/lib/listMemory";
-import { can, vehiclesApi, type ViewColumn, type ViewRow } from "@/lib/api";
+import { can, vehiclesApi, type SheetViewSettings, type ViewColumn, type ViewRow } from "@/lib/api";
 
 // The Sheet view: every car in the STOCK DATA sheet's own columns and order, so accounting can work here the way
 // they work in the sheet. Worked-out columns (RECON, TOTAL COST, GROSS ...) come from the book's own lines and rules.
 
+// where the columns were kept before they were saved with the login; read once, then removed
 const HIDDEN_KEY = "stockDataView.hidden";
 const PIN_KEY = "stockDataView.pin";
 const PINNED = ["vin", "stock"];
 const PIN_WIDTH: Record<string, number> = { vin: 170, stock: 96 };
+
+function takeBrowserSettings(): SheetViewSettings | null {
+  try {
+    const hidden = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]");
+    const pin = localStorage.getItem(PIN_KEY) !== "off";
+    return Array.isArray(hidden) && (hidden.length || !pin) ? { hidden, pin } : null;
+  } catch {
+    return null;
+  }
+}
+function forgetBrowserSettings() {
+  localStorage.removeItem(HIDDEN_KEY);
+  localStorage.removeItem(PIN_KEY);
+}
 
 type Value = string | number | null | undefined;
 type Sort = { key: string; dir: 1 | -1 } | null;
@@ -139,14 +154,23 @@ const StockDataView = () => {
   const [pageSize, setPageSize] = useKept("sheet.pageSize", 100);
   const [onlyDiffs, setOnlyDiffs] = useKept("sheet.onlyDiffs", false);
   const [pickColumns, setPickColumns] = useState(false);
-  const [hidden, setHidden] = useState<string[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]");
-    } catch {
-      return [];
-    }
-  });
-  const [pin, setPin] = useState(() => localStorage.getItem(PIN_KEY) !== "off");
+  const [{ hidden, pin }, setView] = useState<SheetViewSettings>({ hidden: [], pin: true });
+  const canSaveView = useRef(false); // not until their saved columns have been read, so they are never written over
+  const saveQueue = useRef<Promise<unknown>>(Promise.resolve()); // one at a time, so the last click is the one kept
+  const saveView = useCallback(
+    (next: SheetViewSettings) => {
+      saveQueue.current = saveQueue.current
+        .then(() => vehiclesApi.saveSheetViewSettings(next))
+        .catch(() => toast({ variant: "destructive", title: "Your columns were not saved", description: "They stay as they are until you leave this page." }));
+      return saveQueue.current;
+    },
+    [toast],
+  );
+  function changeView(change: Partial<SheetViewSettings>) {
+    const next = { hidden, pin, ...change };
+    setView(next);
+    if (canSaveView.current) saveView(next);
+  }
   // typing in the view (like the sheet): "Edit cells" on, click a cell that is one field on the car
   const { user } = useAuth();
   const canEdit = can(user, "vehicles.edit");
@@ -204,9 +228,20 @@ const StockDataView = () => {
 
   useEffect(() => {
     let live = true;
-    vehiclesApi
-      .sheetView()
-      .then((d) => {
+    const settings = vehiclesApi
+      .sheetViewSettings()
+      .then((saved) => {
+        if (!live) return;
+        // the first time: carry over what this browser had
+        const view = saved ?? takeBrowserSettings();
+        if (view) setView(view);
+        canSaveView.current = true;
+        if (saved) forgetBrowserSettings();
+        else if (view) saveQueue.current = vehiclesApi.saveSheetViewSettings(view).then(forgetBrowserSettings, () => undefined);
+      })
+      .catch(() => live && toast({ variant: "destructive", title: "Your columns could not be loaded", description: "Every column is shown. Changes to them won't be saved until you reload the page." }));
+    Promise.all([vehiclesApi.sheetView(), settings])
+      .then(([d]) => {
         if (!live) return;
         setColumns(d.columns);
         setRows(d.rows);
@@ -223,9 +258,6 @@ const StockDataView = () => {
       live = false;
     };
   }, [toast]);
-
-  useEffect(() => localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden)), [hidden]);
-  useEffect(() => localStorage.setItem(PIN_KEY, pin ? "on" : "off"), [pin]);
 
   // the columns on screen: the sheet's order, VIN and STOCK # first while pinned
   const shown = useMemo(() => {
@@ -332,7 +364,7 @@ const StockDataView = () => {
           Only cars where the book differs from the sheet
         </label>
         <label className="flex items-center gap-1.5 text-sm">
-          <input type="checkbox" className="h-4 w-4" checked={pin} onChange={(e) => setPin(e.target.checked)} />
+          <input type="checkbox" className="h-4 w-4" checked={pin} onChange={(e) => changeView({ pin: e.target.checked })} />
           Keep VIN and STOCK # at the left
         </label>
         <div className="ml-auto flex gap-2">
@@ -360,10 +392,10 @@ const StockDataView = () => {
       {pickColumns && (
         <div className="rounded-md border p-3">
           <div className="mb-2 flex gap-3 text-sm">
-            <button className="underline" onClick={() => setHidden([])}>
+            <button className="underline" onClick={() => changeView({ hidden: [] })}>
               Show all
             </button>
-            <button className="underline" onClick={() => setHidden(columns.map((c) => c.key).filter((k) => !PINNED.includes(k)))}>
+            <button className="underline" onClick={() => changeView({ hidden: columns.map((c) => c.key).filter((k) => !PINNED.includes(k)) })}>
               Hide all but VIN and STOCK #
             </button>
           </div>
@@ -374,7 +406,7 @@ const StockDataView = () => {
                   type="checkbox"
                   className="h-4 w-4"
                   checked={!hidden.includes(c.key)}
-                  onChange={(e) => setHidden((h) => (e.target.checked ? h.filter((k) => k !== c.key) : [...h, c.key]))}
+                  onChange={(e) => changeView({ hidden: e.target.checked ? hidden.filter((k) => k !== c.key) : [...hidden, c.key] })}
                 />
                 {c.heading}
               </label>

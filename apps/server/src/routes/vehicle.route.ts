@@ -13,6 +13,7 @@ import { can, requirePermission } from "../middleware/requireAuth";
 import { ensureBookExtras } from "../lib/bookExtras";
 import { autoValuesChanged, editVehicle } from "../lib/vehicleEdit";
 import { ensureVehicleSheetColumns } from "../lib/schema";
+import { saveSheetViewSettings, sheetViewSettings } from "../lib/sheetViewSettings";
 import { stockDataView } from "../lib/stockDataView";
 import { lookupInApps } from "../lib/appLookup";
 import { carMoney } from "../lib/rulesBook";
@@ -139,6 +140,29 @@ router.get("/sheet-view", requirePermission("vehicles.sheet_view"), async (req, 
   } catch (error) {
     console.error("Failed to build the Sheet view", error);
     return res.status(500).json({ success: false, message: "Failed to build the Sheet view" });
+  }
+});
+
+// GET / PUT /sheet-view/settings: the signed-in person's own columns (lib/sheetViewSettings.ts)
+const sheetViewSettingsSchema = z.object({ hidden: z.array(z.string().max(60)).max(300), pin: z.boolean() });
+router.get("/sheet-view/settings", requirePermission("vehicles.sheet_view"), async (req, res) => {
+  try {
+    return res.json({ success: true, data: await sheetViewSettings(req.user!.sub) });
+  } catch (error) {
+    console.error("Failed to load the Sheet view settings", error);
+    return res.status(500).json({ success: false, message: "Failed to load your columns" });
+  }
+});
+router.put("/sheet-view/settings", requirePermission("vehicles.sheet_view"), async (req, res) => {
+  const parsed = sheetViewSettingsSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ success: false, message: "Those columns can't be saved" });
+  req.skipChangeLog = true; // how a page looks for one person, not a change to the book
+  try {
+    await saveSheetViewSettings(req.user!.sub, parsed.data);
+    return res.json({ success: true, data: null });
+  } catch (error) {
+    console.error("Failed to save the Sheet view settings", error);
+    return res.status(500).json({ success: false, message: "Failed to save your columns" });
   }
 });
 
