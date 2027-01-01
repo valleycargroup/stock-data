@@ -6,7 +6,8 @@ import { ensureCostCheckTable, isLeftOut, leftOutLines } from "./costsToCheck";
 import { lineKey, setPayments, type Payment, type PaymentChange } from "./costPayments";
 
 // Payment Review: recon jobs Fleet Command has approved for payment and not marked paid, while the car's recon in the
-// book comes from the sheet. Each pull keeps those jobs here (saveReconJobs); nothing is sent to Fleet Command.
+// book comes from the sheet. Each pull keeps those jobs here (saveReconJobs); answers are not sent to Fleet Command (that
+// is its own tab, lib/fleetCommandPayments.ts).
 //   Clear matches   the car has a paid line of the same amount for every such job: confirmed in bulk.
 //                   One line can cover several jobs: the sheet often has one $300 line for two $150 jobs of one vendor.
 //   Needs a look    everything else: the line is not paid, the amount differs, or more jobs than paid lines.

@@ -56,6 +56,7 @@ import { ensureCostPaymentTable } from "./costPayments";
 import { ensureCommissionPaymentTable } from "./payroll/commissionPayments";
 import { ensurePaymentReviewTables } from "./paymentReview";
 import { ensureCostCheckTable } from "./costsToCheck";
+import { ensurePaymentSentTable } from "./fleetCommandPayments";
 import { ensureImportReportTables } from "./importReport";
 import { ensurePasswordResetTable } from "./passwordReset";
 import { ensureProposalTables } from "./proposals";
@@ -121,6 +122,7 @@ const STEPS: [string, () => Promise<unknown>][] = [
   ["payments typed on commission lines", ensureCommissionPaymentTable],
   ["payment review", ensurePaymentReviewTables],
   ["costs to check", ensureCostCheckTable],
+  ["payments sent to Fleet Command", ensurePaymentSentTable],
   // the Testing tab's tables (no test data is made; that stays switched off on a deployed server)
   ["testing", ensureTestDataTables],
   ["testing screenshots", ensureAttachmentTable],

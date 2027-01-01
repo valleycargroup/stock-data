@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { answerJob, confirmClear, paymentReview, settle, undoAnswers, type ReviewResult } from "../lib/paymentReview";
 import { answerCosts, costsToCheck, undoCosts, type CostResult } from "../lib/costsToCheck";
+import { fleetCommandPayments, sendPayments } from "../lib/fleetCommandPayments";
 import { payFields, reasonField } from "./costSheetRoutes";
 import { carLabel, noteChange } from "../lib/activityLog";
 import { can, requirePermission } from "../middleware/requireAuth";
@@ -30,7 +31,7 @@ const paymentOf = (b: { check_number?: string | null; paid_date?: string | null 
 router.get("/", async (req, res) => {
   try {
     const all = { ...(await paymentReview()), costs: await costsToCheck() };
-    return res.json({ success: true, data: can(req, "payment_review.fix") ? all : { ...all, clear: [], clearWaiting: all.clear.length } });
+    return res.json({ success: true, data: can(req, "payment_review.fix") ? { ...all, fleet: await fleetCommandPayments(undefined, all.done) } : { ...all, clear: [], clearWaiting: all.clear.length } });
   } catch (error) {
     console.error("Failed to load Payment Review", error);
     return res.status(500).json({ success: false, message: "Failed to load the list" });
@@ -69,6 +70,21 @@ router.post("/costs/answer", (req, res) => {
 router.post("/costs/undo", (req, res) => {
   const p = z.object({ ids }).safeParse(req.body);
   return p.success ? answer(req, res, () => undoCosts(p.data.ids, req.user?.email ?? null)) : bad(res, p.error);
+});
+
+// Send to Fleet Command: the only thing here that changes Fleet Command
+router.post("/fleet", fix, async (req, res) => {
+  const p = z.object({ ids, action: z.enum(["paid", "undo"]) }).safeParse(req.body);
+  if (!p.success) return bad(res, p.error);
+  try {
+    const r = await sendPayments(p.data.ids, p.data.action, req.user?.email ?? null);
+    if (!r.ok) return res.status(r.status).json({ success: false, message: r.message });
+    for (const c of r.changes) noteChange(req, { recordType: "vehicle", recordId: c.vehicleId || null, recordLabel: carLabel({ vin: c.vin, stock_number: c.stock }), summary: c.text });
+    return res.json({ success: true, data: { count: r.count, skipped: r.skipped } });
+  } catch (error) {
+    console.error("Sending payments to Fleet Command failed", error);
+    return res.status(500).json({ success: false, message: "Something went wrong. Refresh the page to see what was sent." });
+  }
 });
 
 export default router;
