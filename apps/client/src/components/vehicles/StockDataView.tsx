@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
-import { ArrowDown, ArrowUp, Columns3, Download, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Columns3, Download, Pencil, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
@@ -147,7 +147,7 @@ const StockDataView = () => {
     }
   });
   const [pin, setPin] = useState(() => localStorage.getItem(PIN_KEY) !== "off");
-  // typing in the view (like the sheet): "Change cells" on, click a cell that is one field on the car
+  // typing in the view (like the sheet): "Edit cells" on, click a cell that is one field on the car
   const { user } = useAuth();
   const canEdit = can(user, "vehicles.edit");
   const [editMode, setEditMode] = useState(false);
@@ -331,17 +331,16 @@ const StockDataView = () => {
           <input type="checkbox" className="h-4 w-4" checked={onlyDiffs} onChange={(e) => (setOnlyDiffs(e.target.checked), setPage(1))} />
           Only cars where the book differs from the sheet
         </label>
-        {canEdit && (
-          <label className="flex items-center gap-1.5 text-sm" title="Click a cell to type in it. Enter saves, Esc cancels. Worked-out columns (marked •) and the commission columns can't be typed in.">
-            <input type="checkbox" className="h-4 w-4" checked={editMode} onChange={(e) => (setEditMode(e.target.checked), setCell(null))} />
-            Change cells
-          </label>
-        )}
         <label className="flex items-center gap-1.5 text-sm">
           <input type="checkbox" className="h-4 w-4" checked={pin} onChange={(e) => setPin(e.target.checked)} />
           Keep VIN and STOCK # at the left
         </label>
         <div className="ml-auto flex gap-2">
+          {canEdit && (
+            <Button variant={editMode ? "default" : "outline"} size="sm" aria-pressed={editMode} onClick={() => (setEditMode(!editMode), setCell(null))}>
+              {editMode ? <Check className="h-4 w-4" /> : <Pencil className="h-4 w-4" />} {editMode ? "Done editing" : "Edit cells"}
+            </Button>
+          )}
           {anyFilter && (
             <Button variant="outline" size="sm" onClick={() => (setSearch(""), setFilters({}), setOnlyDiffs(false), setPage(1))}>
               <X className="h-4 w-4" /> Clear filters
@@ -382,6 +381,13 @@ const StockDataView = () => {
             ))}
           </div>
         </div>
+      )}
+
+      {editMode && (
+        <p className="rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-sm">
+          <strong>Editing is on.</strong> Click a cell to type in it. Enter or clicking away saves, Esc cancels. Headings marked{" "}
+          <span className="text-primary">•</span> and the commission columns can't be typed in.
+        </p>
       )}
 
       <p className="text-xs text-muted-foreground">
