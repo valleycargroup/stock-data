@@ -362,7 +362,7 @@ export default function CostSheetView({ area, market, onSaved }: { area: "recon"
                       )}
                       <TableCell className="text-xs text-muted-foreground">
                         {FROM[l.source]}
-                        {l.typed_by && <div>payment by {l.typed_by}</div>}
+                        {l.typed_by && <div>payment entered by {l.typed_by}</div>}
                       </TableCell>
                     </TableRow>
                   );
