@@ -10,7 +10,7 @@ import { lineKey, setPayments, type Payment, type PaymentChange } from "./costPa
 // is its own tab, lib/fleetCommandPayments.ts).
 //   Clear matches   the car has a paid line of the same amount for every such job: confirmed in bulk.
 //                   One line can cover several jobs: the sheet often has one $300 line for two $150 jobs of one vendor.
-//   Needs a look    everything else: the line is not paid, the amount differs, or more jobs than paid lines.
+//   Needs a look    everything else: the line is not paid, the amount or the vendor differs, or more jobs than paid lines.
 // An answer is kept with the amount it was given for: if Fleet Command changes the amount, the job comes back.
 // A job whose own Fleet Command line is in the book is not listed: it is paid on Recon > Sheet view like any other.
 
@@ -78,7 +78,7 @@ export interface ReviewLine {
   check_number: string | null;
   paid_date: string | null;
 }
-export type Why = "nodate" | "unpaid" | "amount" | "shared" | "nocar" | "sent";
+export type Why = "nodate" | "unpaid" | "near" | "vendor" | "amount" | "shared" | "nocar" | "sent";
 export interface ReviewJob {
   id: string;
   vehicle_id: string | null;
@@ -107,15 +107,20 @@ export interface DoneJob extends Omit<ReviewJob, "match" | "why" | "lines" | "sa
 }
 
 const words = (s: string | null) => (s || "").toUpperCase().replace(/[^A-Z0-9 ]/g, "").split(" ").filter((w) => w.length > 2);
-// "BUFF CO LLC" and "Buff Co Phoenix": a word in common, or one that starts the other. Words nearly every vendor has don't count.
-const COMMON = new Set(["LLC", "INC", "THE", "AND", "AUTO", "AUTOMOTIVE", "COMPANY", "SERVICE", "SERVICES", "REPAIR", "CAR", "CARS"]);
+// "BUFF CO LLC" and "Buff Co Phoenix": the same main name, or one that starts the other. Words that say what kind of shop it is
+// don't count: "Shalom Auto Detailing" is not "Total Precision Detailing".
+const COMMON = /^(LLC|INC|THE|AND|AUTO|AUTOMOTIVE|COMPANY|CORP|GROUP|SERVICE|REPAIR|CAR|SHOP|CARE|DETAIL|DETAILING|DETAILLING|GLASS|WINDSHIELD|MIRROR|TIRE|WHEEL|RIM|BUMPER|BODY|COLLISION|RECON|PDR|DENT|PAINT|MOBILE|MOTOR|SPORT|AUDIO|VIDEO|MECHANICAL|FLEET|SOLUTION|FORD|TOYOTA|CHEVROLET|CHEVY|HONDA|NISSAN|CDJR)S?$/;
+const sameWord = (x: string, y: string) => x === y || `${x}S` === y || `${y}S` === x || (Math.min(x.length, y.length) > 4 && (x.startsWith(y) || y.startsWith(x)));
 export function similarVendor(a: string | null, b: string | null): boolean {
-  const A = words(a).filter((w) => !COMMON.has(w));
-  const B = words(b).filter((w) => !COMMON.has(w));
   // "Tiremasters" and "TIRE MASTER'S"
-  const [x1, y1] = [A.join(""), B.join("")];
+  const [x1, y1] = [words(a).join(""), words(b).join("")];
   if (Math.min(x1.length, y1.length) > 5 && (x1.startsWith(y1) || y1.startsWith(x1))) return true;
-  return A.some((x) => B.some((y) => x === y || (Math.min(x.length, y.length) > 4 && (x.startsWith(y) || y.startsWith(x)))));
+  const A = words(a).filter((w) => !COMMON.test(w));
+  const B = words(b).filter((w) => !COMMON.test(w));
+  // "K&L" and "K&L Auto Body", "RG PDR": only two letters to go by
+  const first = (s: string | null) => (s || "").toUpperCase().replace(/[^A-Z0-9 ]/g, "").trim().split(" ")[0];
+  if (!A.length || !B.length) return first(a).length === 2 && first(a) === first(b);
+  return sameWord(A[0], B[0]); // the main name: "Total Precision" is not "Precision Toyota"
 }
 const cents = (v: unknown) => Math.round(Number(v) * 100);
 const label = (s: string | null) => (s || "recon").replace(/(^|_)([a-z])/g, (_m, sp, c) => (sp ? " " : "") + c.toUpperCase());
@@ -127,41 +132,74 @@ interface AnswerRow { line_id: string; answer: "line" | "added" | "nothing" | "r
 const asLine = (l: LineRow, vendor: string | null, taken = false): ReviewLine => ({ id: l.id, taken, sameVendor: similarVendor(l.vendor, vendor), vendor: l.vendor, what: l.description, amount: Number(l.amount), date: l.d, check_number: l.check_number, paid_date: l.pd });
 export const lineText = (l: LineRow) => [Number(l.amount).toFixed(2), l.vendor, l.description, l.d].filter(Boolean).join(" · ");
 
-// Which line each open job is. Jobs and lines pair one to one within a car and amount.
-// Clear only when there is no doubt: a paid line for every job of that amount, or the only ones with that vendor.
-export function matchJobs<J extends { vendor: string | null }, L extends { vendor: string | null; pd: string | null }>(jobs: J[], lines: L[]) {
-  const out = new Map<J, { line: L; clear: boolean }>();
-  const paid = new Set(lines.filter((l) => l.pd));
-  const enough = jobs.length <= paid.size;
-  const take = (j: J, l: L, clear: boolean) => {
-    out.set(j, { line: l, clear });
-    paid.delete(l);
-  };
-  const sure = enough
-    ? jobs
-    : jobs.filter((j) => {
-        const mine = [...paid].filter((l) => similarVendor(l.vendor, j.vendor));
-        return mine.length > 0 && jobs.filter((o) => mine.some((l) => similarVendor(l.vendor, o.vendor))).length <= mine.length;
-      });
-  for (const j of sure) {
-    const l = [...paid].find((x) => similarVendor(x.vendor, j.vendor));
-    if (l) take(j, l, true);
+// The same vendor under two names ("Bad Apple Motor Sports" here, the owner's name on the sheet). Taken as the same only on
+// strong evidence: on cars with no line under the job's own vendor name, one other name has the exact amount on 3 cars or
+// more AND for 3 different amounts or more. One usual price that two shops share (a $125 detail, a $125 inspection) is not that.
+export function otherNames(jobs: { vehicle_id: string | null; vendor: string | null; amount: unknown }[], lines: { vehicle_id: string; vendor: string | null; amount: unknown }[]): (job: string | null, line: string | null) => boolean {
+  const key = (v: string | null) => (v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const byCar = new Map<string, typeof lines>();
+  for (const l of lines) byCar.set(l.vehicle_id, [...(byCar.get(l.vehicle_id) ?? []), l]);
+  const pairs = new Map<string, Map<string, { cars: Set<string>; amounts: Set<number> }>>();
+  for (const j of jobs) {
+    const v = key(j.vendor);
+    const car = (j.vehicle_id && byCar.get(j.vehicle_id)) || [];
+    if (!v || car.some((l) => similarVendor(l.vendor, j.vendor))) continue;
+    for (const l of car) {
+      if (cents(l.amount) !== cents(j.amount) || !key(l.vendor)) continue;
+      const mine = pairs.get(v) ?? new Map<string, { cars: Set<string>; amounts: Set<number> }>();
+      const p = mine.get(key(l.vendor)) ?? { cars: new Set<string>(), amounts: new Set<number>() };
+      p.cars.add(j.vehicle_id!);
+      p.amounts.add(cents(j.amount));
+      pairs.set(v, mine.set(key(l.vendor), p));
+    }
   }
-  if (enough) for (const j of jobs) if (!out.has(j)) take(j, [...paid][0], true);
-  // the rest get a line to look at, never a clear match
-  const left = new Set([...paid, ...lines.filter((l) => !l.pd)]);
-  const suggest = (j: J, l: L | undefined) => {
+  const alias = new Map<string, string>();
+  for (const [v, mine] of pairs) {
+    const [best, next] = [...mine].sort((x, y) => y[1].cars.size - x[1].cars.size);
+    if (best[1].cars.size >= 3 && best[1].amounts.size >= 3 && best[1].cars.size > 2 * (next?.[1].cars.size ?? 0)) alias.set(v, best[0]);
+  }
+  return (job, line) => !!line && alias.get(key(job)) === key(line);
+}
+
+// Which line of the same amount each open job is. Jobs and lines pair one to one within a car and amount.
+// Clear only when there is no doubt: that vendor has a paid line for every such job. A line of another vendor is only ever
+// shown, last: many small bills cost the same.
+type Same = (job: string | null, line: string | null) => boolean;
+export function matchJobs<J extends { vendor: string | null }, L extends { vendor: string | null; pd: string | null }>(jobs: J[], lines: L[], same: Same = similarVendor) {
+  const out = new Map<J, { line: L; clear: boolean }>();
+  const left = new Set(lines);
+  const take = (j: J, l: L | undefined, clear: boolean) => {
     if (!l) return;
-    out.set(j, { line: l, clear: false });
+    out.set(j, { line: l, clear });
     left.delete(l);
   };
-  for (const j of jobs) if (!out.has(j)) suggest(j, [...left].find((l) => similarVendor(l.vendor, j.vendor)));
-  for (const j of jobs) if (!out.has(j)) suggest(j, [...left][0]);
+  const paid = lines.filter((l) => l.pd);
+  const sure = jobs.filter((j) => {
+    const mine = paid.filter((l) => same(j.vendor, l.vendor));
+    return mine.length > 0 && jobs.filter((o) => mine.some((l) => same(o.vendor, l.vendor))).length <= mine.length;
+  });
+  for (const j of sure) take(j, [...left].find((l) => l.pd && same(j.vendor, l.vendor)), true);
+  for (const paidToo of [false, true]) for (const j of jobs) if (!out.has(j)) take(j, [...left].find((l) => (paidToo || !l.pd) && same(j.vendor, l.vendor)), false);
+  for (const j of jobs) if (!out.has(j)) take(j, [...left][0], false);
   return out;
 }
 
+// The vendor's line for a job when the amount is not the same: often one bill for several jobs, or with something added.
+// Their only line on the car, or the only one that says this kind of work.
+const WORK: Record<string, RegExp> = {
+  detail: /DETAIL|WASH/i, touchup: /TOUCH/i, bodyshop: /BODY|BUMPER|PAINT|FENDER|DOOR|HOOD/i, pdr: /PDR|DENT|HAIL/i, tires: /TIRE/i, wheels: /WHEEL|RIM/i,
+  windshield: /WINDSHIELD|GLASS/i, interior: /INTERIOR|SEAT|CARPET/i,
+};
+export function nearLine<L extends { vendor: string | null; description: string | null }>(job: { vendor: string | null; category: string | null }, lines: L[], same: Same = similarVendor): L | null {
+  const mine = lines.filter((l) => same(job.vendor, l.vendor));
+  if (mine.length === 1) return mine[0];
+  const work = WORK[job.category ?? ""];
+  const fits = work ? mine.filter((l) => work.test(l.description ?? "")) : [];
+  return fits.length === 1 ? fits[0] : null;
+}
+
 // Jobs still without a line: all of one vendor's on the car, when they add up to exactly one of that vendor's free lines.
-export function matchTogether<J extends { vendor: string | null; amount: unknown }, L extends { vendor: string | null; amount: unknown; pd: string | null }>(jobs: J[], lines: L[]) {
+export function matchTogether<J extends { vendor: string | null; amount: unknown }, L extends { vendor: string | null; amount: unknown; pd: string | null }>(jobs: J[], lines: L[], same: Same = similarVendor) {
   const out = new Map<J, { line: L; clear: boolean; together: number }>();
   const free = new Set(lines);
   const seen = new Set<J>();
@@ -171,7 +209,7 @@ export function matchTogether<J extends { vendor: string | null; amount: unknown
     for (const o of mine) seen.add(o);
     if (mine.length < 2) continue;
     const sum = mine.reduce((t, o) => t + cents(o.amount), 0);
-    const fits = [...free].filter((l) => cents(l.amount) === sum && similarVendor(l.vendor, j.vendor));
+    const fits = [...free].filter((l) => cents(l.amount) === sum && same(j.vendor, l.vendor));
     const line = fits.find((l) => l.pd) ?? fits[0];
     if (!line) continue;
     free.delete(line);
@@ -199,6 +237,9 @@ export async function paymentReview(q: Knex | Knex.Transaction = db) {
   const byKey = new Map<string, LineRow[]>();
   for (const l of lines) byKey.set(lineKey(l), [...(byKey.get(lineKey(l)) ?? []), l]);
 
+  const alias = otherNames(jobs, lines);
+  const same: Same = (job, line) => similarVendor(line, job) || alias(job, line);
+  const answered = new Map<LineRow, number>(); // how much of a line the jobs already answered with it add up to
   const clear: ReviewJob[] = [];
   const review: ReviewJob[] = [];
   const done: DoneJob[] = [];
@@ -213,7 +254,10 @@ export async function paymentReview(q: Knex | Knex.Transaction = db) {
       continue;
     }
     const line = good.line_key ? (byKey.get(good.line_key)?.find((l) => !claimed.has(l)) ?? byKey.get(good.line_key)?.[0]) : undefined; // one line can be several jobs
-    if (line) claimed.add(line);
+    if (line) {
+      claimed.add(line);
+      answered.set(line, (answered.get(line) ?? 0) + cents(j.amount));
+    }
     if (j.paid) continue;
     done.push({
       ...base(j), answer: good.answer as DoneJob["answer"], line: good.line_text, line_check: line?.check_number ?? null, line_paid: line?.pd ?? null,
@@ -228,10 +272,22 @@ export async function paymentReview(q: Knex | Knex.Transaction = db) {
     const free = car.filter((l) => !claimed.has(l));
     const found = new Map<JobRow, { line: LineRow; clear: boolean; together?: number }>();
     for (const amount of new Set(mine.map((j) => cents(j.amount)))) {
-      for (const [j, m] of matchJobs(mine.filter((j) => cents(j.amount) === amount), free.filter((l) => cents(l.amount) === amount))) found.set(j, m);
+      for (const [j, m] of matchJobs(mine.filter((j) => cents(j.amount) === amount), free.filter((l) => cents(l.amount) === amount), same)) found.set(j, m);
     }
     const used = new Set([...found.values()].map((m) => m.line));
-    for (const [j, m] of matchTogether(mine.filter((j) => !found.has(j) && !j.paid), free.filter((l) => !used.has(l)))) found.set(j, m);
+    for (const [j, m] of matchTogether(mine.filter((j) => !found.has(j) && !j.paid), free.filter((l) => !used.has(l)), same)) found.set(j, m);
+    // another vendor's line, or none: look for this vendor's own line with another amount (one already answered only if the
+    // jobs on it leave room for this one)
+    const exact = new Set([...found.values()].filter((m) => m.clear).map((m) => m.line));
+    const near = new Set<JobRow>();
+    for (const j of mine) {
+      const m = found.get(j);
+      if (m && same(j.vendor, m.line.vendor)) continue;
+      const l = nearLine(j, car.filter((x) => !exact.has(x) && (!claimed.has(x) || (answered.get(x) ?? 0) + cents(j.amount) <= cents(x.amount))), same);
+      if (!l || cents(l.amount) === cents(j.amount)) continue;
+      found.set(j, { line: l, clear: false });
+      near.add(j);
+    }
     for (const j of mine) {
       if (j.paid) continue; // Fleet Command already has it paid: it only uses up its line
       const m = found.get(j);
@@ -243,7 +299,7 @@ export async function paymentReview(q: Knex | Knex.Transaction = db) {
       }
       // a job without a line, though the car has lines of that amount: others took them
       const shared = mine.some((o) => o !== j && cents(o.amount) === cents(j.amount) && found.has(o));
-      row.why = !j.vehicle_id ? "nocar" : sent ? "sent" : !m ? (shared ? "shared" : "amount") : m.line.pd ? "shared" : m.line.check_number ? "nodate" : "unpaid";
+      row.why = !j.vehicle_id ? "nocar" : sent ? "sent" : !m ? (shared ? "shared" : "amount") : near.has(j) ? "near" : !same(j.vendor, m.line.vendor) ? "vendor" : m.line.pd ? "shared" : m.line.check_number ? "nodate" : "unpaid";
       row.lines = car.map((l) => asLine(l, j.vendor, claimed.has(l))).sort((x, y) => Number(y.sameVendor) - Number(x.sameVendor));
       review.push(row);
     }
@@ -292,6 +348,9 @@ export async function settle(ids: string[], payment: Payment | null, o: { by: st
   if (jobs.length !== want.size) return no(409, MOVED);
   const bare = jobs.find((j) => !j.match);
   if (bare) return no(400, `${bare.stock_number || bare.vin} has no line with that amount. Open it on its own. Nothing was saved.`);
+  const doubt = jobs.find((j) => j.why === "vendor" || (j.why === "sent" && !j.sameVendor));
+  if (doubt) return no(400, `${doubt.stock_number || doubt.vin}: that line is another vendor's. Open it on its own. Nothing was saved.`);
+  if (payment && jobs.some((j) => j.match!.paid_date)) return no(400, "Some of these lines are already paid. Use \"Right line\" for them. Nothing was saved.");
   return toLines(jobs.map((j) => ({ j, lineId: j.match!.id })), payment, o);
 }
 

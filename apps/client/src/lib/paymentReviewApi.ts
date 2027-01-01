@@ -27,7 +27,7 @@ export interface ReviewJob extends Job {
   sameVendor: boolean;
   together: number; // how many jobs the line covers together
   match: ReviewLine | null;
-  why: "nodate" | "unpaid" | "amount" | "shared" | "nocar" | "sent" | null;
+  why: "nodate" | "unpaid" | "near" | "vendor" | "amount" | "shared" | "nocar" | "sent" | null;
   lines: ReviewLine[];
 }
 export interface DoneJob extends Job {
