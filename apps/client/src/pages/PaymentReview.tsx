@@ -28,13 +28,13 @@ const today = () => {
 const lineWords = (l: ReviewLine) => [l.vendor, l.what].filter(Boolean).join(" · ") || "Recon line";
 const paidWords = (l: ReviewLine) => (l.paid_date ? `Paid ${l.paid_date}${l.check_number ? `, check ${l.check_number}` : ""}` : l.check_number ? `Check ${l.check_number}, no paid date` : "Not paid");
 
-const WHY: Record<NonNullable<ReviewJob["why"]>, { short: string; long: string }> = {
-  nodate: { short: "Check number, no paid date", long: "The line already has a check number. If that check went out, only the paid date is missing." },
-  unpaid: { short: "Line is not paid", long: "The car has a line with this amount, with no check number and no paid date." },
-  amount: { short: "No line with this amount", long: "The car has recon lines, but none with this amount." },
-  shared: { short: "More jobs than paid lines", long: "Several jobs on this car have this amount, and there are not enough paid lines for all of them." },
-  nocar: { short: "Car not in Stock Data", long: "Add the car first, or say there is nothing to pay." },
-  sent: { short: "Sent for a look", long: "This one was sent here to be checked by a person." },
+const WHY: Record<NonNullable<ReviewJob["why"]>, { short: string; todo: string; long: string }> = {
+  nodate: { short: "Check number, no paid date", todo: "Tick it and pick the date it was paid", long: "The line already has a check number. If that check went out, only the paid date is missing." },
+  unpaid: { short: "Line is not paid", todo: "Tick it and type the check and date, or still to pay", long: "The car has a line with this amount, with no check number and no paid date." },
+  amount: { short: "No line with this amount", todo: "Click Answer and pick the right line", long: "The car has recon lines, but none with this amount." },
+  shared: { short: "More jobs than paid lines", todo: "Click Answer and pick the right line", long: "Several jobs on this car have this amount, and there are not enough paid lines for all of them." },
+  nocar: { short: "Car not in Stock Data", todo: "Add the car, or click Answer", long: "Add the car first, or say there is nothing to pay." },
+  sent: { short: "Sent for a look", todo: "Click Answer and check the line", long: "This one was sent here to be checked by a person." },
 };
 const ANSWER = { line: "Matched to a line", added: "Added to the car", nothing: "Nothing to pay" } as const;
 
@@ -178,7 +178,7 @@ export default function PaymentReview() {
 
       <p className="text-sm">
         {tab === "clear" && "The car already has a paid line for the same amount, or one paid line that several jobs add up to. Confirm them together, or send any you are not sure about to Needs a look."}
-        {tab === "look" && "These need a person. Do a few at a time: what you answer is saved and leaves this list. Anything you type stays when the sheet is imported again."}
+        {tab === "look" && "Fleet Command says these recon jobs are not paid, and Stock Data could not tell for sure. Tell it what happened to each one, a few at a time. Each one you answer moves to Done."}
         {tab === "done" && "Every answer, newest first. Undo puts the job back on its list."}
         {tab === "look" && !!data?.clearWaiting && ` Another ${data.clearWaiting.toLocaleString()} already look paid and are not listed here, so you don't need to check them.`}
       </p>
@@ -304,8 +304,8 @@ export default function PaymentReview() {
                     </>
                   ) : (
                     <>
-                      {head("paid", tab === "clear" ? "Paid line here" : "Line here")}
-                      {tab === "look" && head("why", "Why it is here")}
+                      {head("paid", tab === "clear" ? "Paid line in Stock Data" : "Matching line in Stock Data")}
+                      {tab === "look" && head("why", "What is missing")}
                       {tab === "look" && <TableHead />}
                     </>
                   )}
@@ -364,7 +364,12 @@ export default function PaymentReview() {
                             <span className="text-muted-foreground">—</span>
                           )}
                         </TableCell>
-                        {tab === "look" && r.why && <TableCell title={WHY[r.why].long}>{WHY[r.why].short}</TableCell>}
+                        {tab === "look" && r.why && (
+                          <TableCell>
+                            <div>{WHY[r.why].short}</div>
+                            <div className="text-xs text-muted-foreground">{WHY[r.why].todo}</div>
+                          </TableCell>
+                        )}
                         {tab === "look" && (
                           <TableCell className="text-right">
                             <Button size="sm" variant="outline" className="h-8" onClick={() => setOpen(r)}>Answer</Button>
