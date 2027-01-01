@@ -5,6 +5,7 @@ import { clearAccessCache, ensureAccessTables } from "./access";
 import { recordSignIn, requestIp } from "./activityLog";
 import { getSetting } from "./appSettings";
 import { hashPassword, passwordProblem } from "./auth";
+import { emailHtml, emailText, type EmailContent } from "./emailLayout";
 import { emailReady, mayEmail, sendEmail } from "./email";
 import { clientBaseUrl } from "./quickbooks/config";
 import { oneAtATime } from "./signInLimit";
@@ -53,10 +54,43 @@ export function ensurePasswordResetTable(): Promise<void> {
 
 const hash = (code: string) => createHash("sha256").update(code).digest("hex");
 
-const html = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const body = (paragraphs: string[]) => `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1f2937;line-height:1.5">${paragraphs.map((p) => `<p>${p}</p>`).join("")}</div>`;
-const button = (link: string, label: string) => `<a href="${link}" style="display:inline-block;background:#1d4ed8;color:#ffffff;padding:10px 18px;border-radius:6px;text-decoration:none">${label}</a>`;
-const plainLink = (link: string) => `If the button does not work, copy this address into your browser:<br><span style="word-break:break-all">${link}</span>`;
+const greet = (name?: string | null) => (name?.trim() ? `Hello ${name.trim().split(/\s+/)[0]},` : "Hello,");
+
+/** What each of the three emails says (lib/emailLayout.ts draws it). */
+export function linkEmail(kind: LinkKind, to: { email: string; name?: string | null }, code: string): { subject: string; content: EmailContent } {
+  const site = clientBaseUrl();
+  // after the #, so the code is never sent to a server when the page opens (and stays out of its logs)
+  const link = `${site}/reset-password${kind === "welcome" ? "?welcome" : ""}#${code}`;
+  const greeting = greet(to.name);
+  if (kind === "welcome")
+    return {
+      subject: "Welcome to Stock Data",
+      content: {
+        preview: "Your account is ready. Choose your password to get started.",
+        title: "Welcome to Stock Data",
+        greeting,
+        intro: "Your account is ready. Choose a password to get started.",
+        button: "Choose your password",
+        link,
+        facts: [["Sign in at", site.replace(/^https?:\/\//, ""), site], ["Your email", to.email]],
+        notes: [`This link works once and expires in ${WELCOME_DAYS} days. If it has expired, use "Forgot your password?" on the sign-in page or ask Tech Support for a new one.`],
+      },
+    };
+  const reset = { title: "Choose a new password", greeting, button: "Choose a new password", link };
+  return kind === "reset"
+    ? {
+        subject: "Choose a new Stock Data password",
+        content: { ...reset, preview: "This link works once and expires in one hour.", intro: "Tech Support sent you this link to choose a new password for Stock Data.", notes: ["This link works once and expires in one hour. Your current password keeps working until you choose a new one."] },
+      }
+    : {
+        subject: "Reset your Stock Data password",
+        content: { ...reset, preview: "This link works once and expires in one hour.", intro: "We received a request to reset the password for your Stock Data account.", notes: ["This link works once and expires in one hour.", "If you did not ask for this, you can ignore this email. Your password stays the same."] },
+      };
+}
+const sendLinkEmail = (kind: LinkKind, to: { email: string; name?: string | null }, code: string) => {
+  const { subject, content } = linkEmail(kind, to, code);
+  return sendEmail(to.email, subject, emailHtml(content), emailText(content));
+};
 
 export const forgotPasswordOn = async () => emailReady() && !!(await getSetting("forgotPassword"));
 
@@ -83,17 +117,10 @@ export async function requestReset(req: Request, typed: string): Promise<string 
       ip_address: ip,
       expires_at: db.raw("now() + make_interval(mins => ?)", [LINK_MINUTES]),
     });
-    return { code, to: user.email as string };
+    return { code, to: { email: user.email as string, name: user.full_name as string | null } };
   });
   if (!made) return null;
-  // after the #, so the code is never sent to a server when the page opens (and stays out of its logs)
-  const link = `${clientBaseUrl()}/reset-password#${made.code}`;
-  await sendEmail(
-    made.to,
-    "Reset your Stock Data password",
-    `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1f2937;line-height:1.5"><p>Hello,</p><p>Someone asked to reset the password for your Stock Data sign-in. To choose a new one:</p><p><a href="${link}" style="display:inline-block;background:#1d4ed8;color:#ffffff;padding:10px 18px;border-radius:6px;text-decoration:none">Choose a new password</a></p><p>The link works once, for one hour. If the button does not work, copy this address into your browser:<br><span style="word-break:break-all">${link}</span></p><p>If you did not ask for this, ignore this email. Your password stays the same.</p></div>`,
-    `Hello,\n\nSomeone asked to reset the password for your Stock Data sign-in. To choose a new one, open this link:\n\n${link}\n\nThe link works once, for one hour. If you did not ask for this, ignore this email. Your password stays the same.\n`,
-  );
+  await sendLinkEmail("forgot", made.to, made.code);
   return made.code;
 }
 
@@ -132,36 +159,7 @@ export async function sendLink(userId: string, kind: "welcome" | "reset", by: st
     return r.id as string;
   });
   if (!row) return no("one was sent less than a minute ago");
-  const site = clientBaseUrl();
-  const link = `${site}/reset-password${kind === "welcome" ? "?welcome" : ""}#${code}`;
-  const hello = user.full_name ? `Hello ${user.full_name},` : "Hello,";
-  const ok =
-    kind === "welcome"
-      ? await sendEmail(
-          user.email,
-          "Your Stock Data access",
-          body([
-            html(hello),
-            "You now have access to Stock Data. Choose your password to get started:",
-            button(link, "Choose your password"),
-            `After that, sign in at <a href="${site}">${site}</a> with this email address: <b>${html(user.email)}</b>`,
-            `The link works once, for ${WELCOME_DAYS} days. If it has run out, use "Forgot your password?" on the sign-in page or ask Tech Support for a new one.`,
-            plainLink(link),
-          ]),
-          `${hello}\n\nYou now have access to Stock Data. To get started, open this link and choose your password:\n\n${link}\n\nAfter that, sign in at ${site} with this email address: ${user.email}\n\nThe link works once, for ${WELCOME_DAYS} days. If it has run out, use "Forgot your password?" on the sign-in page or ask Tech Support for a new one.\n`,
-        )
-      : await sendEmail(
-          user.email,
-          "Choose a new Stock Data password",
-          body([
-            html(hello),
-            "Tech Support sent you this link to choose a new password for Stock Data:",
-            button(link, "Choose a new password"),
-            "The link works once, for one hour. Until you use it, your current password stays the same.",
-            plainLink(link),
-          ]),
-          `${hello}\n\nTech Support sent you this link to choose a new password for Stock Data:\n\n${link}\n\nThe link works once, for one hour. Until you use it, your current password stays the same.\n`,
-        );
+  const ok = await sendLinkEmail(kind, { email: user.email, name: user.full_name }, code);
   if (!ok) {
     await db("password_reset").where({ id: row }).del(); // so it can be tried again at once
     return no("the email could not be sent");
