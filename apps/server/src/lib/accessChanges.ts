@@ -576,7 +576,7 @@ export async function runAccessChange(action: AccessAction, opts: RunOptions): P
       impact.users = 0;
       impact.lost = [];
       const n = effectiveFor(after, a.userId!).size;
-      impact.lines = [`${a.full_name} can sign in with the temporary password shown next, and gets the ${n} permission${n === 1 ? "" : "s"} of ${groupLabel(after, a.group)}.`];
+      impact.lines = [`${a.full_name} can sign in once they have a password, and gets the ${n} permission${n === 1 ? "" : "s"} of ${groupLabel(after, a.group)}.`];
     } else if (a.type === "user_password") {
       const u = before.users.get(a.userId)!;
       impact.lines = [`${who(u)} is signed out everywhere and must choose a new password the next time they sign in.`];

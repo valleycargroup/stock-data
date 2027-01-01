@@ -406,6 +406,7 @@ const CATALOGUE: Record<string, { area: string; action: string }> = {
   "PUT /api/settings/access/switches": { area: "Settings", action: "Changed an access switch" },
   "POST /api/settings/access/restore/:id": { area: "Settings", action: "Restored an access change" },
   "POST /api/settings/users/change": { area: "Settings", action: "Changed a person's sign-in" },
+  "POST /api/settings/users/email": { area: "Settings", action: "Emailed people a password link" },
   "POST /api/settings/book/channels/order": { area: "Settings", action: "Reordered channels" },
   "POST /api/settings/book/channels": { area: "Settings", action: "Added a channel" },
   "PUT /api/settings/book/channels/:id": { area: "Settings", action: "Changed a channel" },
