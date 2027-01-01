@@ -318,6 +318,14 @@ router.get("/:id", async (req, res) => {
       const mine = commissions.filter((c) => foldName(c.staff_id) === me);
       return res.json({ success: true, data: { ...withoutPack(vehicle), costLines, commissions: mine } });
     }
+    // everyone's commission on the car: only for someone who may see it elsewhere (payroll totals, a car's money) or types
+    // it in here. Accounts Payable opens a car to pay for it, so they get the car without it.
+    const seesCommissions =
+      (can(req, "payroll.view") && !can(req, "payroll.own_row_only")) ||
+      can(req, "vehicles.money") ||
+      can(req, "vehicles.ws_hand_entry") ||
+      can(req, "buy_center.hand_entry");
+    if (!seesCommissions) return res.json({ success: true, data: { ...vehicle, costLines, commissions: [], commissionsHidden: true, overrides, owners } });
     return res.json({ success: true, data: { ...vehicle, costLines, commissions, overrides, owners } });
   } catch (error) {
     console.error("Failed to load vehicle", error);
