@@ -6,6 +6,7 @@ import { hashPassword, passwordProblem, signToken, verifyPassword } from "../lib
 import { requireAuth } from "../middleware/requireAuth";
 import { clearAccessCache, ensureAccessTables, sessionUser } from "../lib/access";
 import { ensureActivityTables, recordSignIn } from "../lib/activityLog";
+import { ResetRefused, forgotPasswordOn, requestReset, useReset } from "../lib/passwordReset";
 import { BLOCKED_REASON, minutesBlocked, oneAtATime } from "../lib/signInLimit";
 
 const router = Router();
@@ -141,6 +142,29 @@ router.post("/password", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Failed to change the password", error);
     return res.status(500).json({ success: false, message: "Failed to change the password" });
+  }
+});
+
+// Forgot password (no session; lib/passwordReset.ts). /options: whether the sign-in page offers it.
+router.get("/options", async (_req, res) => {
+  res.json({ success: true, data: { forgotPassword: await forgotPasswordOn().catch(() => false) } });
+});
+router.post("/forgot", (req, res) => {
+  const b = z.object({ email: z.string().trim().email().max(200) }).safeParse(req.body);
+  if (!b.success) return res.status(400).json({ success: false, message: "Type your email address" });
+  void requestReset(req, b.data.email).catch((e) => console.error("Failed to make a password link", e));
+  return res.json({ success: true });
+});
+router.post("/reset", async (req, res) => {
+  const b = z.object({ code: z.string().min(20).max(200), next: z.string().min(1).max(1000) }).safeParse(req.body);
+  if (!b.success) return res.status(400).json({ success: false, message: "Type a new password" });
+  try {
+    await useReset(req, b.data.code, b.data.next);
+    return res.json({ success: true });
+  } catch (error) {
+    if (error instanceof ResetRefused) return res.status(400).json({ success: false, message: error.message });
+    console.error("Failed to reset the password", error);
+    return res.status(500).json({ success: false, message: "Failed to save the new password" });
   }
 });
 

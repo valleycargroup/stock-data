@@ -1,6 +1,7 @@
 import db from "./db";
 import { ensureUserTable } from "./schema";
 import { ensureAppSettingTables } from "./appSettings";
+import { accessLocks } from "./accessLocks";
 import { BUILT_IN_GROUPS, PERMISSIONS, TECH_SUPPORT, effectivePermissions, type Override, type Source } from "./permissions";
 
 // Settings > Access: the tables behind the permission catalogue (lib/permissions.ts), the sync that runs on start,
@@ -174,16 +175,17 @@ export async function loadUserAccess(userId: string): Promise<UserAccess> {
     // an unknown or switched-off account has no access (the old payroll check already refused them)
     access = { userId, group: user?.role ?? "", active: false, isTechSupport: false, permissions: new Map(), ...extra };
   } else {
-    const [groupRows, overrides] = await Promise.all([
+    const [groupRows, overrides, locks] = await Promise.all([
       db("access_group_permission").where({ group_key: user.role, enabled: true }).select("permission"),
       db("app_user_permission_override").where({ user_id: userId }).select("permission", "effect"),
+      accessLocks(),
     ]);
     access = {
       userId,
       group: user.role,
       active: true,
       isTechSupport: user.role === TECH_SUPPORT,
-      permissions: effectivePermissions(user.role, groupRows.map((r) => r.permission as string), overrides as Override[]),
+      permissions: effectivePermissions(user.role, groupRows.map((r) => r.permission as string), overrides as Override[], locks),
       ...extra,
     };
   }

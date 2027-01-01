@@ -48,6 +48,11 @@ const NAMES: Record<string, string> = {
   qb_lookback_days: "QuickBooks look back (days)",
   qb_seller_accounts: "QuickBooks accounts that mean paying a seller",
   auction_d2d: "D2D sales from the Auction",
+  testing_tab: "Access: Testing tab on this site",
+  tech_only_testing: "Access: Testing for Tech Support only",
+  tech_only_proposals: "Access: Proposed Changes for Tech Support only",
+  tech_only_quickbooks: "Access: QuickBooks for Tech Support only",
+  forgot_password: "Access: forgot password link on the sign-in page",
   help_tips_everyone: "Explanations on labels for everyone",
   apps_beat_sheet: "The apps win over the spreadsheet",
   crm_pull_minutes: "CRM pull timing",
@@ -359,7 +364,7 @@ const Settings = () => {
         />
       </Section>
 
-      <QuickBooksCard />
+      {can(user, "quickbooks.view") && <QuickBooksCard />}
 
       <p className="text-sm text-muted-foreground">How the book counts what these feeds bring in (D2D costs, blanks, unwinds and the rest) is on the Book Rules tab.</p>
       </>

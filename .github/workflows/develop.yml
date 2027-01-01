@@ -34,6 +34,8 @@ name: Deploy Stock Data (dev)
 #   STOCKDATA_DEV_QBO_CLIENT_ID, STOCKDATA_DEV_QBO_CLIENT_SECRET (optional: QuickBooks payment dates, the Intuit app's
 #   development keys, sandbox companies; add <APP_URL>/api/quickbooks/callback to the Intuit app's redirect URIs),
 #   STOCKDATA_DEV_CRM_WEB_URL, STOCKDATA_DEV_FLEET_COMMAND_WEB_URL, STOCKDATA_DEV_AUCTION_WEB_URL
+#   STOCKDATA_SENDGRID_API_KEY, STOCKDATA_SENDGRID_FROM_EMAIL (optional: the forgotten-password email; without them the
+#   sign-in page has no "Forgot your password?" link), STOCKDATA_DEV_EMAIL_ONLY_TO (the only addresses dev may email)
 
 on:
     push:
@@ -154,6 +156,9 @@ jobs:
                       CRM_WEB_URL=${{ secrets.STOCKDATA_DEV_CRM_WEB_URL }}
                       FLEET_COMMAND_WEB_URL=${{ secrets.STOCKDATA_DEV_FLEET_COMMAND_WEB_URL }}
                       AUCTION_WEB_URL=${{ secrets.STOCKDATA_DEV_AUCTION_WEB_URL }}
+                      SENDGRID_API_KEY=${{ secrets.STOCKDATA_SENDGRID_API_KEY }}
+                      SENDGRID_FROM_EMAIL=${{ secrets.STOCKDATA_SENDGRID_FROM_EMAIL }}
+                      EMAIL_ONLY_TO=${{ secrets.STOCKDATA_DEV_EMAIL_ONLY_TO }}
                       DEV_LOGIN_ENABLED=false
                       TEST_DATA_ENABLED=false
               # sent on stdin, so no secret is put on a command line

@@ -89,7 +89,7 @@ export const PERMISSIONS: PermissionDef[] = [
   p("feeds.pause", "App feeds", "Pause and resume a feed", "The Pause sync / Resume sync button on the CRM, Fleet Command and Auction pages."),
 
   p("settings.view", "Settings", "Open Settings", "Connections, Book setup, Help and the Change log, and every switch on them."),
-  p("settings.access", "Settings", "Manage access", "The Access tab: which group has which permission, each person's group, and extra or removed permissions. Anyone with this can give themselves anything."),
+  p("settings.access", "Settings", "Manage access", "The Access tab: which group has which permission, each person's group, and extra or removed permissions; and the Users tab: add people, reset passwords, turn people off. Tech Support only, always."),
 
   p("testing.view", "Testing", "Open Testing", "The test plan, results, screenshots and test data."),
 
@@ -211,10 +211,11 @@ export interface Override {
 
 // What a person can do: their group's permissions + grants − removals. Tech Support: every allow permission,
 // no limits, overrides ignored.
-export function effectivePermissions(groupKey: string, groupPerms: Iterable<string>, overrides: Override[]): Map<string, Source> {
+// locks (lib/accessLocks.ts): what only Tech Support may have, and what is off for everyone on this server.
+export function effectivePermissions(groupKey: string, groupPerms: Iterable<string>, overrides: Override[], locks: { techOnly: Set<string>; off: Set<string> }): Map<string, Source> {
   const out = new Map<string, Source>();
   if (groupKey === TECH_SUPPORT) {
-    for (const k of ALLOW_KEYS) out.set(k, "tech_support");
+    for (const k of ALLOW_KEYS) if (!locks.off.has(k)) out.set(k, "tech_support");
     return out;
   }
   for (const k of groupPerms) if (PERMISSION_KEYS.has(k)) out.set(k, "group");
@@ -223,5 +224,6 @@ export function effectivePermissions(groupKey: string, groupPerms: Iterable<stri
     if (o.effect === "grant" && !out.has(o.permission)) out.set(o.permission, "grant");
     if (o.effect === "remove") out.delete(o.permission);
   }
+  for (const k of [...locks.techOnly, ...locks.off]) out.delete(k);
   return out;
 }

@@ -19,7 +19,7 @@ import {
   Activity,
   Contact,
   Banknote,
-  FileWarning,
+  History,
   Inbox,
   BookCheck,
 } from "lucide-react";
@@ -27,7 +27,7 @@ import { can, type AuthUser } from "@/lib/api";
 
 // Each tab needs one permission (Settings > Access); it is the same permission the server checks on that tab's
 // routes (apps/server/src/app.ts), so the nav never offers a tab that would answer "Not permitted".
-// Import Reports: open to anyone who may upload any sheet (each report is seen with its own sheet's upload permission)
+// Upload History (called Import Reports until 2027-01-01; the address is still /import-reports): open to anyone who may upload any sheet (each report is seen with its own sheet's upload permission)
 export const UPLOAD_PERMISSIONS = [
   "vehicles.upload_stock_data", "reps.upload_comm", "buy_center.upload", "recon.upload", "transport.upload", "d2d.upload",
   "d2d.upload_goodwill", "d2d.upload_costs", "dealers.upload_check_status", "titles.upload", "titles.upload_driveway",
@@ -56,7 +56,7 @@ export const NAV_ITEMS: { to: string; label: string; icon: typeof LayoutDashboar
   { to: "/auction-feed", label: "Auction", icon: Gavel, permission: "auction_feed.view" },
   { to: "/quickbooks", label: "QuickBooks", icon: BookCheck, permission: "quickbooks.view" },
   { to: "/rules", label: "Rules & Data Check", icon: ShieldCheck, permission: "rules.view" },
-  { to: "/import-reports", label: "Import Reports", icon: FileWarning, permission: UPLOAD_PERMISSIONS },
+  { to: "/import-reports", label: "Upload History", icon: History, permission: UPLOAD_PERMISSIONS },
   { to: "/people", label: "People", icon: Contact, permission: "people.view" },
   { to: "/settings", label: "Settings", icon: Settings, permission: "settings.view" },
   { to: "/testing", label: "Testing", icon: FlaskConical, permission: "testing.view" },

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import db from "./db";
 import { foldName } from "./nameFold";
 import { clearAccessCache, ensureAccessTables } from "./access";
+import { accessLocks, type AccessLocks } from "./accessLocks";
 import { ACCESS_PERMISSION, ALLOW_KEYS, BUILT_IN_GROUPS, PERMISSIONS, TECH_SUPPORT, effectivePermissions, permissionDef, type Override, type Source } from "./permissions";
 
 // Every change made in Settings > Access goes through runAccessChange, the same way Book setup changes go
@@ -60,6 +61,7 @@ export interface AccessState {
   groupPerms: Map<string, Set<string>>;
   users: Map<string, UserRow>;
   overrides: Map<string, Map<string, OverrideRow>>;
+  locks: AccessLocks; // what only Tech Support may have (lib/accessLocks.ts)
 }
 
 export async function loadAccessState(q: Knex | Knex.Transaction = db): Promise<AccessState> {
@@ -70,7 +72,7 @@ export async function loadAccessState(q: Knex | Knex.Transaction = db): Promise<
     q("app_user").select("id", "email", "full_name", "role", "active", "staff_id").orderBy("email"),
     q("app_user_permission_override").select("user_id", "permission", "effect", "reason", "created_by", "created_at"),
   ]);
-  const s: AccessState = { groups: new Map(), groupPerms: new Map(), users: new Map(), overrides: new Map() };
+  const s: AccessState = { groups: new Map(), groupPerms: new Map(), users: new Map(), overrides: new Map(), locks: await accessLocks() };
   // built-in groups first, in their own order (Tech Support, Full admin, …), then added groups oldest first
   const rank = (k: string) => { const i = BUILT_IN_GROUPS.findIndex((b) => b.key === k); return i < 0 ? BUILT_IN_GROUPS.length : i; };
   for (const g of [...(groups as GroupRow[])].sort((a, b) => rank(a.key) - rank(b.key))) {
@@ -92,6 +94,7 @@ function cloneState(s: AccessState): AccessState {
     groupPerms: new Map([...s.groupPerms].map(([k, v]) => [k, new Set(v)])),
     users: new Map([...s.users].map(([k, v]) => [k, { ...v }])),
     overrides: new Map([...s.overrides].map(([k, v]) => [k, new Map([...v].map(([pk, pv]) => [pk, { ...pv }]))])),
+    locks: s.locks,
   };
 }
 
@@ -99,7 +102,7 @@ export function effectiveFor(s: AccessState, userId: string): Map<string, Source
   const u = s.users.get(userId);
   if (!u || !u.active) return new Map();
   const ov: Override[] = [...(s.overrides.get(userId) ?? new Map<string, OverrideRow>())].map(([permission, o]) => ({ permission, effect: o.effect }));
-  return effectivePermissions(u.role, s.groupPerms.get(u.role) ?? [], ov);
+  return effectivePermissions(u.role, s.groupPerms.get(u.role) ?? [], ov, s.locks);
 }
 
 const who = (u: UserRow | undefined) => (u ? u.full_name || u.email : "someone");
@@ -126,11 +129,15 @@ function apply(s: AccessState, a: AccessAction): void {
   const needUser = (id: string) => {
     if (!s.users.has(id)) throw new AccessRefused("That person does not exist", 404);
   };
+  const notLocked = (k: string) => {
+    if (s.locks.techOnly.has(k)) throw new AccessRefused(`"${permLabel(k)}" is for Tech Support only; it cannot be given to anyone else`);
+  };
   switch (a.type) {
     case "group_perm": {
       needGroup(a.group);
       if (!permissionDef(a.permission)) throw new AccessRefused("That permission does not exist", 404);
       if (a.group === TECH_SUPPORT) throw new AccessRefused("Tech Support always has every permission; it cannot be changed");
+      if (a.enabled) notLocked(a.permission);
       const set = s.groupPerms.get(a.group)!;
       if (set.has(a.permission) === a.enabled) throw new AccessRefused("Nothing to change");
       if (a.enabled) set.add(a.permission);
@@ -151,6 +158,7 @@ function apply(s: AccessState, a: AccessAction): void {
         : a.copyFrom
           ? a.copyFrom === TECH_SUPPORT ? new Set(ALLOW_KEYS) : new Set(s.groupPerms.get(a.copyFrom))
           : new Set<string>();
+      for (const k of s.locks.techOnly) from.delete(k);
       s.groupPerms.set(key, from);
       return;
     }
@@ -190,6 +198,7 @@ function apply(s: AccessState, a: AccessAction): void {
       if (!permissionDef(a.permission)) throw new AccessRefused("That permission does not exist", 404);
       const u = s.users.get(a.userId)!;
       if (u.role === TECH_SUPPORT) throw new AccessRefused("Tech Support always has every permission; give or take away permissions from other people");
+      if (a.effect === "grant") notLocked(a.permission);
       if (!s.overrides.has(a.userId)) s.overrides.set(a.userId, new Map());
       const m = s.overrides.get(a.userId)!;
       const cur = m.get(a.permission)?.effect ?? null;

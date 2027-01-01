@@ -1,12 +1,41 @@
 import { Router, type Response } from "express";
 import { z } from "zod";
 import { PERMISSIONS, TECH_SUPPORT } from "../lib/permissions";
+import { clearAccessCache } from "../lib/access";
+import { diffFields, noteChange } from "../lib/activityLog";
+import { getSetting, setSetting, type SettingName } from "../lib/appSettings";
+import { emailReady } from "../lib/email";
 import { AccessRefused, effectiveFor, loadAccessState, restoreAccessChange, runAccessChange, type AccessAction } from "../lib/accessChanges";
 
 // Settings > Access (mounted in app.ts behind "Manage access", settings.access). Everything about who may do what:
 // the permission catalogue (lib/permissions.ts), the groups, each person's group and overrides. Every change goes
 // through lib/accessChanges.ts (impact, the fixed rules, the change log with Restore).
 const router = Router();
+
+// The switches at the top of the page. Only Tech Support can reach them (Manage access is theirs alone).
+const SWITCHES: { name: SettingName; label: string; help: string }[] = [
+  { name: "testingTab", label: "Testing tab on this site", help: "Off: nobody can open Testing here, Tech Support included. It starts off on the live site. Test data can never be made on the live site, on or off." },
+  { name: "testingTechOnly", label: "Testing: Tech Support only", help: "On: nobody else can open it, whatever their group or own permissions say. Off: the boxes below decide." },
+  { name: "proposalsTechOnly", label: "Proposed Changes: Tech Support only", help: "On: nobody else can see, approve or reject a change proposed from outside Stock Data. Off: the boxes below decide." },
+  { name: "quickbooksTechOnly", label: "QuickBooks: Tech Support only", help: "On: nobody else can open the QuickBooks page or change its settings. Off: the boxes below decide." },
+  { name: "forgotPassword", label: "Forgot password link on the sign-in page", help: "On: a person can have a link emailed to them to choose a new password. It works once, for an hour. Off: only Tech Support can reset a password." },
+];
+
+// PUT /switches { name, on }
+router.put("/switches", async (req, res) => {
+  const b = z.object({ name: z.string(), on: z.boolean() }).safeParse(req.body);
+  const sw = b.success ? SWITCHES.find((x) => x.name === b.data.name) : undefined;
+  if (!b.success || !sw) return res.status(400).json({ success: false, message: "Say which switch" });
+  try {
+    const was = await getSetting(sw.name);
+    if (was !== b.data.on) await setSetting(sw.name, b.data.on, req.user?.email ?? null);
+    clearAccessCache();
+    noteChange(req, { recordType: "setting", recordId: sw.name, recordLabel: sw.label, changes: diffFields({ on: was }, { on: b.data.on }) });
+    return res.json({ success: true });
+  } catch (error) {
+    return fail(res, error, "save the switch");
+  }
+});
 
 router.get("/", async (req, res) => {
   try {
@@ -28,10 +57,14 @@ router.get("/", async (req, res) => {
     const groups = [...s.groups.values()].map((g) => ({
       ...g,
       locked: g.key === TECH_SUPPORT,
-      permissions: g.key === TECH_SUPPORT ? PERMISSIONS.filter((x) => x.kind === "allow").map((x) => x.key) : [...(s.groupPerms.get(g.key) ?? [])],
+      permissions: g.key === TECH_SUPPORT ? PERMISSIONS.filter((x) => x.kind === "allow").map((x) => x.key) : [...(s.groupPerms.get(g.key) ?? [])].filter((k) => !s.locks.techOnly.has(k)),
       users: [...s.users.values()].filter((u) => u.role === g.key && u.active).length,
     }));
-    return res.json({ success: true, data: { permissions: PERMISSIONS, groups, users, me: req.user!.sub } });
+    const switches = await Promise.all(SWITCHES.map(async (x) => ({ ...x, on: !!(await getSetting(x.name)) })));
+    return res.json({
+      success: true,
+      data: { permissions: PERMISSIONS.map((x) => ({ ...x, tech_only: s.locks.techOnly.has(x.key) })), groups, users, me: req.user!.sub, switches, emailReady: emailReady() },
+    });
   } catch (error) {
     console.error("Failed to load access", error);
     return res.status(500).json({ success: false, message: "Failed to load access" });

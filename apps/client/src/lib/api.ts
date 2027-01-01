@@ -39,7 +39,7 @@ api.interceptors.response.use(
     // on every call. Drop the session and go to the sign-in page, which shows why (not on the sign-in or
     // change-password calls themselves, whose refusals are shown where they happen).
     const url = String(error?.config?.url ?? "");
-    if (error?.response?.status === 401 && localStorage.getItem(TOKEN_STORAGE_KEY) && !/\/api\/auth\/(login|password|dev\/)/.test(url)) {
+    if (error?.response?.status === 401 && localStorage.getItem(TOKEN_STORAGE_KEY) && !/\/api\/auth\/(login|password|options|forgot|reset|dev\/)/.test(url)) {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
       try {
         sessionStorage.setItem(SIGNED_OUT_KEY, typeof message === "string" && message.trim() ? message : "Your session has ended. Sign in again.");
@@ -98,6 +98,17 @@ export const authApi = {
     const response = await api.get<{ success: boolean; data: AuthUser; message?: string }>("/api/auth/me");
     if (!response.data.success) throw new Error(response.data.message ?? "Failed to load current user");
     return response.data.data;
+  },
+  // Forgot password (no session)
+  async options(): Promise<{ forgotPassword: boolean }> {
+    const response = await api.get<{ success: boolean; data: { forgotPassword: boolean } }>("/api/auth/options");
+    return response.data.data;
+  },
+  async forgotPassword(email: string): Promise<void> {
+    await api.post("/api/auth/forgot", { email });
+  },
+  async resetPassword(code: string, next: string): Promise<void> {
+    await api.post("/api/auth/reset", { code, next });
   },
   // Change my password / the forced change: ends every other session and hands back a new one for this browser
   async changePassword(current: string, next: string): Promise<{ token: string; user: AuthUser }> {
@@ -1368,7 +1379,7 @@ export interface VehicleImportResult {
   rawRows: number;
   uniqueVehicles: number;
   processed: number;
-  // what the upload did not take, kept as a report (Vehicles > Import reports)
+  // what the upload did not take, kept as a report (Upload History)
   reportId?: string;
   reportCounts?: Record<ImportReportKind, number>;
 }
@@ -1400,7 +1411,7 @@ export interface ImportReportLine {
 export const importReportsApi = {
   async list(): Promise<ImportReportSummary[]> {
     const response = await api.get<ApiResponse<ImportReportSummary[]>>("/api/import-reports");
-    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the import reports");
+    if (!response.data.success) throw new Error(response.data.message ?? "Failed to load the upload history");
     return response.data.data;
   },
   async get(id: string): Promise<{ report: ImportReportSummary; lines: ImportReportLine[] }> {
@@ -1761,6 +1772,13 @@ export interface AccessPermission {
   label: string;
   description: string;
   kind: "allow" | "limit";
+  tech_only?: boolean; // only Tech Support may have it: always (Manage access), or while its switch is on
+}
+export interface AccessSwitch {
+  name: string;
+  label: string;
+  help: string;
+  on: boolean;
 }
 export interface AccessGroup {
   key: string;
@@ -1793,6 +1811,8 @@ export interface AccessData {
   groups: AccessGroup[];
   users: AccessUser[];
   me: string;
+  switches: AccessSwitch[];
+  emailReady: boolean;
 }
 export type AccessAction =
   | { type: "group_perm"; group: string; permission: string; enabled: boolean }
@@ -1824,6 +1844,9 @@ export const accessApi = {
   async change(action: AccessAction, extra: { preview?: boolean; reason?: string; confirm?: string }): Promise<AccessPreview> {
     const r = await api.post<ApiResponse<AccessPreview>>("/api/settings/access/change", { action, ...extra });
     return r.data.data;
+  },
+  async setSwitch(name: string, on: boolean): Promise<void> {
+    await api.put("/api/settings/access/switches", { name, on });
   },
   async restore(changeId: string, extra: { preview?: boolean; reason?: string; confirm?: string }): Promise<AccessPreview> {
     const r = await api.post<ApiResponse<AccessPreview>>(`/api/settings/access/restore/${changeId}`, extra);

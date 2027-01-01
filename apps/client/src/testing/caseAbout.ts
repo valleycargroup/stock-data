@@ -414,6 +414,11 @@ export const CASE_ABOUT: Record<string, CaseAbout> = {
     does: "It shows every thing a person may see or do, grouped by tab, with one column of tick boxes per group (Tech Support, Full admin, Wholesale rep and so on). Ticking or unticking a box changes it for everyone in that group. Before access is taken away, a red warning names who loses it, and nothing saves until the group name and a reason are typed; the change is logged and can be restored.",
     why: "This is what controls who can see the company's money. If it were wrong, people could see figures they should not, or lose a tab they need without warning.",
   },
+  "settings-access-tech-only": {
+    feature: "The \"Tech Support only\" switches on the Settings \"Access\" tab.",
+    does: "Testing, Proposed Changes and QuickBooks are each kept to Tech Support while their switch is on, whatever a group or person is ticked for. Access and Users are always Tech Support only. Two more switches turn the Testing tab off on this site and the forgot password link on or off.",
+    why: "These pages can change who sees the company's money, or the book itself. If a lock failed, someone could give themselves access or approve a change that should have been checked.",
+  },
   "settings-access-people": {
     feature: "\"Open and close pay runs\" on the Settings \"Access\" tab, and one person's permissions under \"Show\" on the \"Users\" tab.",
     does: "\"Open and close pay runs\" lists who may run payroll, with Turn on / Turn off; Tech Support always has it. \"Show\" on a person lists every permission they have, marking the ones \"Given to this person\" or taken away from them beyond their group, and lets Tech Support give or take away one permission with a reason. Some rules are fixed: there is always at least one Tech Support person, and reps' limits (\"only their own cars\" and \"only their own payroll row\") are shown in an amber box.",

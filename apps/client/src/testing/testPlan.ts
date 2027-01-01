@@ -1675,7 +1675,7 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s(
         'Open Settings and click the "Access" tab at the top.',
-        'The address ends ?tab=access. Three cards: "Permissions", "Open and close pay runs" and "People" (only a button "Open the Users tab": people are managed on the Users tab).\n• Permissions: one column per group (Tech Support, Full admin, Wholesale rep, Title admin, Transportation, D2D admin), each with how many people are in it; rows grouped under the tab names (Dashboard, Vehicles … Help) with a short explanation under each\n• Tech Support’s column is ticked all the way down and greyed out ("always all"); its Limit rows show —\n• "Only their own cars" and "Only their own payroll row" carry a yellow "Limit" label and are ticked only for Wholesale rep',
+        'The address ends ?tab=access. Five cards: "Tech Support only" (five switches), "Groups", "Permissions", "Open and close pay runs" and "People" (only a button "Open the Users tab": people are managed on the Users tab).\n• Permissions: one column per group (Tech Support, Full admin, Wholesale rep, Title admin, Transportation, D2D admin), each with how many people are in it; rows grouped under the tab names (Dashboard, Vehicles … Help) with a short explanation under each\n• Tech Support’s column is ticked all the way down and greyed out ("always all"); its Limit rows show —\n• "Only their own cars" and "Only their own payroll row" carry a yellow "Limit" label and are ticked only for Wholesale rep',
       ),
       s(
         'In the Full admin column untick "Open Recon".',
@@ -1692,6 +1692,20 @@ export const TEST_PLAN: TestCase[] = [
         'Open Settings, click the "Change log" tab and press "Restore" on the newest row ("Access: a group’s permission", From "Full admin · Open Recon: on", To "off", Why "testing the access grid", Cars / people "1 lose access"). Give a reason (e.g. "put it back") and press "Restore".',
         'The small dialog says "Nobody loses access they have now." and "1 person gets "Open Recon"". Toast "Saved". A new row "a Restore" sits on top, and the Access tab shows Open Recon ticked again for Full admin.',
       ),
+    ],
+  },
+  {
+    id: "settings-access-tech-only",
+    tab: "Settings",
+    title: "Access: pages kept to Tech Support, and the forgot password link",
+    scenarios: [],
+    steps: [
+      s('Open Settings and click the "Access" tab. Read the first card, "Tech Support only".', 'Five switches, all On on this site:\n• Testing tab on this site\n• Testing: Tech Support only\n• Proposed Changes: Tech Support only\n• QuickBooks: Tech Support only\n• Forgot password link on the sign-in page'),
+      s('Scroll to "Permissions" and read the rows "Open the QuickBooks page", "Manage access", "Open Testing" and "Review proposed changes".', 'Tech Support is ticked; every other column says "Tech Support only" instead of a box.'),
+      s('Press "Turn off" on "QuickBooks: Tech Support only", then tick "Open the QuickBooks page" for Full admin (reason "testing the switch").', 'The boxes come back on that row, and the tick saves.'),
+      s('Press "Turn on" on "QuickBooks: Tech Support only".', 'The row says "Tech Support only" again. Signed in as Dev Admin there is no QuickBooks in the sidebar, although Full admin was ticked.'),
+      s('Turn the switch off, untick the box, and turn the switch on again.', 'Everything is as it was. Each change is in the Change log tab.'),
+      s('Click the "Users" tab, press "Show" on Dev Admin and open the "Pick a permission" list.', '"Manage access", "Open Testing", "Review proposed changes" and "Open the QuickBooks page" are not in the list.'),
     ],
   },
   {
@@ -2333,7 +2347,7 @@ export const TEST_PLAN: TestCase[] = [
     steps: [
       s('CRM page: the card "Bought in the CRM, not in the book".', "Under the table: Showing 1-50 of the whole count, Rows per page, and page buttons. Page 2 shows the next 50; the filter box searches every row, not only the first 200, and goes back to page 1."),
       s("Open a number that lists cars (Buyers & Sellers, Dashboard, Rules, Titles, Recon).", "The dialog shows 100 cars to a page with the same pager."),
-      s("People, Dealers, Dealer Names, Seller Payments, Titles owed, Import Reports, Payroll's waiting lines, Recon / Transport lines not matched to a car.", "Each list longer than a page has the pager under it; a shorter list shows none."),
+      s("People, Dealers, Dealer Names, Seller Payments, Titles owed, Upload History, Payroll's waiting lines, Recon / Transport lines not matched to a car.", "Each list longer than a page has the pager under it; a shorter list shows none."),
       s("Settings > Book setup > Buy Center commission.", "Roles paid $0 everywhere (searcher, agent) are hidden; the button shows them again."),
     ],
   },
@@ -2621,7 +2635,7 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: [],
     steps: [
       SIGN_IN(ADMIN, "Dashboard"),
-      s("Look down the left sidebar.", 'No "Proposed Changes" (Full admin does not have "Review proposed changes" until Tech Support gives it in Settings > Access).'),
+      s("Look down the left sidebar.", 'No "Proposed Changes" (Tech Support only, while its switch on Settings > Access is on).'),
       BACK_TO_SUPPORT,
     ],
   },
@@ -3027,24 +3041,24 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: [],
     steps: [
       s('On Seller Payments set a car\'s date we paid to today. Save a STOCK_DATA CSV where that car has a different PAID FOR DATE, plus a row with no VIN, a DUMMY row, the same VIN twice (an older ENTER DATE first) and "next week" as a SALE DATE.', "The file is ready."),
-      s("On Vehicles press Import STOCK_DATA CSV and pick the file.", 'Toast "Import complete" with the rows not imported, values not readable and values not changed, and a link "See the import report".'),
+      s("On Vehicles press Import STOCK_DATA CSV and pick the file.", 'Toast "Import complete" with the rows not imported, values not readable and values not changed, and a link "See what was not taken".'),
       s("Open the car.", "Its date we paid is still the one set on Seller Payments."),
       s("Follow the link.", "Rows not imported: the no-VIN row, the DUMMY row and the older row of the VIN (the newer row named). Could not be read: SALE DATE \"next week\". Not changed: PAID FOR DATE, the sheet's date beside Stock Data's, \"Changed by hand in Stock Data by <you>\"."),
       s('Tick Fixed on one line, then press "Download to send".', "The line greys out and hides with Hide fixed on; the CSV has one line per thing not taken with the why, without the fixed line."),
-      s("Open Vehicles > Import Reports.", "The upload is listed with its counts and how many lines are still to fix."),
+      s("Open Vehicles > Upload History.", "The upload is listed with its counts and how many lines are still to fix."),
     ],
   },
   {
     id: "import-reports-every-sheet",
-    tab: "Import Reports",
-    title: "Every upload keeps a report: a banner after the upload, the Import Reports tab, and who sees what",
+    tab: "Upload History",
+    title: "Every upload keeps a report: a banner after the upload, the Upload History tab, and who sees what",
     scenarios: [],
     steps: [
-      s("Save a PDI CSV (STOCK, VIN, AMOUNT, DATE, VENDOR) with a row for a VIN not in the book, a row with AMOUNT \"lots\" and a row with DATE \"someday\". On Recon upload it as PDI.", 'The page\'s own message shows as before, and a banner at the top says "PDI upload: 1 row whose car is not in the book, 2 values not readable. See the import report".'),
+      s("Save a PDI CSV (STOCK, VIN, AMOUNT, DATE, VENDOR) with a row for a VIN not in the book, a row with AMOUNT \"lots\" and a row with DATE \"someday\". On Recon upload it as PDI.", 'The page\'s own message shows as before, and a banner at the top says "PDI upload: 1 row whose car is not in the book, 2 values not readable. See what was not taken".'),
       s("Follow the link.", "PDI report: Car not in the book (the VIN, \"listed under Lines that match no car\"), Could not be read for AMOUNT (line not loaded) and DATE (loaded without a date), each with its sheet row."),
       s("Do the same with a TITLES_SHIPPED CSV (VIN, SHIPPED): a row with no VIN, a VIN not in the book, SHIPPED \"whenever\".", "Its report lists the three, under Rows not imported, Car not in the book and Could not be read."),
-      s("Open the Import Reports tab and pick each sheet in the sheet filter.", "Both uploads are listed with their sheet, page, counts and lines still to fix."),
-      s("Sign in as someone who may upload Titles but not Recon and open Import Reports.", "Only the TITLES_SHIPPED report is listed; opening the PDI report's address answers Not permitted."),
+      s("Open the Upload History tab and pick each sheet in the sheet filter.", "Both uploads are listed with their sheet, page, counts and lines still to fix."),
+      s("Sign in as someone who may upload Titles but not Recon and open Upload History.", "Only the TITLES_SHIPPED report is listed; opening the PDI report's address answers Not permitted."),
     ],
   },
   {
@@ -3107,7 +3121,7 @@ export const TEST_PLAN: TestCase[] = [
     scenarios: [],
     steps: [
       SIGN_IN(ADMIN, "Dashboard"),
-      s("Look down the left sidebar.", 'No "QuickBooks" (Full admin does not have "Open the QuickBooks page" until Tech Support gives it in Settings > Access).'),
+      s("Look down the left sidebar.", 'No "QuickBooks" (Tech Support only, while its switch on Settings > Access is on).'),
       BACK_TO_SUPPORT,
     ],
   },
