@@ -16,7 +16,7 @@ import {
   type Sweep,
 } from "../lib/payrollRuns";
 import { foldName } from "../lib/nameFold";
-import { diffFields, noteChange } from "../lib/activityLog";
+import { carLabel, diffFields, noteChange } from "../lib/activityLog";
 import { can, requirePermission } from "../middleware/requireAuth";
 import { setPayrollRunGrant } from "../lib/accessChanges";
 import { loadUserAccess } from "../lib/access";
@@ -25,6 +25,8 @@ import { buildPacket, ingestBcPaidCsv, ingestPayrollCsv } from "../lib/payroll/p
 import { ingestChgCollectedCsv } from "../lib/payroll/chgCollected";
 import { currentPeopleNames } from "../lib/people";
 import { reportImport, type ReportLine } from "../lib/importReport";
+import { commissionSheet, setCommissionPayments, stillOwed, type CommissionResult } from "../lib/payroll/commissionSheet";
+import { payFields, reasonField, sheetPage } from "./costSheetRoutes";
 
 const router = Router();
 
@@ -63,6 +65,53 @@ router.get("/summary", viewPayroll, async (req, res) => {
     console.error("Failed to build payroll summary", error);
     return res.status(500).json({ success: false, message: "Failed to build payroll summary" });
   }
+});
+
+// Sheet view: every commission line with its payment (lib/payroll/commissionSheet.ts). Everyone's pay, so not for someone
+// who sees only their own row.
+function viewEveryone(req: Request, res: Response, next: NextFunction) {
+  if (can(req, "payroll.own_row_only")) return res.status(403).json({ success: false, message: "Not permitted" });
+  return next();
+}
+router.get("/sheet", viewPayroll, viewEveryone, async (req, res) => {
+  const { f, limit, offset } = sheetPage(req);
+  try {
+    return res.json({ success: true, data: await commissionSheet(f, limit, offset) });
+  } catch (error) {
+    console.error("Failed to list the commission lines", error);
+    return res.status(500).json({ success: false, message: "Failed to load the commission lines" });
+  }
+});
+
+const paymentSchema = z
+  .object({ ids: z.array(z.string().uuid()).min(1, "Tick at least one line").max(500, "That is more than 500 lines at once"), ...payFields, reason: reasonField })
+  .refine((b) => b.check_number !== undefined || b.paid_date !== undefined, "Type a check number or pick a paid date");
+
+async function commissionAnswer(req: Request, res: Response, run: () => Promise<CommissionResult>) {
+  try {
+    const result = await run();
+    if (!result.ok) return res.status(result.status).json({ success: false, message: result.message, needsReason: result.needsReason });
+    for (const c of result.changes) noteChange(req, { recordType: "vehicle", recordId: c.vehicleId, recordLabel: carLabel({ vin: c.vin, stock_number: c.stock }), summary: c.text });
+    return res.json({ success: true, data: { lines: result.lines } });
+  } catch (error) {
+    console.error("Failed to save a commission payment", error);
+    return res.status(500).json({ success: false, message: "Failed to save. Nothing was changed." });
+  }
+}
+
+router.put("/sheet/payment", viewPayroll, viewEveryone, requirePermission("payroll.payments"), (req, res) => {
+  const parsed = paymentSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ success: false, message: parsed.error.issues[0]?.message || "Check the payment" });
+  const { ids, reason, check_number, paid_date } = parsed.data;
+  const set = { ...(check_number !== undefined ? { check_number } : {}), ...(paid_date !== undefined ? { paid_date } : {}) };
+  return commissionAnswer(req, res, () => setCommissionPayments([...new Set(ids)], set, { by: who(req), reason: reason ?? "", mayChangeSheet: can(req, "vehicles.change_auto_values") }));
+});
+
+// A line held because a payment was typed before the sheet changed it: it is still to be paid
+router.post("/sheet/:id/still-owed", viewPayroll, viewEveryone, requirePermission("payroll.payments"), (req, res) => {
+  const parsed = z.object({ id: z.string().uuid(), reason: reasonField }).safeParse({ id: req.params.id, reason: req.body?.reason });
+  if (!parsed.success) return res.status(400).json({ success: false, message: "Check the reason" });
+  return commissionAnswer(req, res, () => stillOwed(parsed.data.id, { by: who(req), reason: parsed.data.reason ?? "" }));
 });
 
 // Whether this person can open pay runs (the page asks before it shows them).

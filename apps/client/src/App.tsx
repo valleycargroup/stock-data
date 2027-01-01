@@ -17,6 +17,7 @@ import BuyCenter from "@/pages/BuyCenter";
 import BuyCenterDetail from "@/pages/BuyCenterDetail";
 import Payroll from "@/pages/Payroll";
 import ToPay from "@/pages/ToPay";
+import PaymentReview from "@/pages/PaymentReview";
 import ImportReports from "@/pages/ImportReports";
 import Recon from "@/pages/Recon";
 import Transport from "@/pages/Transport";
@@ -76,6 +77,7 @@ function App() {
               <Route path="to-pay" element={<Navigate to="/payables" replace />} />
               <Route path="import-reports" element={<ImportReports />} />
               <Route path="import-reports/:id" element={<ImportReports />} />
+              <Route path="payment-review" element={<PaymentReview />} />
               <Route path="recon" element={<Recon />} />
               <Route path="transport" element={<Transport />} />
               <Route path="dealers" element={<Dealers />} />

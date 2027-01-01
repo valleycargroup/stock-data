@@ -5,7 +5,9 @@ import WaitingForPurchase from "@/components/vehicles/WaitingForPurchase";
 import RepCarLookup from "@/components/vehicles/RepCarLookup";
 import { Link, useSearchParams } from "react-router-dom";
 import StockDataView from "@/components/vehicles/StockDataView";
-import { Upload } from "lucide-react";
+import { List, Table2, Upload } from "lucide-react";
+import { PageTabs } from "@/components/PageTabs";
+import { useKept } from "@/lib/listMemory";
 import { Button } from "@/components/ui/button";
 import VehicleControls from "@/components/vehicles/VehicleControls";
 import VehiclesTable from "@/components/vehicles/VehiclesTable";
@@ -15,6 +17,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { vehicleImportApi, vehiclesApi, type Vehicle, type VehicleListMeta } from "@/lib/api";
 
 const DEBOUNCE_MS = 400;
+const TABS = [
+  { key: "list" as const, label: "List", icon: List },
+  { key: "sheet" as const, label: "Sheet view", icon: Table2 },
+];
 
 const VehiclesList = () => {
   const { toast } = useToast();
@@ -24,30 +30,31 @@ const VehiclesList = () => {
   const canExportStockData = can(user, "vehicles.export_stock_data");
   // a person limited to their own cars gets the one-car lookup instead of the wide search
   const ownOnly = can(user, "vehicles.own_only");
-  // the Stock Data view: every car in the STOCK DATA sheet's columns (not for a person limited to their own cars)
+  // the Sheet view: every car in the STOCK DATA sheet's columns (not for a person limited to their own cars)
   const canSheetView = can(user, "vehicles.sheet_view") && !ownOnly;
   const [params, setParams] = useSearchParams();
   const sheetTab = canSheetView && params.get("view") === "sheet";
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [meta, setMeta] = useState<VehicleListMeta>({ page: 1, pageSize: 25, total: 0, totalPages: 1 });
   const [isLoading, setIsLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
-  const [location, setLocation] = useState("");
-  const [channel, setChannel] = useState("");
-  const [titleStatus, setTitleStatus] = useState("");
+  const [page, setPage] = useKept("vehicles.page", 1);
+  const [pageSize, setPageSize] = useKept("vehicles.pageSize", 25);
+  const [search, setSearch] = useKept("vehicles.search", "");
+  const [searchInput, setSearchInput] = useState(search);
+  const [location, setLocation] = useKept("vehicles.location", "");
+  const [channel, setChannel] = useKept("vehicles.channel", "");
+  const [titleStatus, setTitleStatus] = useKept("vehicles.titleStatus", "");
   const [isImporting, setIsImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (searchInput === search) return; // nothing new typed: keep the page
     const timeout = setTimeout(() => {
       setSearch(searchInput);
       setPage(1);
     }, DEBOUNCE_MS);
     return () => clearTimeout(timeout);
-  }, [searchInput]);
+  }, [searchInput, search, setSearch, setPage]);
 
   const fetchVehicles = useCallback(async () => {
     setIsLoading(true);
@@ -131,22 +138,7 @@ const VehiclesList = () => {
       </div>
 
       {canSheetView && (
-        <div className="flex gap-1 border-b">
-          {[
-            { key: "list", label: "List" },
-            { key: "sheet", label: "Stock Data view" },
-          ].map((t) => {
-            const active = (t.key === "sheet") === sheetTab;
-            return (
-              <button
-                key={t.key}
-                className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${active ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-                onClick={() => setParams(t.key === "sheet" ? { view: "sheet" } : {})}>
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
+        <PageTabs tabs={TABS} open={sheetTab ? "sheet" : "list"} onOpen={(k) => setParams(k === "sheet" ? { view: "sheet" } : {})} />
       )}
 
       {sheetTab ? (

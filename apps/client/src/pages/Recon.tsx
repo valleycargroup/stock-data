@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { useKept } from "@/lib/listMemory";
 import { reconApi, isTechSupport, type CostLineResult, matchNote } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { UnmatchedLines } from "@/components/costs/UnmatchedLines";
@@ -13,6 +14,7 @@ import { reconReportApi, type LineFilters, type Market, type ReconCar, type Reco
 import StatTile from "@/components/dashboard/StatTile";
 import FindCarBox, { carsCount, useFind } from "@/components/FindCarBox";
 import ExportButton from "@/components/ExportButton";
+import CostSheetView, { CostTabs, useSheetTab } from "@/components/costs/CostSheetView";
 import CsvUploadButton from "@/components/CsvUploadButton";
 import SheetButtons from "@/components/SheetButtons";
 import { Bar, Fold, GroupTable, LineTable, MarketPicker, PayRunTable, count, money, useScrollTo } from "@/components/costs/CostParts";
@@ -103,12 +105,13 @@ function CarsTouchedDialog({ market, open, onClose }: { market: Market; open: bo
 const Recon = () => {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [market, setMarket] = useState<Market>("");
+  const [market, setMarket] = useKept<Market>("recon.market", "");
   const [report, setReport] = useState<ReconReport | null>(null);
   const [filters, setFilters] = useState<LineFilters>({});
   const [carLabel, setCarLabel] = useState<string | undefined>();
   const [carsOpen, setCarsOpen] = useState(false);
   const [version, setVersion] = useState(0);
+  const sheetTab = useSheetTab();
   const lines = useScrollTo();
 
   const refresh = useCallback(() => {
@@ -155,10 +158,21 @@ const Recon = () => {
     </div>
   );
 
+  if (sheetTab) {
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        <CostTabs />
+        <CostSheetView key={version} area="recon" market={market} onSaved={refresh} />
+      </div>
+    );
+  }
+
   if (!report) {
     return (
       <div className="flex flex-col gap-4">
         {header}
+        <CostTabs />
         <Skeleton className="h-32 w-full" />
       </div>
     );
@@ -170,6 +184,7 @@ const Recon = () => {
   return (
     <div className="flex flex-col gap-6">
       {header}
+      <CostTabs />
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <StatTile label="Spent" value={money(report.spent.amount)} sublabel={`${count(report.spent.lines)} lines`} />

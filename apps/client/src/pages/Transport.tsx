@@ -3,10 +3,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { useKept } from "@/lib/listMemory";
 import { transportApi, isTechSupport, type CostLineResult, matchNote } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { transportReportApi, type Leg, type LineFilters, type Market, type TransportReport } from "@/lib/costReportsApi";
 import ExportButton from "@/components/ExportButton";
+import CostSheetView, { CostTabs, useSheetTab } from "@/components/costs/CostSheetView";
 import CsvUploadButton from "@/components/CsvUploadButton";
 import SheetButtons from "@/components/SheetButtons";
 import { UnmatchedLines } from "@/components/costs/UnmatchedLines";
@@ -55,11 +57,12 @@ function LegCard({ title, leg, negative, onClick }: { title: string; leg: Leg; n
 const Transport = () => {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [market, setMarket] = useState<Market>("");
+  const [market, setMarket] = useKept<Market>("transport.market", "");
   const [report, setReport] = useState<TransportReport | null>(null);
   const [filters, setFilters] = useState<LineFilters>({});
   const [kickFilters, setKickFilters] = useState<LineFilters>({ leg: "kick" });
   const [version, setVersion] = useState(0);
+  const sheetTab = useSheetTab();
   const lines = useScrollTo();
 
   const refresh = useCallback(() => {
@@ -109,10 +112,21 @@ const Transport = () => {
     </div>
   );
 
+  if (sheetTab) {
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        <CostTabs />
+        <CostSheetView key={version} area="transport" market={market} onSaved={refresh} />
+      </div>
+    );
+  }
+
   if (!report) {
     return (
       <div className="flex flex-col gap-4">
         {header}
+        <CostTabs />
         <Skeleton className="h-32 w-full" />
       </div>
     );
@@ -124,6 +138,7 @@ const Transport = () => {
   return (
     <div className="flex flex-col gap-6">
       {header}
+      <CostTabs />
       <p className="text-sm text-muted-foreground">Inbound, outbound and kicked kept apart. Pick a market above for Phoenix or Dallas on its own.</p>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

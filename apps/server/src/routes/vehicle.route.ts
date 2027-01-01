@@ -133,12 +133,12 @@ router.get("/in-apps", requirePermission("vehicles.add"), async (req, res) => {
 // GET /sheet-view: every car in the STOCK DATA sheet's own columns (lib/stockDataView.ts), for accounting. It carries
 // pack and everyone's commission, so never for someone limited to their own cars.
 router.get("/sheet-view", requirePermission("vehicles.sheet_view"), async (req, res) => {
-  if (can(req, "vehicles.own_only")) return res.status(403).json({ success: false, message: "Not permitted to open the Stock Data view" });
+  if (can(req, "vehicles.own_only")) return res.status(403).json({ success: false, message: "Not permitted to open the Sheet view" });
   try {
     return res.json({ success: true, data: await stockDataView() });
   } catch (error) {
-    console.error("Failed to build the Stock Data view", error);
-    return res.status(500).json({ success: false, message: "Failed to build the Stock Data view" });
+    console.error("Failed to build the Sheet view", error);
+    return res.status(500).json({ success: false, message: "Failed to build the Sheet view" });
   }
 });
 

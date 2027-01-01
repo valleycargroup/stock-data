@@ -9,6 +9,7 @@ import dashboardRouter from "./routes/dashboard.route";
 import repsRouter from "./routes/reps.route";
 import buyCenterRouter from "./routes/buy-center.route";
 import payrollRouter from "./routes/payroll.route";
+import paymentReviewRouter from "./routes/payment-review.route";
 import reconRouter from "./routes/recon.route";
 import transportRouter from "./routes/transport.route";
 import paidForRouter from "./routes/paid-for.route";
@@ -85,6 +86,7 @@ app.use("/api/payroll", requireAuth, payrollRouter);
 app.use("/api/recon", requireAuth, requirePermission("recon.view"), reconRouter);
 app.use("/api/transport", requireAuth, requirePermission("transport.view"), transportRouter);
 // Seller Payments: cars bought with no "date we paid for the car" (Accounts Payable)
+app.use("/api/payment-review", requireAuth, requirePermission("payment_review.review"), paymentReviewRouter);
 app.use("/api/paid-for", requireAuth, requirePermission("paid_for.view"), paidForRouter);
 app.use("/api/dealers", requireAuth, requirePermission("dealers.view"), dealersRouter);
 app.use("/api/d2d", requireAuth, requirePermission("d2d.view"), d2dRouter);

@@ -1757,6 +1757,21 @@ export const TEST_PLAN: TestCase[] = [
   },
 
   {
+    id: "settings-users-email",
+    tab: "Settings",
+    title: "Users: the welcome email, and sending people a password reset",
+    scenarios: [],
+    steps: [
+      s('Open Settings > Users and look above the list.', 'Two buttons, "Send welcome email" and "Send password reset", grey until someone is ticked. If it says "Email is not set up on this site", email is off here: the boxes are grey and the rest of this case cannot be done on this site.'),
+      s('Press "Add a person" and add someone with an email you can open (on the test site it must be one the site may email). Leave "Email them a welcome" ticked, press "Next", give a reason and press "Add".', '"Welcome email sent". No temporary password is shown. Their row says "has not chosen their password yet" and "Welcome sent <today>, not used yet".'),
+      s('Open the email and press "Choose your password".', 'A page "Welcome to Stock Data" with two password boxes. After saving: "You\'re all set", and they can sign in with their email and that password.'),
+      s('Press the button in the same email again and try another password.', '"This link has expired or was already used. Ask for a new one."'),
+      s('Reload Settings > Users, tick the same person and press "Send password reset".', 'A box lists who will be emailed, before anything goes out. "Send to 1 person" sends it; the row says "Password reset sent <today>, not used yet". Their old password still works until they use the link.'),
+      s('Open the Change log tab.', 'A row "Users: email sent" for each email, with who it went to and who sent it.'),
+      s('Turn the person off on the Users tab.', 'Their box can no longer be ticked.'),
+    ],
+  },
+  {
     id: "settings-users",
     tab: "Settings",
     title: "Users: add a person, the temporary password, first sign-in, reset, turn off and on",
@@ -1775,8 +1790,8 @@ export const TEST_PLAN: TestCase[] = [
         'A fourth box "Rep name" appears with a list of the buyer / seller names in the book, each with its cars, e.g.:\n• CASEY ARAGON — 955 cars (720 bought, 235 sold) · already: Casey Aragon (dev)\n• BRANDEN BURCH — 11 cars (0 bought, 11 sold)\n"Next" stays greyed out until a rep name is picked (you cannot type one).',
       ),
       s(
-        'Pick BRANDEN BURCH and press "Next". Type the reason "testing Users" and press "Add".',
-        'The small dialog said "Nobody loses access. Next you see their temporary password, once." and "Test Rep Users can sign in with the temporary password shown next, and gets the 6 permissions of Wholesale rep." Then a box "Test Rep Users can sign in now": Email rep1@test.stockdata.local and a Temporary password of three groups of four letters and numbers, e.g. "kfmr-7twp-q3hx", with "Shown this once only. Nothing is emailed: give it to them yourself."',
+        'Pick BRANDEN BURCH. Untick "Email them a welcome" if it is ticked (grey on a site with no email set up), press "Next", type the reason "testing Users" and press "Add".',
+        'The small dialog said "Nobody loses access. Next you see their temporary password, once." and "Test Rep Users can sign in once they have a password, and gets the 6 permissions of Wholesale rep." Then a box "Test Rep Users can sign in now": Email rep1@test.stockdata.local and a Temporary password of three groups of four letters and numbers, e.g. "kfmr-7twp-q3hx", with "Shown this once only. Nothing is emailed: give it to them yourself."',
       ),
       s(
         'Press "Copy password", paste it somewhere you can read it (e.g. Notepad), then press "Done, I have it".',

@@ -8,6 +8,15 @@ import { useAuth } from "@/contexts/AuthContext";
 import { payrollRunsApi } from "@/lib/payrollRunsApi";
 import PayRun from "@/components/payroll/PayRun";
 import { HelpTerm } from "@/components/HelpTerm";
+import { useSearchParams } from "react-router-dom";
+import { Table2, Wallet } from "lucide-react";
+import { PageTabs } from "@/components/PageTabs";
+import CommissionSheet from "@/components/payroll/CommissionSheet";
+
+const TABS = [
+  { key: "run" as const, label: "Pay run", icon: Wallet },
+  { key: "sheet" as const, label: "Sheet view", icon: Table2 },
+];
 
 function money(v: number): string {
   return `$${Math.round(v).toLocaleString()}`;
@@ -42,6 +51,11 @@ const Payroll = () => {
       .catch(() => setAccess({ can_run_payroll: false, role: "" }));
   }, [toast, loadSummary]);
 
+  // the sheet shows what everyone is paid: not for someone who sees only their own row
+  const [params, setParams] = useSearchParams();
+  const hasSheet = can(user, "payroll.view") && !can(user, "payroll.own_row_only");
+  const onSheet = hasSheet && params.get("view") === "sheet";
+
   const totals = rows.reduce(
     (acc, r) => ({
       earned: acc.earned + r.earned,
@@ -55,6 +69,10 @@ const Payroll = () => {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Payroll</h1>
+      {hasSheet && <PageTabs tabs={TABS} open={onSheet ? "sheet" : "run"} onOpen={(k) => setParams(k === "sheet" ? { view: "sheet" } : {})} />}
+      {onSheet && <CommissionSheet onSaved={loadSummary} />}
+      {!onSheet && (
+      <>
       <p className="text-sm text-muted-foreground">
         Earned / paid / due / waiting per person. Each car pays in its lane: wholesale cars once delivered and the buying dealer has paid; Buy Center cars once we have paid for the car. Retail has no data in the book yet.
       </p>
@@ -133,6 +151,8 @@ const Payroll = () => {
             Pay runs need their own permission, Open and close pay runs. Ask Tech Support to give it to you (Settings &gt; Access).
           </CardContent>
         </Card>
+      )}
+      </>
       )}
     </div>
   );

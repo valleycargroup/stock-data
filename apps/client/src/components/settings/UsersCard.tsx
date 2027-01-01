@@ -8,12 +8,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { HelpTerm } from "@/components/HelpTerm";
-import { usersApi, type AccessPermission, type RepName, type UserAction, type UserRow, type UsersData } from "@/lib/api";
+import { usersApi, type AccessPermission, type EmailedLink, type RepName, type UserAction, type UserRow, type UsersData } from "@/lib/api";
 import { useAccessChange } from "@/components/settings/useAccessChange";
 import PersonAccess from "@/components/settings/PersonAccess";
 
 // Settings > Users (Manage access; Tech Support by default): Stock Data's own logins, one place per person. Add a
-// person (a temporary password is shown once to copy; nothing is emailed; they choose their own at first sign-in),
+// person (they are emailed a welcome with a link to choose their password, or a temporary password is shown once to
+// copy), tick people to email them a welcome or a password reset (EmailDialog),
 // edit their name / email / group / rep name, give or take away one permission, reset their password, turn them
 // off or on. Nobody is ever deleted. Every change asks why and goes through the same steps as Access
 // (useAccessChange: who loses what, the red warning when needed, the change log with Restore). The server:
@@ -43,6 +44,7 @@ interface PersonForm {
   email: string;
   group: string;
   staff_id: string;
+  welcome: boolean; // adding only: email them a link to choose their password
 }
 
 // Add a person, or edit one: name, email, group, and the rep name for groups limited to their own cars / payroll row
@@ -63,10 +65,10 @@ function PersonDialog({
   onClose: () => void;
   onNext: (f: PersonForm) => void;
 }) {
-  const [f, setF] = useState<PersonForm>({ full_name: "", email: "", group: "", staff_id: "" });
+  const [f, setF] = useState<PersonForm>({ full_name: "", email: "", group: "", staff_id: "", welcome: false });
   useEffect(() => {
-    if (open) setF({ full_name: user?.full_name ?? "", email: user?.email ?? "", group: user?.group ?? "", staff_id: user?.staff_id ?? "" });
-  }, [open, user]);
+    if (open) setF({ full_name: user?.full_name ?? "", email: user?.email ?? "", group: user?.group ?? "", staff_id: user?.staff_id ?? "", welcome: !user && data.emailReady });
+  }, [open, user, data.emailReady]);
   const limited = !!data.groups.find((g) => g.key === f.group)?.limited;
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim());
   const ok = f.full_name.trim().length >= 2 && emailOk && !!f.group && (!limited || !!f.staff_id);
@@ -84,7 +86,7 @@ function PersonDialog({
           <DialogDescription>
             {user
               ? "Name, email, group and rep name. Extra or removed permissions are under Show on the list."
-              : "They get a temporary password, shown to you once on the next step. Nothing is emailed: give it to them yourself. They choose their own password the first time they sign in."}
+              : "Name, email and group, then how they get their password."}
           </DialogDescription>
         </DialogHeader>
         <div className="flex min-w-0 flex-col gap-3 text-sm">
@@ -129,6 +131,21 @@ function PersonDialog({
               )}
               <span className="text-xs text-muted-foreground">
                 This group sees only its own cars and payroll row, so the name must be one already in the book. Check the car count to pick the right person.
+              </span>
+            </label>
+          )}
+          {!user && (
+            <label className="flex items-start gap-2 rounded-md border p-3">
+              <input id="user-welcome" type="checkbox" className="mt-1" checked={f.welcome} disabled={!data.emailReady} onChange={(e) => setF({ ...f, welcome: e.target.checked })} />
+              <span>
+                Email them a welcome
+                <span className="block text-xs text-muted-foreground">
+                  {!data.emailReady
+                    ? "Email is not set up on this site. You will see a temporary password once, to give to them yourself."
+                    : f.welcome
+                      ? "It says they have access and has a link to choose their password. The link works once, for 7 days."
+                      : "Nothing is emailed. You will see a temporary password once, to give to them yourself."}
+                </span>
               </span>
             </label>
           )}
@@ -189,6 +206,53 @@ function TempPasswordDialog({ shown, onClose }: { shown: { name: string; email: 
   );
 }
 
+type EmailKind = "welcome" | "reset";
+const KIND = {
+  welcome: { title: "Send welcome email", what: "Says they have access to Stock Data and has a link to choose their password. The link works once, for 7 days." },
+  reset: { title: "Send password reset", what: "A link to choose a new password. It works once, for one hour. Nobody is signed out, and their password stays the same until they choose a new one." },
+};
+
+// Who is about to be emailed, before anything goes out
+function EmailDialog({ kind, people, busy, onClose, onSend }: { kind: EmailKind | null; people: UserRow[]; busy: boolean; onClose: () => void; onSend: () => void }) {
+  return (
+    <Dialog open={!!kind} onOpenChange={(o) => !o && !busy && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{kind && KIND[kind].title}</DialogTitle>
+          <DialogDescription>{kind && KIND[kind].what}</DialogDescription>
+        </DialogHeader>
+        <div className="flex min-w-0 flex-col gap-3 text-sm">
+          <div className="max-h-64 overflow-y-auto rounded-md border">
+            {people.map((u) => (
+              <div key={u.id} className="border-b px-3 py-2 last:border-b-0">
+                <div className="font-medium">{u.full_name || u.email}</div>
+                <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{u.email}</div>
+                {kind === "welcome" && u.last_login_at && <div className="text-xs text-amber-700 dark:text-amber-400">has already signed in</div>}
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" disabled={busy} onClick={onClose}>
+              Cancel
+            </Button>
+            <Button disabled={busy || !people.length} onClick={onSend}>
+              {busy ? "Sending…" : `Send to ${people.length} ${people.length === 1 ? "person" : "people"}`}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const Emailed = ({ what, link }: { what: string; link: EmailedLink | null }) =>
+  link ? (
+    <div className="text-xs text-muted-foreground" title={`${when(link.sent_at)}${link.sent_by ? ` by ${link.sent_by}` : ""}`}>
+      {what} sent {day(link.sent_at)}
+      {link.state === "used" ? ", used" : link.state === "ended" ? ", link ended" : ", not used yet"}
+    </div>
+  ) : null;
+
 const UsersCard = () => {
   const { toast } = useToast();
   const [data, setData] = useState<UsersData | null>(null);
@@ -197,6 +261,9 @@ const UsersCard = () => {
   const [show, setShow] = useState<"all" | "on" | "off">("all");
   const [dialog, setDialog] = useState<{ user: UserRow | null } | null>(null);
   const [temp, setTemp] = useState<{ name: string; email: string; password: string; reset: boolean } | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [emailing, setEmailing] = useState<EmailKind | null>(null);
+  const [sending, setSending] = useState(false);
   const [openUser, setOpenUser] = useState<string | null>(null);
   const [addPerm, setAddPerm] = useState<{ permission: string; effect: "grant" | "remove" }>({ permission: "", effect: "grant" });
 
@@ -229,12 +296,47 @@ const UsersCard = () => {
   ).sort((a, b) => Number(b.active) - Number(a.active) || name(a).localeCompare(name(b))); // people who are on first
   const offCount = data.users.filter((u) => !u.active).length;
 
+  // only people who can sign in can be emailed a link
+  const people = data.users.filter((u) => u.active && picked.has(u.id));
+  const shownOn = rows.filter((u) => u.active);
+  const allPicked = shownOn.length > 0 && shownOn.every((u) => picked.has(u.id));
+  const pick = (ids: string[], on: boolean) =>
+    setPicked((was) => {
+      const now = new Set(was);
+      for (const id of ids) on ? now.add(id) : now.delete(id);
+      return now;
+    });
+  // true when everyone got it; otherwise says who did not and why
+  async function send(kind: EmailKind, ids: string[]): Promise<boolean> {
+    setSending(true);
+    try {
+      const results = await usersApi.email(kind, ids);
+      const sent = results.filter((r) => r.sent);
+      const not = results.filter((r) => !r.sent);
+      if (not.length)
+        toast({
+          variant: "destructive",
+          title: sent.length ? `Sent to ${sent.length}, not to ${not.length}` : "Not sent",
+          description: not.slice(0, 5).map((r) => `${r.name}: ${r.why}`).join(". ") + (not.length > 5 ? `. And ${not.length - 5} more.` : "."),
+        });
+      else toast({ title: kind === "welcome" ? "Welcome email sent" : "Password reset sent", description: sent.length === 1 ? sent[0].name : `${sent.length} people` });
+      pick(sent.map((r) => r.id), false); // whoever was missed stays ticked
+      return !not.length;
+    } catch (e) {
+      toast({ variant: "destructive", title: "Could not send", description: e instanceof Error ? e.message : undefined });
+      return false;
+    } finally {
+      setSending(false);
+      load();
+    }
+  }
+
   const openDialog = (user: UserRow | null) => {
     setDialog({ user });
     if (reps === null) usersApi.repNames().then(setReps).catch(() => setReps([]));
   };
 
-  const run = (a: UserAction, title: string, action: string, done: string, note?: string, after?: (saved: { temporaryPassword?: string }) => void) =>
+  const run = (a: UserAction, title: string, action: string, done: string, note?: string, after?: (saved: { userId?: string | null; temporaryPassword?: string }) => void) =>
     void ch.custom(title, action, done, () => usersApi.change(a, { preview: true }), (x) => usersApi.change(a, x), { note, onSaved: after });
 
   function next(f: PersonForm) {
@@ -244,8 +346,10 @@ const UsersCard = () => {
     setDialog(null);
     if (!u) {
       const a: UserAction = { type: "user_add", full_name: f.full_name.trim(), email: f.email.trim(), group: f.group, staff_id: staff };
-      run(a, `Add ${a.full_name} (${groupLabel(f.group)})`, "Add", `${a.full_name} added`, "Nobody loses access. Next you see their temporary password, once.", (s) => {
-        if (s.temporaryPassword) setTemp({ name: a.full_name, email: a.email.toLowerCase(), password: s.temporaryPassword, reset: false });
+      run(a, `Add ${a.full_name} (${groupLabel(f.group)})`, "Add", `${a.full_name} added`, f.welcome ? "Nobody loses access. They are emailed a link to choose their password." : "Nobody loses access. Next you see their temporary password, once.", (s) => {
+        const byHand = () => s.temporaryPassword && setTemp({ name: a.full_name, email: a.email.toLowerCase(), password: s.temporaryPassword, reset: false });
+        if (!f.welcome || !s.userId) byHand();
+        else void send("welcome", [s.userId]).then((ok) => !ok && byHand()); // the email did not go: the password by hand instead
       });
       return;
     }
@@ -266,6 +370,7 @@ const UsersCard = () => {
       {ch.dialog}
       <PersonDialog open={!!dialog} user={dialog?.user ?? null} data={data} reps={reps} busy={ch.busy} onClose={() => setDialog(null)} onNext={next} />
       <TempPasswordDialog shown={temp} onClose={() => setTemp(null)} />
+      <EmailDialog kind={emailing} people={people} busy={sending} onClose={() => setEmailing(null)} onSend={() => emailing && void send(emailing, people.map((u) => u.id)).then(() => setEmailing(null))} />
 
       <Section
         title="Users"
@@ -294,11 +399,25 @@ const UsersCard = () => {
             <option value="on">Can sign in ({data.users.length - offCount})</option>
             <option value="off">Turned off: cannot sign in ({offCount})</option>
           </select>
+          <div className="ml-auto flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">
+              {!data.emailReady ? "Email is not set up on this site" : people.length ? `${people.length} ticked` : "Tick people to email them"}
+            </span>
+            <Button size="sm" variant="outline" disabled={!data.emailReady || !people.length || sending} onClick={() => setEmailing("welcome")}>
+              Send welcome email
+            </Button>
+            <Button size="sm" variant="outline" disabled={!data.emailReady || !people.length || sending} onClick={() => setEmailing("reset")}>
+              Send password reset
+            </Button>
+          </div>
         </div>
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-8">
+                  <input type="checkbox" aria-label="Tick everyone listed who can sign in" checked={allPicked} disabled={!data.emailReady || !shownOn.length} onChange={(e) => pick(shownOn.map((u) => u.id), e.target.checked)} />
+                </TableHead>
                 <TableHead>Name / email</TableHead>
                 <TableHead>
                   <HelpTerm text="Group" />
@@ -314,7 +433,7 @@ const UsersCard = () => {
             <TableBody>
               {rows.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-muted-foreground">
+                  <TableCell colSpan={7} className="text-muted-foreground">
                     Nobody matches.
                   </TableCell>
                 </TableRow>
@@ -327,12 +446,17 @@ const UsersCard = () => {
                   <Fragment key={u.id}>
                     <TableRow className={u.active ? "" : "opacity-60"} data-user-row={u.email}>
                       <TableCell className="align-top">
+                        <input type="checkbox" aria-label={`Tick ${name(u)}`} className="mt-1" checked={u.active && picked.has(u.id)} disabled={!u.active || !data.emailReady} onChange={(e) => pick([u.id], e.target.checked)} />
+                      </TableCell>
+                      <TableCell className="align-top">
                         <div className="font-medium">
                           {name(u)}
                           {me && <span className="ml-1 text-xs text-muted-foreground">(you)</span>}
                         </div>
                         <div className="text-xs text-muted-foreground">{u.email}</div>
-                        {u.must_change_password && u.active && <div className="text-xs text-amber-700 dark:text-amber-400">temporary password: must choose their own</div>}
+                        {u.must_change_password && u.active && (
+                          <div className="text-xs text-amber-700 dark:text-amber-400">{u.welcome ? "has not chosen their password yet" : "temporary password: must choose their own"}</div>
+                        )}
                       </TableCell>
                       <TableCell className="align-top">
                         {groupLabel(u.group)}
@@ -362,6 +486,8 @@ const UsersCard = () => {
                         <div className="max-w-[11rem] text-xs text-muted-foreground [overflow-wrap:anywhere]">
                           added {day(u.created_at)} {u.created_by ? `by ${u.created_by}` : "(set up locally)"}
                         </div>
+                        <Emailed what="Welcome" link={u.welcome} />
+                        <Emailed what="Password reset" link={u.reset_email} />
                       </TableCell>
                       <TableCell className="align-top">
                         <div className="ml-auto flex w-44 flex-wrap justify-end gap-1 [&_button]:h-7 [&_button]:px-2 [&_button]:text-xs">
@@ -415,7 +541,7 @@ const UsersCard = () => {
                     </TableRow>
                     {open && (
                       <TableRow>
-                        <TableCell colSpan={6} className="bg-muted/30">
+                        <TableCell colSpan={7} className="bg-muted/30">
                           <div className="flex flex-col gap-4">
                             <div className="flex max-w-xl flex-col gap-2 text-sm">
                               <div className="font-semibold">

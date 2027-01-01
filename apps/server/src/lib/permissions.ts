@@ -29,7 +29,7 @@ export const PERMISSIONS: PermissionDef[] = [
   p("vehicles.add", "Vehicles", "Add a vehicle", "Add a car by hand, including the cars Fleet Command has that are waiting for purchase details."),
   p("vehicles.edit", "Vehicles", "Edit vehicles", "Change a car's details in the book. A field changed by hand is never overwritten by a feed."),
   p("vehicles.upload_stock_data", "Vehicles", "Upload STOCK_DATA", "Upload the main STOCK_DATA sheet (adds and updates cars)."),
-  p("vehicles.export_stock_data", "Vehicles", "Export STOCK_DATA", "Download every car as the STOCK_DATA sheet (purchase, sale, channel, payroll dates, buyer and seller commission), the same columns the upload reads.", "allow"),
+  p("vehicles.export_stock_data", "Vehicles", "Export STOCK_DATA", "The Download button on Vehicles > Sheet view, and every car as the STOCK_DATA sheet (purchase, sale, channel, payroll dates, buyer and seller commission), the same columns the upload reads.", "allow"),
   p("vehicles.money", "Vehicles", "See a car's money", "The money breakdown on a car's page: gross, the seller's flat, the split, Buy Center commission and what the company keeps (shows everyone's commission and the pack)."),
   p("vehicles.story", "Vehicles", "See Across the apps", "On a car's page, what the CRM, Fleet Command and the Auction each say about the car, which source set each field, and its change history."),
 
@@ -43,17 +43,21 @@ export const PERMISSIONS: PermissionDef[] = [
 
   p("payroll.view", "Payroll", "See payroll totals", "Open the Payroll tab: what each person has earned, been paid, is due and is waiting on."),
   p("payroll.own_row_only", "Payroll", "Only their own payroll row", "Limits the Payroll tab to this person's own row. (The wholesale rep group has this.)", "limit"),
+  p("payroll.payments", "Payroll", "Type in commission payments", "On Payroll > Sheet view, type the check number and paid date on a commission line, or on several at once. Who is owed and how much can't be changed, nor a line paid in a closed pay run. An upload does not wipe what is typed."),
   p("payroll.run", "Payroll", "Open and close pay runs", "Build a pay run, add bonuses and chargebacks, apply or waive buyback chargebacks, enter payment details, close the run, and see runs already paid. Replaces the old Payroll access switch."),
 
   p("recon.view", "Recon", "Open Recon", "Recon spend: PDI and retail PDI lines, by market, vendor and month."),
   p("recon.upload", "Recon", "Upload the recon sheets", "Upload the PDI and retail PDI cost sheets."),
+  p("recon.payments", "Recon", "Type in recon payments", "On Recon > Sheet view, type the check number and paid date on a recon line, or on several at once. An upload does not wipe what is typed."),
   p("recon.export", "Recon", "Export the recon sheets", "Download the PDI and retail PDI cost lines (Fleet Command's included, marked) as their sheets."),
 
   p("transport.view", "Transport", "Open Transport", "Inbound, outbound and kicked transport spend."),
   p("transport.upload", "Transport", "Upload the transport sheets", "Upload the inbound, outbound and kicked transport cost sheets."),
+  p("transport.payments", "Transport", "Type in transport payments", "On Transport > Sheet view, type the check number and paid date on a load, or on several at once. An upload does not wipe what is typed."),
   p("transport.export", "Transport", "Export the transport sheets", "Download the inbound, outbound and kicked transport lines (Fleet Command's included, marked) as their sheets."),
 
   p("dealers.view", "Dealers", "Open Dealers", "Money owed by dealers, cars fully exposed, each dealer's page, and the dealer names list."),
+  p("dealers.payments", "Dealers", "Set the day a dealer paid us", "On Dealers > Sheet view, set the day the dealer paid us on a car, or on several at once. Wholesale commission goes on a pay run only once it is set (and the car is delivered). Nothing else on the car can be changed there."),
   p("dealers.upload_check_status", "Dealers", "Upload the check status sheet", "Upload Michelle's CHECK_STATUS sheet (the check status note per car)."),
   p("dealers.export_check_status", "Dealers", "Export the check status sheet", "Download the check status notes as the CHECK_STATUS sheet."),
   p("dealers.match_names", "Dealers", "Match dealer names", "Link a name in the book to a dealer, keep it as a local dealer, skip it, unlink it or put a link back."),
@@ -120,6 +124,9 @@ export const PERMISSIONS: PermissionDef[] = [
   p("dealers.merge_names", "Dealers", "Keep dealer names apart", "Spellings that differ only by spaces, punctuation or capitals count as one dealer (Settings). Keep one apart (with a reason), and undo that. Stored names are never changed; to count two different names as one dealer, link both to it."),
   p("crm_feed.confirm_channel", "App feeds", "Confirm a car's channel", "On the CRM page, confirm (or correct) the channel of a car the CRM added."),
   p("crm_feed.no_longer_purchased", "App feeds", "Keep or remove cars no longer Purchased in the CRM", "On the CRM page, keep a car the CRM added but no longer has as Purchased, or remove it from the book (only while it has no sale, costs, commissions or pay lines)."),
+  p("payment_review.review", "Payment Review", "Open Payment Review and answer jobs", "Recon jobs Fleet Command still shows as not paid that need a person to look: say which line on the car each one is, type its payment, add a missing one as a cost line (needs Add cost lines by hand), or say there is nothing to pay."),
+  p("payment_review.fix", "Payment Review", "Confirm clear matches", "The Clear matches tab: confirm many jobs at once as already paid, when the sheet has a paid line for the same car and amount. Needs Open Payment Review."),
+
   p("paid_for.view", "Seller Payments", "Open the Seller Payments tab", "Cars bought that have no date we paid for them yet, oldest first, and the ones paid in the last 30 days."),
   p("vehicles.paid_for", "Vehicles", "Set the date we paid for a car", "On a car's Edit page, type the day the seller was paid (or use the purchase date). Buy Center commission goes on a pay run only once it is set."),
   p("vehicles.ws_hand_entry", "Vehicles", "Type in wholesale commission", "On a car's page, type in the seller's or the buyer's wholesale commission (one line each, never changed by the rule from the apps; a commission sheet upload that has the car still replaces it), and remove one typed in that is not paid yet."),
@@ -129,7 +136,7 @@ export const PERMISSIONS: PermissionDef[] = [
   // Auction, QuickBooks or the sheet upload) is changed only by the people given this, and always with a reason
   p("vehicles.change_auto_values", "Vehicles", "Change a value from an app or the sheet", "Change a value on a car that came in by itself from the CRM, Fleet Command, the Auction, QuickBooks or the sheet upload. A reason is always asked for and kept in the car's History. Without this, those values can be read but not changed (an empty box can still be filled in). Needs Edit vehicles."),
   // accounting's view of the book in the shared sheet's own columns (2026-12-22)
-  p("vehicles.sheet_view", "Vehicles", "Open the Stock Data view", "On the Vehicles tab, every car in the STOCK DATA sheet's own columns and order (purchase, costs, sale, commissions, gross, net, retail, titles, notes), worked out by Stock Data, with sorting, filters, totals and a download. Shows pack and everyone's commission."),
+  p("vehicles.sheet_view", "Vehicles", "Open the Sheet view", "On the Vehicles tab, every car in the STOCK DATA sheet's own columns and order (purchase, costs, sale, commissions, gross, net, retail, titles, notes), worked out by Stock Data, with sorting, filters, totals and a download. Shows pack and everyone's commission."),
   p("vehicles.cost_lines", "Vehicles", "Add cost lines by hand", "On a car's page, add a recon (PDI), retail PDI, inbound, outbound or kicked transport line (what the sheet's PDI and TRANS tabs hold), and change or remove one added by hand. The car's total cost and gross change at once. Lines from Fleet Command and the uploads can't be changed here. Needs Edit vehicles."),
   p("vehicles.auction_fee", "Vehicles", "Edit the auction fee paid", "Type the fee paid to an auction when we bought a car (counted in total cost while Settings says so)."),
 ];
@@ -145,7 +152,7 @@ export const TECH_SUPPORT = "tech_support";
 export const ACCESS_PERMISSION = "settings.access";
 
 // What Full admin starts with
-const FULL_ADMIN_PERMISSIONS = ALLOW_KEYS.filter((k) => !EXPORT_KEYS.includes(k) && !["settings.view", "settings.access", "testing.view", "help.tips_always", "payroll.run", "activity.view", "proposals.review", "people.manage", "quickbooks.view", "vehicles.override", "vehicles.change_auto_values"].includes(k));
+const FULL_ADMIN_PERMISSIONS = ALLOW_KEYS.filter((k) => !EXPORT_KEYS.includes(k) && !["settings.view", "settings.access", "testing.view", "help.tips_always", "payroll.run", "activity.view", "proposals.review", "people.manage", "quickbooks.view", "vehicles.override", "vehicles.change_auto_values", "payment_review.review", "payment_review.fix", "payroll.payments", "dealers.payments"].includes(k));
 
 // The groups the old fixed roles became (plus Accounts Payable, 2026-12-11), with exactly the access each role had (app.ts mount allow-lists,
 // the in-route role checks, the client's role checks). Applied only when a group or a permission is first created;
@@ -191,15 +198,15 @@ export const BUILT_IN_GROUPS: { key: string; label: string; description: string;
   {
     key: "accounts_payable",
     label: "Accounts Payable",
-    description: "Seller Payments: the cars we have not paid for yet, and setting the date the seller was paid. Can open the Vehicles list and a car's page; cannot edit anything else.",
-    permissions: ["paid_for.view", "vehicles.paid_for", "vehicles.view"],
+    description: "Seller Payments: the cars we have not paid for yet, and setting the date the seller was paid. Payment Review: old recon jobs that need a look. Can open the Vehicles list and a car's page; cannot edit anything else.",
+    permissions: ["paid_for.view", "vehicles.paid_for", "vehicles.view", "payment_review.review"],
   },
   {
     // 2026-12-31: the people who keep the book (a person is in one group, so the two jobs are one group)
     key: "admin_accounts_payable",
     label: "Admin + Accounts Payable",
-    description: "Everything Full admin and Accounts Payable have, and may change a value that came from an app or the sheet, always with a reason.",
-    permissions: [...FULL_ADMIN_PERMISSIONS, "vehicles.change_auto_values"],
+    description: "Everything Full admin and Accounts Payable have, and may change a value that came from an app or the sheet, always with a reason. Types in commission payments and the day a dealer paid us. Does not open or close pay runs.",
+    permissions: [...FULL_ADMIN_PERMISSIONS, "vehicles.change_auto_values", "payment_review.review", "payroll.payments", "dealers.payments"],
   },
 ];
 

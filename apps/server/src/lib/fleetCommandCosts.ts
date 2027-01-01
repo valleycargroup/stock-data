@@ -4,6 +4,8 @@ import db from "./db";
 import { baseVin, cleanStock } from "./vin";
 import { getSetting, whoWinsOrder } from "./appSettings";
 import { appsBeatSheet } from "./vehicleChanges";
+import { ensureCostPaymentTable, fleetCommandSays, typedOnFleetCommand } from "./costPayments";
+import { ensurePaymentReviewTables, saveReconJobs } from "./paymentReview";
 
 // Recon and transport costs from Fleet Command into the book (VB-811). Runs as the second half of every
 // Fleet Command pull. Fleet Command sends each car with ALL its current cost lines, each with an id that
@@ -182,6 +184,7 @@ export async function writeCostLines(trx: Knex.Transaction, cars: FcCar[], appsW
   const result = { cars: cars.length, linesSent: 0, added: 0, updated: 0, removed: 0, sheetHasIt: 0, sheetSetAside: 0, sheetPutBack: 0, noBookRow: 0 };
   await ensureCostSetAsideTable(trx);
   const findRow = await bookRowFinder(trx);
+  await saveReconJobs(trx, cars, findRow); // what Payment Review lists
 
   // the old rule (Settings: the sheet wins): everything set aside goes back first
   if (!appsWin) {
@@ -230,6 +233,7 @@ export async function writeCostLines(trx: Knex.Transaction, cars: FcCar[], appsW
     .select("id", "vehicle_id", "source_event_id");
   const existingById = new Map(existing.map((e) => [e.source_event_id, e]));
   const keep = new Set<string>();
+  const typedHere = await typedOnFleetCommand(trx);
 
   for (const car of cars) {
     const lines = Array.isArray(car.lines) ? car.lines : [];
@@ -258,6 +262,12 @@ export async function writeCostLines(trx: Knex.Transaction, cars: FcCar[], appsW
         paid_date: line.paid ? line.paidDate || line.date || null : null,
         check_number: line.paid ? line.checkNumber || null : null,
       };
+      // a check number or paid date typed on this line in Stock Data stays (lib/costPayments.ts)
+      const typed = typedHere.get(line.id);
+      if (typed) {
+        await fleetCommandSays(trx, line.id, { check_number: values.check_number, paid_date: values.paid_date });
+        Object.assign(values, typed.typed, { payment_typed_by: typed.typed_by });
+      }
       const seen = existingById.get(line.id);
       if (seen) {
         await trx("vehicle_cost_line").where({ id: seen.id }).update(values);
@@ -284,6 +294,8 @@ export async function pullFleetCommandCosts(baseUrl: string, apiKey: string): Pr
   if (!cars) return { skipped: "this Fleet Command does not send costs yet", ...empty };
   const appsWin = appsBeatSheet(await whoWinsOrder()); // Book Rules "Who wins": the apps above the sheet (or last change)
   await ensureCrmRecheckReady();
+  await ensureCostPaymentTable();
+  await ensurePaymentReviewTables();
   const written = await db.transaction(async (trx) => {
     const w = await writeCostLines(trx, cars, appsWin);
     // an inbound transport can move a CRM-added car off driveway (Book Rules; nothing by default)

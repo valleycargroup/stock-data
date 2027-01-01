@@ -5,6 +5,7 @@ import { baseVin, carMatcher } from "../vin";
 import { foldName } from "../nameFold";
 import { dateOf, ensurePayrollSheetTables, lastSheetUploads, logSheetUpload, money, normalizeRow, text } from "./sheetTables";
 import type { ReportLine } from "../importReport";
+import { layTypedPayments, liftTypedPayments } from "./commissionPayments";
 
 // a cell with something in it that the reader turns into nothing (for the import report)
 const unreadableDate = (v: string | undefined) => !!text(v) && !dateOf(v);
@@ -154,7 +155,20 @@ export async function ingestBcPaidCsv(csvText: string, opts: { q?: Knex | Knex.T
  * back first, so it can run after every BC_PAID upload and after every BUY_CENTER_COMM upload (which replaces the
  * commission lines and with them the fills).
  */
-export async function applyBcPaid(q: Knex | Knex.Transaction = db): Promise<{ filled: number; already: number; clash: number; orphan: number }> {
+export async function applyBcPaid(q: Knex | Knex.Transaction = db, report: ReportLine[] = []): Promise<{ filled: number; already: number; clash: number; orphan: number }> {
+  // what a person typed on Payroll > Sheet view comes off, the sheets are matched, and it goes back on top
+  await liftTypedPayments(q, ["bc_buyer"]);
+  try {
+    const counts = await fillFromBcPaid(q);
+    await layTypedPayments(q, ["bc_buyer"], report);
+    return counts;
+  } catch (e) {
+    if (q === db) await layTypedPayments(q, ["bc_buyer"]).catch(() => {}); // a transaction puts itself back
+    throw e;
+  }
+}
+
+async function fillFromBcPaid(q: Knex | Knex.Transaction): Promise<{ filled: number; already: number; clash: number; orphan: number }> {
   await ensurePayrollSheetTables();
   await q("vehicle_commission").where({ paid_from: "BC_PAID" }).update({ paid_at: null, check_number: null, paid_from: null });
   const pkt: { id: string; vehicle_id: string | null; person: string; amount: string; check_number: string | null; date_paid: string; status: string | null }[] = await q("bc_paid_row")

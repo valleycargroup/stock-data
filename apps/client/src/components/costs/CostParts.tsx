@@ -287,6 +287,7 @@ export function LineTable({
           <option value="">Sheet and Fleet Command</option>
           <option value="sheet">Sheet only</option>
           <option value="fc">Fleet Command only</option>
+          <option value="hand">Typed in only</option>
         </select>
         {chips.map((k) => (
           <span key={k} className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs">

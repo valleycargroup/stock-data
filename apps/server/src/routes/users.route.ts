@@ -3,6 +3,8 @@ import { z } from "zod";
 import db from "../lib/db";
 import { hashPassword, temporaryPassword } from "../lib/auth";
 import { PERMISSIONS, TECH_SUPPORT } from "../lib/permissions";
+import { emailReady } from "../lib/email";
+import { linkStatuses, sendLink } from "../lib/passwordReset";
 import { AccessRefused, REP_LIMITS, effectiveFor, listBookRepNames, loadAccessState, runAccessChange, type AccessAction } from "../lib/accessChanges";
 
 // Settings > Users (mounted in app.ts behind "Manage access", settings.access, like the Access tab: whoever can
@@ -15,6 +17,7 @@ import { AccessRefused, REP_LIMITS, effectiveFor, listBookRepNames, loadAccessSt
 //   GET  /rep-names        the buyer / seller names in the book with their car counts (for "Rep name")
 //   POST /change           { action, reason, confirm?, preview? }  action: user_add | user_update | user_active |
 //                          user_password. user_add and user_password answer with the temporary password, once.
+//   POST /email            { kind: welcome | reset, userIds }  emails each a link to choose a password; says who got it
 const router = Router();
 
 router.get("/", async (req, res) => {
@@ -31,6 +34,7 @@ router.get("/", async (req, res) => {
       "active_changed_by",
       "active_reason",
     );
+    const links = await linkStatuses();
     const byId = new Map(extra.map((r) => [r.id as string, r]));
     const users = [...s.users.values()].map((u) => {
       const x = byId.get(u.id) ?? {};
@@ -49,6 +53,8 @@ router.get("/", async (req, res) => {
         active_changed_at: x.active_changed_at ?? null,
         active_changed_by: x.active_changed_by ?? null,
         active_reason: x.active_reason ?? null,
+        welcome: links.get(u.id)?.welcome ?? null,
+        reset_email: links.get(u.id)?.reset ?? null,
         overrides: [...(s.overrides.get(u.id) ?? new Map())].map(([permission, o]) => ({ permission, ...o })),
         // for someone turned off: what they would have if turned back on (the page says they have nothing now)
         effective: [...effectiveFor(u.active ? s : { ...s, users: new Map(s.users).set(u.id, { ...u, active: true }) }, u.id)].map(([key, from]) => ({ key, from })),
@@ -58,7 +64,7 @@ router.get("/", async (req, res) => {
       const perms = g.key === TECH_SUPPORT ? [] : [...(s.groupPerms.get(g.key) ?? [])];
       return { key: g.key, label: g.label, description: g.description, limited: REP_LIMITS.some((k) => perms.includes(k)) };
     });
-    return res.json({ success: true, data: { users, groups, permissions: PERMISSIONS.map((x) => ({ ...x, tech_only: s.locks.techOnly.has(x.key) })), me: req.user!.sub } });
+    return res.json({ success: true, data: { users, groups, permissions: PERMISSIONS.map((x) => ({ ...x, tech_only: s.locks.techOnly.has(x.key) })), me: req.user!.sub, emailReady: emailReady() } });
   } catch (error) {
     console.error("Failed to load users", error);
     return res.status(500).json({ success: false, message: "Failed to load users" });
@@ -115,6 +121,28 @@ router.post("/change", async (req, res) => {
     console.error("Failed to change the person", error);
     return res.status(500).json({ success: false, message: "Failed to change the person" });
   }
+});
+
+const emailSchema = z.object({ kind: z.enum(["welcome", "reset"]), userIds: z.array(z.string().uuid()).min(1).max(100) });
+router.post("/email", async (req, res) => {
+  const b = emailSchema.safeParse(req.body);
+  if (!b.success) return res.status(400).json({ success: false, message: "Pick who to email (at most 100 at once)" });
+  if (!emailReady()) return res.status(400).json({ success: false, message: "Email is not set up on this site" });
+  const ids = [...new Set(b.data.userIds)];
+  const results: Awaited<ReturnType<typeof sendLink>>[] = [];
+  for (let i = 0; i < ids.length; i += 5) {
+    results.push(
+      ...(await Promise.all(
+        ids.slice(i, i + 5).map((id) =>
+          sendLink(id, b.data.kind, req.user?.email ?? null).catch((e) => {
+            console.error("Failed to email a person", e);
+            return { id, name: "Someone", sent: false, why: "something went wrong" };
+          }),
+        ),
+      )),
+    );
+  }
+  return res.json({ success: true, data: { results } });
 });
 
 export default router;
