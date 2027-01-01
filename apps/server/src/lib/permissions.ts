@@ -124,6 +124,7 @@ export const PERMISSIONS: PermissionDef[] = [
   p("dealers.merge_names", "Dealers", "Keep dealer names apart", "Spellings that differ only by spaces, punctuation or capitals count as one dealer (Settings). Keep one apart (with a reason), and undo that. Stored names are never changed; to count two different names as one dealer, link both to it."),
   p("crm_feed.confirm_channel", "App feeds", "Confirm a car's channel", "On the CRM page, confirm (or correct) the channel of a car the CRM added."),
   p("crm_feed.no_longer_purchased", "App feeds", "Keep or remove cars no longer Purchased in the CRM", "On the CRM page, keep a car the CRM added but no longer has as Purchased, or remove it from the book (only while it has no sale, costs, commissions or pay lines)."),
+  p("ap_report.view", "Accounts Payable Report", "Open the Accounts Payable Report", "What there is to pay, and what is new or changed since the person last looked. Nothing can be paid or changed there. Commission shows only to people who may also see payroll totals."),
   p("payment_review.review", "Payment Review", "Open Payment Review and answer jobs", "Recon jobs Fleet Command still shows as not paid that need a person to look: say which line on the car each one is, type its payment, add a missing one as a cost line (needs Add cost lines by hand), or say there is nothing to pay. Also the Costs to check tab: keep a flagged Fleet Command cost, or leave it out of the car's cost."),
   p("payment_review.fix", "Payment Review", "Confirm clear matches", "The Clear matches tab: confirm many jobs at once as already paid, when the sheet has a paid line for the same car and amount. Also the Send to Fleet Command tab: mark jobs paid in Fleet Command that are paid here. Needs Open Payment Review."),
 
@@ -152,7 +153,7 @@ export const TECH_SUPPORT = "tech_support";
 export const ACCESS_PERMISSION = "settings.access";
 
 // What Full admin starts with
-const FULL_ADMIN_PERMISSIONS = ALLOW_KEYS.filter((k) => !EXPORT_KEYS.includes(k) && !["settings.view", "settings.access", "testing.view", "help.tips_always", "payroll.run", "activity.view", "proposals.review", "people.manage", "quickbooks.view", "vehicles.override", "vehicles.change_auto_values", "payment_review.review", "payment_review.fix", "payroll.payments", "dealers.payments"].includes(k));
+const FULL_ADMIN_PERMISSIONS = ALLOW_KEYS.filter((k) => !EXPORT_KEYS.includes(k) && !["settings.view", "settings.access", "testing.view", "help.tips_always", "payroll.run", "activity.view", "proposals.review", "people.manage", "quickbooks.view", "vehicles.override", "vehicles.change_auto_values", "ap_report.view", "payment_review.review", "payment_review.fix", "payroll.payments", "dealers.payments"].includes(k));
 
 // The groups the old fixed roles became (plus Accounts Payable, 2026-12-11), with exactly the access each role had (app.ts mount allow-lists,
 // the in-route role checks, the client's role checks). Applied only when a group or a permission is first created;
@@ -199,14 +200,14 @@ export const BUILT_IN_GROUPS: { key: string; label: string; description: string;
     key: "accounts_payable",
     label: "Accounts Payable",
     description: "Seller Payments: the cars we have not paid for yet, and setting the date the seller was paid. Payment Review: old recon jobs that need a look. Can open the Vehicles list and a car's page; cannot edit anything else.",
-    permissions: ["paid_for.view", "vehicles.paid_for", "vehicles.view", "payment_review.review"],
+    permissions: ["paid_for.view", "vehicles.paid_for", "vehicles.view", "ap_report.view", "payment_review.review"],
   },
   {
     // 2026-12-31: the people who keep the book (a person is in one group, so the two jobs are one group)
     key: "admin_accounts_payable",
     label: "Admin + Accounts Payable",
     description: "Everything Full admin and Accounts Payable have, and may change a value that came from an app or the sheet, always with a reason. Types in commission payments and the day a dealer paid us. Does not open or close pay runs.",
-    permissions: [...FULL_ADMIN_PERMISSIONS, "vehicles.change_auto_values", "payment_review.review", "payroll.payments", "dealers.payments"],
+    permissions: [...FULL_ADMIN_PERMISSIONS, "vehicles.change_auto_values", "ap_report.view", "payment_review.review", "payroll.payments", "dealers.payments"],
   },
 ];
 

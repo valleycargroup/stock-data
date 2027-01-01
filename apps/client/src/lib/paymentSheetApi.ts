@@ -1,5 +1,5 @@
 import { api } from "@/lib/api";
-import { NeedsReason } from "@/lib/costReportsApi";
+import { NeedsReason } from "@/lib/api";
 
 // Payroll > Sheet view and Dealers > Sheet view: the list, and typing a payment on one line or many
 // (server: lib/payroll/commissionSheet.ts, lib/dealerSheet.ts)
@@ -49,9 +49,9 @@ async function saved<R>(p: Promise<{ data: { data: { lines: R[] } } }>): Promise
   try {
     return (await p).data.data.lines;
   } catch (e) {
-    const body = (e as { response?: { data?: { message?: string; needsReason?: boolean } } })?.response?.data;
+    const body = (e as { response?: { data?: { message?: string; needsReason?: boolean; warning?: boolean } } })?.response?.data;
     const message = body?.message || "Could not save. Nothing was changed.";
-    throw body?.needsReason ? new NeedsReason(message) : new Error(message);
+    throw body?.needsReason ? new NeedsReason(message, body.warning) : new Error(message);
   }
 }
 const sheetApi = <R>(list: string, pay: string): SheetApi<R> => ({

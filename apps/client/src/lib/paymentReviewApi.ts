@@ -1,5 +1,5 @@
 import { api } from "@/lib/api";
-import { NeedsReason } from "@/lib/costReportsApi";
+import { NeedsReason } from "@/lib/api";
 
 // Payment Review (server: lib/paymentReview.ts)
 export interface ReviewLine {

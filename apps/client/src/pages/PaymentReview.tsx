@@ -14,7 +14,7 @@ import { SortHead, useSort } from "@/components/SortHead";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { can } from "@/lib/api";
-import { NeedsReason } from "@/lib/costReportsApi";
+import { NeedsReason } from "@/lib/api";
 import { paymentReviewApi, type DoneJob, type PaymentFields, type PaymentReview as Data, type ReviewJob, type ReviewLine } from "@/lib/paymentReviewApi";
 
 // Payment Review: recon jobs Fleet Command still shows as not paid, beside the car's recon lines here.

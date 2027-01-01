@@ -23,6 +23,7 @@ import {
   Inbox,
   BookCheck,
   ListChecks,
+  ClipboardList,
 } from "lucide-react";
 import { can, type AuthUser } from "@/lib/api";
 
@@ -45,6 +46,7 @@ export const NAV_ITEMS: { to: string; label: string; icon: typeof LayoutDashboar
   { to: "/reps", label: "Buyers & Sellers", icon: Users, permission: "reps.view" },
   { to: "/buy-center", label: "Buy Center", icon: Building2, permission: "buy_center.view" },
   { to: "/payroll", label: "Payroll", icon: Wallet, permission: "payroll.view" },
+  { to: "/accounts-payable", label: "Accounts Payable Report", icon: ClipboardList, permission: "ap_report.view" },
   { to: "/payables", label: "Seller Payments", icon: Banknote, permission: "paid_for.view" },
   { to: "/payment-review", label: "Payment Review", icon: ListChecks, permission: "payment_review.review" },
   { to: "/recon", label: "Recon", icon: Wrench, permission: "recon.view" },

@@ -55,11 +55,6 @@ router.get("/", async (_req, res) => {
           `(select c.changed_by from vehicle_change c where c.vehicle_id = v.id and c.field = 'paid_for_at'
              order by c.changed_at desc limit 1) as set_by`,
         ),
-        // a date a person typed can be changed without saying why; one from an app or the sheet can't
-        db.raw(
-          `not exists (select 1 from vehicle_field_source s where s.vehicle_id = v.id and s.field = 'paid_for_at'
-             and s.source in ('hand', 'override')) as came_in`,
-        ),
       )
       .catch(() => []);
     const bc = (c: { channel: string | null }) => isBuyCenter(cfg, c.channel);
@@ -76,8 +71,8 @@ router.get("/", async (_req, res) => {
   }
 });
 
-// Set (or clear) the date we paid for the car. Changing or clearing a date that came from an app or the sheet needs a
-// reason, the same as on the car's Edit page (lib/carDates.ts).
+// Set (or clear) the date we paid for the car. Changing or clearing a date that came from an app or the sheet, or that
+// someone else typed or was typed before today, needs a reason, the same as on the car's Edit page (lib/carDates.ts).
 async function save(req: Request, res: Response, ids: string[]) {
   const reason = typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 500) : "";
   const date = req.body?.date === null ? null : String(req.body?.date ?? "").trim();

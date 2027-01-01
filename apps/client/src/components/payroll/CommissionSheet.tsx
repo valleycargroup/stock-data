@@ -47,10 +47,10 @@ export default function CommissionSheet({ onSaved }: { onSaved: () => void }) {
     { key: "amount", label: "Amount", right: true, cell: (r) => money(r.amount) },
     {
       key: "status", label: "Where it stands",
-      cell: (r, replace) => (
+      cell: (r, replace, entering) => (
         <span className={r.held ? "text-destructive" : r.status === "ready" ? "font-medium" : "text-muted-foreground"}>
           {r.note}
-          {r.held && canPay && (
+          {r.held && entering && (
             <Button size="sm" variant="outline" className="ml-2 h-7" onClick={() => setAsking({ row: r, replace })}>
               Still owed
             </Button>
