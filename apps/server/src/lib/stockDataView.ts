@@ -74,7 +74,7 @@ export const VIEW_COLUMNS: ViewColumn[] = [
   c("seller_comm", "SELLER COMM", "money", "The seller's wholesale commission line.", true),
   c("seller_comm_pd", "SELLER COMM PD", "date", "The day it was paid.", true),
   c("gross", "GROSS", "money", "Sale price − buy fee − total cost.", true),
-  c("net", "NET", "money", "Gross − every commission on the car.", true),
+  c("net", "NET", "money", "Gross − buyer and seller commission. Buy Center commission is not taken off, the same as the sheet.", true),
   c("retail_total", "RETAIL TOTAL", "money"),
   c("retail_pdi", "RETAIL PDI", "money", "Retail PDI lines on the car (or the sheet's figure when there are none).", true),
   c("retail_gross", "RETAIL GROSS", "money", "Retail total − retail PDI. This is where retail PDI is taken off, once.", true),
@@ -161,7 +161,8 @@ export async function stockDataView(): Promise<{ columns: ViewColumn[]; rows: Vi
     const line = (type: string) => list.find((x) => x.commission_type === type);
     const buyerLine = line("wholesale_buyer");
     const sellerLine = line("wholesale_seller");
-    const allComm = list.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    // the sheet's NET: buyer and seller commission come off, Buy Center commission does not
+    const wsComm = list.filter((x) => x.commission_type === "wholesale_buyer" || x.commission_type === "wholesale_seller").reduce((s, x) => s + (Number(x.amount) || 0), 0);
     const crmCar = b ? crmBy.get(b.base) : undefined;
     const fromCrm = (field: string) => txt(crmCar?.[field]);
     const { total: retailTotal, pdi: retailPdi, gross: retailGross } = retailOf(v, { total: k.retail_pdi, n: k.retail_pdi_n });
@@ -216,7 +217,7 @@ export async function stockDataView(): Promise<{ columns: ViewColumn[]; rows: Vi
         seller_comm: sellerLine ? num(sellerLine.amount) : null,
         seller_comm_pd: sellerLine ? utcDay(sellerLine.paid_at) : null,
         gross: num(gross),
-        net: gross === null ? null : num(gross - allComm),
+        net: gross === null ? null : num(gross - wsComm),
         retail_total: retailTotal,
         retail_pdi: retailPdi,
         retail_gross: num(retailGross),
