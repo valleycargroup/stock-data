@@ -13,6 +13,7 @@ import { reconReportApi, type LineFilters, type Market, type ReconCar, type Reco
 import StatTile from "@/components/dashboard/StatTile";
 import FindCarBox, { carsCount, useFind } from "@/components/FindCarBox";
 import ExportButton from "@/components/ExportButton";
+import CostSheetView, { CostTabs, useSheetTab } from "@/components/costs/CostSheetView";
 import CsvUploadButton from "@/components/CsvUploadButton";
 import SheetButtons from "@/components/SheetButtons";
 import { Bar, Fold, GroupTable, LineTable, MarketPicker, PayRunTable, count, money, useScrollTo } from "@/components/costs/CostParts";
@@ -109,6 +110,7 @@ const Recon = () => {
   const [carLabel, setCarLabel] = useState<string | undefined>();
   const [carsOpen, setCarsOpen] = useState(false);
   const [version, setVersion] = useState(0);
+  const sheetTab = useSheetTab();
   const lines = useScrollTo();
 
   const refresh = useCallback(() => {
@@ -155,10 +157,21 @@ const Recon = () => {
     </div>
   );
 
+  if (sheetTab) {
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        <CostTabs />
+        <CostSheetView key={version} area="recon" market={market} onSaved={refresh} />
+      </div>
+    );
+  }
+
   if (!report) {
     return (
       <div className="flex flex-col gap-4">
         {header}
+        <CostTabs />
         <Skeleton className="h-32 w-full" />
       </div>
     );
@@ -170,6 +183,7 @@ const Recon = () => {
   return (
     <div className="flex flex-col gap-6">
       {header}
+      <CostTabs />
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <StatTile label="Spent" value={money(report.spent.amount)} sublabel={`${count(report.spent.lines)} lines`} />

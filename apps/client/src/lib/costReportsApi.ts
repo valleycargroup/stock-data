@@ -23,6 +23,8 @@ export interface LineFilters {
   source?: string;
   vehicleId?: string;
   q?: string;
+  sort?: string;
+  dir?: string;
 }
 
 export interface Money {
@@ -108,7 +110,8 @@ export interface CostLine {
   invoice_number: string | null;
   paid_date: string | null;
   approved: boolean | null;
-  source: "sheet" | "fc";
+  source: "sheet" | "fc" | "hand";
+  typed_by: string | null; // who typed its check number / paid date in Stock Data
   paid_note: "not_on_sheet" | null; // a RETAIL PDI sheet line with no paid date (Settings > Book Rules)
 }
 
@@ -143,6 +146,29 @@ async function get<T>(path: string, p: Record<string, string | number>, what: st
   if (!response.data.success) throw new Error(response.data.message ?? `Failed to load ${what}`);
   return response.data.data;
 }
+
+// Recon / Transport > Sheet view: the vendor filter's names, and typing a check number and paid date on lines
+export interface SavedPayment {
+  id: string;
+  check_number: string | null;
+  paid_date: string | null;
+  typed_by: string | null;
+}
+export class NeedsReason extends Error {}
+export const costSheetApi = (area: "recon" | "transport") => ({
+  lines: (f: LineFilters, limit: number, offset: number) => get<CostLinePage>(`/api/${area}/lines`, params(f, { limit, offset }), "the lines"),
+  vendors: (f: LineFilters) => get<{ vendor: string; lines: number }[]>(`/api/${area}/vendors`, params(f), "the vendors"),
+  async pay(ids: string[], payment: { check_number?: string | null; paid_date?: string | null }, reason?: string): Promise<SavedPayment[]> {
+    try {
+      const r = await api.put<Resp<{ lines: SavedPayment[] }>>(`/api/${area}/lines/payment`, { ids, ...payment, reason });
+      return r.data.data.lines;
+    } catch (e) {
+      const body = (e as { response?: { data?: { message?: string; needsReason?: boolean } } })?.response?.data;
+      const message = body?.message || "Could not save. Nothing was changed.";
+      throw body?.needsReason ? new NeedsReason(message) : new Error(message);
+    }
+  },
+});
 
 export const reconReportApi = {
   report: (market: Market) => get<ReconReport>("/api/recon/report", params({ market }), "the recon report"),

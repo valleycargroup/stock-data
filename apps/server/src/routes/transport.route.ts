@@ -8,6 +8,7 @@ import { loadBookConfig, marketContaining, marketWord } from "../lib/bookConfig"
 import { requirePermission } from "../middleware/requireAuth";
 import { sheetErrorMessage } from "../lib/csvSheet";
 import { reportImport } from "../lib/importReport";
+import { addCostSheetRoutes } from "./costSheetRoutes";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -123,5 +124,7 @@ router.get("/lines", async (req, res) => {
     return res.status(500).json({ success: false, message: "Failed to list transport lines" });
   }
 });
+
+addCostSheetRoutes(router, "transport");
 
 export default router;

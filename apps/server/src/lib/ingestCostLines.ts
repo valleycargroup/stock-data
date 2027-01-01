@@ -6,6 +6,7 @@ import { appsBeatSheet } from "./vehicleChanges";
 import { ensureCostSetAsideTable, setAsideReason, sheetGroup } from "./fleetCommandCosts";
 import { carMatcher } from "./vin";
 import { ensureBookExtras } from "./bookExtras";
+import { typedPayments } from "./costPayments";
 import { fromAppRow } from "./sheetExports";
 import type { ReportLine } from "./importReport";
 
@@ -171,6 +172,8 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
     for (const l of fcLines) if (sheetGroup(l.cost_type, l.description) === group) fcHas.add(l.vehicle_id);
   }
   let setAsideForFleetCommand = 0;
+  // check numbers and paid dates typed in Stock Data on this sheet's lines: laid back on below
+  const typed = await typedPayments(costType, !!kicked);
 
   let unmatchedVehicle = 0;
   let inserted = 0;
@@ -237,8 +240,7 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
       setAsideForFleetCommand += 1;
       report.push({ kind: "kept", rowNumber: rowNumberOf.get(row) ?? null, vin: row["VIN"]?.trim().toUpperCase() || null, stock: row["STOCK"]?.trim() || null, column: "AMOUNT", sheetValue: amount === null ? null : String(amount), bookValue: null, reason: "Fleet Command already sends this car's costs of this kind, so this line is kept aside and not counted." });
     }
-    await db(setAside ? "vehicle_cost_line_set_aside" : "vehicle_cost_line").insert({
-      ...(setAside ? { set_aside_reason: setAsideReason(group!) } : {}),
+    const line = {
       vehicle_id: vehicleId,
       payment_id: null,
       cost_type: costType,
@@ -251,12 +253,19 @@ export async function ingestCostLinesCsv(feed: CostLineFeed, csvText: string): P
       check_number: row["CHECK #"]?.trim() || null,
       paid_date: paidDateOf(row["PAID DATE"]),
       source_event_id: null,
+    };
+    const where = { rowNumber: rowNumberOf.get(row) ?? null, vin: row["VIN"]?.trim().toUpperCase() || null, stock: row["STOCK"]?.trim() || null };
+    await db(setAside ? "vehicle_cost_line_set_aside" : "vehicle_cost_line").insert({
+      ...(await typed.lay(line, where, report)),
+      ...(setAside ? { set_aside_reason: setAsideReason(group!) } : {}),
     });
     if (!setAside) {
       inserted += 1;
       sheetCars.add(vehicleId);
     }
   }
+
+  if (validRows.length) await typed.finish(report, appsWin ? new Set() : sheetCars);
 
   // Settings "When an app and the sheet disagree" set to the sheet (the old rule): a car this upload gave lines of
   // this kind loses Fleet Command's lines of the same kind, so nothing is counted twice. With the apps winning (the

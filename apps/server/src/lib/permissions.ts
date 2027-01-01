@@ -47,10 +47,12 @@ export const PERMISSIONS: PermissionDef[] = [
 
   p("recon.view", "Recon", "Open Recon", "Recon spend: PDI and retail PDI lines, by market, vendor and month."),
   p("recon.upload", "Recon", "Upload the recon sheets", "Upload the PDI and retail PDI cost sheets."),
+  p("recon.payments", "Recon", "Type in recon payments", "On Recon > Sheet view, type the check number and paid date on a recon line, or on several at once. An upload does not wipe what is typed."),
   p("recon.export", "Recon", "Export the recon sheets", "Download the PDI and retail PDI cost lines (Fleet Command's included, marked) as their sheets."),
 
   p("transport.view", "Transport", "Open Transport", "Inbound, outbound and kicked transport spend."),
   p("transport.upload", "Transport", "Upload the transport sheets", "Upload the inbound, outbound and kicked transport cost sheets."),
+  p("transport.payments", "Transport", "Type in transport payments", "On Transport > Sheet view, type the check number and paid date on a load, or on several at once. An upload does not wipe what is typed."),
   p("transport.export", "Transport", "Export the transport sheets", "Download the inbound, outbound and kicked transport lines (Fleet Command's included, marked) as their sheets."),
 
   p("dealers.view", "Dealers", "Open Dealers", "Money owed by dealers, cars fully exposed, each dealer's page, and the dealer names list."),
@@ -120,6 +122,9 @@ export const PERMISSIONS: PermissionDef[] = [
   p("dealers.merge_names", "Dealers", "Keep dealer names apart", "Spellings that differ only by spaces, punctuation or capitals count as one dealer (Settings). Keep one apart (with a reason), and undo that. Stored names are never changed; to count two different names as one dealer, link both to it."),
   p("crm_feed.confirm_channel", "App feeds", "Confirm a car's channel", "On the CRM page, confirm (or correct) the channel of a car the CRM added."),
   p("crm_feed.no_longer_purchased", "App feeds", "Keep or remove cars no longer Purchased in the CRM", "On the CRM page, keep a car the CRM added but no longer has as Purchased, or remove it from the book (only while it has no sale, costs, commissions or pay lines)."),
+  p("payment_review.review", "Payment Review", "Open Payment Review and answer jobs", "Recon jobs Fleet Command still shows as not paid that need a person to look: say which line on the car each one is, type its payment, add a missing one as a cost line (needs Add cost lines by hand), or say there is nothing to pay."),
+  p("payment_review.fix", "Payment Review", "Confirm clear matches", "The Clear matches tab: confirm many jobs at once as already paid, when the sheet has a paid line for the same car and amount. Needs Open Payment Review."),
+
   p("paid_for.view", "Seller Payments", "Open the Seller Payments tab", "Cars bought that have no date we paid for them yet, oldest first, and the ones paid in the last 30 days."),
   p("vehicles.paid_for", "Vehicles", "Set the date we paid for a car", "On a car's Edit page, type the day the seller was paid (or use the purchase date). Buy Center commission goes on a pay run only once it is set."),
   p("vehicles.ws_hand_entry", "Vehicles", "Type in wholesale commission", "On a car's page, type in the seller's or the buyer's wholesale commission (one line each, never changed by the rule from the apps; a commission sheet upload that has the car still replaces it), and remove one typed in that is not paid yet."),
@@ -145,7 +150,7 @@ export const TECH_SUPPORT = "tech_support";
 export const ACCESS_PERMISSION = "settings.access";
 
 // What Full admin starts with
-const FULL_ADMIN_PERMISSIONS = ALLOW_KEYS.filter((k) => !EXPORT_KEYS.includes(k) && !["settings.view", "settings.access", "testing.view", "help.tips_always", "payroll.run", "activity.view", "proposals.review", "people.manage", "quickbooks.view", "vehicles.override", "vehicles.change_auto_values"].includes(k));
+const FULL_ADMIN_PERMISSIONS = ALLOW_KEYS.filter((k) => !EXPORT_KEYS.includes(k) && !["settings.view", "settings.access", "testing.view", "help.tips_always", "payroll.run", "activity.view", "proposals.review", "people.manage", "quickbooks.view", "vehicles.override", "vehicles.change_auto_values", "payment_review.fix"].includes(k));
 
 // The groups the old fixed roles became (plus Accounts Payable, 2026-12-11), with exactly the access each role had (app.ts mount allow-lists,
 // the in-route role checks, the client's role checks). Applied only when a group or a permission is first created;

@@ -52,6 +52,8 @@ import { ensureWsRateTables } from "./wholesaleRates";
 import { ensureWsEntryTable } from "./wsEntry";
 import { ensureCarResaleTable } from "./carResale";
 import { ensureCostSetAsideTable } from "./fleetCommandCosts";
+import { ensureCostPaymentTable } from "./costPayments";
+import { ensurePaymentReviewTables } from "./paymentReview";
 import { ensureImportReportTables } from "./importReport";
 import { ensurePasswordResetTable } from "./passwordReset";
 import { ensureProposalTables } from "./proposals";
@@ -113,6 +115,8 @@ const STEPS: [string, () => Promise<unknown>][] = [
   ["Auction feed", ensureAuctionFeedTables],
   ["cars sold again", ensureCarResaleTable],
   ["Fleet Command cost lines set aside", ensureCostSetAsideTable],
+  ["payments typed on recon and transport lines", ensureCostPaymentTable],
+  ["payment review", ensurePaymentReviewTables],
   // the Testing tab's tables (no test data is made; that stays switched off on a deployed server)
   ["testing", ensureTestDataTables],
   ["testing screenshots", ensureAttachmentTable],
