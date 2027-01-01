@@ -7,6 +7,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import StockDataView from "@/components/vehicles/StockDataView";
 import { List, Table2, Upload } from "lucide-react";
 import { PageTabs } from "@/components/PageTabs";
+import { useKept } from "@/lib/listMemory";
 import { Button } from "@/components/ui/button";
 import VehicleControls from "@/components/vehicles/VehicleControls";
 import VehiclesTable from "@/components/vehicles/VehiclesTable";
@@ -36,23 +37,24 @@ const VehiclesList = () => {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [meta, setMeta] = useState<VehicleListMeta>({ page: 1, pageSize: 25, total: 0, totalPages: 1 });
   const [isLoading, setIsLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
-  const [location, setLocation] = useState("");
-  const [channel, setChannel] = useState("");
-  const [titleStatus, setTitleStatus] = useState("");
+  const [page, setPage] = useKept("vehicles.page", 1);
+  const [pageSize, setPageSize] = useKept("vehicles.pageSize", 25);
+  const [search, setSearch] = useKept("vehicles.search", "");
+  const [searchInput, setSearchInput] = useState(search);
+  const [location, setLocation] = useKept("vehicles.location", "");
+  const [channel, setChannel] = useKept("vehicles.channel", "");
+  const [titleStatus, setTitleStatus] = useKept("vehicles.titleStatus", "");
   const [isImporting, setIsImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (searchInput === search) return; // nothing new typed: keep the page
     const timeout = setTimeout(() => {
       setSearch(searchInput);
       setPage(1);
     }, DEBOUNCE_MS);
     return () => clearTimeout(timeout);
-  }, [searchInput]);
+  }, [searchInput, search, setSearch, setPage]);
 
   const fetchVehicles = useCallback(async () => {
     setIsLoading(true);

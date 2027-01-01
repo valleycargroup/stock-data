@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CheckCheck, History, Search } from "lucide-react";
 import { PageTabs } from "@/components/PageTabs";
+import { useKept } from "@/lib/listMemory";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -62,10 +63,10 @@ export default function PaymentReview() {
 
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [q, setQ] = useState("");
-  const [vendor, setVendor] = useState("");
-  const [kind, setKind] = useState("");
-  const [wanted, setPage] = useState(0);
+  const [q, setQ] = useKept("review.q", "");
+  const [vendor, setVendor] = useKept("review.vendor", "");
+  const [kind, setKind] = useKept("review.kind", "");
+  const [wanted, setPage] = useKept("review.page", 0);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<ReviewJob | null>(null);
@@ -77,7 +78,13 @@ export default function PaymentReview() {
     return paymentReviewApi.load().then(setData).catch((e) => setError(e instanceof Error ? e.message : "Failed to load the list"));
   }, []);
   useEffect(() => void load(), [load]);
-  useEffect(() => setPage(0), [tab, q, vendor, kind]);
+  const listKey = [tab, q, vendor, kind].join("|");
+  const lastKey = useRef(listKey);
+  useEffect(() => {
+    if (lastKey.current === listKey) return;
+    lastKey.current = listKey;
+    setPage(0);
+  }, [listKey, setPage]);
 
   const go = (t: Tab) => {
     setParams({ tab: t });

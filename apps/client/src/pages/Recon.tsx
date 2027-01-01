@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { useKept } from "@/lib/listMemory";
 import { reconApi, isTechSupport, type CostLineResult, matchNote } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { UnmatchedLines } from "@/components/costs/UnmatchedLines";
@@ -104,7 +105,7 @@ function CarsTouchedDialog({ market, open, onClose }: { market: Market; open: bo
 const Recon = () => {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [market, setMarket] = useState<Market>("");
+  const [market, setMarket] = useKept<Market>("recon.market", "");
   const [report, setReport] = useState<ReconReport | null>(null);
   const [filters, setFilters] = useState<LineFilters>({});
   const [carLabel, setCarLabel] = useState<string | undefined>();

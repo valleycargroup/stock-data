@@ -2,8 +2,10 @@ import { Outlet } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import ConnectionsStrip from "@/components/feeds/ConnectionsStrip";
 import ImportReportBanner from "./ImportReportBanner";
+import { useRememberList } from "@/lib/listMemory";
 
 const AppShell = () => {
+  useRememberList();
   return (
     <div className="flex min-h-screen">
       <Sidebar />

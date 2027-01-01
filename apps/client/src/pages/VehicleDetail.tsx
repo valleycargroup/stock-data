@@ -10,6 +10,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { vehiclesApi, type VehicleDetail as VehicleDetailType } from "@/lib/api";
+import { ArrowLeft, ArrowLeftRight, ClipboardList, History, Receipt } from "lucide-react";
+import { PageTabs } from "@/components/PageTabs";
+import { lastList } from "@/lib/listMemory";
 import { packMismatch } from "@/utils/packRule";
 import VehicleStory from "@/components/vehicles/VehicleStory";
 import VehicleMoney from "@/components/vehicles/VehicleMoney";
@@ -73,6 +76,7 @@ const VehicleDetail = () => {
   const [params, setParams] = useSearchParams();
   // a change on the page (a cost line, a commission): the car again, and the summary / money worked out again
   const [version, setVersion] = useState(0);
+  const back = lastList();
   const reload = () => {
     if (id)
       vehiclesApi
@@ -133,9 +137,9 @@ const VehicleDetail = () => {
   // the page's tabs (?tab=): details, costs, across the apps, history
   const canStory = can(user, "vehicles.story");
   const tabs = [
-    { key: "details", label: "Details" },
-    { key: "costs", label: `Costs (${vehicle.costLines.length})` },
-    ...(canStory ? [{ key: "apps", label: "Across the apps" }, { key: "history", label: "History" }] : []),
+    { key: "details", label: "Details", icon: ClipboardList },
+    { key: "costs", label: "Costs", icon: Receipt, count: vehicle.costLines.length },
+    ...(canStory ? [{ key: "apps", label: "Across the apps", icon: ArrowLeftRight }, { key: "history", label: "History", icon: History }] : []),
   ];
   const tab = tabs.some((t) => t.key === params.get("tab")) ? params.get("tab")! : "details";
   const raw = vehicle as unknown as Record<string, unknown>;
@@ -150,6 +154,12 @@ const VehicleDetail = () => {
 
   return (
     <div className="flex flex-col gap-6">
+      <Button variant="outline" size="sm" className="self-start" asChild>
+        <Link to={back.to} state={{ back: true }}>
+          <ArrowLeft className="h-4 w-4" />
+          Back to {back.label}
+        </Link>
+      </Button>
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold">{vehicle.vin}</h1>
@@ -170,16 +180,7 @@ const VehicleDetail = () => {
         </div>
       )}
 
-      <div className="flex gap-1 border-b">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${tab === t.key ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-            onClick={() => setParams(t.key === "details" ? {} : { tab: t.key }, { replace: true })}>
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <PageTabs tabs={tabs} open={tab} onOpen={(k) => setParams(k === "details" ? {} : { tab: k }, { replace: true })} />
 
       {tab === "costs" && <CostLinesCard vehicleId={vehicle.id} lines={vehicle.costLines} onChanged={reload} />}
       {tab === "apps" && canStory && (

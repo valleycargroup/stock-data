@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, Columns3, Download, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { useKept } from "@/lib/listMemory";
 import { can, vehiclesApi, type ViewColumn, type ViewRow } from "@/lib/api";
 
 // The Stock Data view: every car in the STOCK DATA sheet's own columns and order, so accounting can work here the way
@@ -131,12 +132,12 @@ const StockDataView = () => {
   const [columns, setColumns] = useState<ViewColumn[]>([]);
   const [rows, setRows] = useState<ViewRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<Record<string, string>>({});
-  const [sort, setSort] = useState<Sort>(null);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(100);
-  const [onlyDiffs, setOnlyDiffs] = useState(false);
+  const [search, setSearch] = useKept("sheet.search", "");
+  const [filters, setFilters] = useKept<Record<string, string>>("sheet.filters", {});
+  const [sort, setSort] = useKept<Sort>("sheet.sort", null);
+  const [page, setPage] = useKept("sheet.page", 1);
+  const [pageSize, setPageSize] = useKept("sheet.pageSize", 100);
+  const [onlyDiffs, setOnlyDiffs] = useKept("sheet.onlyDiffs", false);
   const [pickColumns, setPickColumns] = useState(false);
   const [hidden, setHidden] = useState<string[]>(() => {
     try {

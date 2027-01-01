@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { useKept } from "@/lib/listMemory";
 import { transportApi, isTechSupport, type CostLineResult, matchNote } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { transportReportApi, type Leg, type LineFilters, type Market, type TransportReport } from "@/lib/costReportsApi";
@@ -56,7 +57,7 @@ function LegCard({ title, leg, negative, onClick }: { title: string; leg: Leg; n
 const Transport = () => {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [market, setMarket] = useState<Market>("");
+  const [market, setMarket] = useKept<Market>("transport.market", "");
   const [report, setReport] = useState<TransportReport | null>(null);
   const [filters, setFilters] = useState<LineFilters>({});
   const [kickFilters, setKickFilters] = useState<LineFilters>({ leg: "kick" });
