@@ -86,7 +86,7 @@ router.put("/payments", requirePermission("dealers.payments"), async (req, res) 
   const ids = [...new Set(parsed.data.ids)];
   try {
     const result = await setCarDate(req, "dealer_paid_at", ids, parsed.data.paid_date, { reason: parsed.data.reason ?? "", mayChangeAuto: can(req, "vehicles.change_auto_values") });
-    if (!result.ok) return res.status(result.status).json({ success: false, message: result.message, needsReason: result.needsReason });
+    if (!result.ok) return res.status(result.status).json({ success: false, message: result.message, needsReason: result.needsReason, warning: result.warning });
     return res.json({ success: true, data: { lines: await dealerSheetRows(ids) } });
   } catch (error) {
     console.error("Failed to set the day the dealer paid us", error);

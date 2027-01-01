@@ -11,7 +11,7 @@ import { z } from "zod";
 import { carLabel, diffFields, fieldLabel, noteChange, valueText } from "../lib/activityLog";
 import { can, requirePermission } from "../middleware/requireAuth";
 import { ensureBookExtras } from "../lib/bookExtras";
-import { autoValuesChanged, editVehicle } from "../lib/vehicleEdit";
+import { autoValuesChanged, editVehicle, fieldOwners } from "../lib/vehicleEdit";
 import { ensureVehicleSheetColumns } from "../lib/schema";
 import { saveSheetViewSettings, sheetViewSettings } from "../lib/sheetViewSettings";
 import { stockDataView } from "../lib/stockDataView";
@@ -325,10 +325,8 @@ router.get("/:id", async (req, res) => {
       // the fields overridden on this car (Edit shows them; nothing writes over them)
       db("vehicle_field_source").where({ vehicle_id: vehicle.id, source: "override" }).select("field", "set_by", "set_at", "reason"),
     ]);
-    // where each field's value came from (Edit shows which ones came in by itself and need a reason to change)
-    const owners = Object.fromEntries(
-      ((await db("vehicle_field_source").where({ vehicle_id: vehicle.id }).select("field", "source")) as { field: string; source: string }[]).map((r) => [r.field, r.source]),
-    );
+    // where each field's value came from (Edit shows which ones need a reason to change)
+    const { owners, typed: typedBy, added: addedBy } = await fieldOwners(vehicle, req.user?.email ?? null);
     // each line's standing with Payroll (paid / ready to pay / waiting on ...), by the pay run's own lanes and gates
     const statusOf = new Map(bookLines.map((l) => [l.id, payStatus(l)]));
     const commissions = rawCommissions.map((c: { id: string; staff_id: string }) => {
@@ -349,8 +347,8 @@ router.get("/:id", async (req, res) => {
       can(req, "vehicles.money") ||
       can(req, "vehicles.ws_hand_entry") ||
       can(req, "buy_center.hand_entry");
-    if (!seesCommissions) return res.json({ success: true, data: { ...vehicle, costLines, commissions: [], commissionsHidden: true, overrides, owners } });
-    return res.json({ success: true, data: { ...vehicle, costLines, commissions, overrides, owners } });
+    if (!seesCommissions) return res.json({ success: true, data: { ...vehicle, costLines, commissions: [], commissionsHidden: true, overrides, owners, typedBy, addedBy } });
+    return res.json({ success: true, data: { ...vehicle, costLines, commissions, overrides, owners, typedBy, addedBy } });
   } catch (error) {
     console.error("Failed to load vehicle", error);
     return res.status(500).json({ success: false, message: "Failed to load vehicle" });
@@ -612,11 +610,11 @@ router.put("/:id", requirePermission("vehicles.edit"), async (req, res) => {
     // a value that came in by itself (an app or the sheet) is changed only by the people given that, with a reason
     // (lib/vehicleEdit.ts autoValuesChanged). The date we paid for the car: the people who set it (Seller Payments) may
     // change it too, still with a reason.
-    const auto = await autoValuesChanged(req.params.id, parsed.data as Record<string, unknown>);
+    const auto = await autoValuesChanged(req.params.id, parsed.data as Record<string, unknown>, req.user?.email ?? null);
     if (auto === null) return res.status(404).json({ success: false, message: "Vehicle not found" });
     const changeReason = typeof req.body?.change_reason === "string" ? req.body.change_reason.trim() : "";
     if (auto.length && req.body?.override !== true) {
-      const allowed = (a: { field: string }) => can(req, "vehicles.change_auto_values") || (a.field === "paid_for_at" && can(req, "vehicles.paid_for"));
+      const allowed = (a: { field: string; typed?: true }) => a.typed || can(req, "vehicles.change_auto_values") || (a.field === "paid_for_at" && can(req, "vehicles.paid_for"));
       const refused = auto.filter((a) => !allowed(a));
       if (refused.length) {
         return res.status(403).json({
@@ -628,7 +626,10 @@ router.put("/:id", requirePermission("vehicles.edit"), async (req, res) => {
       if (changeReason.length < 3) {
         return res.status(400).json({
           success: false,
-          message: `Say why: ${auto.map((a) => `${fieldLabel(a.field)} (${a.from})`).join(", ")} came in by itself`,
+          message: `Say why: ${[
+            auto.some((a) => !a.typed) ? `${auto.filter((a) => !a.typed).map((a) => `${fieldLabel(a.field)} (${a.from})`).join(", ")} came in by itself` : null,
+            ...auto.filter((a) => a.typed).map((a) => `${fieldLabel(a.field)} was ${a.from}`),
+          ].filter(Boolean).join("; ")}`,
           needsReason: auto.map((a) => a.field),
         });
       }

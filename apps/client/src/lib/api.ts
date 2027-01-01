@@ -222,6 +222,8 @@ export interface VehicleDetail extends Vehicle {
   overrides?: VehicleOverride[]; // fields set as an override (nothing writes over them)
   // where each field's value came from: crm / auction / fleet_command / quickbooks / csv (the sheet) / hand / override
   owners?: Record<string, string>;
+  typedBy?: Record<string, string>; // fields a person typed that need a reason to change: "typed by Pam Smith on 12/28/2026"
+  addedBy?: { typed: string | null } | null; // a car added by hand: the same, for fields with no record of their own
 }
 
 export interface SheetViewSettings {
@@ -1057,6 +1059,12 @@ export interface FleetCommandPullResult {
 
 // A refused request carries the reason in its body (a pull that could not reach Fleet Command, a
 // buyback that is really a kick); without this the screen would only say "status code 409".
+/** The server wants a reason before it saves this. `warning`: something looks wrong, so a reason kept for other changes is not used for it. */
+export class NeedsReason extends Error {
+  constructor(message: string, public warning = false) {
+    super(message);
+  }
+}
 function reasonFrom(error: unknown, fallback: string): Error {
   if (axios.isAxiosError(error)) {
     const message = (error.response?.data as { message?: string } | undefined)?.message;
@@ -1170,7 +1178,6 @@ export interface ToPayCar {
   crm_paid_method?: string | null;
   paid_for_at?: string | null;
   set_by?: string | null;
-  came_in?: boolean; // the date came from an app or the sheet: changing it asks why
 }
 export const toPayApi = {
   // the same date on several cars: all of them or none
@@ -1190,6 +1197,8 @@ export const toPayApi = {
     try {
       await api.post(`/api/paid-for/${id}`, { date, reason });
     } catch (error) {
+      const body = axios.isAxiosError(error) ? (error.response?.data as { message?: string; needsReason?: unknown } | undefined) : undefined;
+      if (body?.needsReason) throw new NeedsReason(body.message || "Say why it is changing.");
       throw reasonFrom(error, "Not saved");
     }
   },

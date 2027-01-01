@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import ReasonDialog from "@/components/ReasonDialog";
+import { KeptReason, VEHICLE_REASONS } from "@/components/QuickReasons";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { ArrowDown, ArrowUp, Check, Columns3, Download, Pencil, X } from "lucide-react";
@@ -177,7 +178,7 @@ const StockDataView = () => {
   const [editMode, setEditMode] = useState(false);
   const [cell, setCell] = useState<{ id: string; key: string; text: string } | null>(null);
   const [asking, setAsking] = useState<{ id: string; col: ViewColumn; value: string | number | boolean | null; message: string } | null>(null);
-  const [reason, setReason] = useState("");
+  const [kept, setKept] = useState<string | null>(null); // "use this reason until I press Done"
   const [saving, setSaving] = useState(false);
   const busy = useRef(false); // Enter then blur (or the reason box taking focus) must save once
 
@@ -192,19 +193,20 @@ const StockDataView = () => {
   async function saveCell(id: string, col: ViewColumn, value: string | number | boolean | null, why?: string) {
     if (busy.current) return;
     busy.current = true;
+    let again = false;
     setSaving(true);
     try {
       await vehiclesApi.update(id, { [col.field!]: value } as never, null, why);
       setRows((rs) => rs.map((r) => (r.id === id ? { ...r, v: { ...r.v, [col.key]: typeof value === "boolean" ? (value ? "YES" : null) : value } } : r)));
       setCell(null);
       setAsking(null);
-      setReason("");
       toast({ title: `${col.heading} saved` });
       refresh();
     } catch (e) {
       const message = e instanceof Error ? e.message : "Not saved";
-      // a value that came in from an app or the sheet: the server asks why (lib/vehicleEdit.ts autoValuesChanged)
-      if (/^Say why/.test(message) && !why) {
+      // a value from an app or the sheet, or one somebody typed before: the server asks why (lib/vehicleEdit.ts autoValuesChanged)
+      if (/^Say why/.test(message) && !why && kept) again = true;
+      else if (/^Say why/.test(message) && !why) {
         setAsking({ id, col, value, message });
         setCell(null);
       } else toast({ variant: "destructive", title: "Not saved", description: message });
@@ -212,6 +214,7 @@ const StockDataView = () => {
       busy.current = false;
       setSaving(false);
     }
+    if (again) await saveCell(id, col, value, kept!);
   }
   function commitCell(r: ViewRow, col: ViewColumn) {
     if (!cell || busy.current) return;
@@ -369,7 +372,7 @@ const StockDataView = () => {
         </label>
         <div className="ml-auto flex gap-2">
           {canEdit && (
-            <Button variant={editMode ? "default" : "outline"} size="sm" aria-pressed={editMode} onClick={() => (setEditMode(!editMode), setCell(null))}>
+            <Button variant={editMode ? "default" : "outline"} size="sm" aria-pressed={editMode} onClick={() => (setEditMode(!editMode), setCell(null), setKept(null))}>
               {editMode ? <Check className="h-4 w-4" /> : <Pencil className="h-4 w-4" />} {editMode ? "Done editing" : "Edit cells"}
             </Button>
           )}
@@ -419,6 +422,7 @@ const StockDataView = () => {
         <p className="rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-sm">
           <strong>Editing is on.</strong> Click a cell to type in it. Enter or clicking away saves, Esc cancels. Headings marked{" "}
           <span className="text-primary">•</span> and the commission columns can't be typed in.
+          {kept && <KeptReason reason={kept} onStop={() => setKept(null)} />}
         </p>
       )}
 
@@ -564,23 +568,18 @@ const StockDataView = () => {
         </div>
       </div>
 
-      <Dialog open={!!asking} onOpenChange={(o) => !o && !saving && (setAsking(null), setReason(""))}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Why are you changing it?</DialogTitle>
-            <DialogDescription>{asking?.message}. The reason is kept in the car's History.</DialogDescription>
-          </DialogHeader>
-          <Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. the PO says 12,500" onKeyDown={(e) => e.key === "Enter" && reason.trim().length >= 3 && asking && saveCell(asking.id, asking.col, asking.value, reason.trim())} />
-          <DialogFooter>
-            <Button variant="outline" disabled={saving} onClick={() => (setAsking(null), setReason(""))}>
-              Cancel
-            </Button>
-            <Button disabled={saving || reason.trim().length < 3} onClick={() => asking && saveCell(asking.id, asking.col, asking.value, reason.trim())}>
-              Save with this reason
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {asking && (
+        <ReasonDialog
+          title="Why are you changing it?"
+          message={`${asking.message}.`}
+          placeholder="e.g. the PO says 12,500"
+          busy={saving}
+          quick={VEHICLE_REASONS}
+          mayKeep
+          onCancel={() => setAsking(null)}
+          onSave={(why, keep) => (keep && setKept(why), void saveCell(asking.id, asking.col, asking.value, why))}
+        />
+      )}
     </div>
   );
 };

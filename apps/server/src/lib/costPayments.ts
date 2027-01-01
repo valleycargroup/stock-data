@@ -4,6 +4,7 @@ import { ensureVehicleChangeTables } from "./schema";
 import { ensureCostSetAsideTable } from "./fleetCommandCosts";
 import type { CostArea } from "./costReports";
 import type { ReportLine } from "./importReport";
+import { typedSentence } from "./typedBefore";
 
 // The check number and paid date of a recon or transport line, typed in Stock Data (Recon / Transport > Sheet view).
 //
@@ -88,6 +89,7 @@ interface Kept {
   typed: Payment;
   sheet_had: Payment;
   typed_by: string | null;
+  typed_at: Date;
 }
 
 // For one upload: lay the typed payments on its lines. Load it after the last upload's lines are cleared.
@@ -188,7 +190,7 @@ const inArea = (area: CostArea, l: { cost_type: string; description: string | nu
   area === "recon" ? ["pdi", "retail_pdi"].includes(l.cost_type) : ["transport_in", "transport_out"].includes(l.cost_type) || (l.cost_type === "other" && isKicked(l));
 
 // Type a check number and / or paid date on one line or many (one check often pays several). All of them or none.
-// A value left out of `set` is not touched; null clears it. Changing one that came from the sheet needs a reason, and
+// A value left out of `set` is not touched; null clears it. Changing one that came from the sheet needs a reason (so does one someone else typed, or typed before today), and
 // the same permission as anywhere else in Stock Data (mayChangeSheet).
 export async function setPayments(area: CostArea, ids: string[], set: Payment, opts: { by: string | null; reason: string; mayChangeSheet: boolean }): Promise<PaymentResult> {
   await ensureCostPaymentTable();
@@ -210,12 +212,28 @@ export async function setPayments(area: CostArea, ids: string[], set: Payment, o
       const sheets = byHand(l) ? [] : changed.filter((f) => now[f] && !(k && f in k.typed));
       return { l, now, next, changed, k, sheets };
     });
+    // what a person typed: who and when (a line added by hand: its last entry in the car's History)
+    const typed: { by: string | null; at: Date | string | null; car: string }[] = [];
+    for (const w of work) {
+      const theirs = w.changed.some((f) => w.now[f] && !w.sheets.includes(f));
+      if (!theirs) continue;
+      const last = byHand(w.l)
+        ? await trx("vehicle_change").where({ vehicle_id: w.l.vehicle_id, field: "cost_line", source: "hand" }).whereRaw("position(? in new_value) > 0", [Number(w.l.amount).toFixed(2)]).orderBy("changed_at", "desc").first("changed_by", "changed_at")
+        : undefined;
+      const by = byHand(w.l) ? { by: last?.changed_by ?? null, at: last?.changed_at ?? null } : { by: w.k!.typed_by, at: w.k!.typed_at };
+      const car = await trx("vehicle").where({ id: w.l.vehicle_id }).first("vin", "stock_number");
+      typed.push({ ...by, car: car?.stock_number || car?.vin || "a car" });
+    }
     const fromSheet = work.filter((w) => w.sheets.length);
+    const why: string[] = [];
     if (fromSheet.length) {
       const which = `${fromSheet.length === 1 ? "A line" : `${fromSheet.length} lines`} already ${fromSheet.length === 1 ? "has" : "have"} a check number or paid date from the sheet or Fleet Command`;
       if (!opts.mayChangeSheet) return { ok: false, status: 403, message: `${which}, and you can't change one that came in by itself. Nothing was saved.` };
-      if (opts.reason.length < 3) return { ok: false, status: 400, message: `${which}. Say why it is changing.`, needsReason: true };
+      why.push(`${which}.`);
     }
+    const theirs = await typedSentence(trx, typed, opts.by, "The payment");
+    if (theirs) why.push(theirs);
+    if (why.length && opts.reason.length < 3) return { ok: false, status: 400, message: `${why.join(" ")} Say why it is changing.`, needsReason: true };
     const noDate = work.find((w) => w.changed.includes("check_number") && w.next.check_number && !w.next.paid_date);
     if (noDate) return { ok: false, status: 400, message: "Pick the paid date too. Nothing was saved." };
 

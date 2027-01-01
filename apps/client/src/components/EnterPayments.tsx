@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { KeptReason } from "@/components/QuickReasons";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
@@ -70,10 +71,11 @@ export function EnterPaymentsButton({ on, ready, unsaved, onChange }: { on: bool
   );
 }
 
-export function EnterPaymentsNote({ what }: { what: string }) {
+export function EnterPaymentsNote({ what, reason, onStopReason }: { what: string; reason: string | null; onStopReason: () => void }) {
   return (
     <p className="rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-sm">
       <strong>Entering payments is on.</strong> Type {what} and press Save. Amounts and names can't be changed here.
+      {reason && <KeptReason reason={reason} onStop={onStopReason} />}
     </p>
   );
 }

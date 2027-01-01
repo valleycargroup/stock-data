@@ -1,4 +1,4 @@
-import { api } from "@/lib/api";
+import { api, NeedsReason } from "@/lib/api";
 
 // The Recon and Transport tabs as Darren's face had them (server: lib/costReports.ts).
 
@@ -154,7 +154,6 @@ export interface SavedPayment {
   paid_date: string | null;
   typed_by: string | null;
 }
-export class NeedsReason extends Error {}
 export const costSheetApi = (area: "recon" | "transport") => ({
   lines: (f: LineFilters, limit: number, offset: number) => get<CostLinePage>(`/api/${area}/lines`, params(f, { limit, offset }), "the lines"),
   vendors: (f: LineFilters) => get<{ vendor: string; lines: number }[]>(`/api/${area}/vendors`, params(f), "the vendors"),
@@ -163,9 +162,9 @@ export const costSheetApi = (area: "recon" | "transport") => ({
       const r = await api.put<Resp<{ lines: SavedPayment[] }>>(`/api/${area}/lines/payment`, { ids, ...payment, reason });
       return r.data.data.lines;
     } catch (e) {
-      const body = (e as { response?: { data?: { message?: string; needsReason?: boolean } } })?.response?.data;
+      const body = (e as { response?: { data?: { message?: string; needsReason?: boolean; warning?: boolean } } })?.response?.data;
       const message = body?.message || "Could not save. Nothing was changed.";
-      throw body?.needsReason ? new NeedsReason(message) : new Error(message);
+      throw body?.needsReason ? new NeedsReason(message, body.warning) : new Error(message);
     }
   },
 });

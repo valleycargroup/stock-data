@@ -9,7 +9,8 @@ import { EnterPaymentsButton, EnterPaymentsNote, useEnteringPayments, type Payme
 import { SortHead } from "@/components/SortHead";
 import ReasonDialog from "@/components/ReasonDialog";
 import { useToast } from "@/hooks/use-toast";
-import { NeedsReason } from "@/lib/costReportsApi";
+import { NeedsReason } from "@/lib/api";
+import { DATE_REASONS, PAYMENT_REASONS } from "@/components/QuickReasons";
 import type { Payment, SheetApi, SheetPage, SheetRow } from "@/lib/paymentSheetApi";
 
 // A page's Sheet view for payments: a list with search, filters and sorting, where a paid date (and a check number where
@@ -64,7 +65,8 @@ export default function PaymentSheet<R extends SheetRow>({ name, api, canPay: ma
   const [check, setCheck] = useState("");
   const [date, setDate] = useState(today);
   const [busy, setBusy] = useState(false);
-  const [asking, setAsking] = useState<{ ids: string[]; payment: Payment; message: string } | null>(null);
+  const [asking, setAsking] = useState<{ ids: string[]; payment: Payment; message: string; warning: boolean } | null>(null);
+  const [kept, setKept] = useState<string | null>(null); // "use this reason until I press Done"
 
   const set = (param: string, value: string) => {
     setFilters((f) => ({ ...f, [param]: value }));
@@ -108,6 +110,7 @@ export default function PaymentSheet<R extends SheetRow>({ name, api, canPay: ma
   };
 
   async function save(ids: string[], payment: Payment, why?: string) {
+    let again = false;
     setBusy(true);
     try {
       replace(await api.pay(ids, payment, why));
@@ -120,11 +123,13 @@ export default function PaymentSheet<R extends SheetRow>({ name, api, canPay: ma
       toast({ title: "Saved", description: `${ids.length} ${one}${ids.length === 1 ? "" : "s"}` });
       onSaved();
     } catch (e) {
-      if (e instanceof NeedsReason) setAsking({ ids, payment, message: e.message });
+      if (e instanceof NeedsReason && !why && kept && !e.warning) again = true;
+      else if (e instanceof NeedsReason) setAsking({ ids, payment, message: e.message, warning: e.warning });
       else toast({ variant: "destructive", title: "Not saved", description: e instanceof Error ? e.message : undefined });
     } finally {
       setBusy(false);
     }
+    if (again) await save(ids, payment, kept!);
   }
   function saveRow(e: FormEvent, l: R) {
     e.preventDefault();
@@ -156,6 +161,7 @@ export default function PaymentSheet<R extends SheetRow>({ name, api, canPay: ma
     clearTicks();
     setDrafts({});
     setCheck("");
+    setKept(null);
   }
 
   return (
@@ -191,7 +197,7 @@ export default function PaymentSheet<R extends SheetRow>({ name, api, canPay: ma
         {mayPay && <EnterPaymentsButton on={canPay} ready={entering.ready} unsaved={unsaved} onChange={changeEntering} />}
       </div>
 
-      {canPay && <EnterPaymentsNote what={hasCheck ? `the check number and paid date on a ${one}` : `the day the dealer paid us on a ${one}`} />}
+      {canPay && <EnterPaymentsNote what={hasCheck ? `the check number and paid date on a ${one}` : `the day the dealer paid us on a ${one}`} reason={kept} onStopReason={() => setKept(null)} />}
       {canPay && (
         <form
           className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-md border bg-background p-3 text-sm shadow-sm"
@@ -351,7 +357,7 @@ export default function PaymentSheet<R extends SheetRow>({ name, api, canPay: ma
       )}
 
       {asking && (
-        <ReasonDialog title="Please say why" message={asking.message} placeholder="e.g. the check was voided and written again" busy={busy} onCancel={() => setAsking(null)} onSave={(why) => void save(asking.ids, asking.payment, why)} />
+        <ReasonDialog title="Please say why" message={asking.message} placeholder="e.g. the check was voided and written again" busy={busy} onCancel={() => setAsking(null)} quick={asking.warning ? undefined : hasCheck ? PAYMENT_REASONS : DATE_REASONS} mayKeep={!asking.warning} onSave={(why, keep) => (keep && setKept(why), void save(asking.ids, asking.payment, why))} />
       )}
     </div>
   );

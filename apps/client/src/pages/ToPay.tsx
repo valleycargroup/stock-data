@@ -7,11 +7,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import ReasonDialog from "@/components/ReasonDialog";
+import { DATE_REASONS } from "@/components/QuickReasons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
-import { can, toPayApi, type ToPayCar } from "@/lib/api";
+import { can, NeedsReason, toPayApi, type ToPayCar } from "@/lib/api";
 
 // Seller Payments (Accounts Payable): every car bought that has no "date we paid for the car" yet, oldest first. Setting the
 // date here is the same as on the car's Edit page. For a Buy Center car it is what lets the buyer's commission go on
@@ -69,8 +70,7 @@ export default function ToPay() {
   const [busy, setBusy] = useState<string | null>(null);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [manyDate, setManyDate] = useState(today);
-  const [undoing, setUndoing] = useState<ToPayCar | null>(null); // "Not paid yet" on a date from an app or the sheet
-  const [reason, setReason] = useState("");
+  const [undoing, setUndoing] = useState<{ car: ToPayCar; message: string } | null>(null); // "Not paid yet" on a date that needs a reason to change
 
   const { q, setQ, find } = useFind();
   const [channel, setChannel] = useState("");
@@ -123,7 +123,8 @@ export default function ToPay() {
       });
       load();
     } catch (e) {
-      toast({ variant: "destructive", title: "Not saved", description: e instanceof Error ? e.message : undefined });
+      if (e instanceof NeedsReason && !why && date === null) setUndoing({ car: c, message: e.message });
+      else toast({ variant: "destructive", title: "Not saved", description: e instanceof Error ? e.message : undefined });
     } finally {
       setBusy(null);
     }
@@ -392,7 +393,7 @@ export default function ToPay() {
                         <TableCell className="text-xs">{c.set_by || "the spreadsheet"}</TableCell>
                         {canSet && (
                           <TableCell className="text-right">
-                            <Button size="sm" variant="ghost" disabled={busy === c.id} onClick={() => (c.came_in ? (setReason(""), setUndoing(c)) : save(c, null))} title="Put it back on the list">
+                            <Button size="sm" variant="ghost" disabled={busy === c.id} onClick={() => save(c, null)} title="Put it back on the list">
                               Not paid yet
                             </Button>
                           </TableCell>
@@ -408,28 +409,15 @@ export default function ToPay() {
       </Card>
 
       {undoing && (
-        <Dialog open onOpenChange={(o) => !o && setUndoing(null)}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Put {undoing.stock_number || undoing.vin} back on the list?</DialogTitle>
-              <DialogDescription>
-                The date we paid ({undoing.paid_for_at}) came from an app or the sheet, so say why it is wrong. The reason is kept in the car&apos;s History.
-              </DialogDescription>
-            </DialogHeader>
-            <label className="flex flex-col gap-1 text-sm">
-              <span>Why are you changing it? (required)</span>
-              <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. the check has not gone out yet" autoComplete="off" />
-            </label>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setUndoing(null)}>
-                Cancel
-              </Button>
-              <Button disabled={reason.trim().length < 3 || busy === undoing.id} onClick={() => save(undoing, null, reason.trim())}>
-                Not paid yet
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
+        <ReasonDialog
+          title={`Put ${undoing.car.stock_number || undoing.car.vin} back on the list?`}
+          message={undoing.message}
+          placeholder="e.g. the check has not gone out yet"
+          busy={busy === undoing.car.id}
+          quick={DATE_REASONS}
+          onCancel={() => setUndoing(null)}
+          onSave={(why) => void save(undoing.car, null, why)}
+        />
       )}
     </div>
   );

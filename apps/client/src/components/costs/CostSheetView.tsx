@@ -7,13 +7,14 @@ import { useKept } from "@/lib/listMemory";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import ReasonDialog from "@/components/ReasonDialog";
+import { PAYMENT_REASONS } from "@/components/QuickReasons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SortHead } from "@/components/SortHead";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
-import { can } from "@/lib/api";
-import { costSheetApi, NeedsReason, type CostLine, type CostLinePage, type LineFilters, type Market } from "@/lib/costReportsApi";
+import { can, NeedsReason } from "@/lib/api";
+import { costSheetApi, type CostLine, type CostLinePage, type LineFilters, type Market } from "@/lib/costReportsApi";
 
 // Recon / Transport > Sheet view: the spreadsheet's PDI, RETAIL_PDI, IN_TRANS, OUT_TRANS and KICKED_TRANS tabs, where
 // accounts payable types the check number and paid date, on one line or on every line a check paid. What is typed stays
@@ -83,7 +84,7 @@ export default function CostSheetView({ area, market, onSaved }: { area: "recon"
   const [date, setDate] = useState(today);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState<{ ids: string[]; payment: Payment; message: string } | null>(null);
-  const [reason, setReason] = useState("");
+  const [kept, setKept] = useState<string | null>(null); // "use this reason until I press Done"
 
   useEffect(() => {
     const t = setTimeout(() => setFind(q.trim()), 300);
@@ -141,6 +142,7 @@ export default function CostSheetView({ area, market, onSaved }: { area: "recon"
     });
 
   async function save(ids: string[], payment: Payment, why?: string) {
+    let again = false;
     setBusy(true);
     try {
       const saved = await api.pay(ids, payment, why);
@@ -154,8 +156,8 @@ export default function CostSheetView({ area, market, onSaved }: { area: "recon"
       toast({ title: "Saved", description: `${ids.length} line${ids.length === 1 ? "" : "s"}` });
       onSaved();
     } catch (e) {
-      if (e instanceof NeedsReason) {
-        setReason("");
+      if (e instanceof NeedsReason && !why && kept) again = true;
+      else if (e instanceof NeedsReason) {
         setAsking({ ids, payment, message: e.message });
       } else {
         toast({ variant: "destructive", title: "Not saved", description: e instanceof Error ? e.message : undefined });
@@ -163,6 +165,7 @@ export default function CostSheetView({ area, market, onSaved }: { area: "recon"
     } finally {
       setBusy(false);
     }
+    if (again) await save(ids, payment, kept!);
   }
 
   const lines = data?.lines ?? [];
@@ -195,6 +198,7 @@ export default function CostSheetView({ area, market, onSaved }: { area: "recon"
     clearTicks();
     setDrafts({});
     setCheck("");
+    setKept(null);
   }
 
   return (
@@ -242,7 +246,7 @@ export default function CostSheetView({ area, market, onSaved }: { area: "recon"
         {mayPay && <EnterPaymentsButton on={canPay} ready={entering.ready} unsaved={unsaved} onChange={changeEntering} />}
       </div>
 
-      {canPay && <EnterPaymentsNote what="the check number and paid date on a line" />}
+      {canPay && <EnterPaymentsNote what="the check number and paid date on a line" reason={kept} onStopReason={() => setKept(null)} />}
       {canPay && (
         <form
           className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-md border bg-background p-3 text-sm shadow-sm"
@@ -403,31 +407,16 @@ export default function CostSheetView({ area, market, onSaved }: { area: "recon"
       )}
 
       {asking && (
-        <Dialog open onOpenChange={(o) => !o && setAsking(null)}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Why is it changing?</DialogTitle>
-              <DialogDescription>{asking.message} The reason is kept in the car&apos;s History.</DialogDescription>
-            </DialogHeader>
-            <form
-              className="flex flex-col gap-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (reason.trim().length >= 3) void save(asking.ids, asking.payment, reason.trim());
-              }}
-            >
-              <Input autoFocus aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. the check was voided and written again" autoComplete="off" />
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => setAsking(null)}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={busy || reason.trim().length < 3}>
-                  Save
-                </Button>
-              </div>
-            </form>
-          </DialogContent>
-        </Dialog>
+        <ReasonDialog
+          title="Why is it changing?"
+          message={asking.message}
+          placeholder="e.g. the check was voided and written again"
+          busy={busy}
+          quick={PAYMENT_REASONS}
+          mayKeep
+          onCancel={() => setAsking(null)}
+          onSave={(why, keep) => (keep && setKept(why), void save(asking.ids, asking.payment, why))}
+        />
       )}
     </div>
   );
