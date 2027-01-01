@@ -36,6 +36,7 @@ import activityRouter from "./routes/activity.route";
 import mcpIntegrationRouter from "./routes/mcp-integration.route";
 import proposalsRouter from "./routes/proposals.route";
 import quickBooksRouter, { quickBooksCallbackRouter } from "./routes/quickbooks.route";
+import apReportRouter from "./routes/ap-report.route";
 import mySettingsRouter from "./routes/my-settings.route";
 import exportsRouter from "./routes/exports.route";
 import peopleRouter from "./routes/people.route";
@@ -88,6 +89,8 @@ app.use("/api/recon", requireAuth, requirePermission("recon.view"), reconRouter)
 app.use("/api/transport", requireAuth, requirePermission("transport.view"), transportRouter);
 // Seller Payments: cars bought with no "date we paid for the car" (Accounts Payable)
 app.use("/api/payment-review", requireAuth, requirePermission("payment_review.review"), paymentReviewRouter);
+// Accounts Payable Report: what there is to pay, and what is new or changed since each person last looked
+app.use("/api/ap-report", requireAuth, requirePermission("ap_report.view"), apReportRouter);
 app.use("/api/paid-for", requireAuth, requirePermission("paid_for.view"), paidForRouter);
 app.use("/api/dealers", requireAuth, requirePermission("dealers.view"), dealersRouter);
 app.use("/api/d2d", requireAuth, requirePermission("d2d.view"), d2dRouter);

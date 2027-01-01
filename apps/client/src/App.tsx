@@ -16,6 +16,7 @@ import RepDetail from "@/pages/RepDetail";
 import BuyCenter from "@/pages/BuyCenter";
 import BuyCenterDetail from "@/pages/BuyCenterDetail";
 import Payroll from "@/pages/Payroll";
+import ApReport from "@/pages/ApReport";
 import ToPay from "@/pages/ToPay";
 import PaymentReview from "@/pages/PaymentReview";
 import ImportReports from "@/pages/ImportReports";
@@ -64,6 +65,7 @@ function App() {
             <Route element={<AppShell />}>
               <Route index element={<DefaultRedirect />} />
               <Route path="dashboard" element={<DashboardMain />} />
+              <Route path="accounts-payable" element={<ApReport />} />
               <Route path="vehicles" element={<VehiclesList />} />
               <Route path="vehicles/new" element={<AddVehicle />} />
               <Route path="vehicles/:id" element={<VehicleDetail />} />

@@ -50,6 +50,8 @@ async function main() {
     { email: "titles@stockdata.local", password: "dev-title-change-me", full_name: "Dev Title Admin", role: "admin_title", staff_id: null },
     { email: "transport@stockdata.local", password: "dev-transport-change-me", full_name: "Dev Transportation", role: "transportation", staff_id: null },
     { email: "d2d@stockdata.local", password: "dev-d2d-change-me", full_name: "Dev D2D Admin", role: "d2d_admin", staff_id: null },
+    { email: "ap@stockdata.local", password: "dev-ap-change-me", full_name: "Dev Accounts Payable", role: "accounts_payable", staff_id: null },
+    { email: "adminap@stockdata.local", password: "dev-adminap-change-me", full_name: "Dev Admin + AP", role: "admin_accounts_payable", staff_id: null },
     { email: "support@stockdata.local", password: "dev-support-change-me", full_name: "Dev Tech Support", role: "tech_support", staff_id: null },
   ];
 
