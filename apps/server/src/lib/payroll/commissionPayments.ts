@@ -28,6 +28,7 @@ export interface KeptPayment {
   typed: CommissionPayment;
   sheet_had: CommissionPayment & { paid_from?: string | null };
   typed_by: string | null;
+  typed_at: Date;
 }
 
 let ensured: Promise<void> | null = null;

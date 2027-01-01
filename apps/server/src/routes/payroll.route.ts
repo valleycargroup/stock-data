@@ -90,7 +90,7 @@ const paymentSchema = z
 async function commissionAnswer(req: Request, res: Response, run: () => Promise<CommissionResult>) {
   try {
     const result = await run();
-    if (!result.ok) return res.status(result.status).json({ success: false, message: result.message, needsReason: result.needsReason });
+    if (!result.ok) return res.status(result.status).json({ success: false, message: result.message, needsReason: result.needsReason, warning: result.warning });
     for (const c of result.changes) noteChange(req, { recordType: "vehicle", recordId: c.vehicleId, recordLabel: carLabel({ vin: c.vin, stock_number: c.stock }), summary: c.text });
     return res.json({ success: true, data: { lines: result.lines } });
   } catch (error) {

@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect, useState } from "react";
 import { can, vehicleLookupApi, vehiclesApi, type AppLookup, type Vehicle, type VehicleDetail } from "@/lib/api";
+import { QuickReasons, VEHICLE_REASONS } from "@/components/QuickReasons";
 import { useAuth } from "@/contexts/AuthContext";
 import { scrollToFirstError, getFirstErrorMessage } from "@/utils/formErrors";
 import { expectedPack, packMismatch } from "@/utils/packRule";
@@ -68,13 +69,17 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
   // A value an app or the sheet put in: changing it needs "Change a value from an app or the sheet" (Settings > Access)
   // and a reason (the date we paid for the car: also the people who set it). An override skips this.
   const owners = (vehicle as VehicleDetail | undefined)?.owners ?? {};
+  // what a person typed: "typed by Pam Smith on 12/28/2026" when changing it needs a reason, otherwise null
+  const { typedBy = {}, addedBy = null } = (vehicle as VehicleDetail | undefined) ?? {};
+  const typedWhy = (field: string): string | null =>
+    mode !== "edit" || blank(startValues[field]) || autoFrom(field) ? null : owners[field] ? (typedBy[field] ?? null) : (addedBy?.typed ?? null);
   const canChangeAuto = mode === "edit" && can(user, "vehicles.change_auto_values");
   const [changeReason, setChangeReason] = useState("");
   const startValues = vehicle ? (mapVehicleToFormValues(vehicle) as Record<string, unknown>) : {};
   // the app a field's value came from, or null when it was typed here (a value with no record of where it came from was in the sheet)
   const autoFrom = (field: string): string | null => {
     if (mode !== "edit" || blank(startValues[field])) return null;
-    const owner = owners[field] ?? "csv";
+    const owner = owners[field] ?? (addedBy ? "hand" : "csv");
     return AUTO_FROM[owner] ?? null;
   };
   const mayChangeAuto = (field: string) => canChangeAuto || (field === "paid_for_at" && canPaidFor);
@@ -137,10 +142,10 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
   }, []);
 
   const watched = watch();
-  const autoChanged = Object.keys(startValues).filter(
-    (f) => f !== "vin" && f !== "pack_override" && autoFrom(f) && !same((watched as Record<string, unknown>)[f] ?? (startValues[f] === false ? false : undefined), startValues[f]),
+  const whyChanged = Object.keys(startValues).filter(
+    (f) => f !== "vin" && f !== "pack_override" && (autoFrom(f) || typedWhy(f)) && !same((watched as Record<string, unknown>)[f] ?? (startValues[f] === false ? false : undefined), startValues[f]),
   );
-  const needsChangeReason = !asOverride && autoChanged.length > 0;
+  const needsChangeReason = !asOverride && whyChanged.length > 0;
   // locked: a value that came in by itself, for a person who may not change it (still open while saving as an override)
   const lock = (field: string): { readOnly?: boolean; className?: string; title?: string } => {
     const from = autoFrom(field);
@@ -168,7 +173,7 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
       return;
     }
     if (needsChangeReason && changeReason.trim().length < 3) {
-      toast({ variant: "destructive", title: "Say why you changed it", description: "A value that came from an app or the sheet needs a reason." });
+      toast({ variant: "destructive", title: "Say why you changed it", description: "A value from an app or the sheet, or one somebody typed before, needs a reason." });
       return;
     }
     try {
@@ -436,9 +441,10 @@ const VehicleForm = ({ mode, vehicle }: VehicleFormProps) => {
         <div className="flex flex-col gap-2 rounded-md border border-amber-500/60 bg-amber-50 px-4 py-3 dark:bg-amber-950/30">
           <Label htmlFor="change_reason">Why are you changing it? (required)</Label>
           <span className="text-xs text-muted-foreground">
-            {autoChanged.map((f) => `${OVERRIDE_LABELS[f] ?? SHEET_LABEL[f] ?? f.replace(/_/g, " ")} (from ${autoFrom(f)})`).join(", ")} came in by itself. The reason
+            {whyChanged.map((f) => `${OVERRIDE_LABELS[f] ?? SHEET_LABEL[f] ?? f.replace(/_/g, " ")} (${typedWhy(f) ?? `from ${autoFrom(f)}`})`).join(", ")}. The reason
             is kept in the car's History. Whether an app can change it again follows Settings &gt; Book Rules.
           </span>
+          <QuickReasons reasons={VEHICLE_REASONS} value={changeReason} onPick={setChangeReason} />
           <Input id="change_reason" placeholder="e.g. the CRM has the wrong price, the PO says 12,500" value={changeReason} onChange={(e) => setChangeReason(e.target.value)} />
         </div>
       )}

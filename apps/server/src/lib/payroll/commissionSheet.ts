@@ -2,6 +2,7 @@ import type { Knex } from "knex";
 import db from "../db";
 import { ensureVehicleChangeTables } from "../schema";
 import { ensureBcEntryTable } from "../buyCenter";
+import { typedSentence } from "../typedBefore";
 import { isPaid, loadBookLines, payStatus, type BookLine } from "./bookLines";
 import { ensureCommissionPaymentTable, paymentText, type CommissionPayment, type KeptPayment } from "./commissionPayments";
 
@@ -109,14 +110,14 @@ export interface CommissionChange {
 }
 export type CommissionResult =
   | { ok: true; lines: CommissionRow[]; changes: CommissionChange[] }
-  | { ok: false; status: number; message: string; needsReason?: boolean };
+  | { ok: false; status: number; message: string; needsReason?: boolean; warning?: boolean };
 
 const n = (count: number, one: string, many: string) => (count === 1 ? one : `${count} ${many}`);
 const refresh = "The sheet was imported again since this list was opened. Refresh the page, then try again. Nothing was saved.";
 const FIELDS = ["check_number", "paid_date"] as const;
 
 // Type a check number and / or paid date on one line or many (one check often pays several). All of them or none.
-// A reason is asked for when it changes what came from a sheet, takes a paid date off (the line goes back to the pay run),
+// A reason is asked for when it changes what came from a sheet, or what someone else typed or was typed before today, takes a paid date off (the line goes back to the pay run),
 // or pays a line that is not ready yet.
 export async function setCommissionPayments(ids: string[], set: CommissionPayment, opts: { by: string | null; reason: string; mayChangeSheet: boolean }): Promise<CommissionResult> {
   await ensureCommissionPaymentTable();
@@ -149,12 +150,21 @@ export async function setCommissionPayments(ids: string[], set: CommissionPaymen
     if (fromSheet.length && !opts.mayChangeSheet) {
       return { ok: false, status: 403, message: `${n(fromSheet.length, "A line already has", "lines already have")} a payment from the sheet, and you can't change one that came in by itself. Nothing was saved.` };
     }
+    // what a person typed: who and when
+    const entries = new Map<string, { added_by_email: string | null; created_at: Date }>(entered.size ? (await trx("bc_commission_entry").whereIn("commission_id", [...entered])).map((e: { commission_id: string; added_by_email: string | null; created_at: Date }) => [e.commission_id, e]) : []);
+    const typed = work
+      .filter((w) => w.changed.some((f) => w.now[f] && !w.sheets.includes(f)))
+      .map((w) => {
+        const e = entries.get(w.l.id);
+        return { by: w.k ? w.k.typed_by : (e?.added_by_email ?? null), at: w.k ? w.k.typed_at : (e?.created_at ?? null), car: w.l.stock_number || w.l.vin };
+      });
     const why = [
+      await typedSentence(trx, typed, opts.by, "The payment"),
       fromSheet.length ? `${n(fromSheet.length, "A line already has", "lines already have")} a payment from the sheet.` : null,
       cleared.length ? `${n(cleared.length, "A line goes", "lines go")} back to not paid, so the next pay run can pay ${cleared.length === 1 ? "it" : "them"} again.` : null,
       early.length ? `${n(early.length, `${early[0].l.stock_number || early[0].l.vin} (${early[0].l.staff}) is not ready to pay: ${payStatus(early[0].l).note}.`, `lines are not ready to pay yet (${early[0].l.stock_number || early[0].l.vin}: ${payStatus(early[0].l).note}).`)}` : null,
     ].filter(Boolean);
-    if (why.length && opts.reason.length < 3) return { ok: false, status: 400, message: `${why.join(" ")} Say why.`, needsReason: true };
+    if (why.length && opts.reason.length < 3) return { ok: false, status: 400, message: `${why.join(" ")} Say why.`, needsReason: true, warning: cleared.length + early.length > 0 };
 
     const changes: CommissionChange[] = [];
     for (const w of work) {

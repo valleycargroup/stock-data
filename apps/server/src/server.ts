@@ -3,6 +3,7 @@ import app from "./app";
 import { assertDevLoginConfigIsSafe } from "./routes/dev-login.route";
 import { startFleetCommandSchedule } from "./lib/fleetCommandFeed";
 import { startCrmSchedule } from "./lib/crmFeed";
+import { startApReportSchedule } from "./lib/apReport";
 import { startAuctionSchedule } from "./lib/auctionFeed";
 import { startActivityRetention } from "./lib/activityLog";
 import { ensureAllSchema } from "./lib/ensureAllSchema";
@@ -24,6 +25,7 @@ ensureAllSchema()
       startCrmSchedule();
       startAuctionSchedule();
       startQuickBooksSchedule();
+      startApReportSchedule();
       // Activity: sign-ins and site activity older than two years removed daily
       startActivityRetention();
     });
