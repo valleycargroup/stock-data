@@ -40,7 +40,7 @@ const ImportReportBanner = () => {
         <b>{last.reportSheet} upload:</b> {clean ? "everything in the file was taken." : `${said.join(", ")}.`}{" "}
         {last.reportId && (
           <Link to={`/import-reports/${last.reportId}`} className="underline" onClick={() => setLast(null)}>
-            See the import report
+            See what was not taken
           </Link>
         )}
       </div>

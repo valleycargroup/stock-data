@@ -26,7 +26,7 @@ router.get("/", async (req, res) => {
     return res.json({ success: true, data: await listImportReports(req) });
   } catch (error) {
     console.error("Failed to list import reports", error);
-    return res.status(500).json({ success: false, message: "Failed to load the import reports" });
+    return res.status(500).json({ success: false, message: "Failed to load the upload history" });
   }
 });
 

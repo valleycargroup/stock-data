@@ -1,4 +1,5 @@
 import db from "./db";
+import { isLiveSite } from "./site";
 import { WHO_WINS_ORDERS, type WhoWins } from "./vehicleChanges";
 
 // Stock Data's own settings (the Settings page, full admin only). One row per setting; a setting
@@ -115,6 +116,14 @@ export const SETTINGS = {
   qbWriteDates: { key: "qb_write_dates", default: false },
   qbPullMinutes: { key: "qb_pull_minutes", default: 30 },
   qbLookbackDays: { key: "qb_lookback_days", default: 90 },
+  // Settings > Access (lib/accessLocks.ts): only Tech Support has the page, whatever a group or person is ticked for
+  testingTechOnly: { key: "tech_only_testing", default: true },
+  proposalsTechOnly: { key: "tech_only_proposals", default: true },
+  quickbooksTechOnly: { key: "tech_only_quickbooks", default: true },
+  // the Testing tab on this server, for anyone at all: starts off on the live site, on everywhere else
+  testingTab: { key: "testing_tab", default: !isLiveSite() },
+  // "Forgot your password?" on the sign-in page (lib/passwordReset.ts)
+  forgotPassword: { key: "forgot_password", default: true },
 } satisfies Record<string, SettingDef>;
 
 export type SettingName = keyof typeof SETTINGS;

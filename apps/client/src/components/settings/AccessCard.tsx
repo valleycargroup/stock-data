@@ -8,7 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Link } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { HelpTerm } from "@/components/HelpTerm";
-import { accessApi, type AccessData, type AccessGroup, type AccessPermission, type AccessUser } from "@/lib/api";
+import { accessApi, type AccessData, type AccessGroup, type AccessPermission, type AccessSwitch, type AccessUser } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 import { useAccessChange } from "@/components/settings/useAccessChange";
 
 // Settings > Access (Manage access; Tech Support by default). Modelled on the CRM's Security Groups: a grid of
@@ -179,6 +180,21 @@ const AccessCard = () => {
   }, [toast]);
   useEffect(load, [load]);
   const ch = useAccessChange(load);
+  const { refresh } = useAuth();
+  const [switching, setSwitching] = useState(false);
+  const flip = async (x: AccessSwitch) => {
+    setSwitching(true);
+    try {
+      await accessApi.setSwitch(x.name, !x.on);
+      toast({ title: "Saved", description: `${x.label}: ${x.on ? "off" : "on"}` });
+      load();
+      void refresh(); // the sidebar follows
+    } catch (e) {
+      toast({ variant: "destructive", title: "Could not save", description: e instanceof Error ? e.message : undefined });
+    } finally {
+      setSwitching(false);
+    }
+  };
 
   const perm = useMemo(() => new Map((data?.permissions ?? []).map((x) => [x.key, x])), [data]);
   const headings = useMemo(() => {
@@ -223,6 +239,29 @@ const AccessCard = () => {
       />
 
       <RemoveGroupDialog group={removing} onClose={() => setRemoving(null)} onDone={load} />
+
+      <Section
+        title="Tech Support only"
+        note="These pages are kept to Tech Support while their switch is on. Access and Users are always Tech Support only and have no switch. Each change is in the Change log tab."
+      >
+        {data.switches.map((x) => (
+          <div key={x.name} className="flex items-start justify-between gap-6 rounded-md border p-4" data-access-switch={x.name}>
+            <div className="flex flex-col gap-1">
+              <span className="font-medium">{x.label}</span>
+              <span className="text-sm text-muted-foreground">{x.help}</span>
+              {x.name === "forgotPassword" && x.on && !data.emailReady && (
+                <span className="text-sm text-amber-700 dark:text-amber-400">This site cannot send email yet, so the sign-in page does not show the link.</span>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-3">
+              <span className={`text-sm font-semibold ${x.on ? "text-green-700 dark:text-green-400" : "text-muted-foreground"}`}>{x.on ? "On" : "Off"}</span>
+              <Button size="sm" variant={x.on ? "outline" : "default"} disabled={switching} onClick={() => void flip(x)}>
+                {x.on ? "Turn off" : "Turn on"}
+              </Button>
+            </div>
+          </div>
+        ))}
+      </Section>
 
       {/* Groups (Michael 2026-11-18: "should this be a section on its own with confirms, due to the importance"):
           a group decides what everyone in it may see and do, so adding, renaming and removing one have their own
@@ -321,6 +360,8 @@ const AccessCard = () => {
                           <TableCell key={g.key} className="py-2 text-center align-top">
                             {g.locked ? (
                               x.kind === "limit" ? <span className="text-muted-foreground">—</span> : <input type="checkbox" checked readOnly disabled aria-label={`${g.label}: ${x.label}`} />
+                            ) : x.tech_only ? (
+                              <span className="text-xs text-muted-foreground">Tech Support only</span>
                             ) : (
                               <input
                                 type="checkbox"

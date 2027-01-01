@@ -1,12 +1,12 @@
-import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
 import DevUserSwitcherSlot from "@/components/DevUserSwitcherSlot";
-import { SIGNED_OUT_KEY } from "@/lib/api";
+import { authApi, SIGNED_OUT_KEY } from "@/lib/api";
 
 // why the last session ended (turned off, password reset), set by lib/api.ts. Read without removing it: the sign-in
 // page can be rendered more than once (StrictMode's double render, a second load of /login), and a read that also
@@ -28,6 +28,12 @@ const Login = () => {
   const [error, setError] = useState<string | null>(null);
   const [ended] = useState(signedOutReason);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // offered only while it is on and this server can send email
+  const [canReset, setCanReset] = useState(false);
+  useEffect(() => {
+    authApi.options().then((o) => setCanReset(o.forgotPassword)).catch(() => undefined);
+  }, []);
 
   // no page asked for: "/" sends each person to the first tab they may open (a rep cannot open the Dashboard)
   const from = (location.state as { from?: string })?.from ?? "/";
@@ -82,6 +88,11 @@ const Login = () => {
               {isSubmitting ? "Signing in…" : "Sign in"}
             </Button>
           </form>
+          {canReset && (
+            <Link to="/forgot-password" className="mt-4 block text-sm underline">
+              Forgot your password?
+            </Link>
+          )}
           <DevUserSwitcherSlot className="mt-4" />
         </CardContent>
       </Card>

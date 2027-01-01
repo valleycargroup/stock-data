@@ -53,6 +53,7 @@ import { ensureWsEntryTable } from "./wsEntry";
 import { ensureCarResaleTable } from "./carResale";
 import { ensureCostSetAsideTable } from "./fleetCommandCosts";
 import { ensureImportReportTables } from "./importReport";
+import { ensurePasswordResetTable } from "./passwordReset";
 import { ensureProposalTables } from "./proposals";
 import { ensureCrmAutoAddTables } from "./crmAutoAdd";
 import { ensureFeedSettingTable } from "./feedPause";
@@ -100,6 +101,7 @@ const STEPS: [string, () => Promise<unknown>][] = [
   ["wholesale lines typed in", ensureWsEntryTable],
   ["import reports", ensureImportReportTables],
   ["proposed changes", ensureProposalTables],
+  ["forgot password links", ensurePasswordResetTable],
   ["payroll runs", ensurePayrollRunTables],
   ["QuickBooks", ensureQuickBooksTables],
   ["payroll sheets", ensurePayrollSheetTables],

@@ -117,7 +117,7 @@ const VehiclesList = () => {
                   {isImporting ? "Importing…" : "Import STOCK_DATA CSV"}
                 </Button>
                 <Button variant="outline" asChild>
-                  <Link to="/import-reports">Import Reports</Link>
+                  <Link to="/import-reports">Upload History</Link>
                 </Button>
               </>
             )}

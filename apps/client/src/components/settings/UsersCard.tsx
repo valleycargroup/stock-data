@@ -209,6 +209,7 @@ const UsersCard = () => {
   const headings = useMemo(() => {
     const out: { heading: string; rows: AccessPermission[] }[] = [];
     for (const x of data?.permissions ?? []) {
+      if (x.tech_only) continue; // cannot be given to anyone
       const h = out.find((y) => y.heading === x.heading);
       if (h) h.rows.push(x);
       else out.push({ heading: x.heading, rows: [x] });
