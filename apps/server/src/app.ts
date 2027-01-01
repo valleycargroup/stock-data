@@ -36,6 +36,7 @@ import activityRouter from "./routes/activity.route";
 import mcpIntegrationRouter from "./routes/mcp-integration.route";
 import proposalsRouter from "./routes/proposals.route";
 import quickBooksRouter, { quickBooksCallbackRouter } from "./routes/quickbooks.route";
+import mySettingsRouter from "./routes/my-settings.route";
 import exportsRouter from "./routes/exports.route";
 import peopleRouter from "./routes/people.route";
 import { changeLogMiddleware } from "./lib/activityLog";
@@ -134,6 +135,8 @@ app.use("/api/activity", requireAuth, requirePermission("activity.view"), activi
 app.use("/api/proposals", requireAuth, requirePermission("proposals.review"), proposalsRouter);
 // QuickBooks (read-only): payment dates for the book (lib/quickbooks/payments.ts); each route names its permission
 app.use("/api/quickbooks", requireAuth, quickBooksRouter);
+// a person's own page settings (any signed-in user, only their own)
+app.use("/api/my-settings", requireAuth, mySettingsRouter);
 // Exports: each of Darren's sheets in the shape its upload reads; each sheet has its own "Export …" permission
 app.use("/api/exports", requireAuth, exportsRouter);
 // dashboard-d2d package (2026-12-04): standing adjustments, the goodwill register and the D2D deals' own transport

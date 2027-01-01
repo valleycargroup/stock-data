@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { BarChart3, Table2 } from "lucide-react";
+import { EnterPaymentsButton, EnterPaymentsNote, useEnteringPayments } from "@/components/EnterPayments";
 import { PageTabs } from "@/components/PageTabs";
 import { useKept } from "@/lib/listMemory";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -57,7 +58,9 @@ export default function CostSheetView({ area, market, onSaved }: { area: "recon"
   const { user } = useAuth();
   const { toast } = useToast();
   const api = useMemo(() => costSheetApi(area), [area]);
-  const canPay = can(user, `${area}.payments`);
+  const mayPay = can(user, `${area}.payments`);
+  const entering = useEnteringPayments(area, mayPay);
+  const canPay = entering.on;
   const isRecon = area === "recon";
 
   const [sheet, setSheet] = useKept(`${area}.sheet`, SHEETS[area][0]);
@@ -181,6 +184,19 @@ export default function CostSheetView({ area, market, onSaved }: { area: "recon"
     void save([l.id], payment);
   }
 
+  const unsaved =
+    (ticked.size > 0 && !!check.trim()) ||
+    Object.entries(drafts).some(([id, d]) => {
+      const l = lines.find((x) => x.id === id);
+      return d.check.trim() !== (l?.check_number ?? "") || d.date !== (l?.paid_date ?? "");
+    });
+  function changeEntering(next: boolean) {
+    entering.change(next);
+    clearTicks();
+    setDrafts({});
+    setCheck("");
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -223,8 +239,10 @@ export default function CostSheetView({ area, market, onSaved }: { area: "recon"
             Clear filters
           </Button>
         )}
+        {mayPay && <EnterPaymentsButton on={canPay} ready={entering.ready} unsaved={unsaved} onChange={changeEntering} />}
       </div>
 
+      {canPay && <EnterPaymentsNote what="the check number and paid date on a line" />}
       {canPay && (
         <form
           className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-md border bg-background p-3 text-sm shadow-sm"
@@ -269,8 +287,8 @@ export default function CostSheetView({ area, market, onSaved }: { area: "recon"
           </button>
         </p>
       )}
-      {!data && !error && <Skeleton className="h-64 w-full" />}
-      {data && (
+      {(!data || !entering.ready) && !error && <Skeleton className="h-64 w-full" />}
+      {data && entering.ready && (
         <>
           <p className="text-sm text-muted-foreground">
             <b className="text-foreground">{data.total.lines.toLocaleString()}</b> line{data.total.lines === 1 ? "" : "s"}, <b className="text-foreground">{cents(data.total.amount)}</b>

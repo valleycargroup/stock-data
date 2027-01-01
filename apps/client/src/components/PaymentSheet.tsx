@@ -5,6 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EnterPaymentsButton, EnterPaymentsNote, useEnteringPayments, type PaymentArea } from "@/components/EnterPayments";
 import { SortHead } from "@/components/SortHead";
 import ReasonDialog from "@/components/ReasonDialog";
 import { useToast } from "@/hooks/use-toast";
@@ -26,11 +27,11 @@ const today = () => {
 export interface Column<R> {
   key: string; // what the server sorts by
   label: string;
-  cell: (row: R, replace: (rows: R[]) => void) => ReactNode;
+  cell: (row: R, replace: (rows: R[]) => void, entering: boolean) => ReactNode;
   right?: boolean;
 }
 interface Props<R extends SheetRow> {
-  name: string; // what its filters are remembered by
+  name: PaymentArea; // what its filters, and Enter payments, are remembered by
   api: SheetApi<R>;
   canPay: boolean;
   hasCheck: boolean;
@@ -45,8 +46,10 @@ interface Props<R extends SheetRow> {
   onSaved: () => void;
 }
 
-export default function PaymentSheet<R extends SheetRow>({ name, api, canPay, hasCheck, columns, one, find, choice, selects, paidLabel, tickHint, foot, onSaved }: Props<R>) {
+export default function PaymentSheet<R extends SheetRow>({ name, api, canPay: mayPay, hasCheck, columns, one, find, choice, selects, paidLabel, tickHint, foot, onSaved }: Props<R>) {
   const { toast } = useToast();
+  const entering = useEnteringPayments(name, mayPay);
+  const canPay = entering.on;
   const start = Object.fromEntries(selects.map((s) => [s.param, s.start]));
   const [filters, setFilters] = useKept<Record<string, string>>(`${name}.filters`, start);
   const [q, setQ] = useState(filters.q ?? "");
@@ -142,6 +145,19 @@ export default function PaymentSheet<R extends SheetRow>({ name, api, canPay, ha
   const anyFilter = !!q || Object.entries(filters).some(([k, v]) => (v || "") !== (start[k] ?? ""));
   const width = columns.length + 3 + (hasCheck ? 1 : 0) + (canPay ? 1 : 0);
 
+  const unsaved =
+    (ticked.size > 0 && !!check.trim()) ||
+    Object.entries(drafts).some(([id, d]) => {
+      const l = lines.find((x) => x.id === id);
+      return (hasCheck && d.check.trim() !== (l?.check_number ?? "")) || d.date !== (l?.paid_date ?? "");
+    });
+  function changeEntering(next: boolean) {
+    entering.change(next);
+    clearTicks();
+    setDrafts({});
+    setCheck("");
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -172,8 +188,10 @@ export default function PaymentSheet<R extends SheetRow>({ name, api, canPay, ha
             Clear filters
           </Button>
         )}
+        {mayPay && <EnterPaymentsButton on={canPay} ready={entering.ready} unsaved={unsaved} onChange={changeEntering} />}
       </div>
 
+      {canPay && <EnterPaymentsNote what={hasCheck ? `the check number and paid date on a ${one}` : `the day the dealer paid us on a ${one}`} />}
       {canPay && (
         <form
           className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-md border bg-background p-3 text-sm shadow-sm"
@@ -221,8 +239,8 @@ export default function PaymentSheet<R extends SheetRow>({ name, api, canPay, ha
           </button>
         </p>
       )}
-      {!data && !error && <Skeleton className="h-64 w-full" />}
-      {data && (
+      {(!data || !entering.ready) && !error && <Skeleton className="h-64 w-full" />}
+      {data && entering.ready && (
         <>
           <p className="text-sm text-muted-foreground">
             <b className="text-foreground">{data.total.lines.toLocaleString()}</b> {one}
@@ -274,7 +292,7 @@ export default function PaymentSheet<R extends SheetRow>({ name, api, canPay, ha
                       </TableCell>
                       {columns.map((c) => (
                         <TableCell key={c.key} className={c.right ? "whitespace-nowrap text-right tabular-nums" : undefined}>
-                          {c.cell(l, replace)}
+                          {c.cell(l, replace, canPay)}
                         </TableCell>
                       ))}
                       {editing ? (
