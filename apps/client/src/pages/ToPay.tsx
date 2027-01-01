@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
@@ -29,6 +30,8 @@ export default function ToPay() {
   const [show, setShow] = useState<"bc" | "all">("bc");
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [undoing, setUndoing] = useState<ToPayCar | null>(null); // "Not paid yet" on a date from an app or the sheet
+  const [reason, setReason] = useState("");
 
   const load = useCallback(() => {
     toPayApi
@@ -38,10 +41,11 @@ export default function ToPay() {
   }, [toast]);
   useEffect(load, [load]);
 
-  async function save(c: ToPayCar, date: string | null) {
+  async function save(c: ToPayCar, date: string | null, why?: string) {
     setBusy(c.id);
     try {
-      await toPayApi.setPaid(c.id, date);
+      await toPayApi.setPaid(c.id, date, why);
+      setUndoing(null);
       toast({ title: date ? "Marked paid" : "Paid date cleared", description: `${c.stock_number || c.vin}${date ? `: ${date}` : ""}` });
       setTyped((t) => {
         const { [c.id]: _gone, ...rest } = t;
@@ -212,7 +216,7 @@ export default function ToPay() {
                         <TableCell className="text-xs">{c.set_by || "the spreadsheet"}</TableCell>
                         {canSet && (
                           <TableCell className="text-right">
-                            <Button size="sm" variant="ghost" disabled={busy === c.id} onClick={() => save(c, null)} title="Put it back on the list">
+                            <Button size="sm" variant="ghost" disabled={busy === c.id} onClick={() => (c.came_in ? (setReason(""), setUndoing(c)) : save(c, null))} title="Put it back on the list">
                               Not paid yet
                             </Button>
                           </TableCell>
@@ -226,6 +230,31 @@ export default function ToPay() {
           )}
         </CardContent>
       </Card>
+
+      {undoing && (
+        <Dialog open onOpenChange={(o) => !o && setUndoing(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Put {undoing.stock_number || undoing.vin} back on the list?</DialogTitle>
+              <DialogDescription>
+                The date we paid ({undoing.paid_for_at}) came from an app or the sheet, so say why it is wrong. The reason is kept in the car&apos;s History.
+              </DialogDescription>
+            </DialogHeader>
+            <label className="flex flex-col gap-1 text-sm">
+              <span>Why are you changing it? (required)</span>
+              <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. the check has not gone out yet" autoComplete="off" />
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setUndoing(null)}>
+                Cancel
+              </Button>
+              <Button disabled={reason.trim().length < 3 || busy === undoing.id} onClick={() => save(undoing, null, reason.trim())}>
+                Not paid yet
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

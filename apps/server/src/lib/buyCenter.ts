@@ -256,7 +256,7 @@ export async function findCarForEntry(query: string) {
     .select("id", "vin", "stock_number", "channel", "purchase_date", "sale_date")
     .limit(10);
   // the buyer the CRM names on the car, offered as the person (the CRM copy holds its Purchased cars)
-  const bases = rows.map((r) => String(r.vin).trim().toUpperCase().replace(/(BB)+$/, ""));
+  const bases = rows.map((r) => String(r.vin).trim().toUpperCase().replace(/(BB[2-9]{0,1})+$/, ""));
   const crmBuyers: { base_vin: string; buyer: string | null; booker: string | null; searcher: string | null; agent: string | null }[] = bases.length
     ? await db("crm_vehicle").whereIn("base_vin", bases).select("base_vin", "buyer", "booker", "searcher", "agent").catch(() => [])
     : [];
@@ -281,8 +281,8 @@ export async function findCarForEntry(query: string) {
     : [];
   return rows.map((r) => ({
     existing_lines: have.filter((h) => h.vehicle_id === r.id).map((h) => ({ person: h.staff_id, amount: Number(h.amount), paid: !!(h.paid_at || h.payment_id), typed: !!h.typed })),
-    crm_buyer: buyerOf.get(String(r.vin).trim().toUpperCase().replace(/(BB)+$/, "")) ?? null,
-    crm_people: peopleOf(String(r.vin).trim().toUpperCase().replace(/(BB)+$/, "")),
+    crm_buyer: buyerOf.get(String(r.vin).trim().toUpperCase().replace(/(BB[2-9]{0,1})+$/, "")) ?? null,
+    crm_people: peopleOf(String(r.vin).trim().toUpperCase().replace(/(BB[2-9]{0,1})+$/, "")),
     id: r.id,
     vin: r.vin,
     stock_number: r.stock_number,

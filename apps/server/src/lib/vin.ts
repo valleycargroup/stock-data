@@ -10,8 +10,17 @@ import db from "./db";
 // landed on the old sold rows"). Anything arriving with a real VIN from
 // outside the book (a certificate, another system) therefore has to be
 // matched on the base VIN and sent to the most current row, BB included.
+// A car bought back a second time is VIN + "BB2" on the sheet (then BB3): the same car again. One digit at most, so a
+// real VIN with BB in it (2FMPK4J92RBB03621) is never cut.
 export function baseVin(vin: string): string {
-  return vin.trim().toUpperCase().replace(/(BB)+$/, "");
+  return vin.trim().toUpperCase().replace(/(BB[2-9]{0,1})+$/, "");
+}
+
+/** Which time round a row is: 0 the first purchase, 1 the buyback (BB), 2 the second (BB2, or the older BBBB) … */
+export function buybackNumber(vin: string): number {
+  const suffix = vin.trim().toUpperCase().slice(baseVin(vin).length);
+  const n = suffix.match(/BB([2-9])$/);
+  return n ? Number(n[1]) : suffix.length / 2;
 }
 
 // VIN FIRST, STOCK NUMBER AS THE BACKUP (Michael 2026-11-18). A VIN is unique and the same in every app; a stock
@@ -112,7 +121,7 @@ export async function currentVehicleForVin(vin: string): Promise<{ id: string; v
   if (!base) return null;
 
   const rows: { id: string; vin: string; purchase_date: string | Date | null }[] = await db("vehicle")
-    .whereRaw("regexp_replace(upper(trim(vin)), '(BB)+$', '') = ?", [base])
+    .whereRaw("regexp_replace(upper(trim(vin)), '(BB[2-9]{0,1})+$', '') = ?", [base])
     .select("id", "vin", "purchase_date");
   if (!rows.length) return null;
 

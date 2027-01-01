@@ -343,8 +343,8 @@ export async function findPaidCar(staff: string, stockOrVin: string): Promise<{ 
   const rows: { id: string; vin: string; stock_number: string | null }[] = await db("vehicle")
     .whereRaw("upper(stock_number) = ?", [q])
     .orWhereRaw("upper(vin) = ?", [q])
-    .orWhereRaw("regexp_replace(upper(vin), '(BB)+$', '') = ?", [baseVin(q)])
-    .orWhereRaw("right(regexp_replace(upper(vin), '(BB)+$', ''), 8) = ?", [q.replace(/(BB)+$/, "")])
+    .orWhereRaw("regexp_replace(upper(vin), '(BB[2-9]{0,1})+$', '') = ?", [baseVin(q)])
+    .orWhereRaw("right(regexp_replace(upper(vin), '(BB[2-9]{0,1})+$', ''), 8) = ?", [q.replace(/(BB[2-9]{0,1})+$/, "")])
     .select("id", "vin", "stock_number");
   if (!rows.length) return { error: `No car in the book matches ${stockOrVin}.` };
   const bases = new Set(rows.map((r) => baseVin(r.vin)));
@@ -352,7 +352,7 @@ export async function findPaidCar(staff: string, stockOrVin: string): Promise<{ 
   // every row of that car (original and buybacks): was this person paid on any of them?
   const base = Array.from(bases)[0];
   const allRows: { id: string; vin: string; stock_number: string | null }[] = await db("vehicle")
-    .whereRaw("regexp_replace(upper(vin), '(BB)+$', '') = ?", [base])
+    .whereRaw("regexp_replace(upper(vin), '(BB[2-9]{0,1})+$', '') = ?", [base])
     .select("id", "vin", "stock_number");
   const ids = new Set(allRows.map((r) => r.id));
   const lines = (await loadBookLines()).filter((l) => ids.has(l.vehicle_id) && l.staff === staff && isPaid(l));

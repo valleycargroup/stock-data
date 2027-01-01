@@ -1,6 +1,6 @@
 import db from "../db";
 import { foldName } from "../nameFold";
-import { baseVin } from "../vin";
+import { baseVin, buybackNumber } from "../vin";
 import { laneOf, NOT_A_PERSON, type BookLine } from "./bookLines";
 import type { Lane, Sweep } from "./schema";
 import { BUILT_IN_THROUGH, collectedBy, collectedRules, ruleText } from "./chgCollected";
@@ -48,12 +48,16 @@ export async function buildBuybacks(lines: BookLine[], lane: Lane, sweep: Sweep,
     db.raw("to_char(purchase_date, 'YYYY-MM-DD') as purchase_date"),
     db.raw("to_char(paid_for_at, 'YYYY-MM-DD') as paid_for_at"),
   );
-  const origByBase = new Map<string, (typeof vehicles)[number]>();
+  const byBase = new Map<string, typeof vehicles>();
   for (const v of vehicles) {
-    if (/BB$/i.test(v.stock_number ?? "")) continue;
     const b = baseVin(v.vin);
-    if (b && !origByBase.has(b)) origByBase.set(b, v);
+    if (b) byBase.set(b, [...(byBase.get(b) ?? []), v]);
   }
+  // the sale a buyback undid: the row just before it (for a BB2 that is the BB row, not the first sale)
+  const soldBefore = (v: (typeof vehicles)[number]) =>
+    (byBase.get(baseVin(v.vin)) ?? [])
+      .filter((o) => buybackNumber(o.vin) < buybackNumber(v.vin))
+      .sort((a, b) => buybackNumber(b.vin) - buybackNumber(a.vin))[0];
   const sellerLines = new Map<string, BookLine[]>();
   for (const l of lines) {
     if (l.commission_type !== "wholesale_seller") continue;
@@ -68,9 +72,9 @@ export async function buildBuybacks(lines: BookLine[], lane: Lane, sweep: Sweep,
 
   const out: BuybackSuggestion[] = [];
   for (const v of vehicles) {
-    if (!/BB$/i.test(v.stock_number ?? "")) continue;
+    if (!/BB[2-9]{0,1}$/i.test(v.stock_number ?? "")) continue;
     if ((v.sold_to ?? "").toUpperCase().includes("OVERSTOCK")) continue; // pulled for retail, not a buyback
-    const orig = origByBase.get(baseVin(v.vin));
+    const orig = soldBefore(v);
     if (!orig || orig.id === v.id) continue;
     for (const s of sellerLines.get(orig.id) ?? []) {
       if (!s.staff || NOT_A_PERSON.has(s.staff) || !s.amount) continue;

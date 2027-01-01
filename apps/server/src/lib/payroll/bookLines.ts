@@ -6,6 +6,7 @@ import { ensureRetailColumns } from "./sheetTables";
 import { payrollRules } from "./settings";
 import { ensureBookExtras } from "../bookExtras";
 import { datelessDeliveryPays } from "../openCars";
+import { resalesToCheck } from "../carResale";
 
 // The book's commission lines as the pay run reads them, which lane each pays in, and its gate.
 //
@@ -49,6 +50,8 @@ export interface BookLine {
   dateless_pays?: boolean;
   // Settings > Book Rules (Payroll): a Buy Center car's seller commission waits for delivered + dealer paid
   bc_seller_waits?: boolean;
+  // the car was sold again and nobody has checked who sold it this time (lib/carResale.ts): its seller line waits
+  resale_check?: boolean;
 }
 
 const lineKey = (vehicleId: string, type: string, staff: string, amount: number) => `${vehicleId}|${type}|${staff}|${amount.toFixed(2)}`;
@@ -60,6 +63,7 @@ export async function loadBookLines(vehicleId?: string): Promise<BookLine[]> {
   const rules = await payrollRules();
   await ensureBookExtras();
   const datelessPays = await datelessDeliveryPays();
+  const toCheck = new Set((await resalesToCheck()).map((r) => r.vehicleId));
   const rows = await db("vehicle_commission as c")
     .join("vehicle as v", "v.id", "c.vehicle_id")
     .select(
@@ -115,6 +119,7 @@ export async function loadBookLines(vehicleId?: string): Promise<BookLine[]> {
       delivered_no_date: !r.delivered_at && !!r.delivered_no_date,
       dateless_pays: datelessPays,
       bc_seller_waits: rules.bcSellerWaits,
+      resale_check: r.commission_type === "wholesale_seller" && toCheck.has(r.vehicle_id as string),
     };
   });
   await matchClosedRuns(lines);
@@ -177,6 +182,10 @@ export function gateOf(l: BookLine, lane: Lane): Lane {
 }
 
 export function gateMet(l: BookLine, runLane: Lane): string | null {
+  return l.resale_check ? null : datesMet(l, runLane);
+}
+
+function datesMet(l: BookLine, runLane: Lane): string | null {
   const lane = gateOf(l, runLane);
   if (lane === "bc") return l.paid_for_at;
   if (lane === "retail") return l.funded;
@@ -187,6 +196,7 @@ export function gateMet(l: BookLine, runLane: Lane): string | null {
 }
 
 export function gateMissing(l: BookLine, runLane: Lane): string {
+  if (l.resale_check && datesMet(l, runLane)) return "a check of who sold it (the car was sold again)";
   const lane = gateOf(l, runLane);
   if (lane === "bc") return "we have not paid for it yet";
   if (lane === "retail") return "not funded yet";

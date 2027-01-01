@@ -327,7 +327,7 @@ export interface CrmComparison {
   recentChanges: FeedChangeRow[];
 }
 
-const isBuybackVin = (vin: string): boolean => /BB$/.test(vin.trim().toUpperCase());
+const isBuybackVin = (vin: string): boolean => /BB[2-9]{0,1}$/.test(vin.trim().toUpperCase());
 const money = (n: number | null): string => (n === null ? "—" : `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`);
 const num = (v: string | number | null): number | null => (v === null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 const carName = (c: CrmRow): string => [c.year, c.make, c.model].filter(Boolean).join(" ") || c.vin;

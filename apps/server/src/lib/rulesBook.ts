@@ -240,7 +240,7 @@ export async function loadBook(opts: { base?: string } = {}): Promise<BookCar[]>
     d("purchase_date"), d("sale_date"), d("delivered_at"), d("dealer_paid_at"), d("paid_for_at"), d("cfas_funded_at"),
     d("title_shipped_at"), d("title_present_at"), d("kicked_at"), d("grounded_at"), d("title_sent_at"),
   );
-  if (one) vq.whereRaw("regexp_replace(upper(trim(vin)), '(BB)+$', '') = ?", [opts.base as string]);
+  if (one) vq.whereRaw("regexp_replace(upper(trim(vin)), '(BB[2-9]{0,1})+$', '') = ?", [opts.base as string]);
   const vehicles = await vq;
   const ids = vehicles.map((v) => v.id as string);
   const scope = (q: Knex.QueryBuilder, col: string): Knex.QueryBuilder => (one ? q.whereIn(col, ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]) : q);

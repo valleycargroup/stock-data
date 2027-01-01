@@ -216,7 +216,7 @@ async function fcInboundCars(q: Knex | Knex.Transaction): Promise<Set<string>> {
     .join("vehicle as v", "v.id", "l.vehicle_id")
     .where("l.cost_type", "transport_in")
     .where("l.source_event_id", "like", "fc:%")
-    .distinct(q.raw("regexp_replace(upper(trim(v.vin)), '(BB)+$', '') as base"))
+    .distinct(q.raw("regexp_replace(upper(trim(v.vin)), '(BB[2-9]{0,1})+$', '') as base"))
     .catch(() => []);
   return new Set(rows.map((r) => r.base));
 }
@@ -242,7 +242,7 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
   const baseChannel = fleetIsStandard ? (fleetChannel as string) : crmChannel;
   const onRegister = new Set<string>(
     workOut && drivewayChannel
-      ? (await trx("driveway_register").select(trx.raw("regexp_replace(upper(trim(vin)), '(BB)+$', '') as base")).catch(() => [])).map((r: { base: string }) => r.base)
+      ? (await trx("driveway_register").select(trx.raw("regexp_replace(upper(trim(vin)), '(BB[2-9]{0,1})+$', '') as base")).catch(() => [])).map((r: { base: string }) => r.base)
       : [],
   );
   const crm: CrmCopyRow[] = await trx("crm_vehicle").select(
@@ -252,7 +252,7 @@ export async function addNewCrmPurchases(trx: Knex.Transaction, runId: string, b
   const times = new Map<string, number>();
   for (const r of crm) times.set(r.base_vin, (times.get(r.base_vin) ?? 0) + 1);
   const inBook = new Set<string>(
-    (await trx("vehicle").select(trx.raw("regexp_replace(upper(trim(vin)), '(BB)+$', '') as base"))).map((r: { base: string }) => r.base),
+    (await trx("vehicle").select(trx.raw("regexp_replace(upper(trim(vin)), '(BB[2-9]{0,1})+$', '') as base"))).map((r: { base: string }) => r.base),
   );
   const rule = await drivewayRule();
   const atAuction = rule.source === 1 ? new Map<string, boolean>() : await auctionDriveway(trx);
@@ -360,13 +360,13 @@ export async function recheckCrmChannels(trx: Knex.Transaction, runId: string | 
     .whereIn("v.channel", [drivewayChannel, baseChannel])
     .whereNotExists(trx("pay_run_line as p").whereRaw("p.vehicle_id = v.id"))
     .whereNotExists(trx("bc_paid_row as b").whereRaw("b.vehicle_id = v.id"))
-    .select("v.id", "v.channel", "v.location", "v.pack_amount", "v.channel_check", "v.channel_checked_by as checked_by", "s.source as owner", trx.raw("regexp_replace(upper(trim(v.vin)), '(BB)+$', '') as base"));
+    .select("v.id", "v.channel", "v.location", "v.pack_amount", "v.channel_check", "v.channel_checked_by as checked_by", "s.source as owner", trx.raw("regexp_replace(upper(trim(v.vin)), '(BB[2-9]{0,1})+$', '') as base"));
   if (!cars.length) return 0;
 
   const crmRows: { base_vin: string; driveway_purchase: boolean | null }[] = await trx("crm_vehicle").select("base_vin", "driveway_purchase");
   const crmAnswer = new Map(crmRows.map((r) => [r.base_vin, r.driveway_purchase]));
   const onRegister = new Set<string>(
-    (await trx("driveway_register").select(trx.raw("regexp_replace(upper(trim(vin)), '(BB)+$', '') as base")).catch(() => [])).map((r: { base: string }) => r.base),
+    (await trx("driveway_register").select(trx.raw("regexp_replace(upper(trim(vin)), '(BB[2-9]{0,1})+$', '') as base")).catch(() => [])).map((r: { base: string }) => r.base),
   );
   const atAuction = rule.source === 1 ? new Map<string, boolean>() : await auctionDriveway(trx);
   const transportedIn = rule.fcInbound ? await fcInboundCars(trx) : new Set<string>();
@@ -539,11 +539,11 @@ export async function crmGoneCars(): Promise<CrmGoneCar[]> {
   await db.raw(
     `DELETE FROM crm_gone_kept k USING vehicle v
       WHERE k.vehicle_id = v.id
-        AND regexp_replace(upper(trim(v.vin)), '(BB)+$', '') IN (SELECT base_vin FROM crm_vehicle)`,
+        AND regexp_replace(upper(trim(v.vin)), '(BB[2-9]{0,1})+$', '') IN (SELECT base_vin FROM crm_vehicle)`,
   );
   const cars: Omit<CrmGoneCar, "blockers">[] = await db("vehicle as v")
     .where("v.created_by", "crm feed")
-    .whereNotExists(db("crm_vehicle as c").whereRaw("c.base_vin = regexp_replace(upper(trim(v.vin)), '(BB)+$', '')"))
+    .whereNotExists(db("crm_vehicle as c").whereRaw("c.base_vin = regexp_replace(upper(trim(v.vin)), '(BB[2-9]{0,1})+$', '')"))
     .whereNotExists(db("crm_gone_kept as k").whereRaw("k.vehicle_id = v.id"))
     .orderBy("v.created_at", "desc")
     .select(

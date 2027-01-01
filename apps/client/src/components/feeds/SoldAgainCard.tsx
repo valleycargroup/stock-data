@@ -45,7 +45,7 @@ export default function SoldAgainCard({ cars, onChanged }: { cars: ResaleToCheck
           Sold again, check the seller · {cars.length} car{cars.length === 1 ? "" : "s"}
         </CardTitle>
         <p className="text-xs text-muted-foreground">
-          These cars came back and have a new sale. The seller on the car is still the first sale's, so check who sold it this time: change it on the car's Edit page, and on its commission line if it has one that is not paid (the car then leaves this list), or press Seller is right. A bought-back car needs its BB record,
+          These cars came back and have a new sale. The seller on the car is still the first sale's, so check who sold it this time: change it on the car's Edit page, and on its commission line if it has one that is not paid (the car then leaves this list), or press Seller is right. Until then its seller commission that is not paid yet waits and can't go on a pay run. A bought-back car needs its BB record,
           made on the Fleet Command page or by the spreadsheet; if it was a kick after all, press It was a kick and the new sale goes on the car itself.
         </p>
       </CardHeader>

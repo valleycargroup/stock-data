@@ -185,7 +185,7 @@ export async function loadBook(q: Knex | Knex.Transaction = db): Promise<Map<str
 // the original row (see the header). Only for BB rows: an ordinary car is often sold before its
 // ENTER DATE (fleet and buy center cars sold the day they are bought; 11 of 100 in the week checked).
 export const belongsToRow = (sale: Pick<SaleRow, "po_date">, row: Pick<BookRow, "vin" | "purchase_date">): boolean =>
-  !/BB$/i.test(row.vin) || !row.purchase_date || !sale.po_date || sale.po_date >= row.purchase_date;
+  !/BB[2-9]{0,1}$/i.test(row.vin) || !row.purchase_date || !sale.po_date || sale.po_date >= row.purchase_date;
 
 async function loadSales(q: Knex | Knex.Transaction = db): Promise<SaleRow[]> {
   return q("auction_sale").select(
